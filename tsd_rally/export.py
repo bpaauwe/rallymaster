@@ -24,7 +24,7 @@ HELP = [
     "Type: SECTION, LINE, NOTE or OUTPOINT. Section: ODO, TRANSIT or RALLY. Checkpoint / Hide mileage: Y or blank.",
     "Pause: seconds, or NEXTMIN for a next-minute out (Richta: Flying Start Next Minute). Speed: mph, applies from that line on (CAST).",
     "Out type (OUTPOINT rows): TOD (out clock + car number minutes), NEXTMIN, FIXED, or REL (minutes after previous section).",
-    "Markup in text: **bold**, *italic*, and \\n for a new line. Columns O-S are display text; T-AE are the seconds-based helpers.",
+    "Markup in text: **bold**, *italic*, and \\n for a new line. <TZ1> in an instruction shows the RI # of the row with TZ1 in General. Columns O-S are display text; T-AE are the seconds-based helpers.",
 ]
 
 
@@ -48,9 +48,18 @@ def _clk(x):        # clock seconds -> hh:mm:ss text
     return f'TEXT(INT(MOD({r},86400)/3600),"00")&":"&TEXT(MOD(INT({r}/60),60),"00")&":"&TEXT(MOD({r},60),"00")'
 
 
-def _formulas(r):
-    """The N..AE formulas for data row r (row r-1 is the row above, or the header for the first)."""
+def _with_refs(cell, refs):
+    """cell with each <label> reference replaced by the RI # cell of the row it points to."""
+    for typed, target in refs:
+        cell = f'SUBSTITUTE({cell},"{typed}",C{target})'
+    return cell
+
+
+def _formulas(r, refs=()):
+    """The N..AE formulas for data row r (row r-1 is the row above, or the header for the first).
+    refs: (typed reference, target row) pairs for <label> references in the row's text."""
     p = r - 1
+    F, I = _with_refs(f"F{r}", refs), _with_refs(f"I{r}", refs)
     sec = lambda c: f"ROUND({c}*86400,0)"
     start = "ROUND($B$4*86400,0)"
     ref = f"IF(ISNUMBER(AC{p}),AC{p},{start})"          # when the previous timed section ended
@@ -72,9 +81,9 @@ def _formulas(r):
         "C": f'IF(A{r}="OUTPOINT","OUT",IF(A{r}="LINE",IF(K{r}="Y","CP",'
              f'COUNTIFS(A${FIRST}:A{r},"LINE",K${FIRST}:K{r},"<>Y")),""))',
         "N": (f'IF(OR(A{r}="LINE",A{r}="OUTPOINT",A{r}="NOTE"),'
-              f'MID(IF(F{r}<>"",", "&F{r},"")&IF({pause_bit}<>"",", "&{pause_bit},"")'
+              f'MID(IF(F{r}<>"",", "&{F},"")&IF({pause_bit}<>"",", "&{pause_bit},"")'
               f'&IF({out_bit}<>"",", "&{out_bit},"")&IF({cast_bit}<>"",", "&{cast_bit},"")'
-              f'&IF(I{r}<>"",", "&I{r},""),3,9999),"")'),
+              f'&IF(I{r}<>"",", "&{I},""),3,9999),"")'),
         "O": f'IF({timed},{_hms("W"+str(r))},"")',
         "P": f'IF({timed},{_hms("Y"+str(r))},"")',
         "Q": f'IF({timed},{_clk("AB"+str(r))}&IF(K{r}="Y"," (CP)",""),"")',
@@ -100,8 +109,8 @@ LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N",
            "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE"]
 
 
-def _row(r, inputs):
-    f = _formulas(r)
+def _row(r, inputs, refs=()):
+    f = _formulas(r, refs)
     cells = []
     for letter in LETTERS:
         if letter in f:
@@ -125,6 +134,15 @@ def build_csv(segments, errors, title, subtitle, date_text, start_sec, car):
         ["WARNING: not exported: " + " | ".join(errors) if errors else ""],
         HEADERS,
     ]
+    # <label> references: the spreadsheet row of each target, so the formula can point at its RI #
+    tsd.number_rows(segments)
+    targets = tsd.ref_targets(segments, [])
+    where, r = {}, FIRST
+    for seg in segments:
+        r += 1
+        for x in seg.rows:
+            where[id(x)] = r
+            r += 1
     r = FIRST
     for seg in segments:
         kind = {"odo": "ODO", "transit": "TRANSIT", "rally": "RALLY"}[seg.kind]
@@ -151,7 +169,13 @@ def build_csv(segments, errors, title, subtitle, date_text, start_sec, car):
                         inp["M"] = _num(x.out_rel / 60)
                     elif x.out_time is not None:
                         inp["M"] = _clock_text(x.out_time)
-            rows.append(_row(r, inp))
+            refs = {}
+            for text in (x.instruction, x.suffix):
+                for m in tsd.REF_RE.finditer(text):
+                    t = targets.get(m.group(1).upper())
+                    if t is not None:
+                        refs[m.group(0)] = where[id(t)]
+            rows.append(_row(r, inp, tuple(refs.items())))
             r += 1
     out = io.StringIO()
     csv.writer(out, lineterminator="\r\n").writerows(rows)

@@ -90,6 +90,15 @@ def build_sheet(f):
     elapsed = lambda s: tsd.fmt_elapsed(s, decimal)
     cptime = lambda s: "" if s is None else tsd.fmt_ms(s, decimal)
 
+    # Instruction numbers, then <label> references to them (e.g. "transit zone to RI <TZ1>")
+    tsd.number_rows(segments)
+    targets = tsd.ref_targets(segments, errors)
+    for seg in segments:
+        for r in seg.rows:
+            r.instruction = tsd.fill_refs(r.instruction, targets)
+            r.suffix = tsd.fill_refs(r.suffix, targets)
+            r.general = tsd.fill_refs(r.general, targets)
+
     # Text of each instruction: instruction, then pause, out time, CAST, suffix (e.g. FLR)
     for seg in segments:
         for r in seg.rows:
@@ -109,20 +118,9 @@ def build_sheet(f):
                 bits.append(r.suffix)
             r.raw_lines = tsd.split_lines(", ".join(bits))
 
-    # Instruction numbers run on through every section; checkpoints and notes get none
-    n = 0
     for seg in segments:
         for r in seg.rows:
             r.leg_vis, r.hide_leg = r.leg_dist, r.hide_mileage
-            if r.is_note:
-                r.num = ""
-            elif r.is_out:
-                r.num = "OUT"
-            elif r.is_cp:
-                r.num = "CP"
-            else:
-                n += 1
-                r.num = n
         # Participant legs skip the hidden checkpoint rows, and a leg next to a hidden mileage
         # would give that mileage away.
         vis = [r for r in seg.rows if not r.is_cp and not r.is_note and r.mileage is not None]

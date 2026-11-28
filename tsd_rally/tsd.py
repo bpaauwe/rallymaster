@@ -329,6 +329,70 @@ def compute(segments, errors, start=0.0, car=0):
     return segments, errors
 
 
+def number_rows(segments):
+    """Instruction numbers run on through every section. Out points are 'OUT', checkpoints 'CP'
+    and notes get none."""
+    n = 0
+    for seg in segments:
+        for r in seg.rows:
+            if r.is_note:
+                r.num = ""
+            elif r.is_out:
+                r.num = "OUT"
+            elif r.is_cp:
+                r.num = "CP"
+            else:
+                n += 1
+                r.num = n
+
+
+# A reference to another instruction: <TZ1> is replaced by the RI number of the line whose
+# general (rally master notes) field has the word TZ1. Labels are not case-sensitive.
+REF_RE = re.compile(r"<([A-Za-z][\w-]*)>")
+
+
+def _label_re(label):
+    """The label as a whole word in a general field (not the <label> reference itself)."""
+    return re.compile(r"(?<![\w<-])" + re.escape(label) + r"(?![\w>-])", re.I)
+
+
+def ref_targets(segments, errors):
+    """{LABEL: row} for every <label> used in an instruction, suffix or general field that
+    points at exactly one numbered instruction. Problems are added to errors. Call
+    number_rows() first."""
+    rows = [r for seg in segments for r in seg.rows]
+    used = {}                                   # LABEL -> line number of its first use
+    for r in rows:
+        for text in (r.instruction, r.suffix, r.general):
+            for m in REF_RE.finditer(text):
+                used.setdefault(m.group(1).upper(), r.line_no)
+    targets = {}
+    for label, line in used.items():
+        pat = _label_re(label)
+        hits = [r for r in rows if pat.search(r.general)]
+        if not hits:
+            errors.append(f"Line {line}: <{label}> refers to no instruction - put {label} "
+                          f"in the general field of the instruction it should point to")
+        elif len(hits) > 1:
+            errors.append(f"Line {line}: <{label}> is ambiguous - {label} is in the general field "
+                          f"of lines " + ", ".join(str(r.line_no) for r in hits))
+        elif not isinstance(hits[0].num, int):
+            what = {"OUT": "an out point", "CP": "a checkpoint"}.get(hits[0].num, "a note")
+            errors.append(f"Line {line}: <{label}> points to {what} (line {hits[0].line_no}), "
+                          f"which has no RI number")
+        else:
+            targets[label] = hits[0]
+    return targets
+
+
+def fill_refs(text, targets):
+    """Replace each <label> with its RI number; unknown labels are left as typed."""
+    def sub(m):
+        r = targets.get(m.group(1).upper())
+        return str(r.num) if r is not None else m.group(0)
+    return REF_RE.sub(sub, text)
+
+
 def _hundredths(sec: float) -> int:
     """Seconds -> hundredths of a minute (1/100 min = 0.6 s), rounded half up."""
     return _r(sec * 100 / 60)

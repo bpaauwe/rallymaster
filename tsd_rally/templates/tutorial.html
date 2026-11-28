@@ -145,6 +145,10 @@
  <li><code>[TRANSIT]</code> &mdash; a section that is not timed and has no checkpoints, ending with an <code>OUTPOINT</code> line. Timing restarts at that out point. A transit zone that runs to the finish needs no out point: the sheet shows <b>End of transit zone</b> after the last line.</li>
 </ul>
 <p>Instruction numbers carry on through all the sections. Out points are labeled <b>OUT</b> and don't use a number.</p>
+<p>To tell participants where a transit zone ends without typing the number yourself, put a reference such as <code>&lt;TZ1&gt;</code> in the instruction and the same name in the <b>general</b> field of the instruction where the zone ends. The sheet prints that instruction's number, and it updates when lines are added or deleted in between:</p>
+<pre class="code">12.00 | Enter transit zone. Timing resumes after RI &lt;TZ1&gt;
+...
+17.40 | Right at T onto Fire Station Rd | | | | TZ1</pre>
 <h3>Out points</h3>
 <pre class="code">OUTPOINT | mileage | instruction | out time | speed | suffix | general</pre>
 <p>The out point's <b>speed</b> is the speed for the first leg after it. The <b>out time</b> is one of two types, and participants are shown the matching wording automatically:</p>
