@@ -17,7 +17,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import registerFontFamily, stringWidth
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
-from reportlab.platypus import (CondPageBreak, HRFlowable, Paragraph, SimpleDocTemplate,
+from reportlab.platypus import (CondPageBreak, HRFlowable, Image, Paragraph, SimpleDocTemplate,
                                 Spacer, Table, TableStyle)
 
 import sheet
