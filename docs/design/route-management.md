@@ -27,7 +27,20 @@ The clickable mockup is a design canvas: [Route Library and Accounts mockup](htt
 9. **Site admin: users.**
 10. **Site admin: clubs.**
 
-Screenshots can go in `docs/design/mockups/` and be linked here.
+Screenshots of the mockup (taken before the site admin screens were added):
+
+- [1. Route library (search)](1.%20Route%20library%20%28search%29.png)
+- [2. Route page (viewer)](2.%20Route%20page%20%28viewer%29.png)
+- [3. Route editor](3.%20Route%20editor.png)
+- [4. My routes, events and clubs](4.%20My%20routes%2C%20events%20and%20clubs.png)
+- [5. Event page](5.%20Event%20page.png)
+- [6. Club members, roles and general instructions](6.%20Club%20members%2C%20roles%20and%20general%20instructions.png)
+- [7. Sign in create account](7.%20Sign%20in%20create%20account.png)
+- [8. Proposed data model](8.%20Proposed%20data%20model.png)
+- [Shared top navigation](Shared%20top%20navigation.png)
+- [Shared print panel (editor and route page)](Shared%20print%20panel%20%28editor%20and%20route%20page%29.png)
+
+Screens 9 and 10 (site admin) don't have screenshots yet.
 
 ## Routes and events are separate
 
