@@ -97,8 +97,45 @@ MEASURE = r""" | START: Leave parking lot, turn right on Main St | 30
  | FINISH
 """
 
+DRIVE = r"""[BEFORE]
+**Start:** Bel Air Market parking lot, 1880 Grass Valley Hwy, Auburn
+Coffee and drivers' meeting at 8:30. We leave at **9:00 sharp**.
+
+About 40 miles of easy driving into the foothills, with a regroup stop at the bridge vista (instruction <VISTA>).
+
+Keep the car behind you in your mirror. If you get separated, keep following the instructions: we regroup at every *REGROUP* note.
+
+**Lead car:** 916-555-0142
+**Sweep car:** 916-555-0187
+
+[ROUTE]
+# mileage (optional) | instruction | label (optional, for <LABEL> references)
+0.00 | RIGHT out of the parking lot onto Grass Valley Hwy
+0.45 | LEFT at signal onto Bell Rd
+2.10 | RIGHT at signal to the freeway on-ramp
+| Stay in the right lane. Exit in about 2 miles.
+4.30 | EXIT at Foresthill Rd. LEFT at end of ramp
+6.05 | RIGHT into the bridge vista parking | VISTA
+NOTE | **REGROUP** here. Restrooms at the far end of the lot.
+| RIGHT out of vista parking onto Foresthill Rd
+17.80 | STRAIGHT at STOP through town (Main St)
+18.40 | LEFT onto Mosquito Ridge Rd
+29.65 | U-TURN at the turnout.\n*Watch for oncoming traffic.*
+40.90 | RIGHT at STOP onto Foresthill Rd
+41.35 | RIGHT into the market parking lot
+
+[AFTER]
+**Finish:** the market on Main St. Lunch on the patio is reserved for our group from 11:30.
+
+**Heading home:**
+- To the freeway: Foresthill Rd west 16 miles.
+- To Grass Valley: from Auburn take Hwy 49 north.
+"""
+
 # Example routes: used by the tutorial and by /?example=name (which fills the form with them)
 EXAMPLES = {
+    "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
+              "kind": "drive"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},
     "simple": {"text": SIMPLE, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
     "extras": {"text": EXTRAS, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
@@ -109,8 +146,17 @@ EXAMPLES = {
 
 @app.route("/")
 def index():
-    ex = EXAMPLES.get(request.args.get("example", ""), EXAMPLES["sample"])
-    return render_template("index.html", sample=ex["text"], today=date.today().isoformat(), form=ex)
+    name = request.args.get("example", "")
+    if name not in EXAMPLES:
+        name = "drive" if request.args.get("kind") == "drive" else "sample"
+    ex = EXAMPLES[name]
+    kind = ex.get("kind", "tsd")
+    # The starting route for each event type, used when the event type is switched
+    samples = {k: {"text": EXAMPLES[n]["text"], "title": EXAMPLES[n]["title"], "subtitle": EXAMPLES[n]["subtitle"]}
+               for k, n in (("tsd", "sample"), ("drive", "drive"))}
+    samples[kind] = {"text": ex["text"], "title": ex["title"], "subtitle": ex["subtitle"]}
+    return render_template("index.html", sample=ex["text"], today=date.today().isoformat(), form=ex,
+                           kind=kind, samples=samples, fixed=bool(request.args.get("example") or request.args.get("kind")))
 
 
 @app.route("/tutorial")
@@ -118,7 +164,7 @@ def tutorial():
     def preview(name, mode):
         e = EXAMPLES[name]
         return render_output({"data": e["text"], "mode": mode, "title": e["title"], "subtitle": e["subtitle"],
-                              "start_time": e["start_time"], "car": "1"}, preview=True)
+                              "start_time": e["start_time"], "car": "1", "kind": e.get("kind", "tsd")}, preview=True)
 
     segs, errs = tsd.parse_input(CHECKPOINT)
     tsd.compute(segs, errs, tsd.parse_clock("09:30:00"), 1)
@@ -130,6 +176,7 @@ def tutorial():
         "checkpoint_master": preview("checkpoint", "master"), "checkpoint_participant": preview("checkpoint", "participant"),
         "sample_master": preview("sample", "master"), "sample_participant": preview("sample", "participant"),
         "measure_sheet": preview("measure", "measure"),
+        "drive_sheet": preview("drive", "participant"), "drive_measure": preview("drive", "measure"),
     }
     return render_template("tutorial.html", ex={k: v["text"] for k, v in EXAMPLES.items()},
                            previews=previews, facts=facts)
@@ -168,6 +215,9 @@ def pdf():
 def export_csv():
     """Spreadsheet backup: inputs plus formulas for every calculated value."""
     f = request.form
+    if f.get("kind") == "drive":
+        return Response("The spreadsheet with formulas is for TSD rallies only: a group drive has no times "
+                        "to calculate. Use Save as text file or CSV instead.", status=400, mimetype="text/plain")
     errors = []
     text, meta, start, car = sheet.read_settings(f, errors)
     segments, perrors = tsd.parse_input(text)
@@ -186,7 +236,7 @@ def generate():
 
 
 FORM_KEYS = ("data", "mode", "title", "subtitle", "event_date", "start_time", "car", "resolution", "show_leg",
-             "hide_headings", "logo")
+             "hide_headings", "logo", "kind", "hide_miles")
 
 
 def render_output(f, preview=False):

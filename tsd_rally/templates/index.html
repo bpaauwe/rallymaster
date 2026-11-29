@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>TSD Route Sheets</title>
+<html lang="en"><head><meta charset="utf-8"><title>Route Sheets</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
 <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
@@ -42,12 +42,27 @@
  .grp{display:inline-flex;gap:.4rem;align-items:center}
  button{padding:.45rem 1rem;font-size:.95rem;cursor:pointer}
  button.go{padding:.7rem 1.6rem;font-size:1.05rem}
-</style></head><body>
-<div class="top"><h1>TSD Route Sheets</h1><a class="tut" href="/tutorial" target="_blank">Tutorial</a></div>
+ .brand{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.2rem}
+ fieldset.kind{display:inline-flex;margin:0;padding:0;border:1px solid #8888;border-radius:8px;overflow:hidden}
+ fieldset.kind label{position:relative;display:block}
+ fieldset.kind input{position:absolute;opacity:0;width:1px;height:1px}
+ fieldset.kind span{display:block;padding:.45rem 1rem;cursor:pointer}
+ fieldset.kind input:checked+span{background:#1d4ed8;color:#fff;font-weight:600}
+ fieldset.kind input:focus-visible+span{outline:3px solid #f59e0b;outline-offset:-3px}
+ .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ body[data-kind=drive] .tsd-only,body[data-kind=tsd] .drive-only{display:none!important}
+</style></head><body data-kind="{{ kind }}">
+<div class="top"><div class="brand"><h1>Route Sheets</h1>
+ <fieldset class="kind"><legend class="vh">Event type</legend>
+  <label><input type="radio" name="kind" value="tsd" form="route-form"{% if kind != 'drive' %} checked{% endif %}><span>TSD rally</span></label>
+  <label><input type="radio" name="kind" value="drive" form="route-form"{% if kind == 'drive' %} checked{% endif %}><span>Group drive</span></label>
+ </fieldset></div>
+ <a class="tut" href="/tutorial" target="_blank">Tutorial</a></div>
 
 <details class="acc" id="help"><summary>Help and format reference</summary>
  <div class="help-links"><a href="#" id="expand-all">Expand all</a> &middot; <a href="#" id="collapse-all">Collapse all</a></div>
 
+ <div class="tsd-only">
  <details class="acc sub"><summary>Line types</summary>
   <p>Enter one item per line, with fields separated by <code>|</code>. Trailing fields can be left off.</p>
   <table class="ref">
@@ -112,6 +127,47 @@
   <p><b>Saving:</b> <b>Save as text file</b> or <b>Save as CSV</b> keeps your route (reload it later with Load file).</p>
   <p><b>Spreadsheet backup:</b> <b>Download spreadsheet (CSV with formulas)</b> saves every line plus formulas for the instruction text, perfect times, out times and checkpoint times. Open it in Excel or Google Sheets and change a mileage, speed or pause (or the start time or car number at the top) and everything recalculates. Times that are typed in the sheet (start time, out clocks) should stay in hh:mm:ss form.</p>
  </details>
+ </div>
+
+ <div class="drive-only">
+ <details class="acc sub"><summary>Group drive sections</summary>
+  <p>A group drive has no odometer check, transit zones, checkpoints, speeds or pauses. The route can have up to three sections, written in this order:</p>
+  <table class="ref">
+   <tr><th>Section</th><th>What it holds</th></tr>
+   <tr><td><code>[BEFORE]</code> &nbsp;(optional)</td><td>Free text printed in a box above the route: start location, meeting time, a description of the event, contacts.</td></tr>
+   <tr><td><code>[ROUTE]</code></td><td>The instructions, one per line (see <b>Route lines</b>). Lines before any section header are route lines too.</td></tr>
+   <tr><td><code>[AFTER]</code> &nbsp;(optional)</td><td>Free text printed in a box after the route: finish location, lunch, directions home.</td></tr>
+  </table>
+  <p>The boxes are titled <b>Before you go</b> and <b>At the finish</b>, and the route <b>Route</b>. To use your own title, put it after a colon: <code>[BEFORE: Meeting point]</code>.</p>
+ </details>
+
+ <details class="acc sub"><summary>Route lines</summary>
+  <table class="ref">
+   <tr><th>Line</th><th>What it does</th></tr>
+   <tr><td><code>4.30 | Left at the stop sign</code></td><td>A numbered instruction with its mileage.</td></tr>
+   <tr><td><code>| Stay in the right lane</code></td><td>A numbered instruction with no mileage. A line with no <code>|</code> at all works the same way.</td></tr>
+   <tr><td><code>NOTE | **REGROUP** here</code></td><td>A line with no number and no mileage, for a regroup stop or a warning.</td></tr>
+   <tr><td><code>6.05 | Right into the vista | VISTA</code></td><td>The optional third field is a <b>label</b>, never printed. <code>&lt;VISTA&gt;</code> anywhere else (in an instruction, or in the Before or After text) is replaced by that instruction's number, and stays right when you add or delete lines.</td></tr>
+   <tr><td>Comment</td><td>A line starting with <code>#</code> is ignored, in any section.</td></tr>
+  </table>
+  <p>Mileages are optional; enter them to 1/1000 mile if you like (the sheet shows 1/100 mile). <code>**bold**</code>, <code>*italic*</code> and <code>\n</code> (new line) work as they do for TSD routes.</p>
+ </details>
+
+ <details class="acc sub"><summary>Before and After text</summary>
+  <p>Each line prints as you typed it. A blank line starts a new paragraph, and a line starting with <code>- </code> prints as a bullet. <code>**bold**</code>, <code>*italic*</code> and <code>&lt;LABEL&gt;</code> references work here too.</p>
+  <p>Lines like <code>Start: Main St lot</code> or <code>Date: ...</code> inside these sections stay as text; they don't fill in the title area.</p>
+ </details>
+
+ <details class="acc sub"><summary>Output, printing and files</summary>
+  <table class="ref">
+   <tr><th>Output</th><th>What it shows</th></tr>
+   <tr><td>Driver sheet</td><td>The Before box, the numbered route, and the After box. The mileage column is left out automatically when no line has a mileage, or always with <b>Hide mileage column</b>.</td></tr>
+   <tr><td>Measure</td><td>The route only, with wide mileage cells to write in on a test drive.</td></tr>
+  </table>
+  <p><b>Download PDF</b> saves the same sheet as a PDF on US Letter paper. <b>Save</b> as a text file adds a <code>Type: Group drive</code> line, so loading the file later switches the page to Group drive. A file with <code>[BEFORE]</code>, <code>[ROUTE]</code> or <code>[AFTER]</code> sections switches it too.</p>
+  <p>Text files are the safest way to keep a group drive: a spreadsheet program can misread a CSV cell that starts with <code>-</code> (a bullet).</p>
+ </details>
+ </div>
 </details>
 
 <form method="post" action="/generate" target="_blank" id="route-form">
@@ -120,7 +176,7 @@
   <span class="grp">Save:
    <button type="button" id="save">Text file</button>
    <button type="button" id="save-csv">CSV</button>
-   <button type="button" id="save-sheet" title="A backup you can open in Excel or Google Sheets: every input plus formulas for all calculated values">Spreadsheet with formulas</button>
+   <button type="button" id="save-sheet" class="tsd-only" title="A backup you can open in Excel or Google Sheets: every input plus formulas for all calculated values">Spreadsheet with formulas</button>
   </span>
   <span id="status"></span>
  </div>
@@ -139,14 +195,21 @@
 
  <div class="row">
   <b>Output:</b>
-  <label title="Numbered instructions with mileage. Checkpoints and rally master notes are left out."><input type="radio" name="mode" value="participant" checked> Participant</label>
-  <label title="Every line, with perfect times, out times and checkpoint times."><input type="radio" name="mode" value="master"> Rally master</label>
+  <label title="Numbered instructions with mileage. Checkpoints and rally master notes are left out."><input type="radio" name="mode" value="participant" checked> <span class="tsd-only">Participant</span><span class="drive-only">Driver sheet</span></label>
+  <label class="tsd-only" title="Every line, with perfect times, out times and checkpoint times."><input type="radio" name="mode" value="master"> Rally master</label>
   <label title="Every line in the participant layout with blank mileage cells to write in. No calculations."><input type="radio" name="mode" value="measure"> Measure</label>
   <button class="go">Generate printable output</button>
   <button type="button" class="go" id="pdf-btn" title="Download the sheet as a PDF with the same layout as the print output">Download PDF</button>
  </div>
 
- <details class="acc" id="master-settings"><summary>Rally master settings</summary>
+ <div class="row drive-only" id="drive-opts">
+  <b>Driver sheet:</b>
+  <label><input type="checkbox" name="hide_miles"> Hide mileage column</label>
+  <label><input type="checkbox" name="show_leg"> Show leg distance</label>
+  <label><input type="checkbox" name="hide_headings"> Hide section headings</label>
+ </div>
+
+ <details class="acc tsd-only" id="master-settings"><summary>Rally master settings</summary>
   <p class="hint">Used by the rally master sheet and the spreadsheet download. The participant and measure sheets show no clock times.</p>
   <div class="set"><label>Start time <input type="time" step="1" name="start_time" id="start_time" value="{{ form.start_time }}"></label>
    <span class="hint">The clock the times count from when the route has no OUTPOINT, and where a NEXTMIN out point with no clock starts from.</span></div>
@@ -191,13 +254,16 @@ function parseCSV(text) {
 // Convert CSV (mileage, instruction, speed, pause, general) into the pipe-separated text format.
 function csvToText(text) {
   const out = [];
+  let inText = false;               // group drive [BEFORE] / [AFTER]: keep blank lines, no header rows
   for (let cells of parseCSV(text)) {
     if ((cells[0] || '').trim().startsWith('#')) { out.push(cells[0].trim().replace(/\r?\n/g, ' ')); continue; }   // comment row
     cells = cells.map(c => c.trim().replace(/[ \t]*\r?\n[ \t]*/g, '\\n').replace(/\|/g, '/'));
     while (cells.length && cells[cells.length - 1] === '') cells.pop();
-    if (!cells.length) continue;
+    if (!cells.length) { if (inText) out.push(''); continue; }
+    if (cells.length === 1 && SECTION_RE.test(cells[0])) inText = TEXT_SECTION_RE.test(cells[0]);
+    else if (inText) { out.push(cells.join(', ')); continue; }
     if (/^(mile(s|age)?|odo(meter)?|dist(ance)?)$/i.test(cells[0])) continue;   // header row
-    if (/^(title|subtitle|date|start( time)?)$/i.test(cells[0]) && cells.length >= 2) {   // title-area row
+    if (/^(title|subtitle|date|start( time)?|type)$/i.test(cells[0]) && cells.length >= 2) {   // title-area row
       out.push(cells[0] + ': ' + cells[1]); continue;
     }
     out.push(cells.join(' | '));
@@ -209,17 +275,19 @@ function csvToText(text) {
 function csvCell(s) { return /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function textToCsv(text, head) {
   const data = [];
-  let width = 6;
+  let width = kind === 'drive' ? 3 : 6, inText = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith('#') || /^\[.*\]$/.test(line)) { data.push({ cells: [line], pad: false }); continue; }
+    if (/^\[.*\]$/.test(line)) inText = TEXT_SECTION_RE.test(line);
+    if (!line) { if (inText) data.push({ cells: [''], pad: false }); continue; }
+    if (line.startsWith('#') || /^\[.*\]$/.test(line) || inText) { data.push({ cells: [line], pad: false }); continue; }
     const cells = line.split('|').map(c => c.trim().replace(/\\n/g, '\n'));
     width = Math.max(width, cells.length);
     data.push({ cells, pad: true });
   }
   const rows = head.map(([k, v]) => [k, v]);
-  if (data.length) rows.push(['Mileage', 'Instruction', 'Speed', 'Pause', 'Suffix', 'General']);
+  if (data.length) rows.push(kind === 'drive' ? ['Mileage', 'Instruction', 'Label']
+                             : ['Mileage', 'Instruction', 'Speed', 'Pause', 'Suffix', 'General']);
   for (const d of data) {
     const cells = d.cells.slice();
     while (d.pad && cells.length < width) cells.push('');
@@ -231,11 +299,14 @@ function textToCsv(text, head) {
 
 //<hdr
 // "Title: ...", "Subtitle: ...", "Date: ...", "Start time: ..." lines at the top of the text.
-const HEADER_RE = /^\s*(title|subtitle|date|start(?:\s*time)?)\s*:\s*(.*?)\s*$/i;
+const HEADER_RE = /^\s*(title|subtitle|date|start(?:\s*time)?|type)\s*:\s*(.*?)\s*$/i;
+const SECTION_RE = /^\s*\[.*\]\s*$/, TEXT_SECTION_RE = /^\s*\[\s*(before|after)\b/i;   // group drive free text
 function splitHeader(text) {
   const found = {}, rest = [];
+  let inText = false;               // header lines inside [BEFORE] / [AFTER] are just text
   for (const line of text.split(/\r?\n/)) {
-    const m = HEADER_RE.exec(line);
+    if (SECTION_RE.test(line)) inText = TEXT_SECTION_RE.test(line);
+    const m = inText ? null : HEADER_RE.exec(line);
     if (m && !line.includes('|')) {
       const k = m[1].toLowerCase().startsWith('start') ? 'start' : m[1].toLowerCase();
       found[k] = m[2];
@@ -273,6 +344,11 @@ function pullHeader() {
   const done = [], bad = [];
   for (const k of keys) {
     let v = found[k];
+    if (k === 'type') {
+      const t = /drive|group/i.test(v) ? 'drive' : /tsd|rally/i.test(v) ? 'tsd' : null;
+      if (t) { setKind(t); done.push('type'); } else bad.push('type');
+      continue;
+    }
     if (k === 'date') v = normDate(v);
     if (k === 'start') v = normTime(v);
     if (v === null) bad.push(k); else { fields[k].value = v; done.push(k); }
@@ -327,6 +403,11 @@ function loadFile(file) {
     const isCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
     if (isCsv) text = csvToText(text);
     box.value = text;
+    // No 'Type:' line: tell the event type from the section headers, if there are any
+    if (!/^\s*type\s*:/im.test(text)) {
+      if (/^\s*\[\s*(before|after|route)\b/im.test(text)) setKind('drive');
+      else if (/^\s*\[\s*(odo|rally|transit)/im.test(text)) setKind('tsd');
+    }
     const note = pullHeader();
     status.textContent = 'Loaded ' + file.name + (isCsv ? ' (converted from CSV)' : '') +
       ' - ' + box.value.split(/\r?\n/).filter(l => l.trim()).length + ' lines' + note;
@@ -343,15 +424,16 @@ box.addEventListener('paste', () => setTimeout(headerFromBox, 0));
 box.addEventListener('change', headerFromBox);
 
 function headPairs() {
-  const p = [];
+  const p = [['Type', kind === 'drive' ? 'Group drive' : 'TSD rally']];
   if (fields.title.value.trim()) p.push(['Title', fields.title.value.trim()]);
   if (fields.subtitle.value.trim()) p.push(['Subtitle', fields.subtitle.value.trim()]);
   if (fields.date.value) p.push(['Date', fields.date.value]);
-  if (fields.start.value) p.push(['Start time', fields.start.value]);
+  if (fields.start.value && kind === 'tsd') p.push(['Start time', fields.start.value]);
   return p;
 }
 function baseName() {
-  return (fields.title.value || 'rally').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || 'rally';
+  const d = kind === 'drive' ? 'drive' : 'rally';
+  return (fields.title.value || d).trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || d;
 }
 function download(name, content, type) {
   const a = document.createElement('a');
@@ -388,6 +470,7 @@ document.getElementById('save-csv').addEventListener('click', () => {
 
 // Dim and disable the display options that do not apply to the chosen output type
 function syncOptions() {
+  if (kind !== 'tsd') return;       // these options are all TSD rally settings
   const mode = document.querySelector('input[name=mode]:checked').value;
   const set = (id, on) => {
     const el = document.getElementById(id);
@@ -399,5 +482,37 @@ function syncOptions() {
   set('opt-headings', mode === 'participant');
 }
 document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', syncOptions));
-syncOptions();
+
+// Event type: TSD rally or group drive. Controls for the other type are hidden and disabled (so they
+// are not sent with the form); each type keeps its own route text and title while you switch.
+const SAMPLES = {{ samples|tojson }}, drafts = {};
+let kind = document.querySelector('input[name=kind]:checked').value;
+function setKind(k) {
+  kind = k;
+  document.querySelector('input[name=kind][value=' + k + ']').checked = true;
+  document.body.dataset.kind = k;
+  document.querySelectorAll('.tsd-only, .drive-only').forEach(el => {
+    const on = el.classList.contains(k + '-only');
+    if (el.matches('input, select, button')) el.disabled = !on;
+    el.querySelectorAll('input, select, button').forEach(i => { i.disabled = !on; });
+  });
+  if (k === 'drive' && document.querySelector('input[name=mode][value=master]').checked)
+    document.querySelector('input[name=mode][value=participant]').checked = true;
+  syncOptions();
+  try { localStorage.setItem('routeKind', k); } catch (e) { /* storage unavailable: not remembered */ }
+}
+function switchKind(next) {
+  if (next === kind) return;
+  headerFromBox();
+  drafts[kind] = { text: box.value, title: fields.title.value, subtitle: fields.subtitle.value };
+  const d = drafts[next] || SAMPLES[next];
+  status.textContent = (next === 'drive' ? 'Group drive' : 'TSD rally') + (drafts[next] ? '' : ': example route loaded');
+  box.value = d.text; fields.title.value = d.title; fields.subtitle.value = d.subtitle;
+  setKind(next);
+}
+document.querySelectorAll('input[name=kind]').forEach(r => r.addEventListener('change', () => switchKind(r.value)));
+let saved = null;
+try { saved = localStorage.getItem('routeKind'); } catch (e) { /* ignore */ }
+setKind(kind);
+{% if not fixed %}if ((saved === 'drive' || saved === 'tsd') && saved !== kind) { switchKind(saved); status.textContent = ''; }{% endif %}
 </script></body></html>

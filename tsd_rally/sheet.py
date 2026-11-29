@@ -75,6 +75,9 @@ def _mile_text(r, mode):
 
 
 def build_sheet(f):
+    if f.get("kind") == "drive":     # group drive: driver or measure sheet, no timing
+        import drive
+        return drive.build_sheet(f)
     mode = f.get("mode", "participant")
     decimal = f.get("resolution") in ("decimal", "minute")   # decimal minutes (1/100 min)
     show_leg = bool(f.get("show_leg"))

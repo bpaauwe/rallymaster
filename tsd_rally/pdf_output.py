@@ -182,6 +182,40 @@ def _banner(block, k):
     return t
 
 
+def _textbox(block, k):
+    """A group drive's Before or After text: a boxed title, paragraphs and bullets. Each piece is
+    its own table row, so a long box can continue on the next page (the box is drawn round each
+    part); the title is kept with what follows it."""
+    body = style(14 * k, leading=14 * k * 1.35)
+    bullet = ParagraphStyle("b", parent=body, leftIndent=18 * k, bulletIndent=5 * k)
+    rows, gaps = [], []                          # gaps: space above each row
+    if block.get("title"):
+        rows.append(Paragraph(escape(block["title"].upper()), style(16 * k, True, leading=16 * k * LH)))
+        gaps.append(0)
+    for it in block["paras"]:
+        if it["kind"] == "ul":
+            for i, li in enumerate(it["bullets"]):
+                rows.append(Paragraph("<br/>".join(rl(l) for l in li), bullet, bulletText="\u2022"))
+                gaps.append(3 if i else 4)
+        else:
+            first = not rows or (block.get("title") and len(rows) == 1)   # right under the title
+            rows.append(Paragraph("<br/>".join(rl(l) for l in it["lines"]), body))
+            gaps.append(4 if first else 6)
+    if not rows:
+        return None
+    pad_v, pad_h = 8, 10
+    t = Table([[r] for r in rows], colWidths=[PAGE_W])
+    cmds = [("BOX", (0, 0), (-1, -1), 3 * k, colors.black), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), pad_h * k), ("RIGHTPADDING", (0, 0), (-1, -1), pad_h * k),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, -1), (-1, -1), pad_v * k)]
+    for i, g in enumerate(gaps):
+        cmds.append(("TOPPADDING", (0, i), (0, i), (pad_v if i == 0 else g) * k))
+    if block.get("title") and len(rows) > 1:
+        cmds.append(("NOSPLIT", (0, 0), (0, 1)))
+    t.setStyle(TableStyle(cmds))
+    return t
+
+
 def _fit(text, font, size, max_w):
     if stringWidth(text, font, size) <= max_w:
         return text
@@ -299,6 +333,10 @@ def build_pdf(model):
             add(Paragraph(escape(b["text"]), h2), 14, 6)
         elif b["type"] == "banner":
             add(_banner(b, k), 12, 12)
+        elif b["type"] == "text":
+            box = _textbox(b, k)
+            if box is not None:
+                add(box, 14 if prev == "table" else 0, 16)
         else:
             add(_table(b, mode, total, k), 14 if prev == "table" else 0, 0)   # tables with no heading between
         prev = b["type"]

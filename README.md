@@ -19,6 +19,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 - Times in seconds or decimal minutes (1/100 min)
 - **Spreadsheet download**: a CSV with Excel/Sheets formulas for every calculated value, so a route can be backed up and edited outside the app
 - Bold / italic markup, multi-line instructions, large-print layout for reading in a moving vehicle
+- **Group drives**: a second event type for untimed drives, with a Before box, a numbered route (mileage optional) and an After box, as a driver sheet or measure sheet
 - In-app help and tutorial (`/tutorial`)
 
 ## Quick start
@@ -53,12 +54,23 @@ mileage | instruction | speed | pause | suffix | general
 
 `[ODOMETER CHECK]`, `[RALLY]` and `[TRANSIT]` section headers, `OUTPOINT` and `NOTE` lines, and markers such as `@` (master-only mileage), `**bold**` and `<TZ1>` (replaced by the RI number of the instruction with `TZ1` in its general field) are covered in the in-app **Help** section.
 
+### Group drives
+
+Choose **Group drive** at the top of the page. The route has up to three sections: `[BEFORE]` and `[AFTER]` are free text printed in boxes above and below the route (a blank line starts a paragraph, `- ` starts a bullet), and `[ROUTE]` has one instruction per line:
+
+```
+mileage | instruction | label
+```
+
+The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnumbered line, and the optional label lets `<LABEL>` elsewhere print that instruction's number. Saved text files start with `Type: Group drive` so they reopen in the right mode.
+
 ## Project layout
 
 | File | Purpose |
 |---|---|
 | `app.py` | Flask routes, example routes |
 | `tsd.py` | Parsing and time/speed/distance calculations |
+| `drive.py` | Group drive parsing and sheet model |
 | `sheet.py` | Builds the printable sheet as a data model (shared by HTML and PDF) |
 | `pdf_output.py` | PDF output (reportlab) |
 | `export.py` | Spreadsheet CSV with formulas |

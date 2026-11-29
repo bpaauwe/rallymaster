@@ -44,6 +44,7 @@
  <li><a href="#s8">Odometer check, out points and transit zones</a></li>
  <li><a href="#s9">Measuring: the measure sheet</a></li>
  <li><a href="#s10">Save your work</a></li>
+ <li><a href="#s11">Group drives</a></li>
 </ol></nav>
 
 <h2 id="s1">1. What you need</h2>
@@ -198,5 +199,20 @@
  <li>For Richta: take each checkpoint's <b>CP time</b> from the rally master sheet and its location from Google Earth or the Richta app, and use the Richta checkpoint type shown in <a href="#s8">step 8</a>.</li>
  <li>Save the route (and the spreadsheet if you want a backup).</li>
 </ol>
+
+<h2 id="s11">11. Group drives</h2>
+<p>A group drive needs turn-by-turn instructions too, but no odometer check, transit zones, checkpoints, speeds or pauses. Choose <b>Group drive</b> at the top of the page. The route then has up to three sections:</p>
+<ul>
+ <li><code>[BEFORE]</code> (optional): free text printed in a box above the route, such as the start location, meeting time, a description of the drive and contacts.</li>
+ <li><code>[ROUTE]</code>: one instruction per line, <code>mileage | instruction</code>. The mileage is optional (<code>| Stay in the right lane</code>), and <code>NOTE | text</code> adds an unnumbered line such as a regroup stop. Instructions are numbered for you.</li>
+ <li><code>[AFTER]</code> (optional): free text printed in a box after the route, such as the finish location, lunch and directions home.</li>
+</ul>
+<p>In the Before and After text, each line prints as typed, a blank line starts a new paragraph, and a line starting with <code>- </code> is a bullet. A label in the third field of a route line (<code>VISTA</code> below) lets you refer to that instruction's number anywhere with <code>&lt;VISTA&gt;</code>.</p>
+<pre class="code">{{ ex.drive }}</pre>
+{{ preview('drive_sheet','Driver sheet for the group drive', 620) }}
+<p>The <b>Measure</b> output prints the route only, with wide mileage cells to fill in on a test drive:</p>
+{{ preview('drive_measure','Measure sheet for the group drive', 420) }}
+<p><a class="btn" href="/?example=drive" target="_blank">Open this group drive in the app</a></p>
+
 <p><a href="/">&larr; Back to the app</a></p>
 </body></html>

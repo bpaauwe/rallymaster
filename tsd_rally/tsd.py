@@ -79,15 +79,21 @@ def parse_clock(text: str) -> float:
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
 
-HEADER_RE = re.compile(r"^\s*(title|subtitle|date|start(?:\s*time)?)\s*:\s*(.*?)\s*$", re.I)
+HEADER_RE = re.compile(r"^\s*(title|subtitle|date|start(?:\s*time)?|type)\s*:\s*(.*?)\s*$", re.I)
+# Group drive free-text sections: a line like 'Start: Bel Air Market' there is text, not a header
+TEXT_SECTION_RE = re.compile(r"^\s*\[\s*(before|after)\b[^\]]*\]\s*$", re.I)
 
 
 def extract_header(text: str):
-    """Pull 'Title: ...', 'Subtitle: ...', 'Date: ...', 'Start time: ...' lines out of the text.
+    """Pull 'Title: ...', 'Subtitle: ...', 'Date: ...', 'Start time: ...' and 'Type: ...' lines out
+    of the text (but not out of a group drive's [BEFORE] or [AFTER] text).
     Returns (meta, text). Header lines are blanked (not removed) so error line numbers stay right."""
     meta, out = {}, []
+    in_text = False
     for line in text.splitlines():
-        m = HEADER_RE.match(line)
+        if re.fullmatch(r"\s*\[.*\]\s*", line):
+            in_text = bool(TEXT_SECTION_RE.match(line))
+        m = None if in_text else HEADER_RE.match(line)
         if m and "|" not in line:
             key = "start" if m.group(1).lower().startswith("start") else m.group(1).lower()
             meta[key] = m.group(2)

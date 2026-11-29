@@ -27,6 +27,11 @@
  body.measure td.n{min-width:1.3in}
  table+table{margin-top:14pt}
  .gap{height:.6em}
+ .textbox{border:3px solid #000;padding:.6rem .9rem;margin:0 0 1rem;line-height:1.35}
+ .textbox h2{margin:0 0 .3rem;font-size:1.1rem;text-transform:uppercase;letter-spacing:.03em}
+ .textbox p{margin:.45rem 0} .textbox ul{margin:.2rem 0 .45rem;padding-left:1.6em}
+ .textbox>:first-child,.textbox h2+*{margin-top:0} .textbox>:last-child{margin-bottom:0}
+ table+.textbox{margin-top:14pt}
  .err{color:#b00020;border:1px solid #b00020;padding:.5rem;margin:1rem 0}
  .noprint button{margin-bottom:1rem}
  @page{
@@ -42,6 +47,9 @@
   h1{font-size:26pt} .subtitle{font-size:18pt} .meta{font-size:14pt}
   h2{font-size:18pt;margin:14pt 0 6pt}
   .out{font-size:16pt;border-width:3pt;padding:8pt}
+  .textbox{font-size:14pt;border-width:3pt;padding:8pt 10pt}
+  .textbox h2{font-size:16pt;margin:0 0 4pt} .textbox p{margin:6pt 0} .textbox ul{margin:3pt 0 6pt}
+  .textbox li{break-inside:avoid;page-break-inside:avoid}
   table{border-collapse:collapse}
   th,td{font-size:16pt;line-height:1.25;padding:10pt 8pt;border:1.5pt solid #000}
   th{font-size:12pt;background:#ddd}
@@ -56,12 +64,13 @@
   /* keep headings with what follows them: never leave a section heading (or the out point box)
      stranded at the bottom of a page */
   h1,h2,.title-area,p.out{break-after:avoid;page-break-after:avoid}
+  .textbox p{break-inside:avoid;page-break-inside:avoid}
   h2+table,p.out+table{break-before:avoid;page-break-before:avoid}
   tbody tr:first-child{break-after:avoid;page-break-after:avoid}
   tr.end{break-before:avoid;page-break-before:avoid}
   tr{page-break-inside:avoid} thead{display:table-header-group}
  }
-</style></head><body class="{{ 'participant measure' if mode == 'measure' else mode }}">
+</style></head><body class="{{ 'participant measure' if mode == 'measure' else mode }}{% if kind == 'drive' %} drive{% endif %}">
 {% macro td(c) %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.lines %}{% for l in c.lines %}<div{% if not l %} class="gap"{% endif %}>{{ l|rich }}</div>{% endfor %}{% elif c.rich %}{{ c.t|rich }}{% else %}{{ c.t }}{% endif %}</td>{% endmacro %}
 
 {% if not preview %}<div class="noprint"><button onclick="print()">Print</button>
@@ -84,6 +93,11 @@
 {% for b in blocks %}
 {% if b.type == 'heading' %}
 <h2>{{ b.text }}</h2>
+{% elif b.type == 'text' %}
+<section class="textbox">{% if b.title %}<h2>{{ b.title }}</h2>{% endif %}
+{% for it in b.paras %}{% if it.kind == 'ul' %}<ul>{% for li in it.bullets %}<li>{% for l in li %}{% if not loop.first %}<br>{% endif %}{{ l|rich }}{% endfor %}</li>{% endfor %}</ul>
+{% else %}<p>{% for l in it.lines %}{% if not loop.first %}<br>{% endif %}{{ l|rich }}{% endfor %}</p>
+{% endif %}{% endfor %}</section>
 {% elif b.type == 'banner' %}
 <p class="out">{% for p in b.parts %}{% if not loop.first %} &mdash; {% endif %}<b>{{ p.label }}</b> {% if p.rich %}{{ p.text|rich }}{% else %}{{ p.text }}{% endif %}{% endfor %}</p>
 {% else %}
