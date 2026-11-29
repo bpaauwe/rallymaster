@@ -80,6 +80,10 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 
+## Design notes
+
+- [Route management](docs/design/route-management.md): a database of routes others can search and reuse, accounts and clubs, and events with their own print list.
+
 ## Deployment
 
 Any WSGI host works. For Passenger (e.g. cPanel "Setup Python App"), use a `passenger_wsgi.py` such as:
