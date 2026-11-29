@@ -1,0 +1,252 @@
+# Route management: design
+
+Status: design agreed Nov 29, 2026. Mocked up first on a design canvas (link below), then built.
+
+## Goal
+
+Today the app turns route text into sheets, and the route lives in a text or CSV file on someone's computer. Route management stores routes in a database so that:
+
+- a route, once written, can be found and reused by other clubs or for future events;
+- clubs can run events from those routes, with the right people able to edit them;
+- older routes can be imported with proper credit to whoever wrote them.
+
+The current page becomes the route editor. It keeps everything it does today, including saving and loading text and CSV files and the spreadsheet with formulas.
+
+## Mockup
+
+The clickable mockup is a design canvas: [Route Library and Accounts mockup](https://claude.ai/artifact/4VXmBXs5n1wd6hM2KMpXyb). It is private to its owner until shared. Its screens:
+
+1. **Route library:** search and filters.
+2. **Route page:** details, downloads, printing, version history.
+3. **Route editor:** route details, route text, import and export, printing.
+4. **My routes and events:** the signed-in home page.
+5. **Event page:** event details, the route version it uses, and the event's print list.
+6. **Club page:** members, roles, join requests, and general instruction versions.
+7. **Sign in and create account.**
+8. **Data model.**
+
+Screenshots can go in `docs/design/mockups/` and be linked here.
+
+## Routes and events are separate
+
+- **Route:** the reusable part, made of its text, its versions, and details about it (name, author, area, difficulty).
+- **Event:** one running of one route version on a date. An event has its own title, subtitle, date, start time, logo, organizers, and print list.
+
+The title, subtitle, date, and logo fields on today's page belong to an event. In the editor, Title becomes the route's **name**, which can differ from any event's title. A route's dates (created, updated, last measured) are separate from an event's date.
+
+## Who can do what
+
+| | Not signed in | Any account | Club member | Club organizer | Club admin |
+| --- | --- | --- | --- | --- | --- |
+| Search and view public routes, with every download | Yes | Yes | Yes | Yes | Yes |
+| Create routes, copy routes they can see | No | Yes | Yes | Yes | Yes |
+| See the club's club-only routes | No | No | Yes | Yes | Yes |
+| Edit routes the club owns | No | No | No | Yes | Yes |
+| Create the club's events | No | No | No | Yes | Yes |
+| Upload the club's general instructions | No | No | No | Yes | Yes |
+| Manage members and roles | No | No | No | No | Yes |
+
+Outside the club roles:
+
+- **Route permissions:** every route has an **owner** (who added it) and can have **editors**, so one person can be given one route without a club role. Anyone can ask the owner for edit access.
+- **Event permissions:** every event has **organizers**, who edit it, and **helpers**, who view and print it. Club admins can see and edit all of the club's events.
+- **Events are never public.** They are only shown to their organizers and helpers and to the club's admins.
+
+### Visibility of a route
+
+| Setting | Who can see it |
+| --- | --- |
+| Private | The owner and the route's editors |
+| My club | Also the members of the owning club |
+| Public after the event | Private until the given date, then public. The date defaults to the day after the last event that uses the route, so entrants can't study it beforehand. |
+| Public | Anyone, signed in or not |
+
+Anyone who can see a route can download every format, the rally master sheet included. The route text itself contains the checkpoints, so hiding only the rally master sheet would not keep anything secret. To keep a route from entrants, use Private or Public after the event.
+
+## Route details
+
+- **Name and description.**
+- **Author and attribution notes.** The author is who wrote the route. It defaults to the person adding it and can be changed for an imported route. Attribution notes hold anything else, such as "first run as the 1998 Autumn Classic". The **owner** is whoever added the route, so a route can credit its original author and still be managed by someone else.
+- **Difficulty and tags.**
+- **Last measured date.** Created and updated dates are kept automatically.
+- **Where it runs (all optional):** start address, finish address, towns, counties, and an area description such as "Sierra foothills, south of Hwy 50".
+- **Visibility, owning club, and editors.**
+
+Search matches the name, description, author, club, towns, counties, area description, tags, and the route text itself, so a road name finds a route. Filters cover route type, distance, driving time, and difficulty. Signed-in users can also filter by who can see a route. A "starts within N miles of a town" filter needs the start address turned into map coordinates, which needs a geocoding service, so it is left for later.
+
+## Versions
+
+- **What a version stores:** each save keeps the route text exactly as **Save as text file** writes it today. Distance, perfect time, and instruction, checkpoint, and transit zone counts are worked out from that text on save, so search results always match the sheets.
+- **Saving:** **Save** updates the current version, unless an event uses that version. In that case Save makes a new version, so an event's sheets never change under it. **Save as new version** always makes one, with an optional note.
+- **Events:** an event keeps the version it was set up with. When a newer version exists, the event page offers to switch.
+
+## The route editor
+
+- **Route text:** today's text box, help, and tutorial, unchanged.
+- **Import:** a text file, a CSV file, or another route from the library. These replace the text in the editor, and nothing is saved until Save is pressed.
+- **Export:** a text file, a CSV file, or the spreadsheet with formulas. These are the same files as today's Save buttons, so they still load into older copies of the app.
+- **Route type:** TSD rally or group drive is chosen for a new route and fixed after the first save. Copy the route to change it.
+- **Anonymous use:** making sheets without an account still works.
+
+## Printing in three places
+
+All three use the existing sheet layout (`sheet.py`) and PDF code (`pdf_output.py`).
+
+| Where | What it prints | Header |
+| --- | --- | --- |
+| Route editor | The text in the editor, saved or not. Mainly for developing a route. | The route name and "Draft", optionally |
+| Route page | A saved version, for someone reusing the route | A title, subtitle, date, and logo the reader types in. Nothing is saved. |
+| Event page | The event's print list, one document at a time or all together as one PDF | The event's own title, subtitle, date, logo, and start time |
+
+## Event documents
+
+The event page prints these, in this order, each with a number of copies:
+
+1. **Cover page:** written on the event page (welcome, schedule, contacts) or attached as a PDF. Its title, subtitle, date, and logo come from the event.
+2. **General instructions:** definitions and general information. A club keeps up to **5** uploaded PDF versions and marks one as the default for new events. An organizer picks one per event, or uploads a PDF for that event only. An event keeps its version even if the club later replaces or removes it.
+3. **Participant route sheets.**
+4. **Rally master sheet.**
+5. **Measure sheet.**
+
+Checkpoint and out time documents are left out, because Richta handles TSD checkpoint management.
+
+**Supplemental general instructions** (additions for one event) go on the cover page for now.
+
+## Data model
+
+```mermaid
+erDiagram
+    users ||--o{ club_members : "belongs to"
+    clubs ||--o{ club_members : has
+    users ||--o{ routes : owns
+    clubs |o--o{ routes : owns
+    routes ||--o{ route_versions : has
+    routes ||--o{ route_editors : "edited by"
+    users ||--o{ route_editors : edits
+    routes o|--o{ routes : "copied from"
+    clubs ||--o{ events : runs
+    route_versions ||--o{ events : "used by"
+    events ||--o{ event_organizers : has
+    users ||--o{ event_organizers : organizes
+    events ||--o{ event_documents : prints
+    clubs |o--o{ documents : keeps
+    documents |o--o{ event_documents : "used in"
+    users ||--o{ access_requests : makes
+
+    users {
+        int id PK
+        text email UK
+        text name
+        text password_hash
+        datetime email_verified_at
+        bool is_site_admin
+    }
+    clubs {
+        int id PK
+        text name
+        text slug UK
+        text region
+        blob logo
+    }
+    club_members {
+        int club_id FK
+        int user_id FK
+        text role "admin, organizer, member"
+        text status "pending, active"
+    }
+    routes {
+        int id PK
+        text kind "tsd, drive (later: gimmick kinds)"
+        text name
+        text description
+        text author_name
+        text attribution_note
+        int owner_user_id FK
+        int owner_club_id FK
+        text visibility "private, club, public_after, public"
+        date public_after
+        text start_address
+        text end_address
+        text area_towns
+        text area_counties
+        text area_note
+        text difficulty
+        text tags
+        date measured_on
+        int current_version_id FK
+        int copied_from_id FK
+    }
+    route_versions {
+        int id PK
+        int route_id FK
+        int number
+        text text "as Save as text file writes it"
+        real distance_mi
+        int perfect_time_s
+        int n_instructions
+        int n_checkpoints
+        int n_transit
+        text note
+    }
+    route_editors {
+        int route_id FK
+        int user_id FK
+    }
+    events {
+        int id PK
+        int club_id FK
+        int route_version_id FK
+        text title
+        text subtitle
+        date event_date
+        text start_time
+        int car_count
+        text time_resolution
+        blob logo
+        text status "draft, scheduled, done, cancelled"
+    }
+    event_organizers {
+        int event_id FK
+        int user_id FK
+        text role "organizer, helper"
+    }
+    documents {
+        int id PK
+        int club_id FK
+        text kind "general_instructions, cover"
+        text name
+        blob file "PDF"
+        bool is_default
+        bool archived
+    }
+    event_documents {
+        int event_id FK
+        text kind "cover, general_instructions, participant, master, measure"
+        int document_id FK
+        text cover_text
+        text supplemental_text
+        bool include
+        int copies
+        int position
+    }
+    access_requests {
+        int id PK
+        int user_id FK
+        text target "route, club"
+        int target_id
+        text status
+    }
+```
+
+**Extensible route types.** `kind` is `tsd` or `drive` today. A gimmick rally would become a new kind with its own parser, alongside `tsd.py` and `drive.py`.
+
+## Open questions
+
+- [ ] **Supplemental general instructions:** decide whether they stay on the cover page or become a document of their own.
+- [ ] **Cover page:** decide whether an attached PDF and a cover page written in the app can be combined.
+
+## Future features
+
+- [ ] **Entrant and car number list:** a sign-in sheet with driver, navigator, and car number.
+- [ ] **Gimmick rallies:** new route types.
+- [ ] **"Starts within N miles of":** needs a geocoding service for the start address.
