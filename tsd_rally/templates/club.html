@@ -1,0 +1,101 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}{{ club.name }} - Route Sheets{% endblock %}
+{% block main %}
+<div class="row between" style="align-items:flex-end;margin-bottom:20px">
+ <div class="row" style="gap:16px">
+  {% if club.logo %}<img src="{{ club.logo }}" alt="" style="max-height:56px;max-width:160px">{% endif %}
+  <div><h1>{{ club.name }}</h1><p class="muted" style="margin:6px 0 0">{% if club.region %}{{ club.region }} · {% endif %}{{ members|length if members else '' }}{% if members %} member{{ '' if members|length == 1 else 's' }} · {% endif %}{{ n_routes }} route{{ '' if n_routes == 1 else 's' }}
+   {% if role %} · you are {{ 'an' if role in ('admin', 'organizer') else 'a' }} {{ role }}{% endif %}</p></div>
+ </div>
+ {% if g.user and not mine %}<form method="post" action="{{ url_for('clubs.join', slug=club.slug) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Ask to join</button></form>
+ {% elif mine and mine.status == 'pending' %}<span class="badge warn">Your request to join is waiting for an admin</span>
+ {% elif not g.user %}<a class="btn primary" href="{{ url_for('auth.login', next=request.path) }}">Sign in to join</a>{% endif %}
+</div>
+
+{% if role or admin %}
+<div class="cols">
+ <div class="main stack">
+  {% if admin %}<section class="card stack" style="gap:12px">
+   <h2 style="margin:0">Add a member</h2>
+   <form method="post" action="{{ url_for('clubs.add', slug=club.slug) }}" class="stack" style="gap:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid3">
+     <label class="f"><span>Name</span><input name="name" placeholder="For a new account"></label>
+     <label class="f"><span>Email</span><input type="email" name="email" required></label>
+     <label class="f"><span>Role</span><select name="role">{% for r in member_roles|reverse %}<option value="{{ r }}">{{ r|capitalize }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="small muted" style="margin:0">A new person gets an email to choose their password and is a member of the club straight away. Someone who already has an account is added with the role you pick.</p>
+    <div><button class="primary">Add to the club</button></div>
+   </form>
+  </section>{% endif %}
+  <section class="card">
+   <h2>Members</h2>
+   <div class="scroll"><table class="list" style="min-width:560px">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th>{% if admin %}<th></th>{% endif %}</tr></thead><tbody>
+    {% for m in members %}<tr><td><strong>{{ m.name }}</strong></td><td class="muted">{{ m.email }}</td>
+     <td>{% if admin and (site_admin or m.role != 'admin') %}<form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" class="row" style="gap:6px">
+       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ m.id }}"><input type="hidden" name="action" value="role">
+       <label class="vh" for="role-{{ m.id }}">Role for {{ m.name }}</label>
+       <select id="role-{{ m.id }}" name="role">{% for r in member_roles %}<option value="{{ r }}"{% if r == m.role %} selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}</select>
+       <button class="small">Change</button></form>{% else %}{{ m.role|capitalize }}{% endif %}</td>
+     <td class="muted">{{ m.joined_at[:10] }}</td>
+     {% if admin %}<td>{% if site_admin or m.role != 'admin' %}<form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" onsubmit="return confirm('Remove {{ m.name }} from the club?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ m.id }}"><button class="link small danger" name="action" value="remove">Remove</button></form>{% endif %}</td>{% endif %}</tr>
+    {% endfor %}</tbody></table></div>
+   {% if admin %}<h3 id="pending" style="margin-top:20px">Asking to join</h3>
+   <div class="stack" style="gap:8px">
+    {% for p in pending %}<div class="row between" style="padding:10px 12px;background:var(--bg);border-radius:8px"><span><strong>{{ p.name }}</strong> · {{ p.email }}</span>
+     <form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" class="row" style="gap:6px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ p.id }}">
+      <button class="small primary" name="action" value="approve">Approve</button><button class="small" name="action" value="decline">Decline</button></form></div>
+    {% else %}<span class="muted">No one right now.</span>{% endfor %}
+   </div>{% endif %}
+  </section>
+
+  <section class="card stack" id="gi" style="gap:12px">
+   <div class="row between"><div><h2 style="margin:0">General instructions</h2><span class="small muted">Versions organizers can pick for an event. The club keeps up to {{ MAX_GI }}.</span></div></div>
+   {% if gis %}<div class="scroll"><table class="list" style="min-width:560px">
+    <thead><tr><th>Name</th><th>Pages</th><th>Uploaded</th><th>Default</th><th></th></tr></thead><tbody>
+    {% for d in gis %}<tr><td><a href="{{ url_for('clubs.document_file', doc_id=d.id) }}" target="_blank"><strong>{{ d.name }}</strong></a></td><td>{{ d.pages or '—' }}</td>
+     <td class="muted">{{ d.by_name or '' }} · {{ d.uploaded_at[:10] }}</td>
+     <td>{% if d.is_default %}<span class="badge ok">Default</span>{% elif organizer %}<form method="post" action="{{ url_for('clubs.documents', slug=club.slug) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="doc_id" value="{{ d.id }}"><button class="link small" name="action" value="default">Make default</button></form>{% endif %}</td>
+     <td>{% if organizer %}<form method="post" action="{{ url_for('clubs.documents', slug=club.slug) }}" enctype="multipart/form-data" class="row" style="gap:6px">
+       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="doc_id" value="{{ d.id }}">
+       <input type="file" name="file" accept="application/pdf" aria-label="New file for {{ d.name }}" style="max-width:190px">
+       <button class="small" name="action" value="replace">Replace</button>
+       <button class="link small danger" name="action" value="remove" formnovalidate onclick="return confirm('Remove this version? Events that used it keep it.')">Remove</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+   {% else %}<p class="muted" style="margin:0">None uploaded yet.</p>{% endif %}
+   {% if organizer and gis|length < MAX_GI %}<form method="post" action="{{ url_for('clubs.documents', slug=club.slug) }}" enctype="multipart/form-data" class="row" style="align-items:flex-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="f"><span>Name</span><input name="name" placeholder="Club general instructions, 2026 edition" style="width:300px"></label>
+    <label class="f"><span>PDF</span><input type="file" name="file" accept="application/pdf" required></label>
+    <button class="primary" name="action" value="upload">Upload</button></form>{% endif %}
+   <span class="tiny muted">An event that used a version keeps it, even after it is replaced or removed here. Supplemental instructions for one event go on that event's cover page.</span>
+  </section>
+ </div>
+
+ <aside class="side stack">
+  <section class="card" style="font-size:15px">
+   <h2>What each role can do</h2>
+   <table class="list" style="font-size:14px"><thead><tr><th></th><th>Member</th><th>Organizer</th><th>Admin</th></tr></thead><tbody>
+    {% for what, m, o, a in [("See the club's club-only routes", 'Yes', 'Yes', 'Yes'), ('Create routes', 'Yes', 'Yes', 'Yes'), ('Create club events', 'No', 'Yes', 'Yes'), ('Edit club-owned routes', 'No', 'Yes', 'Yes'), ('Upload general instructions', 'No', 'Yes', 'Yes'), ('See and edit all club events', 'No', 'No', 'Yes'), ('Add members, make organizers', 'No', 'No', 'Yes'), ('Make club admins, create clubs', 'No', 'No', 'No')] %}
+    <tr><td>{{ what }}</td><td>{{ m }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</tbody></table>
+   <p class="tiny muted" style="margin:12px 0 0">Separately, every route has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
+  </section>
+  {% if admin %}<section class="card">
+   <h2>Club settings</h2>
+   <form method="post" action="{{ url_for('clubs.settings', slug=club.slug) }}" class="stack" style="gap:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="f"><span>Name</span><input name="name" value="{{ club.name }}" required></label>
+    <label class="f"><span>Region</span><input name="region" value="{{ club.region }}"></label>
+    <div class="f" data-logo-picker style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Logo</span>
+     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Club logo image"><span data-name class="small muted"></span><input type="hidden" name="logo">
+     {% if club.logo %}<label class="small"><input type="checkbox" name="logo_action" value="remove"> Remove the current logo</label>{% endif %}
+     <span class="tiny muted">New events use the club logo unless they choose their own.</span></div>
+    <div><button class="primary">Save settings</button></div>
+   </form>
+  </section>{% endif %}
+ </aside>
+</div>
+{% endif %}
+{% endblock %}

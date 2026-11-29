@@ -1,0 +1,104 @@
+{% extends 'base.html' %}{% set nav = 'admin' %}
+{% block title %}Site admin: users - Route Sheets{% endblock %}
+{% macro hidden() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block main %}
+{% include '_admin_head.html' %}
+
+<form method="get" class="row" style="margin:18px 0">
+ <label class="vh" for="find">Find a user</label>
+ <input id="find" type="search" name="q" value="{{ q }}" placeholder="Find by name or email" style="flex:1 1 300px">
+ <span class="row" style="gap:6px">{% for k, label in FILTERS.items() %}
+  <button name="filter" value="{{ k }}" class="small{{ ' primary' if f == k else '' }}" aria-pressed="{{ 'true' if f == k else 'false' }}">{{ label }}</button>{% endfor %}</span>
+ <a class="btn primary" href="{{ url_for('admin.users', add=1) }}">+ Add a user</a>
+</form>
+
+{% if adding %}<section class="card stack" style="border:2px solid var(--accent);gap:12px;margin-bottom:18px">
+ <div class="row between"><h2 style="margin:0">Add a user</h2><a href="{{ url_for('admin.users') }}" aria-label="Close" style="font-size:22px;text-decoration:none">×</a></div>
+ <form method="post" action="{{ url_for('admin.new_user') }}" class="stack" style="gap:12px">{{ hidden() }}
+  <div class="grid4" style="align-items:end">
+   <label class="f"><span>Name</span><input name="name" required></label>
+   <label class="f"><span>Email</span><input type="email" name="email" required></label>
+   <label class="f"><span>Club <span class="muted" style="font-weight:400">(optional)</span></span><select name="club_id"><option value="">None</option>{% for c in all_clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+   <label class="f"><span>Club role</span><select name="club_role">{% for r in ROLES|reverse %}<option value="{{ r }}">{{ r|capitalize }}</option>{% endfor %}</select></label>
+  </div>
+  {% if i_am_master %}<label><input type="checkbox" name="site_admin" value="1"> Make them a site admin too</label>{% endif %}
+  <p class="small muted" style="margin:0">They get an email with a link to choose their own password; you never see or set it. Following the link also confirms their address.</p>
+  <div><button class="primary">Create and send the email</button></div>
+ </form>
+</section>{% endif %}
+
+<div class="cols">
+ <section class="card main" style="padding:8px 8px 4px" aria-label="Users">
+  <div class="scroll"><table class="list" style="min-width:640px">
+   <thead><tr><th>User</th><th>Site role</th><th>Clubs</th><th>Routes</th><th>Last sign-in</th></tr></thead><tbody>
+   {% for u in people %}<tr{% if sel and sel.id == u.id %} style="background:var(--accent-bg)"{% endif %}>
+    <td><a href="{{ url_for('admin.users', u=u.id, q=q or None, filter=f if f != 'all' else None) }}"><strong>{{ u.name }}</strong></a><br><span class="tiny muted">{{ u.email }}</span>
+     {% if not u.email_verified_at %}<br><span class="badge warn" style="font-size:12px;margin-top:4px">Email not confirmed</span>{% endif %}
+     {% if u.disabled_at %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:#fee2e2;color:#991b1b">Disabled</span>{% endif %}</td>
+    <td>{% if u.master %}<span class="badge" style="background:#1e3a8a;color:#fff">Master</span>{% elif u.is_site_admin %}<span class="badge tsd">Site admin</span>{% else %}<span class="muted small">User</span>{% endif %}</td>
+    <td class="small">{{ u.clubs }}</td><td>{{ u.n_routes }}</td>
+    <td class="small muted">{{ u.last_login_at[:10] if u.last_login_at else 'Never' }}</td></tr>
+   {% else %}<tr><td colspan="5" class="muted">No users match.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="tiny muted" style="margin:8px 12px 10px">{{ people|length }} of {{ total }} users · select a name to manage the account</p>
+ </section>
+
+ <aside class="card side stack" style="max-width:420px;gap:16px" aria-label="Selected user">
+  {% if not sel %}<p class="muted" style="margin:0">Select a user to manage their account.</p>
+  {% else %}
+  <div><h2 style="margin:0;font-size:20px">{{ sel.name }}</h2>
+   <span class="small muted">{{ sel.email }} · joined {{ sel.created_at[:10] }}{% if sel.last_login_at %} · last sign-in {{ sel.last_login_at[:10] }}{% endif %}</span></div>
+  {% if sel.master %}
+  <div class="notice small"><strong>Master account.</strong> Set by <code>RALLY_ADMIN_EMAIL</code> when the app starts. It is always a site admin and can't be disabled or deleted here; its password is changed with "Forgot password", like any account.</div>
+  {% else %}
+  <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px 14px">{{ hidden() }}
+   <strong>Site role</strong>
+   <label><input type="radio" name="site_role" value="user"{% if not sel.is_site_admin %} checked{% endif %}{% if not i_am_master %} disabled{% endif %}> User <span class="muted small">· clubs and routes only</span></label>
+   <label><input type="radio" name="site_role" value="admin"{% if sel.is_site_admin %} checked{% endif %}{% if not i_am_master %} disabled{% endif %}> Site admin <span class="muted small">· this page, clubs, every route</span></label>
+   {% if i_am_master %}<div><button class="small" name="action" value="site_role">Save site role</button></div>
+   {% else %}<span class="tiny muted">Only the master account can make or remove site admins.</span>{% endif %}
+  </form>
+  {% endif %}
+
+  <div class="stack" style="gap:8px">
+   <strong>Clubs</strong>
+   {% for m in sel.memberships %}
+   <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="row between" style="gap:6px">{{ hidden() }}<input type="hidden" name="club_id" value="{{ m.id }}">
+    <span><a href="{{ url_for('clubs.club', slug=m.slug) }}">{{ m.name }}</a>{% if m.status == 'pending' %} <span class="tiny muted">(asked to join)</span>{% endif %}</span>
+    <span class="row" style="gap:6px"><label class="vh" for="r{{ m.id }}">Role in {{ m.name }}</label>
+     <select id="r{{ m.id }}" name="role">{% for r in ROLES %}<option value="{{ r }}"{% if r == m.role %} selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}</select>
+     <button class="small" name="action" value="club_role">Set</button><button class="link small danger" name="action" value="remove_club">Remove</button></span>
+   </form>{% else %}<span class="muted small">Not in any club.</span>{% endfor %}
+   <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="row" style="gap:6px">{{ hidden() }}
+    <label class="vh" for="addclub">Add to a club</label>
+    <select id="addclub" name="club_id" style="flex:1 1 140px">{% for c in all_clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    <select name="role" aria-label="Role">{% for r in ROLES|reverse %}<option value="{{ r }}">{{ r|capitalize }}</option>{% endfor %}</select>
+    <button class="small" name="action" value="add_club"{% if not all_clubs %} disabled{% endif %}>Add</button>
+   </form>
+  </div>
+
+  <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:8px">{{ hidden() }}
+   <strong>Account</strong>
+   <div class="row" style="gap:8px">
+    <button class="small" name="action" value="reset">Send a password reset link</button>
+    {% if not sel.email_verified_at %}<button class="small" name="action" value="verify">Mark email as confirmed</button>{% endif %}
+    {% if not sel.master and sel.id != g.user.id %}{% if sel.disabled_at %}<button class="small" name="action" value="enable">Enable account</button>
+    {% else %}<button class="small danger" name="action" value="disable">Disable account</button>{% endif %}{% endif %}
+   </div>
+   <span class="tiny muted">A disabled account can't sign in. Its routes and events stay as they are.</span>
+  </form>
+
+  {% if not sel.master and sel.id != g.user.id %}
+  <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:8px;padding-top:12px;border-top:1px solid #f1f5f9"
+        onsubmit="return confirm('Delete the account {{ sel.email }}? This can\'t be undone.')">{{ hidden() }}
+   <strong style="color:#991b1b">Delete account</strong>
+   <span class="small muted">{{ sel.n_routes }} route{{ '' if sel.n_routes == 1 else 's' }} owned. For a real person, give their routes to someone; for spam or a bot, delete everything they made.</span>
+   <div class="row" style="gap:6px"><label class="vh" for="routes-to">Their routes</label>
+    <select id="routes-to" name="routes" style="flex:1 1 200px"><option value="me">Move their routes to me</option><option value="club">Move their routes to their club's admin</option><option value="delete">Delete their routes and uploads too (spam)</option></select>
+    <button class="small" name="action" value="delete" style="background:#991b1b;border-color:#991b1b;color:#fff">Delete</button></div>
+   <span class="tiny muted">Routes that an event uses are never deleted; they move to you.</span>
+  </form>{% endif %}
+  {% endif %}
+ </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,227 @@
+"""The database: accounts, clubs, the route library and events.
+
+Uses Python's built-in sqlite3, so nothing extra has to be installed on the host. All SQL in the
+app goes through the helpers here (and the queries in the blueprint modules use plain SQL that
+MySQL also understands), so moving to SQLAlchemy or MySQL later is contained.
+
+The database file is instance/rally.sqlite3 next to app.py, or the path in the RALLY_DATABASE
+environment variable. Tables are created on first use.
+"""
+import os
+import sqlite3
+from datetime import datetime, timezone
+
+from flask import current_app, g
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    email_verified_at TEXT,
+    is_site_admin INTEGER NOT NULL DEFAULT 0,
+    disabled_at TEXT,                         -- set: the account can't sign in
+    last_login_at TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS clubs (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    slug TEXT NOT NULL UNIQUE,
+    region TEXT NOT NULL DEFAULT '',
+    logo TEXT NOT NULL DEFAULT '',            -- PNG/JPEG data URL, as the sheets take it
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS club_members (
+    club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'member',      -- admin | organizer | member
+    status TEXT NOT NULL DEFAULT 'pending',   -- pending | active
+    joined_at TEXT NOT NULL,
+    PRIMARY KEY (club_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS routes (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT 'tsd',         -- tsd | drive (later: gimmick kinds)
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    author_name TEXT NOT NULL DEFAULT '',
+    attribution_note TEXT NOT NULL DEFAULT '',
+    owner_user_id INTEGER NOT NULL REFERENCES users(id),
+    owner_club_id INTEGER REFERENCES clubs(id) ON DELETE SET NULL,
+    visibility TEXT NOT NULL DEFAULT 'private',   -- private | club | public_after | public
+    public_after TEXT,                        -- date the route becomes public (public_after only)
+    start_address TEXT NOT NULL DEFAULT '',
+    end_address TEXT NOT NULL DEFAULT '',
+    area_towns TEXT NOT NULL DEFAULT '',
+    area_counties TEXT NOT NULL DEFAULT '',
+    area_note TEXT NOT NULL DEFAULT '',
+    difficulty TEXT NOT NULL DEFAULT '',      -- novice | intermediate | expert
+    tags TEXT NOT NULL DEFAULT '',            -- comma separated
+    measured_on TEXT,
+    current_version_id INTEGER,
+    copied_from_id INTEGER REFERENCES routes(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS route_versions (
+    id INTEGER PRIMARY KEY,
+    route_id INTEGER NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    text TEXT NOT NULL,                       -- as "Save as text file" writes it
+    distance_mi REAL,
+    perfect_time_s INTEGER,
+    n_instructions INTEGER NOT NULL DEFAULT 0,
+    n_checkpoints INTEGER NOT NULL DEFAULT 0,
+    n_transit INTEGER NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    UNIQUE (route_id, number)
+);
+CREATE TABLE IF NOT EXISTS route_editors (
+    route_id INTEGER NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    granted_by INTEGER REFERENCES users(id),
+    granted_at TEXT NOT NULL,
+    PRIMARY KEY (route_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY,
+    club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+    route_version_id INTEGER NOT NULL REFERENCES route_versions(id),
+    title TEXT NOT NULL,
+    subtitle TEXT NOT NULL DEFAULT '',
+    event_date TEXT,
+    start_time TEXT NOT NULL DEFAULT '09:00:00',
+    car_count INTEGER NOT NULL DEFAULT 1,
+    time_resolution TEXT NOT NULL DEFAULT 'second',
+    master_car INTEGER NOT NULL DEFAULT 1,     -- the car the rally master sheet's times are for
+    logo_source TEXT NOT NULL DEFAULT 'club', -- club | own | none
+    logo TEXT NOT NULL DEFAULT '',            -- the event's own logo (data URL)
+    status TEXT NOT NULL DEFAULT 'draft',     -- draft | scheduled | done | cancelled
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS event_organizers (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'organizer',   -- organizer | helper
+    PRIMARY KEY (event_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY,
+    club_id INTEGER REFERENCES clubs(id) ON DELETE CASCADE,   -- NULL: belongs to one event only
+    kind TEXT NOT NULL,                       -- general_instructions | cover
+    name TEXT NOT NULL,
+    file BLOB NOT NULL,                       -- PDF
+    pages INTEGER,
+    is_default INTEGER NOT NULL DEFAULT 0,
+    archived INTEGER NOT NULL DEFAULT 0,      -- replaced or removed; events that used it keep it
+    uploaded_by INTEGER REFERENCES users(id),
+    uploaded_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS event_documents (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,                       -- cover | general_instructions | participant | master | measure
+    document_id INTEGER REFERENCES documents(id),
+    cover_text TEXT NOT NULL DEFAULT '',
+    supplemental_text TEXT NOT NULL DEFAULT '',
+    include INTEGER NOT NULL DEFAULT 1,
+    copies INTEGER NOT NULL DEFAULT 1,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (event_id, kind)
+);
+CREATE TABLE IF NOT EXISTS access_requests (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    target TEXT NOT NULL,                     -- route (edit access)
+    target_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',   -- pending | allowed | declined
+    created_at TEXT NOT NULL,
+    decided_by INTEGER REFERENCES users(id),
+    decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_versions_route ON route_versions(route_id);
+CREATE INDEX IF NOT EXISTS ix_routes_owner ON routes(owner_user_id);
+CREATE INDEX IF NOT EXISTS ix_events_club ON events(club_id);
+"""
+
+
+def now():
+    """UTC timestamp as stored in the database."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def path():
+    return current_app.config["DATABASE"]
+
+
+def get():
+    """The request's connection (rows behave like dicts)."""
+    if "db" not in g:
+        os.makedirs(os.path.dirname(path()) or ".", exist_ok=True)
+        con = sqlite3.connect(path())
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys = ON")
+        g.db = con
+    return g.db
+
+
+def close(_exc=None):
+    con = g.pop("db", None)
+    if con is not None:
+        con.close()
+
+
+# Columns added after the first release: (table, column, definition). A database made by an
+# earlier version gets them added when the app starts.
+ADDED_COLUMNS = [
+    ("users", "disabled_at", "TEXT"),
+    ("users", "last_login_at", "TEXT"),
+    ("events", "master_car", "INTEGER NOT NULL DEFAULT 1"),
+]
+
+
+def init(app):
+    """Create the tables (if needed), add any newer columns, and close the connection after each
+    request."""
+    app.teardown_appcontext(close)
+    with app.app_context():
+        con = get()
+        con.executescript(SCHEMA)
+        for table, col, definition in ADDED_COLUMNS:
+            have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
+            if col not in have:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
+        con.commit()
+        close()
+
+
+def one(sql, *args):
+    return get().execute(sql, args).fetchone()
+
+
+def all(sql, *args):     # noqa: A001 - mirrors one()
+    return get().execute(sql, args).fetchall()
+
+
+def run(sql, *args):
+    """Run a statement and commit. Returns the new row id for an INSERT."""
+    cur = get().execute(sql, args)
+    get().commit()
+    return cur.lastrowid
+
+
+def insert(table, **values):
+    cols = ", ".join(values)
+    marks = ", ".join("?" for _ in values)
+    return run(f"INSERT INTO {table} ({cols}) VALUES ({marks})", *values.values())
+
+
+def update(table, where, where_args, **values):
+    sets = ", ".join(f"{k} = ?" for k in values)
+    run(f"UPDATE {table} SET {sets} WHERE {where}", *values.values(), *where_args)

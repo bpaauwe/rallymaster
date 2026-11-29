@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Choose your password' if welcome else 'Choose a new password' }} - Route Sheets{% endblock %}
+{% block main %}
+<section class="card stack" style="max-width:440px;margin:30px auto;gap:14px">
+ <h1 style="font-size:24px">{{ 'Welcome! Choose your password' if welcome else 'Choose a new password' }}</h1>
+ <form method="post" class="stack" style="gap:14px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="f"><span>New password</span><input type="password" name="password" autocomplete="new-password" minlength="8" required><span class="tiny muted">At least 8 characters.</span></label>
+  <button class="primary">{{ 'Set my password' if welcome else 'Save the new password' }}</button>
+ </form>
+</section>
+{% endblock %}

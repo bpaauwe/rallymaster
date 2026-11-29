@@ -1,0 +1,226 @@
+"""Site administration: every account and every club (site admins only).
+
+The master account (RALLY_ADMIN_EMAIL) is always a site admin and only it makes or removes site
+admins. Site admins create clubs, make club admins and organizers, add accounts, and disable or
+delete them. The master can't be demoted, disabled or deleted, and only the master can disable or
+delete another site admin.
+"""
+import functools
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+import auth
+import clubs
+import db
+import perms
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+FILTERS = {"all": "All", "admins": "Site admins", "unverified": "Email not confirmed", "disabled": "Disabled"}
+
+
+def site_admin_required(view):
+    @functools.wraps(view)
+    @auth.login_required
+    def wrapped(*args, **kwargs):
+        if not perms.is_site_admin(g.user):
+            abort(404)
+        return view(*args, **kwargs)
+    return wrapped
+
+
+# ---------------------------------------------------------------- users
+
+def memberships(uid):
+    return db.all("SELECT c.id, c.name, c.slug, m.role, m.status FROM club_members m JOIN clubs c ON c.id = m.club_id "
+                  "WHERE m.user_id = ? ORDER BY c.name", uid)
+
+
+@bp.route("/users")
+@site_admin_required
+def users():
+    q, f = request.args.get("q", "").strip(), request.args.get("filter", "all")
+    where, args = ["1 = 1"], []
+    if q:
+        where.append("(u.name LIKE ? OR u.email LIKE ?)")
+        args += [f"%{q}%", f"%{q}%"]
+    where.append({"admins": "u.is_site_admin = 1", "unverified": "u.email_verified_at IS NULL",
+                  "disabled": "u.disabled_at IS NOT NULL"}.get(f, "1 = 1"))
+    rows = db.all("SELECT u.*, (SELECT COUNT(*) FROM routes r WHERE r.owner_user_id = u.id) AS n_routes "
+                  "FROM users u WHERE " + " AND ".join(where) + " ORDER BY u.name COLLATE NOCASE LIMIT 500", *args)
+    people = []
+    for u in rows:
+        ms = memberships(u["id"])
+        people.append(dict(u, master=auth.is_master(u), clubs=", ".join(
+            f"{m['name']} ({'asked to join' if m['status'] == 'pending' else m['role']})" for m in ms) or "—"))
+    sel = None
+    if request.args.get("u", type=int):
+        s = db.one("SELECT * FROM users WHERE id = ?", request.args.get("u", type=int))
+        if s:
+            sel = dict(s, master=auth.is_master(s), memberships=memberships(s["id"]),
+                       n_routes=db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_user_id = ?", s["id"])["n"])
+    total = db.one("SELECT COUNT(*) AS n FROM users")["n"]
+    return render_template("admin_users.html", people=people, sel=sel, q=q, f=f, FILTERS=FILTERS, total=total,
+                           all_clubs=db.all("SELECT id, name FROM clubs ORDER BY name"), ROLES=clubs.ROLES,
+                           i_am_master=auth.is_master(g.user), adding=bool(request.args.get("add")))
+
+
+@bp.route("/users/new", methods=["POST"])
+@site_admin_required
+def new_user():
+    f = request.form
+    email, name = f.get("email", "").strip(), f.get("name", "").strip()
+    if not auth.EMAIL_RE.fullmatch(email):
+        flash("Enter a valid email address.")
+        return redirect(url_for("admin.users", add=1))
+    if db.one("SELECT 1 FROM users WHERE email = ?", email):
+        flash("That email already has an account. Find it in the list to change its clubs or role.")
+        return redirect(url_for("admin.users", q=email))
+    user = auth.create_invited_user(name, email)
+    club = db.one("SELECT * FROM clubs WHERE id = ?", f.get("club_id", type=int)) if f.get("club_id") else None
+    if club:
+        clubs.add_member(club, user, f.get("club_role") if f.get("club_role") in clubs.ROLES else "member")
+    if f.get("site_admin") and auth.is_master(g.user):
+        db.update("users", "id = ?", [user["id"]], is_site_admin=1)
+    problem = auth.send_invite(user, club["name"] if club else "Route Sheets")
+    flash(f"Created an account for {user['name']}. " +
+          (f"We couldn't send their email: {problem}." if problem else "They've been emailed a link to choose their password."))
+    return redirect(url_for("admin.users", u=user["id"]))
+
+
+def _target(uid):
+    u = db.one("SELECT * FROM users WHERE id = ?", uid)
+    if u is None:
+        abort(404)
+    return u
+
+
+@bp.route("/users/<int:uid>", methods=["POST"])
+@site_admin_required
+def user_action(uid):
+    u = _target(uid)
+    f = request.form
+    action = f.get("action")
+    back = redirect(url_for("admin.users", u=uid))
+    master = auth.is_master(u)
+    myself = u["id"] == g.user["id"]
+    if action in ("disable", "delete", "site_role") and master:
+        flash("The master account can't be changed here.")
+        return back
+    if action in ("disable", "delete") and myself:
+        flash("You can't disable or delete your own account.")
+        return back
+    if action in ("disable", "delete") and u["is_site_admin"] and not auth.is_master(g.user):
+        flash("Only the master account can disable or delete a site admin.")
+        return back
+
+    if action == "site_role":
+        if not auth.is_master(g.user):
+            flash("Only the master account can make or remove site admins.")
+            return back
+        on = f.get("site_role") == "admin"
+        db.update("users", "id = ?", [uid], is_site_admin=1 if on else 0)
+        flash(f"{u['name']} is {'now a site admin' if on else 'no longer a site admin'}.")
+    elif action == "add_club":
+        club = db.one("SELECT * FROM clubs WHERE id = ?", f.get("club_id", type=int))
+        if club:
+            clubs.add_member(club, u, f.get("role") if f.get("role") in clubs.ROLES else "member")
+            flash(f"{u['name']} is in {club['name']}.")
+    elif action == "club_role":
+        cid, role = f.get("club_id", type=int), f.get("role")
+        if role in clubs.ROLES:
+            db.update("club_members", "club_id = ? AND user_id = ?", [cid, uid], role=role, status="active")
+            flash("Club role changed.")
+    elif action == "remove_club":
+        db.run("DELETE FROM club_members WHERE club_id = ? AND user_id = ?", f.get("club_id", type=int), uid)
+        flash("Removed from the club.")
+    elif action == "reset":
+        problem = auth.send_reset(u)
+        flash(f"Couldn't send the reset link: {problem}." if problem else f"Sent a password reset link to {u['email']}.")
+    elif action == "verify":
+        db.update("users", "id = ?", [uid], email_verified_at=u["email_verified_at"] or db.now())
+        flash(f"{u['email']} is marked as confirmed.")
+    elif action == "disable":
+        db.update("users", "id = ?", [uid], disabled_at=db.now())
+        flash(f"{u['name']}'s account is disabled. They can't sign in.")
+    elif action == "enable":
+        db.update("users", "id = ?", [uid], disabled_at=None)
+        flash(f"{u['name']}'s account is enabled again.")
+    elif action == "delete":
+        delete_user(u, f.get("routes", "me"))
+        flash(f"Deleted the account {u['email']}.")
+        return redirect(url_for("admin.users"))
+    return back
+
+
+def delete_user(u, routes):
+    """Delete an account. Its routes go to the acting admin ('me'), to each route's club admin
+    ('club'), or are deleted ('delete', for spam) unless an event uses them, in which case they
+    go to the acting admin. Everything else they made keeps working without them."""
+    uid, me = u["id"], g.user["id"]
+    for r in db.all("SELECT * FROM routes WHERE owner_user_id = ?", uid):
+        used = db.one("SELECT 1 FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?",
+                      r["id"])
+        if routes == "delete" and not used:
+            db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", r["id"])
+            db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", r["id"])
+            db.run("DELETE FROM routes WHERE id = ?", r["id"])
+            continue
+        new_owner = me
+        if routes == "club" and r["owner_club_id"]:
+            a = db.one("SELECT user_id FROM club_members WHERE club_id = ? AND role = 'admin' AND status = 'active' "
+                       "AND user_id != ? ORDER BY joined_at", r["owner_club_id"], uid)
+            new_owner = a["user_id"] if a else me
+        db.update("routes", "id = ?", [r["id"]], owner_user_id=new_owner)
+    if routes == "delete":
+        db.run("DELETE FROM documents WHERE uploaded_by = ? AND id NOT IN "
+               "(SELECT document_id FROM event_documents WHERE document_id IS NOT NULL)", uid)
+    for table, col in (("route_versions", "created_by"), ("events", "created_by"), ("documents", "uploaded_by"),
+                       ("route_editors", "granted_by"), ("access_requests", "decided_by"), ("clubs", "created_by")):
+        db.run(f"UPDATE {table} SET {col} = NULL WHERE {col} = ?", uid)
+    db.run("DELETE FROM users WHERE id = ?", uid)
+
+
+# ---------------------------------------------------------------- clubs
+
+@bp.route("/clubs")
+@site_admin_required
+def club_list():
+    rows = db.all(
+        "SELECT c.*, (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.id AND m.status = 'active') AS n_members, "
+        "(SELECT COUNT(*) FROM routes r WHERE r.owner_club_id = c.id) AS n_routes, "
+        "(SELECT COUNT(*) FROM events e WHERE e.club_id = c.id) AS n_events, "
+        "(SELECT group_concat(u.name, ', ') FROM club_members m JOIN users u ON u.id = m.user_id "
+        " WHERE m.club_id = c.id AND m.role = 'admin' AND m.status = 'active') AS admins "
+        "FROM clubs c ORDER BY c.name")
+    return render_template("admin_clubs.html", club_rows=rows)
+
+
+@bp.route("/clubs/new", methods=["POST"])
+@site_admin_required
+def new_club():
+    f = request.form
+    name = f.get("name", "").strip()
+    if not name:
+        flash("Give the club a name.")
+    elif db.one("SELECT 1 FROM clubs WHERE name = ?", name):
+        flash("A club with that name already exists.")
+    else:
+        cid = db.insert("clubs", name=name, slug=clubs.slugify(name), region=f.get("region", "").strip(),
+                        created_by=g.user["id"], created_at=db.now())
+        club = db.one("SELECT * FROM clubs WHERE id = ?", cid)
+        msg = f"Created {name}."
+        if f.get("admin_email", "").strip():
+            msg += " " + clubs.invite_or_add(club, f.get("admin_name", ""), f["admin_email"], "admin")
+        flash(msg)
+    return redirect(url_for("admin.club_list"))
+
+
+@bp.route("/clubs/admin", methods=["POST"])
+@site_admin_required
+def give_admin():
+    club = db.one("SELECT * FROM clubs WHERE id = ?", request.form.get("club_id", type=int))
+    if club is None:
+        abort(404)
+    flash(clubs.invite_or_add(club, request.form.get("name", ""), request.form.get("email", ""), "admin"))
+    return redirect(url_for("admin.club_list"))

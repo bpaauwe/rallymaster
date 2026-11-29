@@ -1,0 +1,83 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}My routes and events - Route Sheets{% endblock %}
+{% block main %}
+<div class="row between" style="align-items:flex-end;margin-bottom:20px">
+ <div><h1>Hi, {{ g.user.name }}</h1><p class="muted" style="margin:6px 0 0">Your routes, the events you organize, and your clubs.</p></div>
+ <div class="row" style="gap:8px">
+  <a class="btn" href="{{ url_for('library.new_route') }}">+ New route</a>
+  {% if org_clubs %}<a class="btn primary" href="#new-event" onclick="document.getElementById('new-event').open = true">+ New event</a>{% endif %}
+ </div>
+</div>
+
+<div class="stack">
+ {% if org_clubs %}<details class="card" id="new-event"{% if open_new %} open{% endif %}>
+  <summary style="cursor:pointer;font-weight:600;font-size:18px">New event</summary>
+  <form method="post" action="{{ url_for('events.new_event') }}" class="stack" style="gap:14px;margin-top:14px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <div class="grid3">
+    <label class="f"><span>Event title</span><input name="title" placeholder="Leave blank to use the route name"></label>
+    <label class="f"><span>Club <span class="muted" style="font-weight:400">(where you organize)</span></span><select name="club_id">{% for c in org_clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+    <label class="f"><span>Route</span><select name="route_id" required><option value="">Choose a route…</option>
+     {% for r in event_routes %}<option value="{{ r.id }}"{% if r.id == new_route_id %} selected{% endif %}>{{ r.name }} (v{{ r.number }}{{ ', group drive' if r.kind == 'drive' }})</option>{% endfor %}</select></label>
+    <label class="f"><span>Date</span><input type="date" name="event_date"></label>
+    <label class="f"><span>First car out</span><input type="time" step="1" name="start_time" value="09:00:00"></label>
+    <label class="f"><span>Number of cars</span><input type="number" name="car_count" min="1" value="20"></label>
+   </div>
+   <p class="muted small" style="margin:0">The event keeps the route version it starts with. Later edits to the route don't change the event's sheets until you switch versions on the event page.</p>
+   <div><button class="primary">Create event</button></div>
+  </form>
+ </details>{% endif %}
+
+ <section class="card">
+  <h2>My events</h2>
+  {% if events %}<div class="scroll"><table class="list" style="min-width:720px">
+   <thead><tr><th>Event</th><th>Date</th><th>Club</th><th>Route</th><th>Your role</th><th>Status</th><th></th></tr></thead><tbody>
+   {% for e in events %}<tr><td><a href="{{ url_for('events.event', eid=e.id) }}"><strong>{{ e.title }}</strong></a></td><td>{{ e.event_date or '—' }}</td><td>{{ e.club_name }}</td>
+    <td><a href="{{ url_for('library.route_page', rid=e.route_id) }}">{{ e.route_name }}</a> v{{ e.version_number }}</td><td>{{ {'admin': 'Club admin', 'organizer': 'Organizer', 'helper': 'Helper'}[e.role] }}</td>
+    <td><span class="badge {{ 'warn' if e.status == 'draft' else ('tsd' if e.status == 'scheduled' else 'plain') }}">{{ e.status|capitalize }}</span></td>
+    <td><a href="{{ url_for('events.event', eid=e.id) }}">Open</a> · <a href="{{ url_for('events.event', eid=e.id) }}#print">Print</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted" style="margin:0">No events yet.{% if org_clubs %} Use <b>New event</b> above.{% else %} Club organizers and admins create events.{% endif %}</p>{% endif %}
+ </section>
+
+ <section class="card">
+  <div class="row between base"><h2>My routes</h2><span class="small muted">Routes you own or can edit</span></div>
+  {% if routes %}<div class="scroll"><table class="list" style="min-width:720px">
+   <thead><tr><th>Route</th><th>Type</th><th>Miles</th><th>Visibility</th><th>Your role</th><th>Updated</th><th></th></tr></thead><tbody>
+   {% for r in routes %}<tr><td><a href="{{ url_for('library.route_page', rid=r.id) }}"><strong>{{ r.name }}</strong></a>{% if r.copied_from_id %}<br><span class="tiny muted">a copy</span>{% endif %}</td>
+    <td>{{ r.kind_label }}</td><td>{{ '%.1f'|format(r.distance_mi) if r.distance_mi is not none else '—' }}</td><td>{{ r.vis_label }}</td>
+    <td>{{ r.my_role }}</td><td>{{ r.updated_at[:10] }}</td><td><a href="{{ url_for('library.edit_route', rid=r.id) }}">Edit</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted" style="margin:0">No routes yet. <a href="{{ url_for('library.new_route') }}">Make one</a>, or copy one from the <a href="{{ url_for('library.index') }}">library</a>.</p>{% endif %}
+ </section>
+
+ <div class="cols">
+  <section class="card" style="flex:1 1 420px">
+   <h2>My clubs</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+    {% for c in my_clubs %}<li class="row between top"><span><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a><br><span class="small muted">{{ c.n_members }} member{{ '' if c.n_members == 1 else 's' }}{% if c.region %} · {{ c.region }}{% endif %}</span></span>
+     <span class="badge {{ 'warn' if c.status == 'pending' else ('ok' if c.role == 'admin' else 'plain') }}">{{ 'Waiting for approval' if c.status == 'pending' else c.role|capitalize }}</span></li>
+    {% else %}<li class="muted">You're not in a club yet.</li>{% endfor %}
+   </ul>
+   <div class="row top" style="margin-top:16px">
+    <form method="post" action="{{ url_for('clubs.join_by_name') }}" class="row" style="gap:8px;flex:1 1 240px">
+     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <label class="vh" for="join-name">Club to join</label><input id="join-name" name="name" list="club-names" placeholder="Club name" required style="flex:1 1 140px">
+     <datalist id="club-names">{% for c in all_clubs %}<option value="{{ c.name }}">{% endfor %}</datalist>
+     <button class="small">Ask to join</button></form>
+    <span class="small muted" style="flex:1 1 200px">Request a new club <span class="badge plain" style="font-size:12px">coming later</span><br><span class="tiny">Clubs are set up by the site's administrators.</span></span>
+   </div>
+  </section>
+  <section class="card" style="flex:1 1 420px">
+   <h2>Waiting for you</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+    {% for q in route_requests %}<li class="row between"><span>{{ q.user_name }} ({{ q.user_email }}) asked to edit <a href="{{ url_for('library.route_page', rid=q.target_id) }}"><strong>{{ q.route_name }}</strong></a></span>
+     <form method="post" action="{{ url_for('library.decide_request', qid=q.id) }}" class="row" style="gap:6px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="small primary" name="decision" value="allow">Allow</button><button class="small" name="decision" value="decline">Decline</button></form></li>{% endfor %}
+    {% for j in join_requests %}<li class="row between"><span>{{ j.n }} {{ 'person wants' if j.n == 1 else 'people want' }} to join <strong>{{ j.club_name }}</strong></span><a class="small" href="{{ url_for('clubs.club', slug=j.slug) }}#pending">Review</a></li>{% endfor %}
+    {% if not route_requests and not join_requests %}<li class="muted">Nothing right now.</li>{% endif %}
+   </ul>
+  </section>
+ </div>
+</div>
+{% endblock %}

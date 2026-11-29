@@ -1,0 +1,81 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% block title %}Route library - Route Sheets{% endblock %}
+{% block main %}
+<div class="row between" style="align-items:flex-end">
+ <div><h1>Route library</h1>
+  <p class="muted" style="margin:6px 0 0">Find a TSD rally or group drive to run again, or copy one to adapt for your own event.</p></div>
+ {% if g.user %}<a class="btn primary" href="{{ url_for('library.new_route') }}">+ New route</a>{% endif %}
+</div>
+
+<form method="get" action="{{ url_for('library.index') }}" role="search">
+ <div class="row" style="margin:20px 0 18px">
+  <label class="vh" for="q">Search routes</label>
+  <input id="q" type="search" name="q" value="{{ a.q }}" placeholder="Search route name, town, county, area, road names, author or club" style="flex:1 1 380px;padding:12px 14px;font-size:16px">
+  <label class="row small" style="gap:8px">Sort <select name="sort">
+   {% for k, label in [('', 'Recently updated'), ('name', 'Name'), ('shortest', 'Shortest first'), ('longest', 'Longest first')] %}
+   <option value="{{ k }}"{% if a.sort == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <button class="dark">Search</button>
+ </div>
+
+ <div class="cols">
+  <aside class="card side filters" aria-label="Filters" style="max-width:300px">
+   <div class="row between base"><strong>Filters</strong><a class="small" href="{{ url_for('library.index') }}">Clear all</a></div>
+   <fieldset><legend>Route type</legend>
+    <label><input type="checkbox" name="kind" value="tsd"{% if 'tsd' in kinds %} checked{% endif %}> TSD rally</label>
+    <label><input type="checkbox" name="kind" value="drive"{% if 'drive' in kinds %} checked{% endif %}> Group drive</label>
+   </fieldset>
+   <label class="f"><span>Area</span><input name="area" value="{{ a.area }}" placeholder="Town, county or area">
+    <span class="tiny muted">Matches towns, counties, area descriptions and addresses.</span></label>
+   <fieldset><legend>Distance (miles)</legend>
+    <div class="row" style="gap:6px"><input name="min_mi" value="{{ a.min_mi }}" inputmode="decimal" aria-label="Minimum miles" placeholder="Min" style="width:80px"> to
+     <input name="max_mi" value="{{ a.max_mi }}" inputmode="decimal" aria-label="Maximum miles" placeholder="Max" style="width:80px"></div>
+   </fieldset>
+   <fieldset><legend>Perfect time (TSD)</legend>
+    {% for k, label in [('lt1', 'Under 1 hour'), ('1to2', '1 to 2 hours'), ('gt2', '2 hours or more')] %}
+    <label><input type="checkbox" name="time" value="{{ k }}"{% if k in times %} checked{% endif %}> {{ label }}</label>{% endfor %}
+   </fieldset>
+   <fieldset><legend>Difficulty</legend>
+    {% for d in DIFFICULTIES %}<label><input type="checkbox" name="difficulty" value="{{ d }}"{% if d in diffs %} checked{% endif %}> {{ d|capitalize }}</label>{% endfor %}
+   </fieldset>
+   {% if g.user %}<fieldset><legend>Who can see it</legend>
+    {% for k, label in [('public', 'Public routes'), ('club', "My clubs' routes"), ('mine', 'My own routes')] %}
+    <label><input type="checkbox" name="scope" value="{{ k }}"{% if k in scope %} checked{% endif %}> {{ label }}</label>{% endfor %}
+    <span class="tiny muted">None ticked: everything you can see.</span>
+   </fieldset>
+   {% else %}<p class="notice small" style="margin:0">Showing public routes. <a href="{{ url_for('auth.login') }}">Sign in</a> to see your club's routes and your own.</p>{% endif %}
+   <label class="f"><span>Tag</span><input name="tag" value="{{ a.tag }}" placeholder="scenic"></label>
+   <button class="primary">Apply filters</button>
+  </aside>
+
+  <section class="main stack" aria-label="Results" style="gap:14px">
+   <div class="row between muted small"><span><strong style="color:var(--ink)">{{ total }} route{{ '' if total == 1 else 's' }}</strong></span>
+    {% if pages > 1 %}<span>Page {{ page }} of {{ pages }}</span>{% endif %}</div>
+   {% for r in routes %}
+   <article class="card result">
+    <div class="row" style="gap:8px 10px">
+     <h2><a href="{{ url_for('library.route_page', rid=r.id) }}">{{ r.name }}</a></h2>
+     <span class="badge {{ r.kind }}">{{ r.kind_label }}</span><span class="badge plain">{{ r.vis_label }}</span>
+     {% if r.difficulty %}<span class="badge plain">{{ r.difficulty|capitalize }}</span>{% endif %}
+    </div>
+    <div class="row small" style="gap:4px 18px;color:#334155">
+     {% if r.area %}<span>{{ r.area }}</span>{% endif %}
+     {% if r.distance_mi is not none %}<span><strong>{{ '%.1f'|format(r.distance_mi) }}</strong> mi</span>{% endif %}
+     {% if r.time %}<span><strong>{{ r.time }}</strong></span>{% endif %}
+     <span>{{ r.counts }}</span>
+    </div>
+    {% if r.description %}<p class="muted" style="margin:0">{{ r.description }}</p>{% endif %}
+    <div class="row between">
+     <span class="small muted">By {{ r.author_name or r.owner_name }}{% if r.club_name %} · {{ r.club_name }}{% endif %}{% if r.tags %} · {{ r.tags }}{% endif %}</span>
+     <span class="row" style="gap:8px"><a class="btn small" href="{{ url_for('library.route_page', rid=r.id) }}">View and download</a></span>
+    </div>
+   </article>
+   {% else %}
+   <div class="card"><p style="margin:0">No routes match.{% if not g.user %} Only public routes are shown until you sign in.{% endif %}</p></div>
+   {% endfor %}
+   {% if pages > 1 %}<nav class="row" aria-label="Pages">
+    {% for p in range(1, pages + 1) %}{% if p == page %}<strong>{{ p }}</strong>{% else %}
+    <a href="{{ page_url(p) }}">{{ p }}</a>{% endif %}{% endfor %}</nav>{% endif %}
+  </section>
+ </div>
+</form>
+{% endblock %}

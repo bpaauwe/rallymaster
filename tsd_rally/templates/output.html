@@ -74,9 +74,9 @@
 {% macro td(c) %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.lines %}{% for l in c.lines %}<div{% if not l %} class="gap"{% endif %}>{{ l|rich }}</div>{% endfor %}{% elif c.rich %}{{ c.t|rich }}{% else %}{{ c.t }}{% endif %}</td>{% endmacro %}
 
 {% if not preview %}<div class="noprint"><button onclick="print()">Print</button>
- <form method="post" action="/pdf" style="display:inline">
+ {% if fields %}<form method="post" action="/pdf" style="display:inline">
   {% for k, v in fields.items() %}{% if k == 'data' %}<textarea name="data" hidden>{{ v }}</textarea>{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-  <button>Download PDF</button></form>
+  <button>Download PDF</button></form>{% endif %}
  <small>Page numbers print in the footer in Chrome and Edge (v131+). In other browsers, turn on &ldquo;Headers and footers&rdquo; in the print dialog. If you get two sets of page numbers, turn that option off. The PDF has its own page numbers.</small></div>{% endif %}
 <header class="title-area{% if logo %} has-logo{% endif %}">
  <div class="title-text">

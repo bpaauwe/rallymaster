@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% block title %}{{ route.name }} v{{ v.number }} - Route Sheets{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.index') }}">Route library</a> /
+ <a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / version {{ v.number }}</nav>
+<div class="row between" style="margin:10px 0 16px">
+ <div><h1>{{ route.name }}, version {{ v.number }}{% if is_current %} (current){% endif %}</h1>
+  <p class="muted" style="margin:6px 0 0">{{ v.created_at[:10] }}{% if v.note %} · {{ v.note }}{% endif %}</p></div>
+ <div class="row" style="gap:8px">
+  <a class="btn" href="{{ url_for('library.download', rid=route.id, fmt='txt', v=v.number) }}">Text file</a>
+  <a class="btn" href="{{ url_for('library.download', rid=route.id, fmt='csv', v=v.number) }}">CSV</a>
+  <a class="btn" href="{{ url_for('library.download', rid=route.id, fmt='participant.pdf', v=v.number) }}">Participant PDF</a>
+  {% if can_edit and not is_current %}<form method="post" action="{{ url_for('library.restore_version', rid=route.id, number=v.number) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Restore this version</button></form>{% endif %}
+ </div>
+</div>
+<pre class="route">{{ v.text }}</pre>
+{% endblock %}

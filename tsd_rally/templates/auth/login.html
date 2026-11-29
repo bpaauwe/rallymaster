@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Create an account' if tab == 'signup' else 'Sign in' }} - Route Sheets{% endblock %}
+{% block main %}
+<div class="cols" style="max-width:1000px;margin:20px auto 0;gap:40px">
+ <section class="main stack" style="flex:1 1 360px;gap:14px;padding-top:10px">
+  <h1 style="font-size:32px">Share routes with your club and beyond</h1>
+  <p style="margin:0;font-size:17px;color:#334155">You can still <a href="{{ url_for('editor') }}">make sheets without an account</a>. Sign in to save routes to the library, keep versions, run events with co-organizers, and find routes other clubs have shared.</p>
+  <ul style="margin:0;padding-left:20px;line-height:1.7;color:#334155">
+   <li>Search public routes by area, distance and time</li>
+   <li>Keep each route's history, and see which events used it</li>
+   <li>Give editors and co-organizers access to one route or event</li>
+  </ul>
+  <a href="{{ url_for('library.index') }}">Browse public routes without signing in</a>
+ </section>
+ <section class="card stack" style="flex:1 1 380px;max-width:440px;padding:28px;gap:16px">
+  <nav aria-label="Account" style="display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-radius:8px;overflow:hidden">
+   {% for k, label in [('signin', 'Sign in'), ('signup', 'Create account')] %}
+   <a href="{{ url_for('auth.login', tab=k, next=next) }}"{% if tab == k %} aria-current="page"{% endif %} style="padding:11px;text-align:center;text-decoration:none;{% if tab == k %}background:var(--accent);color:#fff;font-weight:600{% else %}color:#334155{% endif %}">{{ label }}</a>{% endfor %}
+  </nav>
+  {% if tab == 'signup' %}
+  <form method="post" action="{{ url_for('auth.signup') }}" class="stack" style="gap:14px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next or '' }}">
+   <label class="f"><span>Your name</span><input name="name" autocomplete="name" value="{{ form.name }}" required></label>
+   <label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" value="{{ form.email }}" required></label>
+   <label class="f"><span>Password</span><input type="password" name="password" autocomplete="new-password" minlength="8" required><span class="tiny muted">At least 8 characters.</span></label>
+   <label class="f"><span>Club <span class="muted" style="font-weight:400">(optional)</span></span><input name="club" value="{{ form.club }}" placeholder="Your club's name, exactly"><span class="tiny muted">The club's admins approve your request. You can join later too.</span></label>
+   <label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" name="terms" value="1" style="margin-top:4px"{% if form.terms %} checked{% endif %}><span>I agree that routes I make public can be viewed, downloaded and copied by others.</span></label>
+   <button class="primary">Create account</button>
+   <p class="small muted" style="margin:0">We'll email you a link to confirm your address before you can make routes public.</p>
+  </form>
+  {% else %}
+  <form method="post" action="{{ url_for('auth.login') }}" class="stack" style="gap:14px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next or '' }}">
+   <label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" value="{{ form.email }}" required></label>
+   <label class="f"><span class="row between"><span>Password</span><a class="small" href="{{ url_for('auth.forgot') }}" style="font-weight:400">Forgot password?</a></span><input type="password" name="password" autocomplete="current-password" required></label>
+   <label><input type="checkbox" name="remember" value="1"> Keep me signed in on this computer</label>
+   <button class="primary">Sign in</button>
+  </form>
+  {% endif %}
+ </section>
+</div>
+{% endblock %}

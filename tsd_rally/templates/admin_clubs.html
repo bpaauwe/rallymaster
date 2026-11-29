@@ -1,0 +1,49 @@
+{% extends 'base.html' %}{% set nav = 'admin' %}
+{% block title %}Site admin: clubs - Route Sheets{% endblock %}
+{% block main %}
+{% include '_admin_head.html' %}
+<div class="cols" style="margin-top:18px">
+ <section class="card main">
+  <h2>Clubs</h2>
+  {% if club_rows %}<div class="scroll"><table class="list" style="min-width:600px">
+   <thead><tr><th>Club</th><th>Admins</th><th>Members</th><th>Routes</th><th>Events</th><th></th></tr></thead><tbody>
+   {% for c in club_rows %}<tr><td><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a>{% if c.region %}<br><span class="tiny muted">{{ c.region }}</span>{% endif %}
+     {% if not c.admins %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:#fee2e2;color:#991b1b">No admin</span>{% endif %}</td>
+    <td class="small">{{ c.admins or '—' }}</td><td>{{ c.n_members }}</td><td>{{ c.n_routes }}</td><td>{{ c.n_events }}</td>
+    <td class="small"><a href="{{ url_for('clubs.club', slug=c.slug) }}">Manage</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted" style="margin:0">No clubs yet. Create the first one here.</p>{% endif %}
+  <p class="tiny muted" style="margin:12px 0 0">"Manage" opens the club's own page, where a site admin can do everything a club admin can, and also make club admins.</p>
+ </section>
+ <aside class="side stack">
+  <section class="card">
+   <h2>Create a club</h2>
+   <form method="post" action="{{ url_for('admin.new_club') }}" class="stack" style="gap:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="f"><span>Club name</span><input name="name" required></label>
+    <label class="f"><span>Region <span class="muted" style="font-weight:400">(optional)</span></span><input name="region"></label>
+    <label class="f"><span>First admin's email <span class="muted" style="font-weight:400">(optional)</span></span><input type="email" name="admin_email" placeholder="Existing or new account"></label>
+    <label class="f"><span>Their name <span class="muted" style="font-weight:400">(for a new account)</span></span><input name="admin_name"></label>
+    <div><button class="primary">Create club</button></div>
+   </form>
+   <p class="tiny muted" style="margin:12px 0 0">Only site admins create clubs. Later, a "Request a new club" button will let users ask for one.</p>
+  </section>
+  {% if club_rows %}<section class="card">
+   <h2>Give a club an admin</h2>
+   <form method="post" action="{{ url_for('admin.give_admin') }}" class="stack" style="gap:10px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="vh" for="ga-club">Club</label>
+    <select id="ga-club" name="club_id">{% for c in club_rows %}<option value="{{ c.id }}">{{ c.name }}{% if not c.admins %} (no admin){% endif %}</option>{% endfor %}</select>
+    <label class="vh" for="ga-email">New admin's email</label><input id="ga-email" type="email" name="email" placeholder="New admin's email" required>
+    <label class="vh" for="ga-name">Their name</label><input id="ga-name" name="name" placeholder="Their name (for a new account)">
+    <div><button>Make admin</button></div>
+   </form>
+  </section>{% endif %}
+  <section class="card small" style="background:#f1f5f9;border:0;color:#334155">
+   <h2 style="font-size:16px">How the master account is set up</h2>
+   <p style="margin:0 0 8px">When the app starts, <code>RALLY_ADMIN_EMAIL</code> names the master account. If no account has that email yet, one is made with the password in <code>RALLY_ADMIN_PASSWORD</code>, already confirmed and a site admin.</p>
+   <p style="margin:0">After the first start, remove <code>RALLY_ADMIN_PASSWORD</code>; it is not used again. If the email names an account that already exists, it is simply made the master.</p>
+  </section>
+ </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,138 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% block title %}{{ route.name }} - Route Sheets{% endblock %}
+{% macro cell(c) %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.lines %}{% for l in c.lines %}<div>{{ l|rich }}</div>{% endfor %}{% elif c.rich %}{{ c.t|rich }}{% else %}{{ c.t }}{% endif %}</td>{% endmacro %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.index') }}">Route library</a> / {{ route.name }}</nav>
+<div class="row between top" style="margin-top:10px">
+ <div class="stack" style="gap:6px">
+  <div class="row" style="gap:10px">
+   <h1>{{ route.name }}</h1>
+   <span class="badge {{ route.kind }}">{{ kind_label }}</span><span class="badge plain">{{ vis_label }}</span>
+   {% if g.user and route.owner_user_id == g.user.id %}<span class="badge ok">You own this route</span>
+   {% elif can_edit %}<span class="badge ok">You can edit this route</span>{% endif %}
+  </div>
+  <span class="muted">By {{ route.author_name or route.owner_name }}{% if route.club_name %} · <a href="{{ url_for('clubs.club', slug=route.club_slug) }}">{{ route.club_name }}</a>{% endif %}
+   · version {{ version.number }} · created {{ route.created_at[:10] }}{% if route.measured_on %} · last measured {{ route.measured_on }}{% endif %}</span>
+  {% if route.attribution_note or route.author_name != route.owner_name %}<span class="small muted">{{ route.attribution_note }}{% if route.attribution_note and route.author_name != route.owner_name %} {% endif %}{% if route.author_name != route.owner_name %}Added to the library by {{ route.owner_name }}.{% endif %}</span>{% endif %}
+ </div>
+ <div class="row" style="gap:8px">
+  {% if can_edit %}<a class="btn primary" href="{{ url_for('library.edit_route', rid=route.id) }}">Open in editor</a>{% endif %}
+  {% if organizer_clubs %}<a class="btn" href="{{ url_for('events.dashboard', new_event=1, route=route.id) }}#new-event">Create an event</a>{% endif %}
+  {% if g.user %}
+  <form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Copy to my routes</button></form>
+  {% if not can_edit %}{% if pending %}<span class="small muted">Edit access requested</span>{% else %}
+  <form method="post" action="{{ url_for('library.request_edit', rid=route.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Ask to edit</button></form>{% endif %}{% endif %}
+  {% else %}<a class="small" href="{{ url_for('auth.login', next=request.path) }}">Sign in to copy this route or run it as an event</a>{% endif %}
+  <details class="menu"><summary class="btn">Download ▾</summary><div>
+   <a href="{{ url_for('library.download', rid=route.id, fmt='txt') }}">Route as text file (.txt)</a>
+   <a href="{{ url_for('library.download', rid=route.id, fmt='csv') }}">Route as CSV</a>
+   {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='sheet') }}">Spreadsheet with formulas</a>{% endif %}
+   <a href="{{ url_for('library.download', rid=route.id, fmt='participant.pdf') }}">{{ 'Participant sheet' if route.kind == 'tsd' else 'Driver sheet' }} (PDF)</a>
+   {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='master.pdf') }}">Rally master sheet (PDF)</a>{% endif %}
+   <a href="{{ url_for('library.download', rid=route.id, fmt='measure.pdf') }}">Measure sheet (PDF)</a>
+  </div></details>
+ </div>
+</div>
+
+<div class="cols" style="margin-top:22px">
+ <div class="main stack">
+  <section class="card">
+   <h2>About this route</h2>
+   {% if route.description %}<p style="margin:0 0 16px">{{ route.description }}</p>{% endif %}
+   <div class="grid4">
+    <div class="stat"><span>Distance</span><b>{{ '%.2f mi'|format(version.distance_mi) if version.distance_mi is not none else '—' }}</b></div>
+    {% if route.kind == 'tsd' %}<div class="stat"><span>Perfect time (timed sections)</span><b>{{ time or '—' }}</b></div>{% endif %}
+    <div class="stat"><span>Instructions</span><b>{{ version.n_instructions }}</b></div>
+    {% if route.kind == 'tsd' %}<div class="stat"><span>Checkpoints</span><b>{{ version.n_checkpoints }}</b></div>{% endif %}
+   </div>
+  </section>
+
+  {% if preview %}<section class="card">
+   <h2>First lines of the route</h2>
+   <div class="scroll"><table class="sheet"><thead><tr>{% for h in preview.head %}<th>{{ h.t }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in preview.rows %}<tr>{% for c in r.cells %}{{ cell(c) }}{% endfor %}</tr>{% endfor %}</tbody></table></div>
+   {% if preview.more %}<p class="small muted" style="margin:8px 0 0">Print or download a sheet for the whole route.</p>{% endif %}
+  </section>{% endif %}
+
+  <section class="card" id="print">
+   <form method="post" action="{{ url_for('generate') }}" target="_blank" class="stack" style="gap:14px">
+    <div class="row between base"><h2 style="margin:0">Print-ready sheets</h2><span class="small muted">From version {{ version.number }}</span></div>
+    <textarea name="data" hidden>{{ body }}</textarea><input type="hidden" name="kind" value="{{ route.kind }}">
+    <div class="row" style="gap:8px 16px"><strong>Sheet</strong>
+     {% for k, label in modes.items() %}<label><input type="radio" name="mode" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>{% endfor %}</div>
+    <div class="row" style="align-items:flex-end">
+     <label class="f"><span>Title</span><input name="title" value="{{ route.name }}" style="width:260px"></label>
+     <label class="f"><span>Subtitle</span><input name="subtitle" placeholder="(optional)" style="width:200px"></label>
+     <label class="f"><span>Date</span><input type="date" name="event_date"></label>
+     <span class="f" data-logo-picker style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Logo</span>
+      <span class="row" style="gap:8px"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Logo image"><span data-name class="small muted"></span></span>
+      <input type="hidden" name="logo"></span>
+    </div>
+    <span class="small muted">For your own run of this route. Nothing here is saved{% if g.user %}; create an event to keep it{% endif %}.</span>
+    {% if route.kind == 'tsd' %}<div class="row">
+     <label>Start time <input type="time" step="1" name="start_time" value="09:00:00"></label>
+     <label>Car number <input type="number" name="car" value="1" min="0" style="width:5em"></label>
+     <label>Time resolution <select name="resolution"><option value="second">Seconds</option><option value="decimal">Decimal minutes</option></select></label>
+    </div>{% endif %}
+    <div class="row"><label><input type="checkbox" name="show_leg"> Show leg distance</label>
+     <label><input type="checkbox" name="hide_headings"> Hide section headings</label>
+     {% if route.kind == 'drive' %}<label><input type="checkbox" name="hide_miles"> Hide mileage column</label>{% endif %}</div>
+    <div class="row"><button class="dark">Generate printable output</button>
+     <button formaction="{{ url_for('pdf') }}" formtarget="_self">Download PDF</button></div>
+   </form>
+  </section>
+
+  <section class="card">
+   <h2>Version history</h2>
+   <table class="list"><tbody>
+   {% for v in versions %}<tr><td><strong>v{{ v.number }}</strong>{% if v.id == route.current_version_id %} · current{% endif %}{% if v.note %} · {{ v.note }}{% endif %}{% if v.n_events and can_edit %} · used by {{ v.n_events }} event{{ '' if v.n_events == 1 else 's' }}{% endif %}</td>
+    <td class="muted" style="white-space:nowrap">{{ v.created_at[:10] }}{% if v.by_name %} · {{ v.by_name }}{% endif %}</td>
+    <td style="white-space:nowrap"><a href="{{ url_for('library.version_page', rid=route.id, number=v.number) }}">View</a>
+     {% if can_edit and v.id != route.current_version_id %} · <form method="post" action="{{ url_for('library.restore_version', rid=route.id, number=v.number) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">Restore</button></form>{% endif %}</td></tr>
+   {% endfor %}</tbody></table>
+  </section>
+ </div>
+
+ <aside class="side stack">
+  <section class="card">
+   <h2>Where it runs</h2>
+   <dl style="margin:0;display:flex;flex-direction:column;gap:10px">
+    {% if route.area_note %}<div><dt class="small muted">Area</dt><dd style="margin:0">{{ route.area_note }}</dd></div>{% endif %}
+    {% if route.area_towns %}<div><dt class="small muted">Towns</dt><dd style="margin:0">{{ route.area_towns }}</dd></div>{% endif %}
+    {% if route.area_counties %}<div><dt class="small muted">Counties</dt><dd style="margin:0">{{ route.area_counties }}</dd></div>{% endif %}
+    {% if route.start_address %}<div><dt class="small muted">Start</dt><dd style="margin:0">{{ route.start_address }} · <a href="https://www.openstreetmap.org/search?query={{ route.start_address|urlencode }}" target="_blank" rel="noopener">Map</a></dd></div>{% endif %}
+    {% if route.end_address %}<div><dt class="small muted">Finish</dt><dd style="margin:0">{{ route.end_address }} · <a href="https://www.openstreetmap.org/search?query={{ route.end_address|urlencode }}" target="_blank" rel="noopener">Map</a></dd></div>{% endif %}
+    {% if not (area or route.start_address or route.end_address) %}<div class="muted">Not given.</div>{% endif %}
+   </dl>
+  </section>
+  <section class="card">
+   <h2>Details</h2>
+   <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px">
+    <dt class="muted">Author</dt><dd style="margin:0">{{ route.author_name or route.owner_name }}</dd>
+    <dt class="muted">Added by</dt><dd style="margin:0">{{ route.owner_name }}</dd>
+    {% if route.difficulty %}<dt class="muted">Difficulty</dt><dd style="margin:0">{{ route.difficulty|capitalize }}</dd>{% endif %}
+    {% if route.tags %}<dt class="muted">Tags</dt><dd style="margin:0">{{ route.tags }}</dd>{% endif %}
+    <dt class="muted">Contents</dt><dd style="margin:0">{{ counts }}</dd>
+    {% if copied_from %}<dt class="muted">Copied from</dt><dd style="margin:0"><a href="{{ url_for('library.route_page', rid=copied_from.id) }}">{{ copied_from.name }}</a></dd>{% endif %}
+   </dl>
+  </section>
+  {% if can_manage %}<section class="card stack" style="gap:10px">
+   <h2 style="margin:0">Who can see and edit</h2>
+   <div><strong>Visibility:</strong> {{ vis_label }}. <a class="small" href="{{ url_for('library.edit_route', rid=route.id) }}">Change in route details</a></div>
+   <div><strong>Editors:</strong>{% for u in editors %} {{ u.name }}<form method="post" action="{{ url_for('library.editors', rid=route.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small" name="remove" value="{{ u.id }}" aria-label="Remove {{ u.name }}">(remove)</button></form>{% if not loop.last %},{% endif %}{% else %} none{% endfor %}</div>
+   <form method="post" action="{{ url_for('library.editors', rid=route.id) }}" class="row" style="gap:8px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="vh" for="ed-email">Editor's email</label><input id="ed-email" type="email" name="email" placeholder="Email of an account" required style="flex:1 1 160px">
+    <button class="small">Add editor</button></form>
+   {% if not events %}<form method="post" action="{{ url_for('library.delete_route', rid=route.id) }}" onsubmit="return confirm('Delete this route and all its versions?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link danger small">Delete this route</button></form>{% endif %}
+  </section>{% endif %}
+  {% if events %}<section class="card">
+   <h2>Your events using this route</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+    {% for e in events %}<li><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a><br><span class="small muted">{{ e.event_date or 'No date' }} · {{ e.club_name }} · {{ e.status }} · v{{ e.version_number }}</span></li>{% endfor %}
+   </ul>
+   <p class="tiny muted" style="margin:10px 0 0">Only events you can see are listed. Events are never shown publicly.</p>
+  </section>{% endif %}
+ </aside>
+</div>
+{% endblock %}

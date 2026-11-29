@@ -1,0 +1,63 @@
+{# The editor's route mode: Save buttons and the route's details. Every field belongs to the
+   editor's #route-form (form="route-form"), so Save sends the route text and details together. #}
+{% set save_url = url_for('library.save_route', rid=route.id) if route else url_for('library.new_route') %}
+<div class="savebar">
+ <div>
+  <span class="crumb"><a href="{{ url_for('events.dashboard') }}">My routes</a> / {{ 'editing' if route else 'new route' }}</span>
+  <strong>{{ r.name or 'New route' }}</strong>
+  <span class="state" id="save-state">{% if route %}Saved as version {{ version.number }} · {{ route.updated_at[:16] }} UTC{% else %}Not saved yet{% endif %}</span>
+  {% if used_by_events %}<span class="state"> · version {{ version.number }} is used by {{ used_by_events }} event{{ '' if used_by_events == 1 else 's' }}, so saving a change makes a new version</span>{% endif %}
+ </div>
+ <div class="acts">
+  <button type="submit" class="primary" form="route-form" formaction="{{ save_url }}" formmethod="post" formtarget="_self" name="action" value="save" data-save>Save</button>
+  {% if route %}<label class="vh" for="version-note">Note for a new version</label>
+  <input id="version-note" name="note" form="route-form" placeholder="Note for a new version (optional)" size="28">
+  <button type="submit" form="route-form" formaction="{{ save_url }}" formmethod="post" formtarget="_self" name="action" value="new_version" data-save>Save as new version</button>
+  <a href="{{ url_for('library.route_page', rid=route.id) }}">View route page</a>{% endif %}
+ </div>
+</div>
+
+<details class="acc" id="route-details" open>
+ <summary>Route details <span style="font-weight:400;opacity:.75;font-size:14px">· about the route itself, whatever event runs it</span></summary>
+ <div class="rd">
+  <label class="f"><span>Route name</span><input id="title" name="title" form="route-form" value="{{ r.name }}" required placeholder="Autumn Classic - Route 2"></label>
+  <label class="f wide"><span>Description</span><input name="description" form="route-form" value="{{ r.description }}" placeholder="What the route is like: roads, scenery, who it suits"></label>
+  <label class="f"><span>Author</span><input id="author_name" name="author_name" form="route-form" value="{{ r.author_name }}"><span class="hint" style="margin:0">Who wrote the route. Change it for an imported route.</span></label>
+  <label class="f wide"><span>Attribution notes <span style="font-weight:400">(optional)</span></span><input name="attribution_note" form="route-form" value="{{ r.attribution_note }}" placeholder="First run as the 1998 Autumn Classic"><span class="hint" style="margin:0">Co-authors, the original event, where it came from.</span></label>
+  <label class="f"><span>Difficulty</span><select name="difficulty" form="route-form"><option value="">Not set</option>{% for d in DIFFICULTIES %}<option value="{{ d }}"{% if r.difficulty == d %} selected{% endif %}>{{ d|capitalize }}</option>{% endfor %}</select></label>
+  <label class="f"><span>Tags</span><input name="tags" form="route-form" value="{{ r.tags }}" placeholder="scenic, twisty, novice-friendly"></label>
+  <label class="f"><span>Last measured</span><input type="date" name="measured_on" form="route-form" value="{{ r.measured_on or '' }}">
+   {% if route %}<span class="hint" style="margin:0">Created {{ route.created_at[:10] }}, updated {{ route.updated_at[:10] }}</span>{% endif %}</label>
+
+  <fieldset class="full"><legend>Where it runs <span style="font-weight:400">· all optional</span></legend>
+   <div class="rd">
+    <label class="f wide"><span>Start address</span><input name="start_address" form="route-form" value="{{ r.start_address }}" placeholder="Place, street address, town"></label>
+    <label class="f"><span>Towns</span><input name="area_towns" form="route-form" value="{{ r.area_towns }}" placeholder="Shingle Springs, Placerville"></label>
+    <label class="f wide"><span>Finish address</span><input name="end_address" form="route-form" value="{{ r.end_address }}" placeholder="Place, street address, town"></label>
+    <label class="f"><span>Counties</span><input name="area_counties" form="route-form" value="{{ r.area_counties }}" placeholder="El Dorado"></label>
+    <label class="f full"><span>Area description</span><input name="area_note" form="route-form" value="{{ r.area_note }}" placeholder="Sierra foothills, south of Hwy 50"><span class="hint" style="margin:0">Searchable, along with the towns, counties and addresses.</span></label>
+   </div>
+  </fieldset>
+
+  {% if can_manage %}
+  <fieldset class="wide"><legend>Who can see it</legend>
+   {% set hints = {'private': 'only you and the editors you add', 'club': 'also the members of the owning club',
+                   'public_after': 'private until the date, then public, so entrants cannot study it first',
+                   'public': 'anyone, signed in or not, can find, view and download it'} %}
+   {% for k, label in VISIBILITIES.items() %}
+   <label class="opt"><input type="radio" name="visibility" value="{{ k }}" form="route-form"{% if r.visibility == k %} checked{% endif %}> <b>{{ label }}</b> <span style="opacity:.75">{{ hints[k] }}</span></label>{% endfor %}
+   <label class="opt" style="margin-left:1.6rem">Public on <input type="date" name="public_after" form="route-form" value="{{ r.public_after or '' }}">
+    <span style="opacity:.75">(for Public after the event; each event using the route moves it to the day after)</span></label>
+   {% if not verified %}<p class="hint" style="margin:.3rem 0 0">Confirm your email address to make a route public.</p>{% endif %}
+  </fieldset>
+  <div class="stack" style="display:flex;flex-direction:column;gap:.7rem">
+   <label class="f"><span>Owning club</span><select name="owner_club_id" form="route-form"><option value="">None (just me)</option>
+    {% for c in clubs %}<option value="{{ c.id }}"{% if r.owner_club_id == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    {% if route and route.owner_club_id and route.owner_club_id not in clubs|map(attribute='id')|list %}<option value="{{ route.owner_club_id }}" selected>{{ route.club_name }}</option>{% endif %}
+   </select><span class="hint" style="margin:0">The club's organizers can edit it.</span></label>
+   {% if route %}<div style="font-size:14px"><b>Editors:</b> {% for u in editors %}{{ u.name }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+    · <a href="{{ url_for('library.route_page', rid=route.id) }}">Add or remove</a></div>{% endif %}
+  </div>
+  {% endif %}
+ </div>
+</details>

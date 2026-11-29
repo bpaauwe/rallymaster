@@ -1,0 +1,22 @@
+<header class="sn-bar">
+ <a class="sn-brand" href="{{ url_for('library.index') }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>Route Sheets</a>
+ <nav class="sn-links" aria-label="Main">
+  <a href="{{ url_for('library.index') }}"{% if nav == 'library' %} aria-current="page"{% endif %}>Route library</a>
+  {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav == 'dashboard' %} aria-current="page"{% endif %}>My routes &amp; events</a>
+  <a href="{{ url_for('library.new_route') }}"{% if nav == 'editor' %} aria-current="page"{% endif %}>New route</a>
+  {% else %}<a href="{{ url_for('editor') }}"{% if nav == 'editor' %} aria-current="page"{% endif %}>Make sheets</a>{% endif %}
+  <a href="{{ url_for('tutorial') }}">Tutorial</a>
+  {% if g.user and g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
+ </nav>
+ <div class="sn-user">
+  {% if g.user %}<span>{{ g.user.name }}</span>
+  <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>
+  {% else %}<a class="sn-btn" href="{{ url_for('auth.login', next=request.full_path if request.method == 'GET' else None) }}">Sign in</a>
+  <a class="sn-btn sn-primary" href="{{ url_for('auth.login', tab='signup') }}">Create account</a>{% endif %}
+ </div>
+</header>
+{% if g.user and not g.user.email_verified_at %}<div class="sn-verify" role="note">
+ <span>Confirm your email address ({{ g.user.email }}) to make routes public. Use the link in the email we sent you.</span>
+ <form method="post" action="{{ url_for('auth.resend_verification') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') if request.method == 'GET' else '' }}"><button>Send the email again</button></form>
+</div>{% endif %}
