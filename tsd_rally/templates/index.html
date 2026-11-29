@@ -32,7 +32,18 @@
  table.ref th,table.ref td{border:1px solid #8886;padding:4px 8px;text-align:left;vertical-align:top}
  code{font-family:ui-monospace,monospace;background:#8882;padding:0 .25em;border-radius:3px}
  .toolbar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.8rem 0 .4rem}
- #status{opacity:.75;font-size:14px}
+ #status{opacity:.75;font-size:14px;min-height:1.2em;margin:0 0 .3rem}
+ .io-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+ .io-bar .tut{margin-left:.4rem}
+ details.menu.io>summary.btn{padding:.4rem .9rem;font-size:.95rem;cursor:pointer;user-select:none}
+ details.menu.io>div{width:380px;max-width:90vw;color:#0f172a;gap:2px}
+ .io button.item{display:block;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:6px;background:none;
+  color:#0f172a;font:inherit;font-size:15px;cursor:pointer}
+ .io button.item:hover,.io button.item:focus-visible{background:#f1f5f9}
+ .io .lib{padding:8px 10px;border-top:1px solid #e2e8f0;margin-top:4px;font-size:15px}
+ .io .lib label{display:block;margin-bottom:6px}
+ .io .librow{display:flex;gap:6px} .io .librow select{flex:1;min-width:0;padding:.35rem;font:inherit;font-size:14px}
+ .io .note{margin:4px 0 0;padding:8px 10px;border-top:1px solid #e2e8f0;font-size:13px;color:#475569}
  textarea{width:100%;height:58vh;min-height:320px;font-family:ui-monospace,monospace;font-size:14px;box-sizing:border-box}
  fieldset{margin:1rem 0;border:1px solid #8886;border-radius:6px}
  fieldset.opts label{margin-right:1.2rem;display:inline-block;margin-bottom:.4rem}
@@ -80,7 +91,25 @@
   <label><input type="radio" name="kind" value="tsd" form="route-form"{% if kind != 'drive' %} checked{% endif %}><span>TSD rally</span></label>
   <label><input type="radio" name="kind" value="drive" form="route-form"{% if kind == 'drive' %} checked{% endif %}><span>Group drive</span></label>
  </fieldset>{% if route %}<span class="badge {{ kind }}">{{ 'Group drive' if kind == 'drive' else 'TSD rally' }}</span>{% endif %}</div>
- <a class="tut" href="/tutorial" target="_blank">Tutorial</a></div>
+ <div class="io-bar">
+  <details class="menu io" id="import-menu"><summary class="btn">Import ▾</summary><div>
+   <button type="button" class="item" data-pick=".txt,.text,.tsd,text/plain">From a text file (.txt)</button>
+   <button type="button" class="item" data-pick=".csv,text/csv">From a CSV file</button>
+   {% if mode_ctx == 'route' and imports %}<div class="lib"><label for="lib-route">From another route in the library</label>
+    <span class="librow"><select id="lib-route"><option value="">Choose a route…</option>{% for i in imports %}<option value="{{ i.id }}" data-kind="{{ i.kind }}">{{ i.name }}</option>{% endfor %}</select>
+    <button type="button" id="lib-import">Import</button></span></div>{% endif %}
+   <p class="note">Replaces the text in the editor{% if mode_ctx == 'route' %}. Nothing is saved until you press Save. A Title: line fills in the route name if it is empty{% else %}. A Title: line fills in the title{% endif %}. You can also drop a file on the text box.</p>
+   <input type="file" id="file" hidden accept=".txt,.text,.tsd,.csv,text/plain,text/csv">
+  </div></details>
+  <details class="menu io" id="export-menu"><summary class="btn">Export ▾</summary><div>
+   <button type="button" class="item" id="save">Text file (.txt)</button>
+   <button type="button" class="item" id="save-csv">CSV</button>
+   <button type="button" class="item tsd-only" id="save-sheet" title="A backup you can open in Excel or Google Sheets: every input plus formulas for all calculated values">Spreadsheet with formulas</button>
+   <p class="note">{% if mode_ctx == 'route' %}The same files as before, so they still load into older copies of the app.{% else %}Keep a file to load the route again later with Import.{% endif %}</p>
+  </div></details>
+  <a class="tut" href="/tutorial" target="_blank">Tutorial</a>
+ </div></div>
+<div id="status" role="status" aria-live="polite"></div>
 
 <details class="acc" id="help"><summary>Help and format reference</summary>
  <div class="help-links"><a href="#" id="expand-all">Expand all</a> &middot; <a href="#" id="collapse-all">Collapse all</a></div>
@@ -148,8 +177,8 @@
  <details class="acc sub"><summary>Files, header and spreadsheet backup</summary>
   <p><b>File header</b> (optional): <code>Title: ...</code> &nbsp; <code>Subtitle: ...</code> &nbsp; <code>Date: 2026-11-21</code> &nbsp; <code>Start time: 09:30:00</code>, one per line, usually at the top. When a file is loaded or pasted they fill in the form fields below and are removed from the text. <b>Save as text file</b> writes them back in.</p>
   <p><b>Loading:</b> a <code>.txt</code> file in this format, or a <code>.csv</code> with the columns <code>mileage, instruction, speed, pause, suffix, general</code> (header row optional; cells may contain line breaks; rows like <code>Title,My Rally</code> or <code>Date,2026-11-21</code> set the title area).</p>
-  <p><b>Saving:</b> <b>Save as text file</b> or <b>Save as CSV</b> keeps your route (reload it later with Load file).</p>
-  <p><b>Spreadsheet backup:</b> <b>Download spreadsheet (CSV with formulas)</b> saves every line plus formulas for the instruction text, perfect times, out times and checkpoint times. Open it in Excel or Google Sheets and change a mileage, speed or pause (or the start time or car number at the top) and everything recalculates. Times that are typed in the sheet (start time, out clocks) should stay in hh:mm:ss form.</p>
+  <p><b>Saving:</b> <b>Export</b> &rarr; <b>Text file</b> or <b>CSV</b> keeps your route (load it again later with <b>Import</b>).</p>
+  <p><b>Spreadsheet backup:</b> <b>Export</b> &rarr; <b>Spreadsheet with formulas</b> saves every line plus formulas for the instruction text, perfect times, out times and checkpoint times. Open it in Excel or Google Sheets and change a mileage, speed or pause (or the start time or car number at the top) and everything recalculates. Times that are typed in the sheet (start time, out clocks) should stay in hh:mm:ss form.</p>
  </details>
  </div>
 
@@ -188,7 +217,7 @@
    <tr><td>Driver sheet</td><td>The Before box, the numbered route, and the After box. The mileage column is left out automatically when no line has a mileage, or always with <b>Hide mileage column</b>.</td></tr>
    <tr><td>Measure</td><td>The route only, with wide mileage cells to write in on a test drive.</td></tr>
   </table>
-  <p><b>Download PDF</b> saves the same sheet as a PDF on US Letter paper. A <b>Logo</b> works the same way as for TSD sheets. <b>Save</b> as a text file adds a <code>Type: Group drive</code> line, so loading the file later switches the page to Group drive. A file with <code>[BEFORE]</code>, <code>[ROUTE]</code> or <code>[AFTER]</code> sections switches it too.</p>
+  <p><b>Download PDF</b> saves the same sheet as a PDF on US Letter paper. A <b>Logo</b> works the same way as for TSD sheets. <b>Export</b> as a text file adds a <code>Type: Group drive</code> line, so loading the file later switches the page to Group drive. A file with <code>[BEFORE]</code>, <code>[ROUTE]</code> or <code>[AFTER]</code> sections switches it too.</p>
   <p>Text files are the safest way to keep a group drive: a spreadsheet program can misread a CSV cell that starts with <code>-</code> (a bullet).</p>
  </details>
  </div>
@@ -196,18 +225,6 @@
 
 <form method="post" action="/generate" target="_blank" id="route-form">
  {% if g.user %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
- <div class="toolbar">
-  <label>Import: <input type="file" id="file" accept=".txt,.text,.tsd,.csv,text/plain,text/csv"></label>
-  {% if mode_ctx == 'route' and imports %}<span class="grp"><label class="vh" for="lib-route">Import a route from the library</label>
-   <select id="lib-route"><option value="">From the library…</option>{% for i in imports %}<option value="{{ i.id }}" data-kind="{{ i.kind }}">{{ i.name }}</option>{% endfor %}</select>
-   <button type="button" id="lib-import">Import</button></span>{% endif %}
-  <span class="grp">Export:
-   <button type="button" id="save">Text file</button>
-   <button type="button" id="save-csv">CSV</button>
-   <button type="button" id="save-sheet" class="tsd-only" title="A backup you can open in Excel or Google Sheets: every input plus formulas for all calculated values">Spreadsheet with formulas</button>
-  </span>
-  <span id="status"></span>
- </div>
  <textarea name="data" id="data" spellcheck="false">{{ sample }}</textarea>
 
  {% if mode_ctx == 'route' %}<div class="row">
@@ -469,6 +486,20 @@ function loadFile(file) {
   reader.readAsText(file);
 }
 document.getElementById('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+// Import and Export menus: pick a file type, and close a menu once something in it is used or the
+// user clicks elsewhere
+const menus = document.querySelectorAll('details.menu.io');
+document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+  const f = document.getElementById('file');
+  f.accept = b.dataset.pick;
+  f.click();
+  b.closest('details').open = false;
+}));
+document.querySelectorAll('#export-menu button.item, #lib-import').forEach(b => b.addEventListener('click', () => {
+  setTimeout(() => { b.closest('details').open = false; }, 0);
+}));
+document.addEventListener('click', e => { menus.forEach(m => { if (m.open && !m.contains(e.target)) m.open = false; }); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menus.forEach(m => { m.open = false; }); });
 box.addEventListener('dragover', e => e.preventDefault());
 box.addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
 // Header lines typed or pasted into the box are also moved into the form fields
