@@ -119,6 +119,10 @@ Set these as environment variables (in cPanel's "Setup Python App", under Enviro
 | `RALLY_DATABASE` | Path of the SQLite database (default `instance/rally.sqlite3`) |
 | `RALLY_MAIL_SERVER`, `RALLY_MAIL_PORT` (587), `RALLY_MAIL_USERNAME`, `RALLY_MAIL_PASSWORD`, `RALLY_MAIL_FROM`, `RALLY_MAIL_TLS` (1) | SMTP for the confirmation and password reset emails. Without a mail server the emails are written to the log instead. |
 
+On GoDaddy cPanel hosting, outgoing connections to other mail servers (ports 587 and 465) may be blocked. Use GoDaddy's local relay instead: `RALLY_MAIL_SERVER=localhost`, `RALLY_MAIL_PORT=25`, `RALLY_MAIL_TLS=0`, no username or password, and a `RALLY_MAIL_FROM` address on your own domain. Add `include:secureserver.net` to the domain's existing SPF record (one SPF record only) so the emails aren't marked as spam.
+
+If an email can't be sent, the page says why and names the server and port it tried, and the error is written to the app's log.
+
 ## License
 
 Add a license file before publishing. The bundled fonts keep their own license in `fonts/`.

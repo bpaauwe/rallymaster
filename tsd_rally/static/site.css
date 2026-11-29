@@ -68,4 +68,8 @@ pre.route{margin:0;max-height:480px;overflow:auto;border:1px solid var(--line);b
 .sn-user form{margin:0} .sn-user button,.sn-user a.sn-btn{padding:7px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;
  color:#0f172a;font:inherit;font-size:14px;cursor:pointer;text-decoration:none}
 .sn-user a.sn-primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
-@media print{.sn-bar{display:none}}
+.sn-verify{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-wrap:wrap;align-items:center;
+ justify-content:center;gap:8px 16px;padding:9px 24px;background:#fff7ed;color:#7c2d12;border-bottom:1px solid #fed7aa}
+.sn-verify form{margin:0} .sn-verify button{padding:6px 12px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#7c2d12;
+ font:inherit;font-size:14px;cursor:pointer}
+@media print{.sn-bar,.sn-verify{display:none}}

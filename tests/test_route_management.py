@@ -418,3 +418,46 @@ def test_save_from_scratch_editor(app, client):
     assert r.status_code == 302
     v = row(app, "SELECT text FROM route_versions")["text"]
     assert v.startswith("Type: TSD rally\nTitle: From the old page\n\n0.00 | START")
+
+
+# ---------------------------------------------------------------- email settings
+
+def test_mail_failure_is_reported(app, client):
+    app.config.update(MAIL_SERVER="127.0.0.1", MAIL_PORT=1)      # nothing listens there
+    c = client()
+    r = c.post("/signup", {"name": "Bob", "email": "bob@example.com", "password": "password123", "terms": "1"},
+               follow_redirects=True)
+    assert b"couldn&#39;t send the email" in r.data and b"127.0.0.1:1" in r.data
+    r = c.post("/verify", follow_redirects=True)
+    assert b"couldn&#39;t send the confirmation email" in r.data and b"127.0.0.1:1" in r.data
+    assert b"Send the email again" in c.get("/routes/new").data      # the notice is on every page
+    assert b"Send the email again" in c.get("/editor").data
+
+
+def test_relay_without_tls_or_login(app, client, monkeypatch):
+    """GoDaddy's hosting relay: localhost:25, no STARTTLS, no login."""
+    import auth
+    calls = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=None):
+            calls.append(("connect", host, port))
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+        def starttls(self):
+            calls.append(("starttls",))
+        def login(self, *a):
+            calls.append(("login",))
+        def send_message(self, msg):
+            calls.append(("send", msg["From"], msg["To"]))
+
+    monkeypatch.setattr(auth.smtplib, "SMTP", FakeSMTP)
+    app.config.update(MAIL_SERVER="localhost", MAIL_PORT=25, MAIL_TLS=False, MAIL_USERNAME="",
+                      MAIL_FROM="Route Sheets <noreply@example.org>")
+    c = client()
+    r = c.post("/signup", {"name": "Bob", "email": "bob@example.com", "password": "password123", "terms": "1"},
+               follow_redirects=True)
+    assert b"We&#39;ve sent you an email" in r.data
+    assert calls == [("connect", "localhost", 25), ("send", "Route Sheets <noreply@example.org>", "bob@example.com")]

@@ -14,3 +14,8 @@
   <a class="sn-btn sn-primary" href="{{ url_for('auth.login', tab='signup') }}">Create account</a>{% endif %}
  </div>
 </header>
+{% if g.user and not g.user.email_verified_at %}<div class="sn-verify" role="note">
+ <span>Confirm your email address ({{ g.user.email }}) to make routes public. Use the link in the email we sent you.</span>
+ <form method="post" action="{{ url_for('auth.resend_verification') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') if request.method == 'GET' else '' }}"><button>Send the email again</button></form>
+</div>{% endif %}

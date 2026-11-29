@@ -9,11 +9,6 @@
  </div>
 </div>
 
-{% if not g.user.email_verified_at %}<div class="notice warn row between" style="margin-bottom:18px">
- <span>Confirm your email address ({{ g.user.email }}) to make routes public.</span>
- <form method="post" action="{{ url_for('auth.resend_verification') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small">Send the email again</button></form>
-</div>{% endif %}
-
 <div class="stack">
  {% if org_clubs %}<details class="card" id="new-event"{% if open_new %} open{% endif %}>
   <summary style="cursor:pointer;font-weight:600;font-size:18px">New event</summary>

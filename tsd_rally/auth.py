@@ -78,8 +78,15 @@ def safe_next(target):
 
 # ---------------------------------------------------------------- email
 
+def mail_route():
+    """Where email goes, for messages: 'smtp.example.com:587', or None if no server is set."""
+    cfg = current_app.config
+    return f"{cfg['MAIL_SERVER']}:{cfg['MAIL_PORT']}" if cfg.get("MAIL_SERVER") else None
+
+
 def send_mail(to, subject, body, link=None):
-    """Send an email (SMTP if configured). The last messages are kept in
+    """Send an email (SMTP if configured). Returns None when it was sent (or logged, with no mail
+    server set), or a short description of what went wrong. The last messages are kept in
     app.extensions['outbox'] so tests can read them."""
     cfg = current_app.config
     outbox = current_app.extensions.setdefault("outbox", [])
@@ -96,14 +103,15 @@ def send_mail(to, subject, body, link=None):
                 if cfg.get("MAIL_USERNAME"):
                     s.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
                 s.send_message(msg)
-            return True
+            return None
         except (OSError, smtplib.SMTPException) as e:
-            current_app.logger.error("Could not send email to %s: %s", to, e)
-            return False
-    current_app.logger.warning("No mail server set; email to %s: %s\n%s", to, subject, body)
+            reason = getattr(e, "strerror", None) or str(e) or type(e).__name__
+            current_app.logger.error("Could not send email to %s through %s: %r", to, mail_route(), e)
+            return f"{reason} (mail server {mail_route()})"
+    current_app.logger.warning("No mail server set (RALLY_MAIL_SERVER); email to %s: %s\n%s", to, subject, body)
     if current_app.debug and link:
         flash(f"No mail server is set up, so here is the link from the email: {link}")
-    return True
+    return None
 
 
 def _serializer(salt):
@@ -113,7 +121,7 @@ def _serializer(salt):
 def send_verification(user):
     token = _serializer("verify").dumps({"uid": user["id"], "email": user["email"]})
     link = url_for("auth.verify", token=token, _external=True)
-    send_mail(user["email"], "Confirm your email for Route Sheets",
+    return send_mail(user["email"], "Confirm your email for Route Sheets",
               f"Hello {user['name']},\n\nConfirm your email address so you can make routes public:\n\n"
               f"{link}\n\nThe link works for 7 days.\n", link)
 
@@ -121,7 +129,7 @@ def send_verification(user):
 def send_reset(user):
     token = _serializer("reset").dumps({"uid": user["id"], "ph": user["password_hash"][-16:]})
     link = url_for("auth.reset", token=token, _external=True)
-    send_mail(user["email"], "Reset your Route Sheets password",
+    return send_mail(user["email"], "Reset your Route Sheets password",
               f"Hello {user['name']},\n\nSomeone asked to reset the password for this email address. "
               f"To choose a new password, open:\n\n{link}\n\nThe link works for 2 hours. "
               "If you didn't ask for this, ignore this email.\n", link)
@@ -143,6 +151,9 @@ def login():
         user = db.one("SELECT * FROM users WHERE email = ?", email)
         if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
             _sign_in(user, request.form.get("remember"))
+            if not user["email_verified_at"]:
+                flash("Your email address isn't confirmed yet. Use the link in the email we sent, "
+                      "or send it again from the notice at the top of the page.")
             return redirect(nxt or url_for("events.dashboard"))
         flash("That email and password don't match an account.")
         return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 401
@@ -180,8 +191,10 @@ def signup():
                   joined_at=db.now())
     user = db.one("SELECT * FROM users WHERE id = ?", uid)
     _sign_in(user)
-    send_verification(user)
-    flash("Welcome! We've sent you an email to confirm your address." +
+    problem = send_verification(user)
+    flash(("Welcome! We've sent you an email to confirm your address." if not problem else
+           f"Welcome! We couldn't send the email to confirm your address: {problem}. "
+           "You can send it again from the notice at the top of the page.") +
           (f" {club['name']}'s admins will see your request to join." if club else ""))
     return redirect(safe_next(f.get("next")) or url_for("events.dashboard"))
 
@@ -217,8 +230,13 @@ def resend_verification():
     if g.user["email_verified_at"]:
         flash("Your email address is already confirmed.")
     else:
-        send_verification(g.user)
-        flash(f"We've sent a new confirmation email to {g.user['email']}.")
+        problem = send_verification(g.user)
+        if problem:
+            flash(f"We couldn't send the confirmation email: {problem}. Ask the site's administrator "
+                  "to check the email settings (RALLY_MAIL_*).")
+        else:
+            flash(f"We've sent a new confirmation email to {g.user['email']}. It can take a few minutes; "
+                  "check your spam folder too.")
     return redirect(safe_next(request.form.get("next")) or url_for("events.dashboard"))
 
 
