@@ -24,6 +24,8 @@ The clickable mockup is a design canvas: [Route Library and Accounts mockup](htt
 6. **Club page:** members, roles, join requests, and general instruction versions.
 7. **Sign in and create account.**
 8. **Data model.**
+9. **Site admin: users.**
+10. **Site admin: clubs.**
 
 Screenshots can go in `docs/design/mockups/` and be linked here.
 
@@ -44,13 +46,31 @@ The title, subtitle, date, and logo fields on today's page belong to an event. I
 | Edit routes the club owns | No | No | No | Yes | Yes |
 | Create the club's events | No | No | No | Yes | Yes |
 | Upload the club's general instructions | No | No | No | Yes | Yes |
-| Manage members and roles | No | No | No | No | Yes |
+| Add people to the club, make members organizers | No | No | No | No | Yes |
+| Make club admins, create clubs | No | No | No | No | No (site admins only) |
 
 Outside the club roles:
 
 - **Route permissions:** every route has an **owner** (who added it) and can have **editors**, so one person can be given one route without a club role. Anyone can ask the owner for edit access.
 - **Event permissions:** every event has **organizers**, who edit it, and **helpers**, who view and print it. Club admins can see and edit all of the club's events.
 - **Events are never public.** They are only shown to their organizers and helpers and to the club's admins.
+
+### Site administration
+
+Above the clubs are **site admins**, who run the whole site from the **Site admin** pages (screens 9 and 10 on the mockup).
+
+| Who | Can do |
+| --- | --- |
+| Master account | Make or remove site admins, plus everything a site admin can do |
+| Site admin | Create clubs; make club admins and organizers; add, disable or delete any account |
+| Club admin | Add people to their club as members or organizers, make members organizers, approve join requests |
+
+- **The master account** is named by the `RALLY_ADMIN_EMAIL` setting. When the app starts, it makes sure that account exists and is a site admin. A new account gets the password in `RALLY_ADMIN_PASSWORD`, already confirmed. An existing account keeps its own password. `RALLY_ADMIN_PASSWORD` should be removed after the first start, because nothing uses it again.
+- **Protections:** the master can't be demoted, disabled or deleted. Only the master can disable or delete another site admin.
+- **Adding people:** site admins and club admins can add someone by email. A new account gets an email with a link to choose its password, which also confirms the address. Someone added by a club admin is a club member straight away.
+- **Joining:** someone who signs up and asks to join a club still waits for a club admin to approve them.
+- **Disabling and deleting:** a disabled account can't sign in, and its routes and events stay. Deleting an account moves its routes to the acting admin or the club's admin. For spam or bots, deleting removes everything the account made, except routes an event uses.
+- **Creating clubs:** only site admins create clubs. A "Request a new club" button for users is a future feature.
 
 ### Visibility of a route
 
@@ -140,6 +160,8 @@ erDiagram
         text password_hash
         datetime email_verified_at
         bool is_site_admin
+        datetime disabled_at
+        datetime last_login_at
     }
     clubs {
         int id PK
@@ -247,6 +269,7 @@ erDiagram
 
 ## Future features
 
+- [ ] **Request a new club:** users ask for a club, and a site admin creates it.
 - [ ] **Entrant and car number list:** a sign-in sheet with driver, navigator, and car number.
 - [ ] **Gimmick rallies:** new route types.
 - [ ] **"Starts within N miles of":** needs a geocoding service for the start address.
