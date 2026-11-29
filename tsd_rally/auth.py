@@ -1,0 +1,259 @@
+"""Accounts: sign up, sign in and out, email confirmation and password reset.
+
+Also the pieces every page uses: g.user (the signed-in user, or None), login_required, and a
+CSRF token that every form posting to these pages must carry.
+
+Email goes out through SMTP when RALLY_MAIL_SERVER is set (see app.py for the settings).
+Without it, messages are written to the log, and in debug mode the link is also shown on the
+page, so a local copy of the app can be used without a mail server.
+"""
+import functools
+import hmac
+import re
+import secrets
+import smtplib
+from email.message import EmailMessage
+from urllib.parse import urlparse
+
+from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
+                   session, url_for)
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import db
+
+bp = Blueprint("auth", __name__)
+
+EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+MIN_PASSWORD = 8
+VERIFY_MAX_AGE = 7 * 24 * 3600
+RESET_MAX_AGE = 2 * 3600
+# Pages that only turn posted route text into a sheet: they change nothing, and the forms that
+# post to them (including ones without an account) carry no token.
+CSRF_EXEMPT = {"generate", "pdf", "export_csv"}
+
+
+# ---------------------------------------------------------------- every request
+
+def load_user():
+    uid = session.get("uid")
+    g.user = db.one("SELECT * FROM users WHERE id = ?", uid) if uid else None
+    if uid and g.user is None:
+        session.pop("uid", None)
+
+
+def csrf_token():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+    return session["csrf"]
+
+
+def check_csrf():
+    if request.method != "POST" or request.endpoint in CSRF_EXEMPT:
+        return
+    sent = request.form.get("csrf_token", "")
+    if not sent or not hmac.compare_digest(sent, session.get("csrf", "")):
+        abort(400, "This form has expired. Go back, reload the page and try again.")
+
+
+def login_required(view):
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        if g.user is None:
+            flash("Sign in to continue.")
+            return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def safe_next(target):
+    """Only redirect to a path on this site."""
+    if not target:
+        return None
+    u = urlparse(target)
+    if u.scheme or u.netloc or not target.startswith("/") or target.startswith("//"):
+        return None
+    return target
+
+
+# ---------------------------------------------------------------- email
+
+def send_mail(to, subject, body, link=None):
+    """Send an email (SMTP if configured). The last messages are kept in
+    app.extensions['outbox'] so tests can read them."""
+    cfg = current_app.config
+    outbox = current_app.extensions.setdefault("outbox", [])
+    outbox.append({"to": to, "subject": subject, "body": body})
+    del outbox[:-50]
+    if cfg.get("MAIL_SERVER"):
+        msg = EmailMessage()
+        msg["From"], msg["To"], msg["Subject"] = cfg["MAIL_FROM"], to, subject
+        msg.set_content(body)
+        try:
+            with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=20) as s:
+                if cfg.get("MAIL_TLS"):
+                    s.starttls()
+                if cfg.get("MAIL_USERNAME"):
+                    s.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                s.send_message(msg)
+            return True
+        except (OSError, smtplib.SMTPException) as e:
+            current_app.logger.error("Could not send email to %s: %s", to, e)
+            return False
+    current_app.logger.warning("No mail server set; email to %s: %s\n%s", to, subject, body)
+    if current_app.debug and link:
+        flash(f"No mail server is set up, so here is the link from the email: {link}")
+    return True
+
+
+def _serializer(salt):
+    return URLSafeTimedSerializer(current_app.secret_key, salt=salt)
+
+
+def send_verification(user):
+    token = _serializer("verify").dumps({"uid": user["id"], "email": user["email"]})
+    link = url_for("auth.verify", token=token, _external=True)
+    send_mail(user["email"], "Confirm your email for Route Sheets",
+              f"Hello {user['name']},\n\nConfirm your email address so you can make routes public:\n\n"
+              f"{link}\n\nThe link works for 7 days.\n", link)
+
+
+def send_reset(user):
+    token = _serializer("reset").dumps({"uid": user["id"], "ph": user["password_hash"][-16:]})
+    link = url_for("auth.reset", token=token, _external=True)
+    send_mail(user["email"], "Reset your Route Sheets password",
+              f"Hello {user['name']},\n\nSomeone asked to reset the password for this email address. "
+              f"To choose a new password, open:\n\n{link}\n\nThe link works for 2 hours. "
+              "If you didn't ask for this, ignore this email.\n", link)
+
+
+# ---------------------------------------------------------------- pages
+
+def _sign_in(user, remember=False):
+    session.clear()
+    session["uid"] = user["id"]
+    session.permanent = bool(remember)
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    nxt = safe_next(request.values.get("next"))
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+        user = db.one("SELECT * FROM users WHERE email = ?", email)
+        if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+            _sign_in(user, request.form.get("remember"))
+            return redirect(nxt or url_for("events.dashboard"))
+        flash("That email and password don't match an account.")
+        return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 401
+    return render_template("auth/login.html", tab=request.args.get("tab", "signin"), form={}, next=nxt)
+
+
+@bp.route("/signup", methods=["POST"])
+def signup():
+    f = request.form
+    name, email, password = f.get("name", "").strip(), f.get("email", "").strip(), f.get("password", "")
+    problems = []
+    if not name:
+        problems.append("Enter your name.")
+    if not EMAIL_RE.fullmatch(email):
+        problems.append("Enter a valid email address.")
+    elif db.one("SELECT 1 FROM users WHERE email = ?", email):
+        problems.append("That email already has an account. Sign in, or reset the password.")
+    if len(password) < MIN_PASSWORD:
+        problems.append(f"Use a password of at least {MIN_PASSWORD} characters.")
+    if not f.get("terms"):
+        problems.append("Tick the box to agree that routes you make public can be copied by others.")
+    club = None
+    if f.get("club", "").strip():
+        club = db.one("SELECT * FROM clubs WHERE name = ?", f["club"].strip())
+        if club is None:
+            problems.append("No club has that name. Leave it blank and join a club later, or check the spelling.")
+    if problems:
+        for p in problems:
+            flash(p)
+        return render_template("auth/login.html", tab="signup", form=f, next=safe_next(f.get("next"))), 400
+    uid = db.insert("users", email=email, name=name, password_hash=generate_password_hash(password),
+                    created_at=db.now())
+    if club:
+        db.insert("club_members", club_id=club["id"], user_id=uid, role="member", status="pending",
+                  joined_at=db.now())
+    user = db.one("SELECT * FROM users WHERE id = ?", uid)
+    _sign_in(user)
+    send_verification(user)
+    flash("Welcome! We've sent you an email to confirm your address." +
+          (f" {club['name']}'s admins will see your request to join." if club else ""))
+    return redirect(safe_next(f.get("next")) or url_for("events.dashboard"))
+
+
+@bp.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    flash("You're signed out.")
+    return redirect(url_for("library.index"))
+
+
+@bp.route("/verify/<token>")
+def verify(token):
+    try:
+        data = _serializer("verify").loads(token, max_age=VERIFY_MAX_AGE)
+    except SignatureExpired:
+        flash("That confirmation link has expired. Sign in and ask for a new one.")
+        return redirect(url_for("auth.login"))
+    except BadSignature:
+        abort(404)
+    user = db.one("SELECT * FROM users WHERE id = ? AND email = ?", data["uid"], data["email"])
+    if user is None:
+        abort(404)
+    if not user["email_verified_at"]:
+        db.update("users", "id = ?", [user["id"]], email_verified_at=db.now())
+    flash("Your email address is confirmed.")
+    return redirect(url_for("events.dashboard") if g.user else url_for("auth.login"))
+
+
+@bp.route("/verify", methods=["POST"])
+@login_required
+def resend_verification():
+    if g.user["email_verified_at"]:
+        flash("Your email address is already confirmed.")
+    else:
+        send_verification(g.user)
+        flash(f"We've sent a new confirmation email to {g.user['email']}.")
+    return redirect(safe_next(request.form.get("next")) or url_for("events.dashboard"))
+
+
+@bp.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    if request.method == "POST":
+        user = db.one("SELECT * FROM users WHERE email = ?", request.form.get("email", "").strip())
+        if user:
+            send_reset(user)
+        flash("If that email address has an account, we've sent it a link to reset the password.")
+        return redirect(url_for("auth.login"))
+    return render_template("auth/forgot.html")
+
+
+@bp.route("/reset/<token>", methods=["GET", "POST"])
+def reset(token):
+    try:
+        data = _serializer("reset").loads(token, max_age=RESET_MAX_AGE)
+    except SignatureExpired:
+        flash("That reset link has expired. Ask for a new one.")
+        return redirect(url_for("auth.forgot"))
+    except BadSignature:
+        abort(404)
+    user = db.one("SELECT * FROM users WHERE id = ?", data["uid"])
+    if user is None or user["password_hash"][-16:] != data["ph"]:   # already used
+        flash("That reset link has already been used. Ask for a new one if you need it.")
+        return redirect(url_for("auth.forgot"))
+    if request.method == "POST":
+        pw = request.form.get("password", "")
+        if len(pw) < MIN_PASSWORD:
+            flash(f"Use a password of at least {MIN_PASSWORD} characters.")
+            return render_template("auth/reset.html"), 400
+        db.update("users", "id = ?", [user["id"]], password_hash=generate_password_hash(pw),
+                  email_verified_at=user["email_verified_at"] or db.now())   # the link proves the address
+        _sign_in(db.one("SELECT * FROM users WHERE id = ?", user["id"]))
+        flash("Your password is changed and you're signed in.")
+        return redirect(url_for("events.dashboard"))
+    return render_template("auth/reset.html")

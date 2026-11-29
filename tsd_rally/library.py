@@ -1,0 +1,515 @@
+"""The route library: search, the route page, downloads, and the route editor.
+
+See docs/design/route-management.md for the design. Permissions are in perms.py.
+"""
+import re
+from datetime import date
+from urllib.parse import urlencode
+
+from flask import (Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request,
+                   url_for)
+
+import auth
+import db
+import perms
+import routeinfo
+import sheet
+from examples import EXAMPLES
+
+bp = Blueprint("library", __name__)
+
+DIFFICULTIES = ("novice", "intermediate", "expert")
+VISIBILITIES = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
+PAGE_SIZE = 20
+SHEET_MODES = {"participant": "Participant", "master": "Rally master", "measure": "Measure"}
+
+
+# ---------------------------------------------------------------- loading
+
+def get_route(rid):
+    r = db.one("SELECT r.*, c.name AS club_name, c.slug AS club_slug, u.name AS owner_name "
+               "FROM routes r LEFT JOIN clubs c ON c.id = r.owner_club_id JOIN users u ON u.id = r.owner_user_id "
+               "WHERE r.id = ?", rid)
+    if r is None:
+        abort(404)
+    return r
+
+
+def viewable_route(rid):
+    r = get_route(rid)
+    if not perms.can_view_route(r, g.user):
+        if g.user is None:
+            flash("Sign in to see that route.")
+            return None, redirect(url_for("auth.login", next=request.path))
+        abort(404)       # don't confirm that a private route exists
+    return r, None
+
+
+def editable_route(rid):
+    r = get_route(rid)
+    if not perms.can_edit_route(r, g.user):
+        abort(403)
+    return r
+
+
+def version_of(route, number=None):
+    if number is None:
+        v = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
+    else:
+        v = db.one("SELECT * FROM route_versions WHERE route_id = ? AND number = ?", route["id"], number)
+    if v is None:
+        abort(404)
+    return v
+
+
+def visibility_label(r):
+    if r["visibility"] == "public_after":
+        if perms.is_public(r):
+            return "Public"
+        return f"Public after {r['public_after']}" if r["public_after"] else "Public after the event"
+    return VISIBILITIES.get(r["visibility"], r["visibility"])
+
+
+def area_text(r):
+    """Towns · counties · area description, as typed."""
+    return " · ".join(x for x in (r["area_towns"], r["area_counties"], r["area_note"]) if x)
+
+
+def counts_text(kind, v):
+    if kind == "drive":
+        return f"{v['n_instructions']} instructions"
+    bits = [f"{v['n_instructions']} instructions"]
+    if v["n_checkpoints"]:
+        bits.append(f"{v['n_checkpoints']} checkpoint" + ("s" if v["n_checkpoints"] != 1 else ""))
+    if v["n_transit"]:
+        bits.append(f"{v['n_transit']} transit zone" + ("s" if v["n_transit"] != 1 else ""))
+    return " · ".join(bits)
+
+
+# ---------------------------------------------------------------- search
+
+@bp.route("/")
+def index():
+    if request.args.get("example") or request.args.get("kind"):   # older links into the editor
+        return redirect(url_for("editor", **request.args))
+    a = request.args
+    where, args = [], []
+    vis_sql, vis_args = perms.visible_sql(g.user)
+    where.append(vis_sql)
+    args += vis_args
+    words = a.get("q", "").split()
+    fields = ["r.name", "r.description", "r.author_name", "r.attribution_note", "r.area_towns", "r.area_counties",
+              "r.area_note", "r.tags", "r.start_address", "r.end_address", "COALESCE(c.name, '')", "u.name", "v.text"]
+    for w in words[:8]:
+        where.append("(" + " OR ".join(f"{f} LIKE ?" for f in fields) + ")")
+        args += [f"%{w}%"] * len(fields)
+    if a.get("area", "").strip():
+        where.append("(r.area_towns LIKE ? OR r.area_counties LIKE ? OR r.area_note LIKE ? "
+                     "OR r.start_address LIKE ? OR r.end_address LIKE ?)")
+        args += [f"%{a['area'].strip()}%"] * 5
+    kinds = [k for k in a.getlist("kind") if k in routeinfo.KIND_LABELS]
+    if kinds:
+        where.append("r.kind IN (%s)" % ",".join("?" * len(kinds)))
+        args += kinds
+    for key, op in (("min_mi", ">="), ("max_mi", "<=")):
+        try:
+            val = float(a.get(key, ""))
+        except ValueError:
+            continue
+        where.append(f"v.distance_mi {op} ?")
+        args.append(val)
+    times = {"lt1": "v.perfect_time_s < 3600", "1to2": "(v.perfect_time_s >= 3600 AND v.perfect_time_s < 7200)",
+             "gt2": "v.perfect_time_s >= 7200"}
+    chosen = [times[t] for t in a.getlist("time") if t in times]
+    if chosen:
+        where.append("(" + " OR ".join(chosen) + ")")
+    diffs = [d for d in a.getlist("difficulty") if d in DIFFICULTIES]
+    if diffs:
+        where.append("r.difficulty IN (%s)" % ",".join("?" * len(diffs)))
+        args += diffs
+    if a.get("tag", "").strip():
+        where.append("(',' || REPLACE(r.tags, ', ', ',') || ',') LIKE ?")
+        args.append(f"%,{a['tag'].strip().lower()},%")
+    scope = a.getlist("scope")
+    if g.user and scope:
+        cond = []
+        if "public" in scope:
+            cond.append("(r.visibility = 'public' OR (r.visibility = 'public_after' AND r.public_after <= ?))")
+            args.append(perms.today())
+        if "club" in scope:
+            cond.append("r.owner_club_id IN (SELECT club_id FROM club_members WHERE user_id = ? AND status = 'active')")
+            args.append(g.user["id"])
+        if "mine" in scope:
+            cond.append("(r.owner_user_id = ? OR EXISTS (SELECT 1 FROM route_editors e WHERE e.route_id = r.id "
+                        "AND e.user_id = ?))")
+            args += [g.user["id"], g.user["id"]]
+        if cond:
+            where.append("(" + " OR ".join(cond) + ")")
+    order = {"name": "r.name COLLATE NOCASE", "shortest": "v.distance_mi IS NULL, v.distance_mi",
+             "longest": "v.distance_mi DESC"}.get(a.get("sort"), "r.updated_at DESC")
+    base = ("FROM routes r JOIN route_versions v ON v.id = r.current_version_id JOIN users u ON u.id = r.owner_user_id "
+            "LEFT JOIN clubs c ON c.id = r.owner_club_id WHERE " + " AND ".join(where))
+    total = db.one("SELECT COUNT(*) AS n " + base, *args)["n"]
+    try:
+        page = max(int(a.get("page", 1)), 1)
+    except ValueError:
+        page = 1
+    rows = db.all("SELECT r.*, v.distance_mi, v.perfect_time_s, v.n_instructions, v.n_checkpoints, v.n_transit, "
+                  "c.name AS club_name, u.name AS owner_name " + base + f" ORDER BY {order} LIMIT ? OFFSET ?",
+                  *args, PAGE_SIZE, (page - 1) * PAGE_SIZE)
+    routes = [dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["perfect_time_s"]),
+                   counts=counts_text(r["kind"], r), kind_label=routeinfo.KIND_LABELS.get(r["kind"], r["kind"]))
+              for r in rows]
+    pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
+    args_wo_page = [(k, v) for k, v in a.items(multi=True) if k != "page"]
+    return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a,
+                           kinds=kinds, diffs=diffs, times=a.getlist("time"), scope=scope,
+                           page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
+
+
+# ---------------------------------------------------------------- route page
+
+def sheet_form(route, version, mode="participant", **extra):
+    """Form data for a sheet of a saved version (the text box content, without header lines)."""
+    f = {"data": routeinfo.body(version["text"]), "kind": route["kind"], "mode": mode, "title": route["name"],
+         "start_time": "09:00:00", "car": "1"}
+    f.update({k: v for k, v in extra.items() if v is not None})
+    return f
+
+
+def preview_rows(route, version, n=8):
+    try:
+        model = sheet.build_sheet(sheet_form(route, version))
+    except Exception:
+        return None
+    table = next((b for b in model["blocks"] if b["type"] == "table"), None)
+    if table is None:
+        return None
+    return {"head": table["head"], "rows": table["rows"][:n], "more": len(table["rows"]) > n}
+
+
+@bp.route("/routes/<int:rid>")
+def route_page(rid):
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    version = version_of(route)
+    versions = db.all("SELECT v.*, u.name AS by_name, (SELECT COUNT(*) FROM events e WHERE e.route_version_id = v.id) AS n_events "
+                      "FROM route_versions v LEFT JOIN users u ON u.id = v.created_by WHERE v.route_id = ? "
+                      "ORDER BY v.number DESC", rid)
+    editors = db.all("SELECT u.id, u.name, u.email FROM route_editors e JOIN users u ON u.id = e.user_id "
+                     "WHERE e.route_id = ? ORDER BY u.name", rid)
+    events = []
+    if g.user:
+        events = [e for e in db.all("SELECT e.*, v.number AS version_number, c.name AS club_name FROM events e "
+                                    "JOIN route_versions v ON v.id = e.route_version_id JOIN clubs c ON c.id = e.club_id "
+                                    "WHERE v.route_id = ? ORDER BY e.event_date DESC", rid)
+                  if perms.can_view_event(e, g.user)]
+    copied_from = None
+    if route["copied_from_id"]:
+        src = db.one("SELECT * FROM routes WHERE id = ?", route["copied_from_id"])
+        if src and perms.can_view_route(src, g.user):
+            copied_from = src
+    pending = g.user and db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' "
+                                "AND target_id = ? AND status = 'pending'", g.user["id"], rid)
+    return render_template(
+        "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
+        copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
+        can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
+        organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
+        kind_label=routeinfo.KIND_LABELS.get(route["kind"], route["kind"]), counts=counts_text(route["kind"], version),
+        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(version["text"]),
+        modes=SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"})
+
+
+@bp.route("/routes/<int:rid>/v/<int:number>")
+def version_page(rid, number):
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    v = version_of(route, number)
+    return render_template("version.html", route=route, v=v, can_edit=perms.can_edit_route(route, g.user),
+                           is_current=v["id"] == route["current_version_id"])
+
+
+@bp.route("/routes/<int:rid>/download/<fmt>")
+def download(rid, fmt):
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    v = version_of(route, request.args.get("v", type=int))
+    name = routeinfo.file_name(route["name"])
+    if fmt == "txt":
+        return Response(v["text"], mimetype="text/plain; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}.txt"'})
+    if fmt == "csv":
+        return Response(routeinfo.to_csv(route["kind"], v["text"]), mimetype="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+    if fmt == "sheet" and route["kind"] == "tsd":
+        from app import spreadsheet
+        text, _ = spreadsheet(sheet_form(route, v))
+        return Response(text, mimetype="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}_spreadsheet.csv"'})
+    m = re.fullmatch(r"(participant|master|measure)\.pdf", fmt)
+    if m and not (m.group(1) == "master" and route["kind"] != "tsd"):
+        from app import pdf_response
+        return pdf_response(sheet.build_sheet(sheet_form(route, v, m.group(1))))
+    abort(404)
+
+
+@bp.route("/routes/<int:rid>/text")
+def route_text(rid):
+    """The route for the editor's "Import from the library"."""
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    v = version_of(route)
+    return jsonify({"kind": route["kind"], "name": route["name"], "text": routeinfo.body(v["text"]),
+                    "author": route["author_name"]})
+
+
+# ---------------------------------------------------------------- the editor
+
+def editor_page(route=None, version=None, values=None, kind=None, status=200):
+    """templates/index.html with the route details panel and Save buttons."""
+    from app import editor_context
+    ctx = editor_context(kind=kind or (route["kind"] if route else "tsd"))
+    v = dict(route) if route else {"kind": kind or "tsd", "name": "", "author_name": g.user["name"],
+                                   "visibility": "private"}
+    if values:
+        v.update(values)
+    if route is not None or values:
+        ctx["sample"] = values.get("data") if values and "data" in values else routeinfo.body(version["text"])
+    else:
+        ctx["sample"] = ""
+    ctx["form"] = {"title": v.get("name", ""), "subtitle": "", "start_time": "09:00:00"}
+    ctx["kind"] = v.get("kind", "tsd")
+    vis_sql, vis_args = perms.visible_sql(g.user)
+    imports = db.all("SELECT r.id, r.name, r.kind FROM routes r WHERE " + vis_sql +
+                     (" AND r.id != ?" if route else "") + " ORDER BY r.name COLLATE NOCASE LIMIT 500",
+                     *vis_args, *([route["id"]] if route else []))
+    clubs = db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id "
+                   "WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.name", g.user["id"])
+    editors = db.all("SELECT u.id, u.name, u.email FROM route_editors e JOIN users u ON u.id = e.user_id "
+                     "WHERE e.route_id = ? ORDER BY u.name", route["id"]) if route else []
+    used = route and db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", version["id"])["n"]
+    return render_template(
+        "index.html", fixed=True, mode_ctx="route", route=route, version=version, r=v, imports=imports,
+        clubs=clubs, editors=editors, used_by_events=used, VISIBILITIES=VISIBILITIES, DIFFICULTIES=DIFFICULTIES,
+        can_manage=route is None or perms.can_manage_route(route, g.user),
+        verified=bool(g.user["email_verified_at"]), **ctx), status
+
+
+@bp.route("/routes/new", methods=["GET", "POST"])
+@auth.login_required
+def new_route():
+    if request.method == "POST":
+        return save(None)
+    kind = request.args.get("kind") if request.args.get("kind") in routeinfo.KIND_LABELS else "tsd"
+    example = EXAMPLES.get(request.args.get("example", ""))
+    values = {"data": example["text"], "name": example["title"], "kind": example.get("kind", "tsd")} if example else None
+    return editor_page(values=values, kind=values["kind"] if values else kind)
+
+
+@bp.route("/routes/<int:rid>/edit")
+@auth.login_required
+def edit_route(rid):
+    route = editable_route(rid)
+    return editor_page(route, version_of(route))
+
+
+def _date_or_none(s):
+    try:
+        return date.fromisoformat((s or "").strip()).isoformat()
+    except ValueError:
+        return None
+
+
+def _tags(s):
+    seen = []
+    for t in (s or "").split(","):
+        t = re.sub(r"\s+", " ", t.strip().lower())
+        if t and t not in seen:
+            seen.append(t)
+    return ", ".join(seen[:12])
+
+
+@bp.route("/routes/<int:rid>/save", methods=["POST"])
+@auth.login_required
+def save_route(rid):
+    return save(editable_route(rid))
+
+
+def save(route):
+    f = request.form
+    kind = route["kind"] if route else f.get("kind", "tsd")
+    if kind not in routeinfo.KIND_LABELS:
+        kind = "tsd"
+    meta, body = routeinfo.split_header(f.get("data", "").replace("\r\n", "\n"))
+    name = (f.get("name") or f.get("title") or "").strip() or meta.get("title", "").strip()
+    values = {k: f.get(k, "").strip() for k in ("description", "author_name", "attribution_note", "start_address",
+                                                  "end_address", "area_towns", "area_counties", "area_note")}
+    values.update(name=name, kind=kind, difficulty=f.get("difficulty") if f.get("difficulty") in DIFFICULTIES else "",
+                  tags=_tags(f.get("tags")), measured_on=_date_or_none(f.get("measured_on")))
+    values["author_name"] = values["author_name"] or g.user["name"]
+    if not name:
+        flash("Give the route a name before saving.")
+        return editor_page(route, version_of(route) if route else None, dict(values, data=body), kind=kind, status=400)
+
+    if route is None or perms.can_manage_route(route, g.user):
+        vis = f.get("visibility") if f.get("visibility") in VISIBILITIES else "private"
+        club_id = f.get("owner_club_id", type=int)
+        if club_id and perms.club_role(g.user, club_id) is None and not (route and route["owner_club_id"] == club_id):
+            club_id = None
+        if vis == "club" and not club_id:
+            flash("Choose an owning club for a club-only route. It is saved as Private for now.")
+            vis = "private"
+        if vis in ("public", "public_after") and not g.user["email_verified_at"]:
+            flash("Confirm your email address before making a route public. It is saved as "
+                  + ("My club" if club_id else "Private") + " for now.")
+            vis = "club" if club_id else "private"
+        values.update(visibility=vis, owner_club_id=club_id,
+                      public_after=_date_or_none(f.get("public_after")) if vis == "public_after" else None)
+
+    text = routeinfo.compose(kind, name, body)
+    st = routeinfo.stats(kind, text)
+    note = f.get("note", "").strip()
+    stamp = db.now()
+    if route is None:
+        rid = db.insert("routes", owner_user_id=g.user["id"], created_at=stamp, updated_at=stamp, **values)
+        vid = db.insert("route_versions", route_id=rid, number=1, text=text, note=note or "First version",
+                        created_by=g.user["id"], created_at=stamp, **st)
+        db.update("routes", "id = ?", [rid], current_version_id=vid)
+        flash("Saved to the library as version 1.")
+        return redirect(url_for("library.edit_route", rid=rid))
+
+    rid = route["id"]
+    cur = version_of(route)
+    in_use = db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", cur["id"])["n"]
+    changed = text != cur["text"]
+    db.update("routes", "id = ?", [rid], updated_at=stamp, **{k: v for k, v in values.items() if k != "kind"})
+    if f.get("action") == "new_version" or (changed and in_use):
+        number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
+        vid = db.insert("route_versions", route_id=rid, number=number, text=text, note=note,
+                        created_by=g.user["id"], created_at=stamp, **st)
+        db.update("routes", "id = ?", [rid], current_version_id=vid)
+        flash(f"Saved as version {number}." + (f" Version {cur['number']} is kept unchanged for the events that use it."
+                                               if in_use and f.get("action") != "new_version" else ""))
+    else:
+        if changed:
+            db.update("route_versions", "id = ?", [cur["id"]], text=text, **st, **({"note": note} if note else {}))
+        flash(f"Saved (version {cur['number']}).")
+    return redirect(url_for("library.edit_route", rid=rid))
+
+
+# ---------------------------------------------------------------- copy, restore, delete
+
+@bp.route("/routes/<int:rid>/copy", methods=["POST"])
+@auth.login_required
+def copy_route(rid):
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    v = version_of(route)
+    stamp = db.now()
+    name = f"{route['name']} (copy)"
+    keep = {k: route[k] for k in ("kind", "description", "author_name", "attribution_note", "start_address",
+                                  "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
+                                  "measured_on")}
+    new = db.insert("routes", name=name, owner_user_id=g.user["id"], visibility="private", copied_from_id=rid,
+                    created_at=stamp, updated_at=stamp, **keep)
+    text = routeinfo.compose(route["kind"], name, routeinfo.body(v["text"]))
+    vid = db.insert("route_versions", route_id=new, number=1, text=text, note=f"Copied from {route['name']} v{v['number']}",
+                    created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
+    db.update("routes", "id = ?", [new], current_version_id=vid)
+    flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
+    return redirect(url_for("library.edit_route", rid=new))
+
+
+@bp.route("/routes/<int:rid>/v/<int:number>/restore", methods=["POST"])
+@auth.login_required
+def restore_version(rid, number):
+    route = editable_route(rid)
+    old = version_of(route, number)
+    n = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
+    text = routeinfo.compose(route["kind"], route["name"], routeinfo.body(old["text"]))
+    vid = db.insert("route_versions", route_id=rid, number=n, text=text, note=f"Restored from version {number}",
+                    created_by=g.user["id"], created_at=db.now(), **routeinfo.stats(route["kind"], text))
+    db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=db.now())
+    flash(f"Version {number} is restored as version {n}.")
+    return redirect(url_for("library.route_page", rid=rid))
+
+
+@bp.route("/routes/<int:rid>/delete", methods=["POST"])
+@auth.login_required
+def delete_route(rid):
+    route = get_route(rid)
+    if not perms.can_manage_route(route, g.user):
+        abort(403)
+    if db.one("SELECT 1 FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?", rid):
+        flash("This route is used by an event, so it can't be deleted. Make it Private instead.")
+        return redirect(url_for("library.route_page", rid=rid))
+    db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", rid)
+    db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", rid)
+    db.run("DELETE FROM routes WHERE id = ?", rid)
+    flash(f"Deleted \"{route['name']}\".")
+    return redirect(url_for("events.dashboard"))
+
+
+# ---------------------------------------------------------------- editors and edit requests
+
+@bp.route("/routes/<int:rid>/editors", methods=["POST"])
+@auth.login_required
+def editors(rid):
+    route = get_route(rid)
+    if not perms.can_manage_route(route, g.user):
+        abort(403)
+    if request.form.get("remove"):
+        db.run("DELETE FROM route_editors WHERE route_id = ? AND user_id = ?", rid, request.form.get("remove", type=int))
+        flash("Editor removed.")
+    else:
+        user = db.one("SELECT * FROM users WHERE email = ?", request.form.get("email", "").strip())
+        if user is None:
+            flash("No account has that email address. Ask them to create one first.")
+        elif user["id"] == route["owner_user_id"]:
+            flash(f"{user['name']} owns the route already.")
+        else:
+            db.run("INSERT OR IGNORE INTO route_editors (route_id, user_id, granted_by, granted_at) VALUES (?, ?, ?, ?)",
+                   rid, user["id"], g.user["id"], db.now())
+            flash(f"{user['name']} can now edit this route.")
+    return redirect(request.form.get("back") if auth.safe_next(request.form.get("back"))
+                    else url_for("library.route_page", rid=rid))
+
+
+@bp.route("/routes/<int:rid>/request-edit", methods=["POST"])
+@auth.login_required
+def request_edit(rid):
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    if perms.can_edit_route(route, g.user):
+        flash("You can already edit this route.")
+    elif not db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' AND target_id = ? "
+                    "AND status = 'pending'", g.user["id"], rid):
+        db.insert("access_requests", user_id=g.user["id"], target="route", target_id=rid, created_at=db.now())
+        flash("Your request is sent. The owner will see it on their dashboard.")
+    return redirect(url_for("library.route_page", rid=rid))
+
+
+@bp.route("/requests/<int:qid>", methods=["POST"])
+@auth.login_required
+def decide_request(qid):
+    q = db.one("SELECT * FROM access_requests WHERE id = ? AND status = 'pending'", qid)
+    if q is None or q["target"] != "route":
+        abort(404)
+    route = get_route(q["target_id"])
+    if not perms.can_manage_route(route, g.user):
+        abort(403)
+    allow = request.form.get("decision") == "allow"
+    if allow:
+        db.run("INSERT OR IGNORE INTO route_editors (route_id, user_id, granted_by, granted_at) VALUES (?, ?, ?, ?)",
+               route["id"], q["user_id"], g.user["id"], db.now())
+    db.update("access_requests", "id = ?", [qid], status="allowed" if allow else "declined",
+              decided_by=g.user["id"], decided_at=db.now())
+    flash("Request allowed." if allow else "Request declined.")
+    return redirect(url_for("events.dashboard"))

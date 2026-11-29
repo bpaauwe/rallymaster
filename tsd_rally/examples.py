@@ -1,0 +1,113 @@
+"""Example routes: used by the tutorial and by /editor?example=name (which fills the form with them)."""
+
+SAMPLE = r"""[ODOMETER CHECK]
+# mileage | instruction | | | suffix | general
+0.00 | Start of odometer check at mile marker 0
+1.00 | Mile marker 1
+2.00 | Mile marker 2
+3.00 | Mile marker 3 | | | | End of check
+OUTPOINT | 0.00 | Out point: Joe's Diner parking lot | TOD 09:50 | 30 | | Out time is TOD plus car number
+
+[RALLY]
+# mileage | instruction | speed | pause | suffix | general
+1.20 | **Left** at stop sign onto **Oak Rd** | | | FLR
+3.45 | Right at T onto County Rd 5 | 35
+@4.20 | Bear left at fork (mileage hidden from participants)
+NOTE | Watch for farm equipment on the road. | Note lines have no number or mileage
+5.10 | Pass red barn on right | | | | Secret check: barn number
+7.80 | Left at Y | 25 | NEXTMIN
+8.40 | Checkpoint 1 | | | | CP 1 - hidden
+9.50 | Straight at 4-way.\nSpeed zone ahead - watch for signs | 40
+12.00 | Enter **transit zone**. No timing. | | | | End of timed section
+
+[TRANSIT]
+12.00 | Obey all traffic laws
+15.00 | Left at light
+NOTE | **No stopping** in the transit zone.
+OUTPOINT | 18.00 | Out point: Fire Station | TOD 10:28 | 35
+
+[RALLY]
+18.50 | Right at stop sign | | | FLR
+22.00 | Checkpoint 2 | | | | CP 2 - hidden
+
+[TRANSIT]
+22.50 | Left at the church
+25.00 | FINISH | | | | Finish
+"""
+
+
+SIMPLE = r"""0.00 | START: Leave parking lot, turn right on Main St | 30
+1.20 | Left at stop sign onto Oak Rd
+3.45 | Right at T onto County Rd 5
+5.10 | Pass red barn on right
+7.80 | Left at Y
+9.50 | Straight at 4-way
+12.00 | FINISH
+"""
+
+EXTRAS = r"""0.00 | START: Leave parking lot, turn right on Main St | 30
+1.20 | **Left** at stop sign onto **Oak Rd** | | | FLR
+3.45 | Right at T onto County Rd 5 | 35
+NOTE | Watch for farm equipment on the road.
+5.10 | Pass red barn on right | | | | Secret check: barn number
+7.80 | Left at Y | 25 | 30
+9.50 | Straight at 4-way.\nSpeed zone ahead - watch for signs | 40
+12.00 | FINISH
+"""
+
+CHECKPOINT = EXTRAS.replace("9.50 | Straight", "8.40 | Checkpoint 1 | | | | CP 1\n9.50 | Straight")
+
+MEASURE = r""" | START: Leave parking lot, turn right on Main St | 30
+ | Left at stop sign onto Oak Rd
+ | Right at T onto County Rd 5 | 35
+ | Pass red barn on right
+ | Left at Y | 25 | 30
+ | Checkpoint 1 | | | | CP 1
+ | Straight at 4-way
+ | FINISH
+"""
+
+DRIVE = r"""[BEFORE]
+**Start:** Bel Air Market parking lot, 1880 Grass Valley Hwy, Auburn
+Coffee and drivers' meeting at 8:30. We leave at **9:00 sharp**.
+
+About 40 miles of easy driving into the foothills, with a regroup stop at the bridge vista (instruction <VISTA>).
+
+Keep the car behind you in your mirror. If you get separated, keep following the instructions: we regroup at every *REGROUP* note.
+
+**Lead car:** 916-555-0142
+**Sweep car:** 916-555-0187
+
+[ROUTE]
+# mileage (optional) | instruction | label (optional, for <LABEL> references)
+0.00 | RIGHT out of the parking lot onto Grass Valley Hwy
+0.45 | LEFT at signal onto Bell Rd
+2.10 | RIGHT at signal to the freeway on-ramp
+| Stay in the right lane. Exit in about 2 miles.
+4.30 | EXIT at Foresthill Rd. LEFT at end of ramp
+6.05 | RIGHT into the bridge vista parking | VISTA
+NOTE | **REGROUP** here. Restrooms at the far end of the lot.
+| RIGHT out of vista parking onto Foresthill Rd
+17.80 | STRAIGHT at STOP through town (Main St)
+18.40 | LEFT onto Mosquito Ridge Rd
+29.65 | U-TURN at the turnout.\n*Watch for oncoming traffic.*
+40.90 | RIGHT at STOP onto Foresthill Rd
+41.35 | RIGHT into the market parking lot
+
+[AFTER]
+**Finish:** the market on Main St. Lunch on the patio is reserved for our group from 11:30.
+
+**Heading home:**
+- To the freeway: Foresthill Rd west 16 miles.
+- To Grass Valley: from Auburn take Hwy 49 north.
+"""
+
+EXAMPLES = {
+    "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
+              "kind": "drive"},
+    "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},
+    "simple": {"text": SIMPLE, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
+    "extras": {"text": EXTRAS, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
+    "checkpoint": {"text": CHECKPOINT, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
+    "measure": {"text": MEASURE, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
+}

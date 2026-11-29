@@ -1,0 +1,140 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}{{ e.title }} - Route Sheets{% endblock %}
+{% set ro = '' if can_edit else ' disabled' %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / {{ e.title }}</nav>
+<div class="row between top" style="margin:10px 0 20px">
+ <div class="stack" style="gap:6px">
+  <div class="row" style="gap:10px"><h1>{{ e.title }}</h1>
+   <span class="badge {{ 'warn' if e.status == 'draft' else ('tsd' if e.status == 'scheduled' else 'plain') }}">{{ e.status|capitalize }}</span></div>
+  <span class="muted">{{ pretty_date or 'No date yet' }} · <a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> · you are {{ {'admin': 'a club admin', 'organizer': 'an organizer', 'helper': 'a helper'}[role] }}</span>
+ </div>
+ {% if can_edit %}<form method="post" action="{{ url_for('events.delete', eid=e.id) }}" onsubmit="return confirm('Delete this event? The route is not affected.')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Delete event</button></form>{% endif %}
+</div>
+
+<div class="cols">
+ <div class="main stack">
+  <section class="card">
+   <h2>Event details</h2>
+   <form method="post" action="{{ url_for('events.details', eid=e.id) }}" class="stack" style="gap:14px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid3">
+     <label class="f"><span>Event title</span><input name="title" value="{{ e.title }}" required{{ ro }}></label>
+     <label class="f"><span>Subtitle</span><input name="subtitle" value="{{ e.subtitle }}" placeholder="(optional)"{{ ro }}></label>
+     <label class="f"><span>Status</span><select name="status"{{ ro }}>{% for s in STATUSES %}<option value="{{ s }}"{% if s == e.status %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}</select></label>
+     <label class="f"><span>Event date</span><input type="date" name="event_date" value="{{ e.event_date or '' }}"{{ ro }}></label>
+     {% if route.kind == 'tsd' %}<label class="f"><span>First car out (start time)</span><input type="time" step="1" name="start_time" value="{{ e.start_time }}"{{ ro }}></label>{% endif %}
+     <label class="f"><span>Number of cars</span><input type="number" min="1" name="car_count" value="{{ e.car_count }}"{{ ro }}></label>
+     {% if route.kind == 'tsd' %}<label class="f"><span>Time resolution</span><select name="time_resolution"{{ ro }}><option value="second">Seconds</option><option value="decimal"{% if e.time_resolution == 'decimal' %} selected{% endif %}>Decimal minutes</option></select></label>{% endif %}
+     <fieldset class="span2" style="border:1px solid var(--line);border-radius:8px;margin:0;padding:10px 14px" data-logo-picker>
+      <legend style="font-weight:600;padding:0 4px">Logo</legend>
+      <div class="row">
+       <label><input type="radio" name="logo_source" value="club"{% if e.logo_source == 'club' %} checked{% endif %}{% if not club.logo %} disabled{% endif %}{{ ro }}> Club logo{% if not club.logo %} <span class="small muted">(the club has none)</span>{% endif %}</label>
+       <label><input type="radio" name="logo_source" value="own"{% if e.logo_source == 'own' %} checked{% endif %}{{ ro }}> This event's own</label>
+       <label><input type="radio" name="logo_source" value="none"{% if e.logo_source == 'none' %} checked{% endif %}{{ ro }}> None</label>
+      </div>
+      {% if can_edit %}<div class="row" style="margin-top:8px"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Event logo image"><span data-name class="small muted"></span><input type="hidden" name="logo"></div>{% endif %}
+      {% if logo %}<img src="{{ logo }}" alt="Current logo" style="max-height:60px;max-width:200px;margin-top:8px">{% endif %}
+     </fieldset>
+    </div>
+    {% if can_edit %}<div><button class="primary">Save event details</button></div>{% endif %}
+   </form>
+  </section>
+
+  <section class="card stack" style="gap:12px">
+   <div class="row between"><h2 style="margin:0">Route</h2>
+    <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id) }}">View route</a>
+     <a href="{{ url_for('library.edit_route', rid=route.id) }}">Edit route</a></span></div>
+   <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span></div>
+   {% if latest.number > route.version_number %}<div class="notice row between">
+    <span><strong>Version {{ latest.number }} is available</strong>{% if latest.note %} · "{{ latest.note }}"{% endif %} · {{ latest.created_at[:10] }}</span>
+    {% if can_edit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <button class="small primary" name="action" value="latest">Use version {{ latest.number }}</button></form>{% endif %}</div>{% endif %}
+   <span class="tiny muted">The event stays on the version it uses until you switch, so route edits never surprise you on the day.</span>
+   {% if can_edit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}" class="row" style="gap:8px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="vh" for="other-route">Choose a different route</label>
+    <select id="other-route" name="route_id">{% for r in other_routes %}<option value="{{ r.id }}"{% if r.id == route.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
+    <button class="small" name="action" value="change">Use this route</button></form>{% endif %}
+  </section>
+
+  <section class="card stack" id="print" style="gap:8px">
+   <div class="row between base"><h2 style="margin:0">Print for the event</h2>
+    <span class="small muted">Printed in this order, with this event's title, date, logo and start time</span></div>
+   <form method="post" action="{{ url_for('events.print_list', eid=e.id) }}" id="print-list">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for d in docs %}
+    <div class="docrow">
+     <input type="checkbox" name="include_{{ d.kind }}" value="1"{% if d.include %} checked{% endif %} aria-label="Include {{ label(d.kind) }}"{{ ro }}>
+     <div class="what"><strong>{{ label(d.kind) }}</strong><br><span class="tiny muted">
+      {% if d.kind == 'cover' %}{% if d.document_id %}Attached PDF: {{ d.doc_name }}{% else %}Written below: welcome, schedule, contacts and supplemental instructions{% endif %}
+      {% elif d.kind == 'general_instructions' %}Definitions and rules entrants read before the start
+      {% elif d.kind == 'participant' %}The route instructions, version {{ route.version_number }}
+      {% elif d.kind == 'master' %}Perfect times and out times for the organizers
+      {% else %}Blank mileage cells for a check run{% endif %}</span></div>
+     <div class="how">
+      {% if d.kind == 'cover' and can_edit %}
+       {% if d.document_id %}<button class="small" form="up-cover-remove">Remove the PDF, use the written one</button>
+       {% else %}<input type="file" name="file" accept="application/pdf" form="up-cover" aria-label="Cover page PDF"><button class="small" form="up-cover">Attach a PDF instead</button>{% endif %}
+      {% elif d.kind == 'general_instructions' %}
+       <label class="vh" for="gi-doc">General instructions version</label>
+       <select id="gi-doc" name="gi_doc"{{ ro }}><option value="">None</option>
+        {% for c in choices %}<option value="{{ c.id }}"{% if c.id == d.document_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+       {% if can_edit %}<a class="small" href="{{ url_for('clubs.club', slug=club.slug) }}#gi">Club versions</a>
+       <input type="file" name="file" accept="application/pdf" form="up-gi" aria-label="General instructions PDF for this event"><button class="small" form="up-gi">Upload for this event only</button>{% endif %}
+      {% elif d.kind == 'master' %}
+       <label class="small">Times for car <input type="number" name="master_car" min="0" value="{{ e.master_car }}" style="width:4.5em"{{ ro }}></label>
+      {% endif %}
+     </div>
+     <label class="small" style="width:120px">Copies <input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}" style="width:5em"{{ ro }}></label>
+     <span class="small" style="white-space:nowrap">{% if d.kind in ('participant', 'master', 'measure') or (d.kind == 'cover' and not d.document_id) %}<a href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">Print</a> · {% endif %}<a href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">PDF</a></span>
+    </div>
+    {% if d.kind == 'cover' and not d.document_id %}
+    <details class="stack" style="padding:12px 0;border-bottom:1px solid #f1f5f9"{% if can_edit and not d.cover_text %} open{% endif %}>
+     <summary style="cursor:pointer;font-weight:600">{{ 'Write the cover page' if can_edit else 'Cover page text' }}</summary>
+     <div class="stack" style="gap:12px;margin-top:10px">
+      <span class="small muted">The title, subtitle, date and logo come from the event details. A blank line starts a paragraph, "- " starts a bullet, and **bold** and *italic* work.</span>
+      <label class="f"><span>Welcome, schedule and contacts</span><textarea name="cover_text" rows="7" placeholder="Registration 6:00 pm. Drivers' meeting 6:30. First car out 7:01.&#10;&#10;Rallymaster: name, phone"{{ ro }}>{{ d.cover_text }}</textarea></label>
+      <label class="f"><span>Supplemental instructions <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="supplemental_text" rows="4" placeholder="Additions or changes to the general instructions for this event only"{{ ro }}>{{ d.supplemental_text }}</textarea></label>
+     </div>
+    </details>{% endif %}
+    {% endfor %}
+    <div class="row" style="margin-top:14px">
+     {% if can_edit %}<button class="primary" name="action" value="save">Save print list</button>
+     <button class="dark" name="action" value="packet" formtarget="_blank">Save and download selected as one PDF</button>
+     {% else %}<a class="btn dark" href="{{ url_for('events.packet', eid=e.id) }}" target="_blank">Download selected as one PDF</a>{% endif %}
+     <span class="small muted">Each document starts on a new page, repeated for its number of copies.</span>
+    </div>
+   </form>
+   {% if can_edit %}
+   <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" enctype="multipart/form-data" id="up-cover"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="cover"></form>
+   <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" id="up-cover-remove"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="cover"><input type="hidden" name="action" value="remove"></form>
+   <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" enctype="multipart/form-data" id="up-gi"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="general_instructions"></form>
+   {% endif %}
+  </section>
+ </div>
+
+ <aside class="side stack">
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">Organizers</h2>
+   {% for o in organizers %}<div class="row between"><span>{{ o.name }}</span><span class="row small muted" style="gap:8px">{{ o.role|capitalize }}
+    {% if can_edit %}<form method="post" action="{{ url_for('events.organizers', eid=e.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small" name="remove" value="{{ o.id }}" aria-label="Remove {{ o.name }}">remove</button></form>{% endif %}</span></div>{% endfor %}
+   {% if can_edit %}<form method="post" action="{{ url_for('events.organizers', eid=e.id) }}" class="stack" style="gap:8px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="vh" for="org-email">Email</label><input id="org-email" type="email" name="email" placeholder="Email of an account" required>
+    <div class="row" style="gap:8px"><select name="role" aria-label="Role"><option value="organizer">Organizer</option><option value="helper">Helper</option></select><button class="small">Add</button></div>
+   </form>{% endif %}
+   <span class="tiny muted">Organizers edit the event. Helpers see and print it, including the rally master sheet. The club's admins can always see and edit it.</span>
+  </section>
+  <section class="card stack" style="gap:8px">
+   <h2 style="margin:0">Who sees this event</h2>
+   <span>Only its organizers and helpers, and the club's admins. Events are never public.</span>
+  </section>
+  {% if route.visibility == 'public_after' %}<section class="card stack" style="gap:8px">
+   <h2 style="margin:0">After the event</h2>
+   <span>The route is set to <strong>Public after the event</strong>{% if route.public_after %} and becomes public on {{ route.public_after }}{% endif %}. The date moves later if a later event uses it.</span>
+  </section>{% endif %}
+ </aside>
+</div>
+{% endblock %}

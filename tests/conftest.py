@@ -1,0 +1,61 @@
+import os
+import re
+import sys
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP_DIR = os.path.join(os.path.dirname(HERE), "tsd_rally")
+sys.path.insert(0, APP_DIR)
+os.environ.setdefault("SECRET_KEY", "test-secret")
+
+
+@pytest.fixture()
+def app(tmp_path):
+    os.environ["RALLY_DATABASE"] = str(tmp_path / "module.sqlite3")   # the module-level app
+    import app as app_module
+    a = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "test.sqlite3"), "SECRET_KEY": "test"})
+    return a
+
+
+class Client:
+    """A test client that keeps the CSRF token and signs people up and in."""
+
+    def __init__(self, app):
+        self.app = app
+        self.c = app.test_client()
+
+    def token(self):
+        with self.c.session_transaction() as s:
+            if "csrf" not in s:
+                s["csrf"] = "tok-" + os.urandom(6).hex()
+            return s["csrf"]
+
+    def get(self, url, **kw):
+        return self.c.get(url, **kw)
+
+    def post(self, url, data=None, csrf=True, **kw):
+        data = dict(data or {})
+        if csrf:
+            data.setdefault("csrf_token", self.token())
+        return self.c.post(url, data=data, **kw)
+
+    def signup(self, name, email, verify=True, password="password123"):
+        r = self.post("/signup", {"name": name, "email": email, "password": password, "terms": "1"})
+        assert r.status_code == 302, r.data
+        if verify:
+            body = self.app.extensions["outbox"][-1]["body"]
+            link = re.search(r"http://localhost(/verify/\S+)", body).group(1)
+            assert self.get(link).status_code == 302
+        return self
+
+    def login(self, email, password="password123"):
+        return self.post("/login", {"email": email, "password": password})
+
+    def logout(self):
+        return self.post("/logout")
+
+
+@pytest.fixture()
+def client(app):
+    return lambda: Client(app)

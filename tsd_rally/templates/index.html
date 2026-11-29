@@ -1,14 +1,16 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Route Sheets</title>
+<html lang="en"><head><meta charset="utf-8"><title>{% if mode_ctx == "route" %}{{ r.name or "New route" }} - Route editor{% else %}Route Sheets{% endif %}</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
 <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 <link rel="manifest" href="{{ url_for('webmanifest') }}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 <style>
  :root{color-scheme:light dark}
- body{font-family:system-ui,sans-serif;max-width:920px;margin:2rem auto;padding:0 1rem;line-height:1.4}
+ body{font-family:system-ui,sans-serif;margin:0;line-height:1.4}
+ .page{max-width:920px;margin:1.5rem auto 2rem;padding:0 1rem}
  h1{margin:0;font-size:1.5rem}
  .top{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .6rem}
  .tut{font-weight:600}
@@ -52,12 +54,32 @@
  fieldset.kind input:focus-visible+span{outline:3px solid #f59e0b;outline-offset:-3px}
  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  body[data-kind=drive] .tsd-only,body[data-kind=tsd] .drive-only{display:none!important}
+ /* Route mode: the route's own details and Save buttons */
+ .flash{margin:0 0 .8rem;padding:.6rem .8rem;border-radius:6px;background:#1d4ed81a;border:1px solid #1d4ed855}
+ .savebar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.6rem 1rem;border:1px solid #8886;
+  border-radius:8px;padding:.7rem .9rem;margin:0 0 .6rem}
+ .savebar .crumb{font-size:13px;opacity:.75} .savebar strong{font-size:1.2rem;display:block}
+ .savebar .state{font-size:14px} .savebar .state.dirty{color:#c2410c}
+ .savebar .acts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+ button.primary{background:#1d4ed8;border:1px solid #1d4ed8;color:#fff;font-weight:600;border-radius:4px}
+ .rd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem 1rem;padding:.2rem 0}
+ .rd label.f{display:flex;flex-direction:column;gap:.25rem;font-size:14px} .rd label.f>span:first-child{font-weight:600}
+ .rd .wide{grid-column:span 2} .rd .full{grid-column:1/-1}
+ .rd input:not([type=radio]):not([type=checkbox]),.rd select{padding:.4rem;font:inherit;font-size:14px}
+ .rd fieldset{border:1px solid #8886;border-radius:6px;margin:0;padding:.5rem .8rem}
+ .rd fieldset legend{font-weight:600;font-size:14px;padding:0 .3rem}
+ .rd .opt{display:block;margin:.2rem 0;font-size:14px}
+ @media (max-width:700px){.rd{grid-template-columns:1fr}.rd .wide{grid-column:auto}}
 </style></head><body data-kind="{{ kind }}">
-<div class="top"><div class="brand"><h1>Route Sheets</h1>
- <fieldset class="kind"><legend class="vh">Event type</legend>
+{% include '_nav.html' with context %}
+<div class="page">
+{% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
+{% if mode_ctx == 'route' %}{% include '_route_details.html' %}{% endif %}
+<div class="top"><div class="brand"><h1>{{ 'Route text' if mode_ctx == 'route' else 'Route Sheets' }}</h1>
+ <fieldset class="kind"{% if route %} hidden style="display:none"{% endif %}><legend class="vh">Event type</legend>
   <label><input type="radio" name="kind" value="tsd" form="route-form"{% if kind != 'drive' %} checked{% endif %}><span>TSD rally</span></label>
   <label><input type="radio" name="kind" value="drive" form="route-form"{% if kind == 'drive' %} checked{% endif %}><span>Group drive</span></label>
- </fieldset></div>
+ </fieldset>{% if route %}<span class="badge {{ kind }}">{{ 'Group drive' if kind == 'drive' else 'TSD rally' }}</span>{% endif %}</div>
  <a class="tut" href="/tutorial" target="_blank">Tutorial</a></div>
 
 <details class="acc" id="help"><summary>Help and format reference</summary>
@@ -173,9 +195,13 @@
 </details>
 
 <form method="post" action="/generate" target="_blank" id="route-form">
+ {% if g.user %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
  <div class="toolbar">
-  <label>Load file: <input type="file" id="file" accept=".txt,.text,.tsd,.csv,text/plain,text/csv"></label>
-  <span class="grp">Save:
+  <label>Import: <input type="file" id="file" accept=".txt,.text,.tsd,.csv,text/plain,text/csv"></label>
+  {% if mode_ctx == 'route' and imports %}<span class="grp"><label class="vh" for="lib-route">Import a route from the library</label>
+   <select id="lib-route"><option value="">From the library…</option>{% for i in imports %}<option value="{{ i.id }}" data-kind="{{ i.kind }}">{{ i.name }}</option>{% endfor %}</select>
+   <button type="button" id="lib-import">Import</button></span>{% endif %}
+  <span class="grp">Export:
    <button type="button" id="save">Text file</button>
    <button type="button" id="save-csv">CSV</button>
    <button type="button" id="save-sheet" class="tsd-only" title="A backup you can open in Excel or Google Sheets: every input plus formulas for all calculated values">Spreadsheet with formulas</button>
@@ -184,9 +210,13 @@
  </div>
  <textarea name="data" id="data" spellcheck="false">{{ sample }}</textarea>
 
- <div class="row">
-  <label>Title <input name="title" id="title" value="{{ form.title }}" size="24"></label>
-  <label>Subtitle <input name="subtitle" id="subtitle" value="{{ form.subtitle }}" size="24" placeholder="(optional)"></label>
+ {% if mode_ctx == 'route' %}<div class="row">
+  <label><input type="checkbox" id="draft-mark" checked> Print &ldquo;Draft&rdquo; under the title</label>
+  <span class="hint" style="margin:0">Event titles, dates and logos are set on the event page.</span>
+ </div>{% endif %}
+ <div class="row"{% if mode_ctx == 'route' %} hidden style="display:none"{% endif %}>
+  {% if mode_ctx != 'route' %}<label>Title <input name="title" id="title" value="{{ form.title }}" size="24"></label>{% endif %}
+  <label>Subtitle <input name="subtitle" id="subtitle" value="{{ 'Draft' if mode_ctx == 'route' else form.subtitle }}" size="24" placeholder="(optional)"></label>
   <label>Date <input type="date" name="event_date" id="event_date" value="{{ today }}"></label>
   <span class="grp">
    <span id="logo-label">Logo</span>
@@ -205,6 +235,8 @@
   <label title="Every line in the participant layout with blank mileage cells to write in. No calculations."><input type="radio" name="mode" value="measure"> Measure</label>
   <button class="go">Generate printable output</button>
   <button type="button" class="go" id="pdf-btn" title="Download the sheet as a PDF with the same layout as the print output">Download PDF</button>
+  {% if mode_ctx != 'route' and g.user %}<button class="go" formaction="{{ url_for('library.new_route') }}" formtarget="_self" title="Save this route to the library as a new route">Save to the library</button>
+  {% elif mode_ctx != 'route' %}<span class="hint" style="margin:0"><a href="{{ url_for('auth.login', next='/editor') }}">Sign in</a> to save routes to the library and share them.</span>{% endif %}
  </div>
 
  <div class="row drive-only" id="drive-opts">
@@ -229,8 +261,10 @@
    <span class="hint">Adds a leg distance column. Available when the output is Participant.</span></div>
  </details>
 </form>
+</div>
 
 <script>
+const ROUTE_MODE = {{ 'true' if mode_ctx == 'route' else 'false' }};
 // Help accordion: each section opens and closes on its own; these links do all of them
 function setAll(open) { document.querySelectorAll('#help details.sub').forEach(d => { d.open = open; }); }
 document.getElementById('expand-all').addEventListener('click', e => { e.preventDefault(); setAll(true); });
@@ -354,6 +388,7 @@ function pullHeader() {
       if (t) { setKind(t); done.push('type'); } else bad.push('type');
       continue;
     }
+    if (k === 'title' && ROUTE_MODE && fields.title.value.trim()) { done.push('title (kept the route name)'); continue; }
     if (k === 'date') v = normDate(v);
     if (k === 'start') v = normTime(v);
     if (v === null) bad.push(k); else { fields[k].value = v; done.push(k); }
@@ -444,6 +479,7 @@ box.addEventListener('change', headerFromBox);
 function headPairs() {
   const p = [['Type', kind === 'drive' ? 'Group drive' : 'TSD rally']];
   if (fields.title.value.trim()) p.push(['Title', fields.title.value.trim()]);
+  if (ROUTE_MODE) return p;       // a route keeps only its type and name; dates and subtitles belong to events
   if (fields.subtitle.value.trim()) p.push(['Subtitle', fields.subtitle.value.trim()]);
   if (fields.date.value) p.push(['Date', fields.date.value]);
   if (fields.start.value && kind === 'tsd') p.push(['Start time', fields.start.value]);
@@ -517,12 +553,18 @@ function setKind(k) {
   if (k === 'drive' && document.querySelector('input[name=mode][value=master]').checked)
     document.querySelector('input[name=mode][value=participant]').checked = true;
   syncOptions();
-  try { localStorage.setItem('routeKind', k); } catch (e) { /* storage unavailable: not remembered */ }
+  if (!ROUTE_MODE) try { localStorage.setItem('routeKind', k); } catch (e) { /* storage unavailable: not remembered */ }
 }
 function switchKind(next) {
   if (next === kind) return;
   headerFromBox();
   drafts[kind] = { text: box.value, title: fields.title.value, subtitle: fields.subtitle.value };
+  if (ROUTE_MODE) {                 // a new route: the name stays, and each type keeps its own text
+    box.value = drafts[next] ? drafts[next].text : '';
+    status.textContent = next === 'drive' ? 'Group drive' : 'TSD rally';
+    setKind(next);
+    return;
+  }
   const d = drafts[next] || SAMPLES[next];
   status.textContent = (next === 'drive' ? 'Group drive' : 'TSD rally') + (drafts[next] ? '' : ': example route loaded');
   box.value = d.text; fields.title.value = d.title; fields.subtitle.value = d.subtitle;
@@ -533,4 +575,37 @@ let saved = null;
 try { saved = localStorage.getItem('routeKind'); } catch (e) { /* ignore */ }
 setKind(kind);
 {% if not fixed %}if ((saved === 'drive' || saved === 'tsd') && saved !== kind) { switchKind(saved); status.textContent = ''; }{% endif %}
+if (ROUTE_MODE) {
+  // "Draft" under the title while the route is being developed
+  const draft = document.getElementById('draft-mark');
+  draft.addEventListener('change', () => { fields.subtitle.value = draft.checked ? 'Draft' : ''; });
+  // Import another library route's text (replaces the text box; nothing is saved until Save)
+  const lib = document.getElementById('lib-route'), libBtn = document.getElementById('lib-import');
+  if (lib) libBtn.addEventListener('click', async () => {
+    if (!lib.value) { status.textContent = 'Choose a route to import first'; return; }
+    const opt = lib.selectedOptions[0];
+    if (opt.dataset.kind !== kind) { status.textContent = 'That route is a ' + (opt.dataset.kind === 'drive' ? 'group drive' : 'TSD rally') + '; import a route of the same type'; return; }
+    try {
+      const res = await fetch('{{ url_for('library.index') }}routes/' + lib.value + '/text', { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(res.status);
+      const r = await res.json();
+      box.value = r.text;
+      if (!fields.title.value.trim()) fields.title.value = r.name;
+      const author = document.getElementById('author_name');
+      if (author && r.author) status.textContent = 'Imported ' + r.name + ' (author: ' + r.author + '; set the author in Route details if needed)';
+      else status.textContent = 'Imported ' + r.name;
+      markDirty();
+    } catch (e) { status.textContent = 'Could not import that route'; }
+  });
+  // Warn before leaving with unsaved changes
+  let dirty = false;
+  const state = document.getElementById('save-state');
+  function markDirty() { if (!dirty && state) { state.textContent = 'Unsaved changes'; state.classList.add('dirty'); } dirty = true; }
+  window.markDirty = markDirty;
+  box.addEventListener('input', markDirty);
+  document.querySelectorAll('[form=route-form]').forEach(el => el.addEventListener('input', markDirty));
+  document.getElementById('file').addEventListener('change', markDirty);
+  document.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => { dirty = false; }));
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+}
 </script></body></html>

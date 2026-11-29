@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Reset your password - Route Sheets{% endblock %}
+{% block main %}
+<section class="card stack" style="max-width:440px;margin:30px auto;gap:14px">
+ <h1 style="font-size:24px">Reset your password</h1>
+ <p style="margin:0" class="muted">Enter your account's email address and we'll send you a link to choose a new password.</p>
+ <form method="post" class="stack" style="gap:14px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
+  <button class="primary">Send the link</button>
+ </form>
+ <a class="small" href="{{ url_for('auth.login') }}">Back to sign in</a>
+</section>
+{% endblock %}
