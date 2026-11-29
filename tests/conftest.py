@@ -14,7 +14,9 @@ os.environ.setdefault("SECRET_KEY", "test-secret")
 def app(tmp_path):
     os.environ["RALLY_DATABASE"] = str(tmp_path / "module.sqlite3")   # the module-level app
     import app as app_module
-    a = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "test.sqlite3"), "SECRET_KEY": "test"})
+    a = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "test.sqlite3"), "SECRET_KEY": "test",
+                               "ADMIN_EMAIL": "master@example.com", "ADMIN_PASSWORD": "masterpass1",
+                               "ADMIN_NAME": "Master"})
     return a
 
 
@@ -59,3 +61,20 @@ class Client:
 @pytest.fixture()
 def client(app):
     return lambda: Client(app)
+
+
+@pytest.fixture()
+def master(app):
+    """The master account (RALLY_ADMIN_EMAIL), signed in."""
+    m = Client(app)
+    assert m.login("master@example.com", "masterpass1").status_code == 302
+    return m
+
+
+@pytest.fixture()
+def make_club(master):
+    """make_club("Example SCC", "bob@example.com"): a site admin creates the club with that admin."""
+    def make(name, admin_email=None, region=""):
+        r = master.post("/admin/clubs/new", {"name": name, "region": region, "admin_email": admin_email or ""})
+        assert r.status_code == 302
+    return make

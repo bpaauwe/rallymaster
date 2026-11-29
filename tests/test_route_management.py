@@ -40,11 +40,11 @@ def row(app, sql, *args):
 
 def test_signup_verify_login_logout(app, client):
     bob = client().signup("Bob", "bob@example.com", verify=False)
-    assert row(app, "SELECT email_verified_at FROM users")[0] is None
+    assert row(app, "SELECT email_verified_at FROM users WHERE email = 'bob@example.com'")[0] is None
     assert b"Confirm your email" in bob.get("/dashboard").data
     link = re.search(r"http://localhost(/verify/\S+)", app.extensions["outbox"][-1]["body"]).group(1)
     bob.get(link)
-    assert row(app, "SELECT email_verified_at FROM users")[0] is not None
+    assert row(app, "SELECT email_verified_at FROM users WHERE email = 'bob@example.com'")[0] is not None
     bob.logout()
     assert bob.get("/dashboard").status_code == 302
     assert bob.login("bob@example.com", "wrong").status_code == 401
@@ -177,7 +177,7 @@ def test_csv_download_reloads_to_same_route(app, client):
     assert [norm(l) for l in got] == [norm(l) for l in original]
 
 
-def test_versions_and_events_keep_their_version(app, client):
+def test_versions_and_events_keep_their_version(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Loop", SIMPLE)
     bob.post(f"/routes/{rid}/save", {"title": "Loop", "data": SIMPLE + "13.00 | Extra line\n"})
@@ -185,7 +185,7 @@ def test_versions_and_events_keep_their_version(app, client):
     bob.post(f"/routes/{rid}/save", {"title": "Loop", "data": SIMPLE, "action": "new_version", "note": "Remeasured"})
     assert row(app, "SELECT number, note FROM route_versions WHERE id = (SELECT current_version_id FROM routes)")["number"] == 2
     # an event on version 2, then a change: version 3 is made and the event stays on 2
-    bob.post("/clubs/new", {"name": "Example SCC"})
+    make_club("Example SCC", "bob@example.com")
     club = row(app, "SELECT id FROM clubs")["id"]
     bob.post("/events/new", {"club_id": club, "route_id": rid, "title": "Practice"})
     v2 = row(app, "SELECT route_version_id FROM events")["route_version_id"]
@@ -240,10 +240,10 @@ def test_import_from_library_endpoint(client):
     assert client().get(f"/routes/{rid}/text").status_code == 302
 
 
-def test_delete_route_only_without_events(app, client):
+def test_delete_route_only_without_events(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Loop", SIMPLE)
-    bob.post("/clubs/new", {"name": "Example SCC"})
+    make_club("Example SCC", "bob@example.com")
     bob.post("/events/new", {"club_id": 1, "route_id": rid})
     bob.post(f"/routes/{rid}/delete")
     assert row(app, "SELECT COUNT(*) n FROM routes")["n"] == 1
@@ -255,9 +255,9 @@ def test_delete_route_only_without_events(app, client):
 
 # ---------------------------------------------------------------- clubs
 
-def test_club_roles_and_club_routes(app, client):
+def test_club_roles_and_club_routes(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
-    bob.post("/clubs/new", {"name": "Example SCC", "region": "Sacramento"})
+    make_club("Example SCC", "bob@example.com", "Sacramento")
     slug = row(app, "SELECT slug FROM clubs")["slug"]
     sue = client().signup("Sue", "sue@example.com")
     sue.post(f"/clubs/{slug}/join")
@@ -278,9 +278,9 @@ def test_club_roles_and_club_routes(app, client):
     assert row(app, "SELECT role FROM club_members WHERE user_id = ?", bob_id)["role"] == "admin"
 
 
-def test_general_instructions_limit_and_archiving(app, client):
+def test_general_instructions_limit_and_archiving(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
-    bob.post("/clubs/new", {"name": "Example SCC"})
+    make_club("Example SCC", "bob@example.com")
     slug = row(app, "SELECT slug FROM clubs")["slug"]
     pdf = one_page_pdf()
     for i in range(6):
@@ -303,9 +303,9 @@ def test_general_instructions_limit_and_archiving(app, client):
 # ---------------------------------------------------------------- events
 
 @pytest.fixture()
-def event_setup(app, client):
+def event_setup(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
-    bob.post("/clubs/new", {"name": "Example SCC"})
+    make_club("Example SCC", "bob@example.com")
     slug = row(app, "SELECT slug FROM clubs")["slug"]
     bob.post(f"/clubs/{slug}/documents", {"action": "upload", "name": "Club GI", "file": (io.BytesIO(one_page_pdf()), "gi.pdf")},
              content_type="multipart/form-data")
@@ -388,9 +388,9 @@ def test_event_uploads(app, client, event_setup):
     assert row(app, "SELECT document_id FROM event_documents WHERE kind = 'general_instructions'")["document_id"] == old
 
 
-def test_drive_event_has_no_master_sheet(app, client):
+def test_drive_event_has_no_master_sheet(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
-    bob.post("/clubs/new", {"name": "Example SCC"})
+    make_club("Example SCC", "bob@example.com")
     rid = make_route(bob, "Fall Colors", DRIVE, kind="drive")
     bob.post("/events/new", {"club_id": 1, "route_id": rid})
     kinds = row(app, "SELECT group_concat(kind) AS k FROM event_documents")["k"]

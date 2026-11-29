@@ -85,6 +85,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `routeinfo.py` | Distance, time and counts worked out from a route's text; the text and CSV downloads |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
 | `events.py` | The dashboard, events and event printing |
+| `admin.py` | Site administration: accounts and clubs (site admins only) |
 | `tsd.py` | Parsing and time/speed/distance calculations |
 | `drive.py` | Group drive parsing and sheet model |
 | `sheet.py` | Builds the printable sheet as a data model (shared by HTML and PDF) |
@@ -120,6 +121,20 @@ Set these as environment variables (in cPanel's "Setup Python App", under Enviro
 | `RALLY_MAIL_SERVER`, `RALLY_MAIL_PORT` (587), `RALLY_MAIL_USERNAME`, `RALLY_MAIL_PASSWORD`, `RALLY_MAIL_FROM`, `RALLY_MAIL_TLS` (1) | SMTP for the confirmation and password reset emails. Without a mail server the emails are written to the log instead. |
 
 On GoDaddy cPanel hosting, outgoing connections to other mail servers (ports 587 and 465) may be blocked. Use GoDaddy's local relay instead: `RALLY_MAIL_SERVER=localhost`, `RALLY_MAIL_PORT=25`, `RALLY_MAIL_TLS=0`, no username or password, and a `RALLY_MAIL_FROM` address on your own domain. Add `include:secureserver.net` to the domain's existing SPF record (one SPF record only) so the emails aren't marked as spam.
+
+### The master account and who can do what
+
+Set `RALLY_ADMIN_EMAIL` (and, for the first start, `RALLY_ADMIN_PASSWORD`, at least 8 characters; optionally `RALLY_ADMIN_NAME`). When the app starts it makes sure that account exists and is a site admin: a new account gets that password and is already confirmed; an existing account keeps its own password. Remove `RALLY_ADMIN_PASSWORD` after the first start; it isn't used again. Use "Forgot password" to change the master's password.
+
+| Who | Can |
+| --- | --- |
+| Master account | Make or remove site admins, plus everything a site admin can do |
+| Site admin | Create clubs, make club admins and organizers, add, disable or delete any account (**Site admin** in the menu) |
+| Club admin | Add people to the club (a new account is emailed a link to choose its password) as members or organizers, make members organizers, approve join requests |
+| Club organizer | Create the club's events and edit the club's routes |
+| Any account | Create routes, ask to join a club |
+
+The master can't be demoted, disabled or deleted, and only the master can disable or delete another site admin. Deleting an account moves its routes to you or to the club's admin, or (for spam) deletes them; routes an event uses are always kept.
 
 If an email can't be sent, the page says why and names the server and port it tried, and the error is written to the app's log.
 

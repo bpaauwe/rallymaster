@@ -12,6 +12,9 @@ import sheet
 
 bp = Blueprint("clubs", __name__)
 
+# Who does what (docs/design/route-management.md): site admins create clubs and make club admins;
+# a club's admins add people to the club as members or organizers, and approve join requests.
+
 MAX_GI = 5
 ROLES = ("admin", "organizer", "member")
 
@@ -51,23 +54,6 @@ def gi_versions(club_id):
     return db.all("SELECT d.*, u.name AS by_name FROM documents d LEFT JOIN users u ON u.id = d.uploaded_by "
                   "WHERE d.club_id = ? AND d.kind = 'general_instructions' AND d.archived = 0 "
                   "ORDER BY d.is_default DESC, d.uploaded_at DESC", club_id)
-
-
-@bp.route("/clubs/new", methods=["POST"])
-@auth.login_required
-def new_club():
-    name = request.form.get("name", "").strip()
-    if not name:
-        flash("Give the club a name.")
-    elif db.one("SELECT 1 FROM clubs WHERE name = ?", name):
-        flash("A club with that name already exists. Ask to join it instead.")
-    else:
-        cid = db.insert("clubs", name=name, slug=slugify(name), region=request.form.get("region", "").strip(),
-                        created_by=g.user["id"], created_at=db.now())
-        db.insert("club_members", club_id=cid, user_id=g.user["id"], role="admin", status="active", joined_at=db.now())
-        flash(f"{name} is set up and you are its admin.")
-        return redirect(url_for("clubs.club", slug=db.one("SELECT slug FROM clubs WHERE id = ?", cid)["slug"]))
-    return redirect(url_for("events.dashboard"))
 
 
 @bp.route("/clubs/join", methods=["POST"])
@@ -112,8 +98,55 @@ def club(slug):
     mine = g.user and db.one("SELECT * FROM club_members WHERE club_id = ? AND user_id = ?", c["id"], g.user["id"])
     n_routes = db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_club_id = ?", c["id"])["n"]
     return render_template("club.html", club=c, role=role, admin=admin, organizer=perms.is_organizer(g.user, c["id"]),
+                           site_admin=perms.is_site_admin(g.user), member_roles=member_roles(g.user),
                            members=members, pending=pending, mine=mine, n_routes=n_routes, ROLES=ROLES,
                            gis=gi_versions(c["id"]) if role or admin else [], MAX_GI=MAX_GI)
+
+
+def member_roles(user):
+    """The roles this user may give: site admins any, club admins member or organizer."""
+    return ROLES if perms.is_site_admin(user) else ("organizer", "member")
+
+
+def add_member(club, user, role):
+    """Put an existing account in the club with the role (an admin keeps being an admin)."""
+    m = db.one("SELECT * FROM club_members WHERE club_id = ? AND user_id = ?", club["id"], user["id"])
+    if m is None:
+        db.insert("club_members", club_id=club["id"], user_id=user["id"], role=role, status="active", joined_at=db.now())
+    else:
+        keep_admin = m["role"] == "admin" and m["status"] == "active"
+        db.update("club_members", "club_id = ? AND user_id = ?", [club["id"], user["id"]], status="active",
+                  role="admin" if keep_admin else role)
+
+
+def invite_or_add(club, name, email, role):
+    """Add the person with this email to the club, making (and inviting) an account if needed.
+    Returns a message for the page."""
+    import auth
+    email = email.strip()
+    if not auth.EMAIL_RE.fullmatch(email):
+        return "Enter a valid email address."
+    user = db.one("SELECT * FROM users WHERE email = ?", email)
+    if user is None:
+        user = auth.create_invited_user(name.strip(), email)
+        add_member(club, user, role)
+        problem = auth.send_invite(user, club["name"])
+        return (f"Added {user['name']} as {'an' if role in ('admin', 'organizer') else 'a'} {role}. "
+                + (f"We couldn't send their email: {problem}." if problem else
+                   "They've been emailed a link to choose their password."))
+    add_member(club, user, role)
+    return f"{user['name']} is now in {club['name']}."
+
+
+@bp.route("/clubs/<slug>/add", methods=["POST"])
+@auth.login_required
+def add(slug):
+    c = get_club(slug)
+    if not perms.is_club_admin(g.user, c["id"]):
+        abort(403)
+    role = request.form.get("role") if request.form.get("role") in member_roles(g.user) else "member"
+    flash(invite_or_add(c, request.form.get("name", ""), request.form.get("email", ""), role))
+    return redirect(url_for("clubs.club", slug=slug))
 
 
 def _admins(cid):
@@ -133,6 +166,13 @@ def members(slug):
     if m is None:
         abort(404)
     action = f.get("action")
+    site_admin = perms.is_site_admin(g.user)
+    if m["role"] == "admin" and m["status"] == "active" and action in ("remove", "role") and not site_admin:
+        flash("Only a site admin can change or remove a club admin.")
+        return redirect(url_for("clubs.club", slug=slug))
+    if action == "role" and f.get("role") not in member_roles(g.user):
+        flash("Only a site admin can make someone a club admin.")
+        return redirect(url_for("clubs.club", slug=slug))
     if action == "approve":
         db.update("club_members", "club_id = ? AND user_id = ?", [c["id"], uid], status="active", joined_at=db.now())
         flash("Member approved.")

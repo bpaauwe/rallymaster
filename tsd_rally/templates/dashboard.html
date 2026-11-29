@@ -65,12 +65,7 @@
      <label class="vh" for="join-name">Club to join</label><input id="join-name" name="name" list="club-names" placeholder="Club name" required style="flex:1 1 140px">
      <datalist id="club-names">{% for c in all_clubs %}<option value="{{ c.name }}">{% endfor %}</datalist>
      <button class="small">Ask to join</button></form>
-    <details style="flex:1 1 240px"><summary class="small" style="cursor:pointer;color:var(--accent)">Start a club</summary>
-     <form method="post" action="{{ url_for('clubs.new_club') }}" class="stack" style="gap:8px;margin-top:8px">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label class="f"><span>Club name</span><input name="name" required></label>
-      <label class="f"><span>Region <span class="muted" style="font-weight:400">(optional)</span></span><input name="region" placeholder="Sacramento area"></label>
-      <div><button class="small primary">Start the club</button></div></form></details>
+    <span class="small muted" style="flex:1 1 200px">Request a new club <span class="badge plain" style="font-size:12px">coming later</span><br><span class="tiny">Clubs are set up by the site's administrators.</span></span>
    </div>
   </section>
   <section class="card" style="flex:1 1 420px">

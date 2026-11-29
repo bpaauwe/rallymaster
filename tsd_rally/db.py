@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     email_verified_at TEXT,
     is_site_admin INTEGER NOT NULL DEFAULT 0,
+    disabled_at TEXT,                         -- set: the account can't sign in
+    last_login_at TEXT,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS clubs (
@@ -175,12 +177,27 @@ def close(_exc=None):
         con.close()
 
 
+# Columns added after the first release: (table, column, definition). A database made by an
+# earlier version gets them added when the app starts.
+ADDED_COLUMNS = [
+    ("users", "disabled_at", "TEXT"),
+    ("users", "last_login_at", "TEXT"),
+    ("events", "master_car", "INTEGER NOT NULL DEFAULT 1"),
+]
+
+
 def init(app):
-    """Create the tables (if needed) and close the connection after each request."""
+    """Create the tables (if needed), add any newer columns, and close the connection after each
+    request."""
     app.teardown_appcontext(close)
     with app.app_context():
-        get().executescript(SCHEMA)
-        get().commit()
+        con = get()
+        con.executescript(SCHEMA)
+        for table, col, definition in ADDED_COLUMNS:
+            have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
+            if col not in have:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
+        con.commit()
         close()
 
 

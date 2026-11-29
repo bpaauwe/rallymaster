@@ -38,8 +38,59 @@ CSRF_EXEMPT = {"generate", "pdf", "export_csv"}
 def load_user():
     uid = session.get("uid")
     g.user = db.one("SELECT * FROM users WHERE id = ?", uid) if uid else None
-    if uid and g.user is None:
+    if uid and (g.user is None or g.user["disabled_at"]):
         session.pop("uid", None)
+        g.user = None
+
+
+def is_master(user):
+    """The master account: the one named by RALLY_ADMIN_EMAIL. Only it makes site admins."""
+    master = current_app.config.get("ADMIN_EMAIL") or ""
+    return bool(user) and bool(master) and user["email"].lower() == master.lower()
+
+
+def bootstrap_master(app):
+    """Make sure the account named by RALLY_ADMIN_EMAIL exists and is a site admin. A new account
+    gets the password in RALLY_ADMIN_PASSWORD; an existing account keeps its own password."""
+    email = (app.config.get("ADMIN_EMAIL") or "").strip()
+    if not email:
+        return
+    with app.app_context():
+        user = db.one("SELECT * FROM users WHERE email = ?", email)
+        if user:
+            db.update("users", "id = ?", [user["id"]], is_site_admin=1, disabled_at=None)
+        else:
+            pw = app.config.get("ADMIN_PASSWORD") or ""
+            if len(pw) < MIN_PASSWORD:
+                app.logger.error("RALLY_ADMIN_EMAIL is set but there is no account with that email, and "
+                                 "RALLY_ADMIN_PASSWORD is missing or shorter than %d characters, so the master "
+                                 "account was not created.", MIN_PASSWORD)
+            else:
+                db.insert("users", email=email, name=app.config.get("ADMIN_NAME") or "Site admin",
+                          password_hash=generate_password_hash(pw), email_verified_at=db.now(),
+                          is_site_admin=1, created_at=db.now())
+                app.logger.warning("Created the master account %s. Remove RALLY_ADMIN_PASSWORD from the settings; "
+                                   "it is not used again.", email)
+        db.close()
+
+
+def create_invited_user(name, email):
+    """A new account with an unusable password, for someone added by an admin. Returns its row;
+    send_invite() emails them a link to choose a password."""
+    uid = db.insert("users", email=email, name=name or email.split("@")[0],
+                    password_hash=generate_password_hash(secrets.token_urlsafe(32)), created_at=db.now())
+    return db.one("SELECT * FROM users WHERE id = ?", uid)
+
+
+def send_invite(user, where):
+    """Email a link to choose a password (it also confirms the address). `where` says who added
+    them, e.g. 'Example SCC'."""
+    token = _serializer("invite").dumps({"uid": user["id"], "ph": user["password_hash"][-16:]})
+    link = url_for("auth.welcome", token=token, _external=True)
+    return send_mail(user["email"], "You have a Route Sheets account",
+                     f"Hello {user['name']},\n\nAn account on Route Sheets was made for you ({where}). "
+                     f"To choose your password and sign in, open:\n\n{link}\n\nThe link works for 7 days. "
+                     "After that, use \"Forgot password\" on the sign-in page.\n", link)
 
 
 def csrf_token():
@@ -150,6 +201,10 @@ def login():
         email = request.form.get("email", "").strip()
         user = db.one("SELECT * FROM users WHERE email = ?", email)
         if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+            if user["disabled_at"]:
+                flash("This account is disabled. Contact the site's administrator.")
+                return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 403
+            db.update("users", "id = ?", [user["id"]], last_login_at=db.now())
             _sign_in(user, request.form.get("remember"))
             if not user["email_verified_at"]:
                 flash("Your email address isn't confirmed yet. Use the link in the email we sent, "
@@ -251,10 +306,17 @@ def forgot():
     return render_template("auth/forgot.html")
 
 
+@bp.route("/welcome/<token>", methods=["GET", "POST"])
+def welcome(token):
+    """An invited user chooses their first password."""
+    return reset(token, salt="invite", max_age=VERIFY_MAX_AGE)
+
+
 @bp.route("/reset/<token>", methods=["GET", "POST"])
-def reset(token):
+def reset(token, salt="reset", max_age=RESET_MAX_AGE):
+    welcome = salt == "invite"
     try:
-        data = _serializer("reset").loads(token, max_age=RESET_MAX_AGE)
+        data = _serializer(salt).loads(token, max_age=max_age)
     except SignatureExpired:
         flash("That reset link has expired. Ask for a new one.")
         return redirect(url_for("auth.forgot"))
@@ -268,10 +330,15 @@ def reset(token):
         pw = request.form.get("password", "")
         if len(pw) < MIN_PASSWORD:
             flash(f"Use a password of at least {MIN_PASSWORD} characters.")
-            return render_template("auth/reset.html"), 400
+            return render_template("auth/reset.html", welcome=welcome), 400
+        if user["disabled_at"]:
+            flash("This account is disabled. Contact the site's administrator.")
+            return redirect(url_for("auth.login"))
         db.update("users", "id = ?", [user["id"]], password_hash=generate_password_hash(pw),
-                  email_verified_at=user["email_verified_at"] or db.now())   # the link proves the address
+                  email_verified_at=user["email_verified_at"] or db.now(),   # the link proves the address
+                  last_login_at=db.now())
         _sign_in(db.one("SELECT * FROM users WHERE id = ?", user["id"]))
-        flash("Your password is changed and you're signed in.")
+        flash("Welcome! Your password is set and you're signed in." if welcome
+              else "Your password is changed and you're signed in.")
         return redirect(url_for("events.dashboard"))
-    return render_template("auth/reset.html")
+    return render_template("auth/reset.html", welcome=welcome)

@@ -6,6 +6,7 @@
   <a href="{{ url_for('library.new_route') }}"{% if nav == 'editor' %} aria-current="page"{% endif %}>New route</a>
   {% else %}<a href="{{ url_for('editor') }}"{% if nav == 'editor' %} aria-current="page"{% endif %}>Make sheets</a>{% endif %}
   <a href="{{ url_for('tutorial') }}">Tutorial</a>
+  {% if g.user and g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
  </nav>
  <div class="sn-user">
   {% if g.user %}<span>{{ g.user.name }}</span>

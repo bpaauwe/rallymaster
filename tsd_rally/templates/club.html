@@ -15,19 +15,32 @@
 {% if role or admin %}
 <div class="cols">
  <div class="main stack">
+  {% if admin %}<section class="card stack" style="gap:12px">
+   <h2 style="margin:0">Add a member</h2>
+   <form method="post" action="{{ url_for('clubs.add', slug=club.slug) }}" class="stack" style="gap:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid3">
+     <label class="f"><span>Name</span><input name="name" placeholder="For a new account"></label>
+     <label class="f"><span>Email</span><input type="email" name="email" required></label>
+     <label class="f"><span>Role</span><select name="role">{% for r in member_roles|reverse %}<option value="{{ r }}">{{ r|capitalize }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="small muted" style="margin:0">A new person gets an email to choose their password and is a member of the club straight away. Someone who already has an account is added with the role you pick.</p>
+    <div><button class="primary">Add to the club</button></div>
+   </form>
+  </section>{% endif %}
   <section class="card">
    <h2>Members</h2>
    <div class="scroll"><table class="list" style="min-width:560px">
     <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th>{% if admin %}<th></th>{% endif %}</tr></thead><tbody>
     {% for m in members %}<tr><td><strong>{{ m.name }}</strong></td><td class="muted">{{ m.email }}</td>
-     <td>{% if admin %}<form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" class="row" style="gap:6px">
+     <td>{% if admin and (site_admin or m.role != 'admin') %}<form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" class="row" style="gap:6px">
        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ m.id }}"><input type="hidden" name="action" value="role">
        <label class="vh" for="role-{{ m.id }}">Role for {{ m.name }}</label>
-       <select id="role-{{ m.id }}" name="role">{% for r in ROLES %}<option value="{{ r }}"{% if r == m.role %} selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}</select>
+       <select id="role-{{ m.id }}" name="role">{% for r in member_roles %}<option value="{{ r }}"{% if r == m.role %} selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}</select>
        <button class="small">Change</button></form>{% else %}{{ m.role|capitalize }}{% endif %}</td>
      <td class="muted">{{ m.joined_at[:10] }}</td>
-     {% if admin %}<td><form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" onsubmit="return confirm('Remove {{ m.name }} from the club?')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ m.id }}"><button class="link small danger" name="action" value="remove">Remove</button></form></td>{% endif %}</tr>
+     {% if admin %}<td>{% if site_admin or m.role != 'admin' %}<form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" onsubmit="return confirm('Remove {{ m.name }} from the club?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ m.id }}"><button class="link small danger" name="action" value="remove">Remove</button></form>{% endif %}</td>{% endif %}</tr>
     {% endfor %}</tbody></table></div>
    {% if admin %}<h3 id="pending" style="margin-top:20px">Asking to join</h3>
    <div class="stack" style="gap:8px">
@@ -65,9 +78,9 @@
   <section class="card" style="font-size:15px">
    <h2>What each role can do</h2>
    <table class="list" style="font-size:14px"><thead><tr><th></th><th>Member</th><th>Organizer</th><th>Admin</th></tr></thead><tbody>
-    {% for what, m, o, a in [("See the club's club-only routes", 'Yes', 'Yes', 'Yes'), ('Create routes', 'Yes', 'Yes', 'Yes'), ('Create club events', 'No', 'Yes', 'Yes'), ('Edit club-owned routes', 'No', 'Yes', 'Yes'), ('Upload general instructions', 'No', 'Yes', 'Yes'), ('See and edit all club events', 'No', 'No', 'Yes'), ('Manage members and roles', 'No', 'No', 'Yes')] %}
+    {% for what, m, o, a in [("See the club's club-only routes", 'Yes', 'Yes', 'Yes'), ('Create routes', 'Yes', 'Yes', 'Yes'), ('Create club events', 'No', 'Yes', 'Yes'), ('Edit club-owned routes', 'No', 'Yes', 'Yes'), ('Upload general instructions', 'No', 'Yes', 'Yes'), ('See and edit all club events', 'No', 'No', 'Yes'), ('Add members, make organizers', 'No', 'No', 'Yes'), ('Make club admins, create clubs', 'No', 'No', 'No')] %}
     <tr><td>{{ what }}</td><td>{{ m }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</tbody></table>
-   <p class="tiny muted" style="margin:12px 0 0">Separately, every route has its own owner and editors, and every event its own organizers and helpers.</p>
+   <p class="tiny muted" style="margin:12px 0 0">Separately, every route has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
   </section>
   {% if admin %}<section class="card">
    <h2>Club settings</h2>

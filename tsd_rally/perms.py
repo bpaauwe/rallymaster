@@ -15,6 +15,10 @@ def today():
     return date.today().isoformat()
 
 
+def is_site_admin(user):
+    return bool(user) and bool(user["is_site_admin"])
+
+
 def club_role(user, club_id):
     """The user's active role in the club, or None."""
     if user is None or club_id is None:

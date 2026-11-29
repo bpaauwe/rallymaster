@@ -14,6 +14,9 @@ Settings come from environment variables:
   RALLY_DATABASE        path of the SQLite database (default instance/rally.sqlite3)
   RALLY_MAIL_SERVER, RALLY_MAIL_PORT (587), RALLY_MAIL_USERNAME, RALLY_MAIL_PASSWORD,
   RALLY_MAIL_FROM, RALLY_MAIL_TLS (1)   SMTP for confirmation and password reset emails
+  RALLY_ADMIN_EMAIL     the master account (always a site admin; only it makes site admins)
+  RALLY_ADMIN_PASSWORD  its password, used only to create it if it doesn't exist yet
+  RALLY_ADMIN_NAME      its display name when it is created (default "Site admin")
 """
 import os
 import re
@@ -61,6 +64,8 @@ def create_app(config=None):
         MAIL_USERNAME=env("RALLY_MAIL_USERNAME", ""), MAIL_PASSWORD=env("RALLY_MAIL_PASSWORD", ""),
         MAIL_FROM=env("RALLY_MAIL_FROM", "Route Sheets <noreply@localhost>"),
         MAIL_TLS=env("RALLY_MAIL_TLS", "1") == "1",
+        ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
+        ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
@@ -68,12 +73,15 @@ def create_app(config=None):
         app.config.update(config)
     app.secret_key = app.config.get("SECRET_KEY") or _secret_key(app.instance_path)
     db.init(app)
+    auth.bootstrap_master(app)
 
     app.jinja_env.filters["rich"] = rich
-    app.jinja_env.globals.update(csrf_token=auth.csrf_token, today=lambda: date.today().isoformat())
+    app.jinja_env.globals.update(csrf_token=auth.csrf_token, today=lambda: date.today().isoformat(),
+                                 is_master=auth.is_master)
     app.before_request(auth.load_user)
     app.before_request(auth.check_csrf)
 
+    import admin
     import clubs
     import events
     import library
@@ -81,6 +89,7 @@ def create_app(config=None):
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
     app.register_blueprint(clubs.bp)
+    app.register_blueprint(admin.bp)
     register_sheet_routes(app)
     return app
 
