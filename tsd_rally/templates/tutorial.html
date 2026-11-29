@@ -44,6 +44,7 @@
  <li><a href="#s8">Odometer check, out points and transit zones</a></li>
  <li><a href="#s9">Measuring: the measure sheet</a></li>
  <li><a href="#s10">Save your work</a></li>
+ <li><a href="#s11">Group drives</a></li>
 </ol></nav>
 
 <h2 id="s1">1. What you need</h2>
@@ -69,6 +70,7 @@
 
 <h2 id="s3">3. Fill in the title area</h2>
 <p>Under the text box, enter a <b>Title</b>, an optional <b>Subtitle</b> and the <b>Date</b>. They are printed at the top of every sheet; the title, sheet type and date are also printed in the page footer. You can also put them in the file itself with header lines (<code>Title: ...</code>, <code>Subtitle: ...</code>, <code>Date: 2026-11-21</code>, <code>Start time: 09:30:00</code>); they fill in these fields when a file is loaded.</p>
+<p>To add your club's logo, click <b>Choose file</b> next to <b>Logo</b> and pick a PNG or JPEG image. Its file name appears beside the button, and the logo prints to the right of the title on every sheet. <b>Remove logo</b> takes it off again. The logo isn't saved with the route, so choose it again after reloading the page.</p>
 <p>The <b>Output</b> row has three choices: <b>Participant</b>, <b>Rally master</b> and <b>Measure</b>. The next steps use each in turn.</p>
 
 <h2 id="s4">4. Generate the participant instructions</h2>
@@ -144,6 +146,7 @@
  <li><code>[RALLY]</code> &mdash; the timed instructions (lines with no section header are rally lines).</li>
  <li><code>[TRANSIT]</code> &mdash; a section that is not timed and has no checkpoints, ending with an <code>OUTPOINT</code> line. Timing restarts at that out point. A transit zone that runs to the finish needs no out point: the sheet shows <b>End of transit zone</b> after the last line.</li>
 </ul>
+<p>Each section prints with its standard heading (Odometer Check, Rally, Transit Zone). To print your own, put it after a colon in the header, such as <code>[RALLY: Leg 2 - Farmlands]</code> or <code>[TRANSIT: Lunch stop]</code>. A titled <code>[RALLY]</code> header partway through a rally section doesn't restart the timing: it just prints a new heading at that point.</p>
 <p>Instruction numbers carry on through all the sections. Out points are labeled <b>OUT</b> and don't use a number.</p>
 <p>To tell participants where a transit zone ends without typing the number yourself, put a reference such as <code>&lt;TZ1&gt;</code> in the instruction and the same name in the <b>general</b> field of the instruction where the zone ends. The sheet prints that instruction's number, and it updates when lines are added or deleted in between:</p>
 <pre class="code">12.00 | Enter transit zone. Timing resumes after RI &lt;TZ1&gt;
@@ -198,5 +201,20 @@
  <li>For Richta: take each checkpoint's <b>CP time</b> from the rally master sheet and its location from Google Earth or the Richta app, and use the Richta checkpoint type shown in <a href="#s8">step 8</a>.</li>
  <li>Save the route (and the spreadsheet if you want a backup).</li>
 </ol>
+
+<h2 id="s11">11. Group drives</h2>
+<p>A group drive needs turn-by-turn instructions too, but no odometer check, transit zones, checkpoints, speeds or pauses. Choose <b>Group drive</b> at the top of the page. The route then has up to three sections:</p>
+<ul>
+ <li><code>[BEFORE]</code> (optional): free text printed in a box above the route, such as the start location, meeting time, a description of the drive and contacts.</li>
+ <li><code>[ROUTE]</code>: one instruction per line, <code>mileage | instruction</code>. The mileage is optional (<code>| Stay in the right lane</code>), and <code>NOTE | text</code> adds an unnumbered line such as a regroup stop. Instructions are numbered for you.</li>
+ <li><code>[AFTER]</code> (optional): free text printed in a box after the route, such as the finish location, lunch and directions home.</li>
+</ul>
+<p>In the Before and After text, each line prints as typed, a blank line starts a new paragraph, and a line starting with <code>- </code> is a bullet. A label in the third field of a route line (<code>VISTA</code> below) lets you refer to that instruction's number anywhere with <code>&lt;VISTA&gt;</code>.</p>
+<pre class="code">{{ ex.drive }}</pre>
+{{ preview('drive_sheet','Driver sheet for the group drive', 620) }}
+<p>The <b>Measure</b> output prints the route only, with wide mileage cells to fill in on a test drive:</p>
+{{ preview('drive_measure','Measure sheet for the group drive', 420) }}
+<p><a class="btn" href="/?example=drive" target="_blank">Open this group drive in the app</a></p>
+
 <p><a href="/">&larr; Back to the app</a></p>
 </body></html>

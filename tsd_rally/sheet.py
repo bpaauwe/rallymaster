@@ -75,6 +75,9 @@ def _mile_text(r, mode):
 
 
 def build_sheet(f):
+    if f.get("kind") == "drive":     # group drive: driver or measure sheet, no timing
+        import drive
+        return drive.build_sheet(f)
     mode = f.get("mode", "participant")
     decimal = f.get("resolution") in ("decimal", "minute")   # decimal minutes (1/100 min)
     show_leg = bool(f.get("show_leg"))
@@ -136,7 +139,7 @@ def build_sheet(f):
     for seg in segments:
         if seg.kind != "rally":
             if headings:
-                blocks.append({"type": "heading", "text": seg.title + (" (not timed)" if master else "")})
+                blocks.append({"type": "heading", "text": seg.heading + (" (not timed)" if master else "")})
             if not seg.rows and not seg.ends_route:
                 continue
             head = [{"t": RI_HEADING, "cls": "c"}, {"t": "Mileage"}, {"t": "Instruction"}] + ([{"t": "Notes"}] if master else [])
@@ -154,8 +157,8 @@ def build_sheet(f):
             continue
         first = seg.rows[0]
         shown = seg.rows if mode in ("master", "measure") else [r for r in seg.rows if not r.is_cp]
-        if len(segments) > 1 and headings:
-            blocks.append({"type": "heading", "text": "Rally"})
+        if (len(segments) > 1 or seg.label) and headings:
+            blocks.append({"type": "heading", "text": seg.heading})
         if first.is_out and master:
             if first.out_kind == "tod":
                 note = f"TOD {tsd.fmt_tod(first.out_time)} + car number {car}"
@@ -175,7 +178,18 @@ def build_sheet(f):
             head += [{"t": "Time to instr." + min_}, {"t": "Elapsed" + min_}, {"t": "Perfect time"},
                      {"t": "Out time"}, {"t": "CP time" + min_}, {"t": "Notes"}]
         rows = []
-        for r in shown:
+        sub, split = "", False   # a [RALLY: title] partway through: its heading goes above the next line shown
+        shown_ids = {id(r) for r in shown}
+        for r in seg.rows:
+            sub = r.heading or sub
+            if id(r) not in shown_ids:
+                continue
+            if sub and headings:          # end the table so far and start a new one under the heading
+                if rows:
+                    blocks.append({"type": "table", "head": head, "rows": rows})
+                    rows, split = [], True
+                blocks.append({"type": "heading", "text": sub})
+            sub = ""
             cells = [{"t": str(r.num), "cls": "c"}, {"t": _mile_text(r, mode), "cls": "n"}]
             if has_leg:
                 blank = r.is_note or r.mileage is None or (mode == "participant" and r.hide_leg)
@@ -194,7 +208,8 @@ def build_sheet(f):
                 ]
             cls = "out" if r.is_out else ("cp" if r.is_cp and mode in ("master", "measure") else "")
             rows.append({"cls": cls, "cells": cells})
-        blocks.append({"type": "table", "head": head, "rows": rows})
+        if rows or not split:
+            blocks.append({"type": "table", "head": head, "rows": rows})
 
     title = meta.get("title", f.get("title", "Rally"))
     date_text = pretty_date(meta.get("date", f.get("event_date", "")))

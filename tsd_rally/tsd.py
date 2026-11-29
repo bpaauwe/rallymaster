@@ -39,6 +39,8 @@ class Row:
     next_min: bool = False       # next-minute out (Richta: Flying Start Next Minute): wait for the next whole minute
     is_note: bool = False        # text-only line: no number, mileage, time, speed, pause or suffix
     is_out: bool = False         # out point that starts a timed leg
+    heading: str = ""            # a title printed above this line (from a [RALLY: title] header that
+                                 # continues the rally before it, so the timing runs on)
     out_kind: str = ""              # 'tod' | 'nextmin' | 'fixed' | 'rel'
     out_time: float | None = None   # clock seconds: the TOD, the arrival to assume, or a fixed time
     out_rel: float | None = None    # legacy '+N': seconds after the start of the preceding section
@@ -54,10 +56,17 @@ class Segment:
     out_arrival: float | None = None
     ends_route: bool = False     # a transit zone that runs to the finish (no out point needed)
     line_no: int = 0
+    label: str = ""              # the section's own title, from a header like [TRANSIT: Lunch stop]
 
     @property
     def title(self):
+        """The standard name of the section type (used in messages)."""
         return TITLES[self.kind]
+
+    @property
+    def heading(self):
+        """The title printed on the sheets: the section's own title, if it has one."""
+        return self.label or TITLES[self.kind]
 
 
 def parse_pause(text: str) -> float:
@@ -79,15 +88,21 @@ def parse_clock(text: str) -> float:
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
 
-HEADER_RE = re.compile(r"^\s*(title|subtitle|date|start(?:\s*time)?)\s*:\s*(.*?)\s*$", re.I)
+HEADER_RE = re.compile(r"^\s*(title|subtitle|date|start(?:\s*time)?|type)\s*:\s*(.*?)\s*$", re.I)
+# Group drive free-text sections: a line like 'Start: Bel Air Market' there is text, not a header
+TEXT_SECTION_RE = re.compile(r"^\s*\[\s*(before|after)\b[^\]]*\]\s*$", re.I)
 
 
 def extract_header(text: str):
-    """Pull 'Title: ...', 'Subtitle: ...', 'Date: ...', 'Start time: ...' lines out of the text.
+    """Pull 'Title: ...', 'Subtitle: ...', 'Date: ...', 'Start time: ...' and 'Type: ...' lines out
+    of the text (but not out of a group drive's [BEFORE] or [AFTER] text).
     Returns (meta, text). Header lines are blanked (not removed) so error line numbers stay right."""
     meta, out = {}, []
+    in_text = False
     for line in text.splitlines():
-        m = HEADER_RE.match(line)
+        if re.fullmatch(r"\s*\[.*\]\s*", line):
+            in_text = bool(TEXT_SECTION_RE.match(line))
+        m = None if in_text else HEADER_RE.match(line)
         if m and "|" not in line:
             key = "start" if m.group(1).lower().startswith("start") else m.group(1).lower()
             meta[key] = m.group(2)
@@ -169,6 +184,7 @@ def parse_input(text: str):
     """Returns (segments, errors).
 
     Sections: [ODOMETER CHECK], [TRANSIT], [RALLY]  (lines before any header are rally lines)
+               A title after a colon replaces the printed heading: [TRANSIT: Lunch stop]
     Line:      mileage | instruction | speed | pause | suffix | general
     Note:      NOTE | text | general   (text in the instruction column only)
     Out point: OUTPOINT | mileage | instruction | out time | speed | suffix | general
@@ -178,13 +194,28 @@ def parse_input(text: str):
     Blank lines and lines starting with # are skipped."""
     segments, errors = [], []
     cur = None
+    pending = ""                          # title for the next line of a continued rally
 
-    def begin(kind, n):
-        nonlocal cur
+    def begin(kind, n, label=""):
+        nonlocal cur, pending
         if kind == "rally" and cur is not None and cur.kind == "rally":
-            return                        # consecutive rally headers continue the same timed run
-        cur = Segment(kind, line_no=n)
+            # Consecutive rally headers continue the same timed run. A title goes on the segment
+            # if nothing but its out point is in it yet, otherwise above the next line.
+            if label:
+                if any(not r.is_out for r in cur.rows):
+                    pending = label
+                else:
+                    cur.label = label
+            return
+        pending = ""
+        cur = Segment(kind, line_no=n, label=label)
         segments.append(cur)
+
+    def add(row):
+        nonlocal pending
+        if pending:
+            row.heading, pending = pending, ""
+        cur.rows.append(row)
 
     for n, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
@@ -192,13 +223,14 @@ def parse_input(text: str):
             continue
         m = re.fullmatch(r"\[(.*)\]", line)
         if m:
-            name = m.group(1).lower()
+            head, _, label = m.group(1).partition(":")
+            name, label = head.lower(), label.strip()
             if "odo" in name:
-                begin("odo", n)
+                begin("odo", n, label)
             elif "transit" in name:
-                begin("transit", n)
+                begin("transit", n, label)
             elif "rally" in name:
-                begin("rally", n)
+                begin("rally", n, label)
             else:
                 errors.append(f"Line {n}: unknown section '{line}'")
             continue
@@ -208,7 +240,7 @@ def parse_input(text: str):
                 parts += [""] * (3 - len(parts))
                 if cur is None:
                     begin("rally", n)
-                cur.rows.append(Row(n, 0.0, parts[1], general=parts[2], is_note=True))
+                add(Row(n, 0.0, parts[1], general=parts[2], is_note=True))
                 continue
             if parts[0].upper() == "OUTPOINT":
                 parts += [""] * (7 - len(parts))
@@ -224,7 +256,8 @@ def parse_input(text: str):
                                   hide_mileage=hide, mileage_raw=mtext))
                 if cur is not None and cur.kind in UNTIMED:
                     cur.has_out = True
-                cur = Segment("rally", rows=[out], line_no=n)   # an out point always starts a timed leg
+                cur = Segment("rally", rows=[out], line_no=n, label=pending)   # an out point always starts a timed leg
+                pending = ""
                 segments.append(cur)
                 continue
             parts += [""] * (6 - len(parts))
@@ -240,7 +273,7 @@ def parse_input(text: str):
                 if row.is_cp:
                     errors.append(f"Line {n}: checkpoints are not allowed in a {cur.title.lower()}")
                     row.is_cp = False
-                cur.rows.append(row)
+                add(row)
                 continue
             if parts[3].upper() in NEXTMIN:
                 row.next_min = True
@@ -253,7 +286,7 @@ def parse_input(text: str):
             if row.is_cp and (row.speed is not None or row.pause or row.next_min or row.suffix):
                 errors.append(f"Line {n}: checkpoint lines are hidden from participants, so its "
                               f"speed/pause/suffix will not be printed for them")
-            cur.rows.append(row)
+            add(row)
         except ValueError as e:
             errors.append(f"Line {n}: {e} -> '{raw}'")
     segments = [s for s in segments if s.rows or s.kind in UNTIMED]
