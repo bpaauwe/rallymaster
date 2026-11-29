@@ -90,7 +90,9 @@ def counts_text(kind, v):
 
 @bp.route("/")
 def index():
-    if request.args.get("example") or request.args.get("kind"):   # older links into the editor
+    # Older links into the editor were /?example=name and /?kind=drive. Only a link with nothing
+    # but those is redirected: the library's own route type filter is "type".
+    if request.args and set(request.args) <= {"example", "kind"}:
         return redirect(url_for("editor", **request.args))
     a = request.args
     where, args = [], []
@@ -107,7 +109,7 @@ def index():
         where.append("(r.area_towns LIKE ? OR r.area_counties LIKE ? OR r.area_note LIKE ? "
                      "OR r.start_address LIKE ? OR r.end_address LIKE ?)")
         args += [f"%{a['area'].strip()}%"] * 5
-    kinds = [k for k in a.getlist("kind") if k in routeinfo.KIND_LABELS]
+    kinds = [k for k in a.getlist("type") if k in routeinfo.KIND_LABELS]
     if kinds:
         where.append("r.kind IN (%s)" % ",".join("?" * len(kinds)))
         args += kinds
