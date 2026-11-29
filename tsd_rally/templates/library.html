@@ -21,8 +21,8 @@
   <aside class="card side filters" aria-label="Filters" style="max-width:300px">
    <div class="row between base"><strong>Filters</strong><a class="small" href="{{ url_for('library.index') }}">Clear all</a></div>
    <fieldset><legend>Route type</legend>
-    <label><input type="checkbox" name="kind" value="tsd"{% if 'tsd' in kinds %} checked{% endif %}> TSD rally</label>
-    <label><input type="checkbox" name="kind" value="drive"{% if 'drive' in kinds %} checked{% endif %}> Group drive</label>
+    <label><input type="checkbox" name="type" value="tsd"{% if 'tsd' in kinds %} checked{% endif %}> TSD rally</label>
+    <label><input type="checkbox" name="type" value="drive"{% if 'drive' in kinds %} checked{% endif %}> Group drive</label>
    </fieldset>
    <label class="f"><span>Area</span><input name="area" value="{{ a.area }}" placeholder="Town, county or area">
     <span class="tiny muted">Matches towns, counties, area descriptions and addresses.</span></label>
