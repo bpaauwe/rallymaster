@@ -71,7 +71,7 @@
    <tr><td>Odometer check or transit zone instruction</td><td><code>mileage | instruction | | | suffix | general</code> &nbsp;(no speed or pause; not timed; no checkpoints)</td></tr>
    <tr><td>Out point (ends an odometer check or transit zone and starts a timed leg)</td><td><code>OUTPOINT | mileage | instruction | out time | speed | suffix | general</code></td></tr>
    <tr><td>Note</td><td><code>NOTE | text | general</code> &mdash; text in the instruction column only: no number, mileage, speed, pause or suffix, and no time calculation. Works in any section; <code>general</code> is an optional rally master note.</td></tr>
-   <tr><td>Section headers</td><td><code>[ODOMETER CHECK]</code> &nbsp; <code>[TRANSIT]</code> &nbsp; <code>[RALLY]</code> &mdash; use as many sections as you need, in order (lines with no header are rally lines)</td></tr>
+   <tr><td>Section headers</td><td><code>[ODOMETER CHECK]</code> &nbsp; <code>[TRANSIT]</code> &nbsp; <code>[RALLY]</code> &mdash; use as many sections as you need, in order (lines with no header are rally lines). To print your own heading, put it after a colon: <code>[TRANSIT: Lunch stop]</code>. A <code>[RALLY: title]</code> right after another rally section prints its heading partway through the rally, and the timing carries on.</td></tr>
    <tr><td>Comment</td><td>a line starting with <code>#</code> is ignored</td></tr>
   </table>
   <p>Instruction numbers (not given to notes or checkpoints) run on continuously through the odometer check, rally sections and transit zones.</p>

@@ -145,6 +145,7 @@
  <li><code>[RALLY]</code> &mdash; the timed instructions (lines with no section header are rally lines).</li>
  <li><code>[TRANSIT]</code> &mdash; a section that is not timed and has no checkpoints, ending with an <code>OUTPOINT</code> line. Timing restarts at that out point. A transit zone that runs to the finish needs no out point: the sheet shows <b>End of transit zone</b> after the last line.</li>
 </ul>
+<p>Each section prints with its standard heading (Odometer Check, Rally, Transit Zone). To print your own, put it after a colon in the header, such as <code>[RALLY: Leg 2 - Farmlands]</code> or <code>[TRANSIT: Lunch stop]</code>. A titled <code>[RALLY]</code> header partway through a rally section doesn't restart the timing: it just prints a new heading at that point.</p>
 <p>Instruction numbers carry on through all the sections. Out points are labeled <b>OUT</b> and don't use a number.</p>
 <p>To tell participants where a transit zone ends without typing the number yourself, put a reference such as <code>&lt;TZ1&gt;</code> in the instruction and the same name in the <b>general</b> field of the instruction where the zone ends. The sheet prints that instruction's number, and it updates when lines are added or deleted in between:</p>
 <pre class="code">12.00 | Enter transit zone. Timing resumes after RI &lt;TZ1&gt;

@@ -52,7 +52,7 @@ mileage | instruction | speed | pause | suffix | general
 12.00 | FINISH
 ```
 
-`[ODOMETER CHECK]`, `[RALLY]` and `[TRANSIT]` section headers, `OUTPOINT` and `NOTE` lines, and markers such as `@` (master-only mileage), `**bold**` and `<TZ1>` (replaced by the RI number of the instruction with `TZ1` in its general field) are covered in the in-app **Help** section.
+`[ODOMETER CHECK]`, `[RALLY]` and `[TRANSIT]` section headers (with an optional printed title, as in `[TRANSIT: Lunch stop]`), `OUTPOINT` and `NOTE` lines, and markers such as `@` (master-only mileage), `**bold**` and `<TZ1>` (replaced by the RI number of the instruction with `TZ1` in its general field) are covered in the in-app **Help** section.
 
 ### Group drives
 

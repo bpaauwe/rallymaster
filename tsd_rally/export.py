@@ -146,7 +146,7 @@ def build_csv(segments, errors, title, subtitle, date_text, start_sec, car):
     r = FIRST
     for seg in segments:
         kind = {"odo": "ODO", "transit": "TRANSIT", "rally": "RALLY"}[seg.kind]
-        rows.append(_row(r, {"A": "SECTION", "B": kind, "F": seg.title}))
+        rows.append(_row(r, {"A": "SECTION", "B": kind, "F": _safe(seg.heading)}))
         r += 1
         for x in seg.rows:
             inp = {"B": kind, "F": _safe(x.instruction), "J": _safe(x.general)}
