@@ -30,6 +30,7 @@
    <a href="{{ url_for('library.download', rid=route.id, fmt='participant.pdf') }}">{{ 'Participant sheet' if route.kind == 'tsd' else 'Driver sheet' }} (PDF)</a>
    {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='master.pdf') }}">Rally master sheet (PDF)</a>{% endif %}
    <a href="{{ url_for('library.download', rid=route.id, fmt='measure.pdf') }}">Measure sheet (PDF)</a>
+   {% if version.extra_info.strip() %}<a href="{{ url_for('library.download', rid=route.id, fmt='info.pdf') }}">Additional information (PDF)</a>{% endif %}
   </div></details>
  </div>
 </div>
@@ -38,14 +39,20 @@
  <div class="main stack">
   <section class="card">
    <h2>About this route</h2>
-   {% if route.description %}<p style="margin:0 0 16px">{{ route.description }}</p>{% endif %}
+   {% if route.description %}<div class="prose" style="margin:0 0 16px">{{ route.description|formatted }}</div>{% endif %}
    <div class="grid4">
-    <div class="stat"><span>Distance</span><b>{{ '%.2f mi'|format(version.distance_mi) if version.distance_mi is not none else '—' }}</b></div>
+    <div class="stat"><span>Distance</span><b>{{ '%.2f mi'|format(distance) if distance is not none else '—' }}</b></div>
+    {% if driving_time %}<div class="stat"><span>Driving time</span><b>{{ driving_time }}</b></div>{% endif %}
     {% if route.kind == 'tsd' %}<div class="stat"><span>Perfect time (timed sections)</span><b>{{ time or '—' }}</b></div>{% endif %}
     <div class="stat"><span>Instructions</span><b>{{ version.n_instructions }}</b></div>
     {% if route.kind == 'tsd' %}<div class="stat"><span>Checkpoints</span><b>{{ version.n_checkpoints }}</b></div>{% endif %}
    </div>
   </section>
+
+  {% if version.extra_info.strip() %}<details class="card">
+   <summary style="cursor:pointer;font-weight:600;font-size:18px">Additional information</summary>
+   <div class="prose" style="margin-top:12px">{{ version.extra_info|formatted }}</div>
+  </details>{% endif %}
 
   {% if preview %}<section class="card">
    <h2>First lines of the route</h2>
@@ -58,6 +65,7 @@
    <form method="post" action="{{ url_for('generate') }}" target="_blank" class="stack" style="gap:14px">
     <div class="row between base"><h2 style="margin:0">Print-ready sheets</h2><span class="small muted">From version {{ version.number }}</span></div>
     <textarea name="data" hidden>{{ body }}</textarea><input type="hidden" name="kind" value="{{ route.kind }}">
+    <textarea name="extra_info" hidden>{{ version.extra_info }}</textarea>
     <div class="row" style="gap:8px 16px"><strong>Sheet</strong>
      {% for k, label in modes.items() %}<label><input type="radio" name="mode" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>{% endfor %}</div>
     <div class="row" style="align-items:flex-end">

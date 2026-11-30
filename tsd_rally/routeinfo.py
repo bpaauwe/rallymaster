@@ -73,11 +73,41 @@ def stats(kind, text):
     return out
 
 
+# A route's distance and driving time as shown: the values entered in Route details, else the ones
+# worked out from the current version's text. (SQL, with r = routes and v = route_versions.)
+DISTANCE_SQL = "COALESCE(r.distance, v.distance_mi)"
+TIME_SQL = "COALESCE(r.driving_time_s, v.perfect_time_s)"
+
+
+def parse_duration(s):
+    """Seconds from '1:30', '1:30:00', '90', '90 min', '1.5 h', '1 hr 30 min'; None if unreadable."""
+    s = (s or "").strip().lower()
+    if not s:
+        return None
+    m = re.fullmatch(r"(\d+):(\d{1,2})(?::(\d{1,2}))?", s)
+    if m:
+        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3) or 0)
+    m = re.fullmatch(r"(?:(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours))?\s*(?:(\d+)\s*(?:m|min|mins|minutes?))?", s)
+    if m and (m.group(1) or m.group(2)):
+        return int(float(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60)
+    if re.fullmatch(r"\d+(\.\d+)?", s):          # a bare number: minutes
+        return int(float(s) * 60)
+    return None
+
+
+def fmt_hm(sec):
+    """'1:30' for the Driving time box."""
+    if sec is None:
+        return ""
+    m = int(sec) // 60
+    return f"{m // 60}:{m % 60:02d}"
+
+
 def _distance(rows):
     """Miles driven: the mileage runs from start to end, adding up each run where the odometer
-    is reset (such as the out point after an odometer check). None if nothing is measured."""
+    is reset (such as the out point after an odometer check). None with fewer than two mileages."""
     miles = [r.mileage for r in rows if not r.is_note and r.mileage is not None]
-    if not miles:
+    if len(miles) < 2:            # nothing measured yet, or a single mileage: no distance to give
         return None
     total, lo, prev = 0.0, miles[0], miles[0]
     for m in miles[1:]:

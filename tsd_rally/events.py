@@ -19,11 +19,12 @@ import sheet
 
 bp = Blueprint("events", __name__)
 
-DOC_ORDER = ("cover", "general_instructions", "participant", "master", "measure")
+DOC_ORDER = ("cover", "general_instructions", "participant", "master", "measure", "info")
 DOC_LABELS = {"cover": "Cover page", "general_instructions": "General instructions",
-              "participant": "Participant route sheets", "master": "Rally master sheet", "measure": "Measure sheet"}
+              "participant": "Participant route sheets", "master": "Rally master sheet", "measure": "Measure sheet",
+              "info": "Additional information"}
 STATUSES = ("draft", "scheduled", "done", "cancelled")
-SHEET_KINDS = ("participant", "master", "measure")
+SHEET_KINDS = ("participant", "master", "measure", "info")
 
 
 def doc_label(kind, route_kind):
@@ -47,7 +48,7 @@ def dashboard():
         "ORDER BY e.event_date IS NULL, e.event_date DESC", uid, uid)
     events = [dict(e, role=perms.event_role(e, g.user)) for e in events]
     routes = db.all(
-        "SELECT r.*, v.distance_mi, v.number AS version_number, c.name AS club_name, "
+        f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, v.number AS version_number, c.name AS club_name, "
         "CASE WHEN r.owner_user_id = ? THEN 'Owner' ELSE 'Editor' END AS my_role "
         "FROM routes r JOIN route_versions v ON v.id = r.current_version_id LEFT JOIN clubs c ON c.id = r.owner_club_id "
         "WHERE r.owner_user_id = ? OR r.id IN (SELECT route_id FROM route_editors WHERE user_id = ?) "
@@ -98,7 +99,8 @@ def editable_event(eid):
 
 
 def route_for_version(vid):
-    return db.one("SELECT r.*, v.id AS version_id, v.number AS version_number, v.text AS version_text "
+    return db.one("SELECT r.*, v.id AS version_id, v.number AS version_number, v.text AS version_text, "
+                  "v.extra_info AS version_extra "
                   "FROM route_versions v JOIN routes r ON r.id = v.route_id WHERE v.id = ?", vid)
 
 
@@ -158,7 +160,7 @@ def new_event():
             continue
         db.insert("event_documents", event_id=eid, kind=kind, position=pos,
                   document_id=default_gi["id"] if kind == "general_instructions" and default_gi else None,
-                  include=0 if kind == "measure" or (kind == "general_instructions" and not default_gi) else 1,
+                  include=0 if kind in ("measure", "info") or (kind == "general_instructions" and not default_gi) else 1,
                   copies={"participant": cars, "cover": cars, "general_instructions": cars}.get(kind, 1))
     bump_public_after(route["id"], event_date)
     flash("Event created. Fill in the details and the print list.")
@@ -166,6 +168,15 @@ def new_event():
 
 
 # ---------------------------------------------------------------- the event page
+
+def ensure_docs(e):
+    """Give an event made before a print list item existed (such as Additional information) its row."""
+    kind = route_for_version(e["route_version_id"])["kind"]
+    have = {d["kind"] for d in db.all("SELECT kind FROM event_documents WHERE event_id = ?", e["id"])}
+    for pos, k in enumerate(DOC_ORDER):
+        if k not in have and not (k == "master" and kind != "tsd"):
+            db.insert("event_documents", event_id=e["id"], kind=k, position=pos, include=0, copies=1)
+
 
 def edocs(eid):
     return db.all("SELECT x.*, d.name AS doc_name, d.pages AS doc_pages, d.club_id AS doc_club_id, d.archived AS doc_archived "
@@ -177,6 +188,7 @@ def edocs(eid):
 @auth.login_required
 def event(eid):
     e = get_event(eid)
+    ensure_docs(e)
     club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
     route = route_for_version(e["route_version_id"])
     latest = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
@@ -277,6 +289,7 @@ def save_print_list(e):
 @auth.login_required
 def print_list(eid):
     e = editable_event(eid)
+    ensure_docs(e)
     save_print_list(e)
     if request.form.get("action") == "packet":
         return packet_response(get_event(eid))
@@ -346,7 +359,7 @@ def sheet_fields(e, route, mode):
     return {"data": routeinfo.body(route["version_text"]), "kind": route["kind"], "mode": mode,
             "title": e["title"], "subtitle": e["subtitle"], "event_date": e["event_date"] or "",
             "start_time": e["start_time"], "car": str(e["master_car"]), "resolution": e["time_resolution"],
-            "logo": event_logo(e, club)}
+            "logo": event_logo(e, club), "extra_info": route["version_extra"]}
 
 
 def cover_model(e, d):
@@ -374,6 +387,8 @@ def doc_pdf(e, route, d):
         return db.one("SELECT file FROM documents WHERE id = ?", d["document_id"])["file"]
     if k == "general_instructions":
         return None
+    if k == "info" and not (route["version_extra"] or "").strip():
+        return None
     if k == "cover":
         return pdf_output.build_pdf(cover_model(e, d))
     return pdf_output.build_pdf(sheet.build_sheet(sheet_fields(e, route, k)))
@@ -396,7 +411,8 @@ def doc_file(eid, kind):
     except ImportError:
         return Response("PDF output needs the reportlab package: pip install reportlab", status=501, mimetype="text/plain")
     if data is None:
-        flash("Choose or upload general instructions for this event first.")
+        flash("This route has no additional information to print." if kind == "info"
+              else "Choose or upload general instructions for this event first.")
         return redirect(url_for("events.event", eid=eid) + "#print")
     name = routeinfo.file_name(f"{e['title']} {DOC_LABELS[kind]}")
     return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}.pdf"'})
@@ -426,6 +442,7 @@ def packet(eid):
 
 def packet_response(e):
     """Every included print list item, in order, each repeated for its number of copies, as one PDF."""
+    ensure_docs(e)
     try:
         from pypdf import PdfReader, PdfWriter
     except ImportError:

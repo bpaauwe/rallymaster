@@ -339,7 +339,7 @@ def test_event_defaults_and_public_after(app, event_setup):
     import db
     with app.app_context():
         docs = {d["kind"]: d for d in db.all("SELECT * FROM event_documents WHERE event_id = ? ORDER BY position", eid)}
-    assert list(docs) == ["cover", "general_instructions", "participant", "master", "measure"]
+    assert list(docs) == ["cover", "general_instructions", "participant", "master", "measure", "info"]
     assert docs["general_instructions"]["document_id"] is not None and docs["general_instructions"]["include"] == 1
     assert docs["participant"]["copies"] == 3 and docs["measure"]["include"] == 0
     assert row(app, "SELECT public_after FROM routes")["public_after"] == "2030-12-07"
@@ -470,3 +470,82 @@ def test_relay_without_tls_or_login(app, client, monkeypatch):
                follow_redirects=True)
     assert b"We&#39;ve sent you an email" in r.data
     assert calls == [("connect", "localhost", 25), ("send", "Route Sheets <noreply@example.org>", "bob@example.com")]
+
+
+
+# ---------------------------------------------------------------- description and additional information
+
+INFO = "**Answers**\n\n- 1. The red barn\n- 2. *Seven* cows"
+
+
+def test_description_markup_and_additional_information(app, client):
+    from pypdf import PdfReader
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Quiz Drive", DRIVE, kind="drive", visibility="public",
+                     description="A **scenic** drive.\n\n- Lunch stop\n- Two regroups", extra_info=INFO)
+    v = row(app, "SELECT extra_info FROM route_versions WHERE route_id = ?", rid)
+    assert v["extra_info"] == INFO
+    page = client().get(f"/routes/{rid}").data
+    assert b"<strong>scenic</strong>" in page and b"<li>Lunch stop</li>" in page     # description formatted
+    assert b"Additional information" in page and b"<em>Seven</em> cows" in page
+    assert "A scenic drive. · Lunch stop · Two regroups" in client().get("/").data.decode()   # library: plain summary
+    # the sheet: on the route page, from the editor's form, and as a PDF
+    r = client().post("/generate", {"mode": "info", "title": "Quiz Drive", "extra_info": INFO}, csrf=False)
+    assert b"Additional Information" in r.data and b"<em>Seven</em> cows" in r.data
+    pdf = client().get(f"/routes/{rid}/download/info.pdf").data
+    assert "The red barn" in PdfReader(io.BytesIO(pdf)).pages[0].extract_text()
+    # the editor shows it, and a change to it alone is saved
+    assert b"The red barn" in bob.get(f"/routes/{rid}/edit").data
+    body = row(app, "SELECT text FROM route_versions WHERE route_id = ?", rid)["text"]
+    import routeinfo
+    bob.post(f"/routes/{rid}/save", {"title": "Quiz Drive", "data": routeinfo.body(body), "extra_info": "Changed"})
+    assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = ?", rid)["extra_info"] == "Changed"
+    # a form without the box (the editor without an account) doesn't wipe it
+    bob.post(f"/routes/{rid}/save", {"title": "Quiz Drive", "data": routeinfo.body(body)})
+    assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = ?", rid)["extra_info"] == "Changed"
+
+
+def test_additional_information_on_the_event(app, client, make_club):
+    from pypdf import PdfReader
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    rid = make_route(bob, "Quiz Drive", DRIVE, kind="drive", extra_info=INFO)
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Quiz Night"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    assert row(app, "SELECT include FROM event_documents WHERE kind = 'info'")["include"] == 0
+    assert b"question answers" in bob.get(f"/events/{eid}").data
+    pdf = bob.get(f"/events/{eid}/doc/info.pdf").data
+    assert "Quiz Night" in PdfReader(io.BytesIO(pdf)).pages[0].extract_text()
+    # an event made before the item existed gets it
+    import db
+    with app.app_context():
+        db.run("DELETE FROM event_documents WHERE kind = 'info'")
+    assert b"Additional information" in bob.get(f"/events/{eid}").data
+    # included in the one-PDF packet; skipped (not an empty page) when the route has none
+    bob.post(f"/events/{eid}/print-list", {"action": "save", "include_info": "1", "copies_info": "2"})
+    packet = bob.get(f"/events/{eid}/packet.pdf").data
+    texts = [p.extract_text() for p in PdfReader(io.BytesIO(packet)).pages]
+    assert sum("Seven cows" in t for t in texts) == 2
+
+
+
+def test_distance_and_driving_time_in_route_details(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Loop", "[ROUTE]\n| Left at the oak\n| Right at the barn\n", kind="drive", visibility="public",
+                     distance="23.4", driving_time="1:15")
+    assert dict(row(app, "SELECT distance, driving_time_s FROM routes")) == {"distance": 23.4, "driving_time_s": 4500}
+    page = bob.get(f"/routes/{rid}/edit").data
+    assert b'inputmode="decimal" value="23.4"' in page and b'value="1:15"' in page
+    lib = client().get("/").data
+    assert b"23.4" in lib and b"1 h 15 min" in lib
+    assert b"Loop" in client().get("/?min_mi=20&max_mi=25").data and b"Loop" not in client().get("/?max_mi=10").data
+    assert b"Loop" in client().get("/?time=1to2").data
+    # bad input is reported and left blank
+    r = bob.post(f"/routes/{rid}/save", {"title": "Loop", "data": "[ROUTE]\n| Left\n", "distance": "far", "driving_time": "soon"},
+                 follow_redirects=True)
+    assert b"isn&#39;t a number of miles" in r.data and b"couldn&#39;t be read" in r.data
+    assert dict(row(app, "SELECT distance, driving_time_s FROM routes")) == {"distance": None, "driving_time_s": None}
+    # a TSD route: the worked-out values are the hints
+    t = make_route(bob, "Rally", SIMPLE, distance="", driving_time="")
+    page = bob.get(f"/routes/{t}/edit").data
+    assert b"Leave blank to use 12.00" in page and b"perfect time of the timed sections (0:" in page

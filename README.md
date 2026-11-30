@@ -142,6 +142,31 @@ The master can't be demoted, disabled or deleted, and only the master can disabl
 
 If an email can't be sent, the page says why and names the server and port it tried, and the error is written to the app's log.
 
+## Importing routes from the old route database
+
+A one-off, two-step import (see `tsd_rally/importer.py` for how each field is mapped):
+
+1. On a computer that can reach the old database, export its routes to a JSON file (MySQL needs `pip install pymysql`; the script asks for the password):
+
+   ```bash
+   python tsd_rally/tools/export_old_routes.py --host localhost --user ME --database OLDDB --out routes.json
+   ```
+
+2. Copy `routes.json` to the server, then in cPanel's Terminal (inside the app's virtual environment, in the `tsd_rally` folder) check it, then import it:
+
+   ```bash
+   flask --app app import-routes routes.json --owner you@example.com --dry-run
+   flask --app app import-routes routes.json --owner you@example.com
+   ```
+
+The old `info` column (question answers and the like) becomes the route's **Additional information**, which prints as its own sheet. A route imported before this mapping had it put in the description: running the import again moves it, unless the description has been edited since.
+
+The old `distance` and `duration` become the route's **Distance** and **Driving time**, which can be edited in Route details; with `--update`, they are also filled in on edited routes where they're still blank.
+
+HTML in the old text (bold, italic, paragraphs, line breaks, lists, links, tables) is turned into the sheets' markup. `--update` imports again every route that hasn't been edited in the app since it was imported, so routes imported before a conversion improved get it too; edited routes are left alone and listed.
+
+The dry run lists every route and anything to check (checkpoint or rally-master-only lines, unreadable mileages or durations) and saves nothing. Routes are matched on their old id, so running the import again skips routes already imported. The owner must already have an account.
+
 ## License
 
 Add a license file before publishing. The bundled fonts keep their own license in `fonts/`.
