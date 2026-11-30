@@ -13,7 +13,7 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 
 import auth
 import db
@@ -166,6 +166,25 @@ def send_share_email(kind, row, name, scope, to, link, message):
         body += message + "\n\n"
     body += f"Open it here:\n\n{link}\n\n{opens}\nReplying to this email reaches {g.user['name']}.\n"
     return auth.send_mail(to, f"{g.user['name']} shared {what} with you", body, link, reply_to=g.user["email"])
+
+
+@bp.route("/share/<kind>/<int:tid>/link", methods=["POST"])
+def copy_link(kind, tid):
+    """A link to copy or hand to the device's share sheet (the Share menu, static/share.js), as JSON.
+    Reuses this person's own copied link for the route or event while it is on, so opening the menu
+    again doesn't pile up links."""
+    if g.user is None:
+        abort(401)
+    row, _name, can_share = target(kind, tid)
+    if not can_share:
+        abort(403)
+    if kind == "route" and perms.is_public(row):
+        return jsonify(url=url_for("library.route_page", rid=tid, _external=True), public=True)
+    scope = "entrant" if kind == "event" else "all"
+    link = db.one("SELECT token FROM share_links WHERE kind = ? AND target_id = ? AND created_by = ? AND email IS NULL "
+                  "AND scope = ? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1", kind, tid, g.user["id"], scope)
+    token = link["token"] if link else new_link(kind, tid, scope)[1]
+    return jsonify(url=link_url(token), public=False)
 
 
 # ---------------------------------------------------------------- opening a link

@@ -1,0 +1,15 @@
+{# Share menu for a route: copy the link, share it with the device's own share sheet (phones:
+   Messages, AirDrop and so on), or go to the share page to email it or manage links. A public
+   route's own address is used; a private route gets a share link (see share.py, copy_link). #}
+{% macro route_share_menu(r, public, small=false) %}
+<details class="menu share-menu" data-share data-title="{{ r.name }}" data-csrf="{{ csrf_token() }}"
+ data-link-url="{{ url_for('share.copy_link', kind='route', tid=r.id) }}"{% if public %} data-url="{{ url_for('library.route_page', rid=r.id, _external=True) }}"{% endif %}>
+ <summary class="{{ 'share-sum' if small else 'btn' }}" aria-label="Share {{ r.name }}">Share ▾</summary>
+ <div role="menu">
+  <button type="button" role="menuitem" data-share-copy>Copy link</button>
+  <button type="button" role="menuitem" data-share-native hidden>Share to… <span class="tiny muted">Messages, AirDrop, apps</span></button>
+  <a role="menuitem" href="{{ url_for('share.share_page', kind='route', tid=r.id) }}">Email a link or manage links…</a>
+  <p class="tiny muted share-note">{% if public %}This route is public, so its own address is used.{% else %}Anyone with the link can open this route, even though it's private. Turn links off on the share page.{% endif %}</p>
+ </div>
+</details>
+{% endmacro %}

@@ -126,3 +126,26 @@ def test_share_event(app, client, event_setup):
     assert b"what people with a share link see" in bob.get(f"/events/{eid}/shared").data
     bob.post(f"/events/{eid}/delete")
     assert row(app, "SELECT COUNT(*) n FROM share_links")["n"] == 0
+
+
+def test_share_menu_copy_link(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Private Loop", SIMPLE)
+    pub = make_route(bob, "Public Loop", SIMPLE, visibility="public")
+    page = bob.get("/dashboard").data
+    assert page.count(b"data-share ") == 2 and b"Copy link" in page and b"data-share-native" in page
+    assert b"data-share " in bob.get(f"/routes/{rid}").data
+    first = bob.post(f"/share/route/{rid}/link").get_json()
+    assert "/s/" in first["url"] and first["public"] is False
+    assert bob.post(f"/share/route/{rid}/link").get_json()["url"] == first["url"]     # reused, not piled up
+    assert bob.post(f"/share/route/{pub}/link").get_json() == {"url": f"http://localhost/routes/{pub}", "public": True}
+    c = client()
+    c.get(first["url"].replace("http://localhost", ""))
+    assert c.get(f"/routes/{rid}").status_code == 200
+    # turned off: the menu makes a fresh one
+    lid = row(app, "SELECT id FROM share_links")["id"]
+    bob.post(f"/share/route/{rid}", {"action": "off", "link_id": lid})
+    assert bob.post(f"/share/route/{rid}/link").get_json()["url"] != first["url"]
+    sue = client().signup("Sue", "sue@example.com")
+    assert sue.post(f"/share/route/{rid}/link").status_code == 403
+    assert client().post(f"/share/route/{rid}/link").status_code == 401

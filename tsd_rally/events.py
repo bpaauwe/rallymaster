@@ -121,6 +121,7 @@ def dashboard():
     for r in routes:
         r["vis_label"] = visibility_label(r)
         r["can_share"] = perms.can_share_route(r, g.user)
+        r["is_public"] = perms.is_public(r)
     my_clubs = db.all(
         "SELECT c.*, m.role, m.status, (SELECT COUNT(*) FROM club_members x WHERE x.club_id = c.id AND x.status = 'active') AS n_members "
         "FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? ORDER BY c.name", uid)

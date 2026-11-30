@@ -156,6 +156,14 @@ Both tables, and **My events**, sort by clicking a column heading. Each person's
 
 **Share** emails a link to someone, usually someone without an account. The link opens the route or event read-only, even when it is private (screen 12). Share appears in the My routes and My events tables, on the route page, and on the event page.
 
+**The Share menu for routes.** In My routes and on the route page, Share opens a menu:
+
+- **Copy link** copies the link straight away.
+- **Share to…** opens the device's own share sheet (Messages, AirDrop, mail and other apps). It only shows where the browser supports it, which includes phones and tablets.
+- **Email a link or manage links…** goes to the share page.
+
+A public route's own address is used. A private route gets a share link, fetched when the menu opens, so Copy and Share work right from the click. Each person reuses their own copied link for a route until it's turned off, so opening the menu again doesn't pile up links. Events keep a plain Share link to the share page, because an event link needs a choice of what it opens.
+
 **Who can share:**
 
 - **A route:** whoever manages it (the owner, the owning club's organizers, site admins). Once a route is public, its editors can share it too.

@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
 {% block title %}My routes and events - Route Sheets{% endblock %}
 {% macro sort_head(headers) %}{% for h in headers %}<th{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a class="sorter" href="{{ h.url }}">{{ h.label }}<span aria-hidden="true">{{ h.arrow }}</span></a></th>{% endfor %}<th><span class="vh">Actions</span></th>{% endmacro %}
+{% from '_share_menu.html' import route_share_menu %}
 {% block main %}
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
  <div><h1>Hi, {{ g.user.name }}</h1><p class="muted" style="margin:6px 0 0">Your routes, the events you organize, and your clubs.</p></div>
@@ -48,7 +49,7 @@
    <thead><tr><th style="width:28px"><input type="checkbox" data-bulk-all aria-label="Select all routes"></th>{{ sort_head(route_headers) }}</tr></thead><tbody>
    {% for r in routes %}<tr><td><input type="checkbox" form="bulk-form" name="route_ids" value="{{ r.id }}" aria-label="Select {{ r.name }}"></td><td><a href="{{ url_for('library.route_page', rid=r.id) }}"><strong>{{ r.name }}</strong></a>{% if r.copied_from_id %}<br><span class="tiny muted">a copy</span>{% endif %}</td>
     <td>{{ r.kind_label }}</td><td>{{ '%.1f'|format(r.eff_distance) if r.eff_distance is not none else '—' }}</td><td>{{ r.vis_label }}</td>
-    <td>{{ r.my_role }}</td><td>{{ r.updated_at[:10] }}</td><td><a href="{{ url_for('library.edit_route', rid=r.id) }}">Edit</a>{% if r.can_share %} · <a href="{{ url_for('share.share_page', kind='route', tid=r.id) }}">Share</a>{% endif %}</td></tr>{% endfor %}
+    <td>{{ r.my_role }}</td><td>{{ r.updated_at[:10] }}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><a href="{{ url_for('library.edit_route', rid=r.id) }}">Edit</a>{% if r.can_share %} · {{ route_share_menu(r, r.is_public, small=true) }}{% endif %}</span></td></tr>{% endfor %}
   </tbody></table></div>
   {% else %}<p class="muted" style="margin:0">No routes yet. <a href="{{ url_for('library.new_route') }}">Make one</a>, or copy one from the <a href="{{ url_for('library.index') }}">library</a>.</p>{% endif %}
  </section>
