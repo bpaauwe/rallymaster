@@ -5,6 +5,7 @@ logo, organizers and print list. Only club organizers and admins create events, 
 never public. The print list is in event_documents, one row per kind, printed in DOC_ORDER.
 """
 import io
+import json
 from datetime import date, timedelta
 
 from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
@@ -34,6 +35,61 @@ def doc_label(kind, route_kind):
 
 
 # ---------------------------------------------------------------- dashboard
+
+# The dashboard's tables can be sorted by their headers; the choice is kept in the user's prefs.
+# Each key: (header, how to read the value from a row). Empty values sort last either way.
+STATUS_ORDER = {s: i for i, s in enumerate(STATUSES)}
+EVENT_SORTS = {
+    "title": ("Event", lambda e: e["title"].lower()),
+    "date": ("Date", lambda e: e["event_date"]),
+    "club": ("Club", lambda e: e["club_name"].lower()),
+    "route": ("Route", lambda e: e["route_name"].lower()),
+    "role": ("Your role", lambda e: e["role"]),
+    "status": ("Status", lambda e: STATUS_ORDER.get(e["status"], 9)),
+}
+ROUTE_SORTS = {
+    "name": ("Route", lambda r: r["name"].lower()),
+    "type": ("Type", lambda r: r["kind_label"]),
+    "miles": ("Miles", lambda r: r["eff_distance"]),
+    "visibility": ("Visibility", lambda r: r["vis_label"]),
+    "role": ("Your role", lambda r: r["my_role"]),
+    "updated": ("Updated", lambda r: r["updated_at"]),
+}
+SORT_DEFAULTS = {"events": ("date", "desc"), "routes": ("updated", "desc")}
+
+
+def table_sort(table, keys, prefs):
+    """(key, direction) for a table: from the link just clicked (and remembered), or remembered, or
+    the default."""
+    key, direction = request.args.get(f"{table}_sort"), request.args.get(f"{table}_dir")
+    if key in keys and direction in ("asc", "desc"):
+        prefs[f"sort_{table}"] = [key, direction]
+        return key, direction, True
+    saved = prefs.get(f"sort_{table}")
+    if isinstance(saved, list) and len(saved) == 2 and saved[0] in keys and saved[1] in ("asc", "desc"):
+        return saved[0], saved[1], False
+    return (*SORT_DEFAULTS[table], False)
+
+
+def sorted_rows(rows, keys, key, direction):
+    read = keys[key][1]
+    have = [r for r in rows if read(r) not in (None, "")]
+    empty = [r for r in rows if read(r) in (None, "")]
+    return sorted(have, key=read, reverse=direction == "desc") + empty
+
+
+def sort_headers(table, keys, key, direction):
+    """For the template: each header's label, link and state (aria-sort)."""
+    out = []
+    for k, (label, _) in keys.items():
+        current = k == key
+        nxt = "desc" if current and direction == "asc" else "asc"
+        out.append({"label": label, "current": current,
+                    "aria": ("ascending" if direction == "asc" else "descending") if current else None,
+                    "arrow": ("▲" if direction == "asc" else "▼") if current else "",
+                    "url": url_for("events.dashboard", **{f"{table}_sort": k, f"{table}_dir": nxt}) + f"#my-{table}"})
+    return out
+
 
 @bp.route("/dashboard")
 @auth.login_required
@@ -76,7 +132,19 @@ def dashboard():
                           "v.id = r.current_version_id WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500",
                           *vis_args) if org_clubs else []
     all_clubs = db.all("SELECT name FROM clubs ORDER BY name")
+    try:
+        prefs = json.loads(g.user["prefs"] or "{}")
+    except ValueError:
+        prefs = {}
+    ek, ed, e_new = table_sort("events", EVENT_SORTS, prefs)
+    rk, rd, r_new = table_sort("routes", ROUTE_SORTS, prefs)
+    if e_new or r_new:
+        db.update("users", "id = ?", [uid], prefs=json.dumps(prefs))
+    events = sorted_rows(events, EVENT_SORTS, ek, ed)
+    routes = sorted_rows(routes, ROUTE_SORTS, rk, rd)
     return render_template("dashboard.html", events=events, routes=routes, my_clubs=my_clubs,
+                           event_headers=sort_headers("events", EVENT_SORTS, ek, ed),
+                           route_headers=sort_headers("routes", ROUTE_SORTS, rk, rd),
                            route_requests=route_requests, join_requests=join_requests, org_clubs=org_clubs,
                            event_routes=event_routes, all_clubs=all_clubs, new_route_id=request.args.get("route", type=int),
                            open_new=bool(request.args.get("new_event")))

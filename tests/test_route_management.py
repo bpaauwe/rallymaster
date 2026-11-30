@@ -549,3 +549,39 @@ def test_distance_and_driving_time_in_route_details(app, client):
     t = make_route(bob, "Rally", SIMPLE, distance="", driving_time="")
     page = bob.get(f"/routes/{t}/edit").data
     assert b"Leave blank to use 12.00" in page and b"perfect time of the timed sections (0:" in page
+
+
+def test_dashboard_sorting_is_remembered(app, client, make_club):
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    a = make_route(bob, "Alpha", SIMPLE, distance="30")
+    b = make_route(bob, "Bravo", SIMPLE, distance="10")
+    make_route(bob, "Charlie", SIMPLE)                       # no distance entered: 12.00 from the mileages
+    for title, day, rid in (("Spring", "2027-04-01", a), ("Autumn", "2026-10-01", b), ("Undated", "", a)):
+        bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": title, "event_date": day})
+
+    def order(page, names):
+        text = page.decode()
+        return sorted(names, key=lambda n: text.index(f"<strong>{n}</strong>"))
+
+    events, routes = ["Spring", "Autumn", "Undated"], ["Alpha", "Bravo", "Charlie"]
+    page = bob.get("/dashboard").data                        # defaults: newest event first, last updated route first
+    assert order(page, events) == ["Spring", "Autumn", "Undated"]
+    assert b'aria-sort="descending"' in page
+    page = bob.get("/dashboard?events_sort=title&events_dir=asc").data
+    assert order(page, events) == ["Autumn", "Spring", "Undated"]
+    page = bob.get("/dashboard?routes_sort=miles&routes_dir=desc").data
+    assert order(page, routes) == ["Alpha", "Charlie", "Bravo"]
+    assert order(page, events) == ["Autumn", "Spring", "Undated"]   # the other table keeps its sort
+    # the header link flips the direction
+    assert b"routes_sort=miles&amp;routes_dir=asc#my-routes" in page
+    # remembered after signing out and in again, and per user
+    bob.logout()
+    bob.login("bob@example.com")
+    page = bob.get("/dashboard").data
+    assert order(page, routes) == ["Alpha", "Charlie", "Bravo"] and order(page, events) == ["Autumn", "Spring", "Undated"]
+    sue = client().signup("Sue", "sue@example.com")
+    assert "routes_sort" not in row(app, "SELECT prefs FROM users WHERE email = 'sue@example.com'")["prefs"]
+    # nonsense is ignored
+    assert bob.get("/dashboard?routes_sort=evil&routes_dir=up").status_code == 200
+    assert order(bob.get("/dashboard").data, routes) == ["Alpha", "Charlie", "Bravo"]
