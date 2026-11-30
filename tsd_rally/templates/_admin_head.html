@@ -1,7 +1,7 @@
 <div class="row between" style="align-items:flex-end">
  <div><h1>Site administration</h1><p class="muted" style="margin:6px 0 0">Accounts and clubs across the whole site. Only site admins see these pages.</p></div>
  <nav aria-label="Site admin" style="display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden">
-  {% for ep, label in [('admin.users', 'Users'), ('admin.club_list', 'Clubs')] %}
+  {% for ep, label in [('admin.users', 'Users'), ('admin.club_list', 'Clubs'), ('admin.routes', 'Routes')] %}
   <a href="{{ url_for(ep) }}"{% if request.endpoint == ep %} aria-current="page"{% endif %} style="padding:9px 18px;text-decoration:none;{% if request.endpoint == ep %}background:var(--accent);color:#fff;font-weight:600{% else %}background:#fff;color:#334155{% endif %}">{{ label }}</a>{% endfor %}
  </nav>
 </div>

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% set nav = 'admin' %}
+{% block title %}Site admin: routes - Route Sheets{% endblock %}
+{% block main %}
+{% include '_admin_head.html' %}
+<form method="get" class="row" style="margin:18px 0;align-items:flex-end">
+ <label class="f"><span>Name or author</span><input type="search" name="q" value="{{ a.q }}"></label>
+ <label class="f"><span>Owner</span><input name="owner" value="{{ a.owner }}" placeholder="Name or email"></label>
+ <label class="f"><span>Club</span><select name="club"><option value="">Any</option><option value="none"{% if a.club == 'none' %} selected{% endif %}>No club</option>
+  {% for c in all_clubs %}<option value="{{ c.id }}"{% if a.club == c.id|string %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+ <label class="f"><span>Type</span><select name="type"><option value="">Any</option>
+  {% for k, label in [('tsd', 'TSD rally'), ('drive', 'Group drive')] %}<option value="{{ k }}"{% if a.type == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+ <label class="f"><span>Visibility</span><select name="visibility"><option value="">Any</option>
+  {% for k, label in [('private', 'Private'), ('club', 'My club'), ('public_after', 'Public after the event'), ('public', 'Public')] %}<option value="{{ k }}"{% if a.visibility == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+ <label style="padding-bottom:10px"><input type="checkbox" name="imported" value="1"{% if a.imported == '1' %} checked{% endif %}> Imported only</label>
+ <button class="dark">Filter</button> <a class="small" href="{{ url_for('admin.routes') }}" style="padding-bottom:10px">Clear</a>
+</form>
+<section class="card" style="padding:14px">
+ {% if rows %}{% include '_bulk_bar.html' %}
+ <div class="scroll"><table class="list" style="min-width:820px">
+  <thead><tr><th style="width:28px"><input type="checkbox" data-bulk-all aria-label="Select all routes shown"></th>
+   <th>Route</th><th>Type</th><th>Miles</th><th>Owner</th><th>Club</th><th>Visibility</th><th>Versions</th><th>Updated</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td><input type="checkbox" form="bulk-form" name="route_ids" value="{{ r.id }}" aria-label="Select {{ r.name }}"></td>
+   <td><a href="{{ url_for('library.route_page', rid=r.id) }}"><strong>{{ r.name }}</strong></a>{% if r.source_ref %}<br><span class="tiny muted">imported ({{ r.source_ref }})</span>{% endif %}</td>
+   <td>{{ r.kind_label }}</td><td>{{ '%.1f'|format(r.eff_distance) if r.eff_distance is not none else '—' }}</td>
+   <td class="small">{{ r.owner_name }}<br><span class="tiny muted">{{ r.owner_email }}</span></td><td class="small">{{ r.club_name or '—' }}</td>
+   <td class="small">{{ r.vis_label }}</td><td>{{ r.n_versions }}</td><td class="small muted">{{ r.updated_at[:10] }}</td></tr>{% endfor %}
+ </tbody></table></div>
+ <p class="tiny muted" style="margin:10px 4px 0">{{ rows|length }} of {{ total }} routes shown.</p>
+ {% else %}<p class="muted" style="margin:0">No routes match.</p>{% endif %}
+</section>
+{% endblock %}

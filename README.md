@@ -85,7 +85,8 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `routeinfo.py` | Distance, time and counts worked out from a route's text; the text and CSV downloads |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
 | `events.py` | The dashboard, events and event printing |
-| `admin.py` | Site administration: accounts and clubs (site admins only) |
+| `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
+| `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
 | `tsd.py` | Parsing and time/speed/distance calculations |
 | `drive.py` | Group drive parsing and sheet model |
 | `sheet.py` | Builds the printable sheet as a data model (shared by HTML and PDF) |

@@ -1,0 +1,164 @@
+"""Bulk actions on routes, from the dashboard's My routes table and the site admin Routes page.
+
+Each route is checked on its own, with the same rules as changing it one at a time; routes that
+can't be changed are skipped and listed with the reason.
+
+    club        set (or remove) the owning club     you must be in the club (site admins: any club)
+    visibility  private | club | public_after | public
+    kind        change the route type               a new version; not for routes an event uses
+    delete      delete the routes                   not routes an event uses
+    owner       give the routes to another account  site admins only
+"""
+from datetime import date
+
+from flask import Blueprint, flash, g, redirect, request, url_for
+
+import auth
+import db
+import perms
+import routeinfo
+
+bp = Blueprint("bulk", __name__)
+
+ACTIONS = {"club": "Set the owning club", "visibility": "Set who can see them", "kind": "Change the route type",
+           "delete": "Delete", "owner": "Give them to another owner"}
+
+
+def used_by_event(rid):
+    return db.one("SELECT 1 FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?",
+                  rid) is not None
+
+
+def delete_one(rid):
+    db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", rid)
+    db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", rid)
+    db.run("DELETE FROM routes WHERE id = ?", rid)
+
+
+def change_kind(r, kind):
+    """A new version with the new Type: line; the route text itself is unchanged."""
+    v = db.one("SELECT * FROM route_versions WHERE id = ?", r["current_version_id"])
+    text = routeinfo.compose(kind, r["name"], routeinfo.body(v["text"]))
+    number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", r["id"])["n"] + 1
+    stamp = db.now()
+    vid = db.insert("route_versions", route_id=r["id"], number=number, text=text, extra_info=v["extra_info"],
+                    note=f"Route type changed to {routeinfo.KIND_LABELS[kind]}", created_by=g.user["id"],
+                    created_at=stamp, **routeinfo.stats(kind, text))
+    db.update("routes", "id = ?", [r["id"]], kind=kind, current_version_id=vid, updated_at=stamp)
+    return problems(kind, text)
+
+
+def problems(kind, text):
+    """How many lines the sheets would report as problems with this route type."""
+    import drive
+    import tsd
+    body = tsd.extract_header(text)[1]
+    _, errors = drive.parse_input(body) if kind == "drive" else tsd.parse_input(body)
+    return len(errors)
+
+
+@bp.route("/routes/bulk", methods=["POST"])
+@auth.login_required
+def bulk():
+    f = request.form
+    back = auth.safe_next(f.get("back")) or url_for("events.dashboard")
+    ids = sorted({int(x) for x in f.getlist("route_ids") if x.isdigit()})
+    action = f.get("action")
+    if not ids:
+        flash("Tick one or more routes first.")
+        return redirect(back)
+    if action not in ACTIONS:
+        flash("Choose what to do with the ticked routes.")
+        return redirect(back)
+    site_admin = perms.is_site_admin(g.user)
+    if action == "owner" and not site_admin:
+        flash("Only site admins can give routes to another owner.")
+        return redirect(back)
+
+    # What to set, checked once
+    club = new_owner = None
+    if action == "club" and f.get("club_id"):
+        club = db.one("SELECT * FROM clubs WHERE id = ?", f.get("club_id", type=int))
+        if club is None or not (site_admin or perms.club_role(g.user, club["id"])):
+            flash("You can only give routes to a club you belong to.")
+            return redirect(back)
+    vis = f.get("visibility")
+    public_after = None
+    if action == "visibility":
+        if vis not in ("private", "club", "public_after", "public"):
+            flash("Choose who can see the routes.")
+            return redirect(back)
+        if vis in ("public", "public_after") and not g.user["email_verified_at"]:
+            flash("Confirm your email address before making routes public.")
+            return redirect(back)
+        if vis == "public_after":
+            try:
+                public_after = date.fromisoformat(f.get("public_after", "")).isoformat()
+            except ValueError:
+                flash("Give the date the routes become public.")
+                return redirect(back)
+    kind = f.get("kind")
+    if action == "kind" and kind not in routeinfo.KIND_LABELS:
+        flash("Choose the new route type.")
+        return redirect(back)
+    if action == "owner":
+        new_owner = db.one("SELECT * FROM users WHERE email = ?", f.get("owner_email", "").strip())
+        if new_owner is None:
+            flash("No account has that email address.")
+            return redirect(back)
+
+    done, skipped, to_check = [], [], 0
+    for rid in ids:
+        r = db.one("SELECT * FROM routes WHERE id = ?", rid)
+        if r is None:
+            continue
+        name = r["name"]
+        if not perms.can_manage_route(r, g.user):
+            skipped.append((name, "you can't change who owns or sees it"))
+            continue
+        if action == "club":
+            values = {"owner_club_id": club["id"] if club else None}
+            if club is None and r["visibility"] == "club":
+                values["visibility"] = "private"          # no club left to share it with
+            db.update("routes", "id = ?", [rid], **values)
+        elif action == "visibility":
+            if vis == "club" and not r["owner_club_id"]:
+                skipped.append((name, "it has no owning club"))
+                continue
+            db.update("routes", "id = ?", [rid], visibility=vis, public_after=public_after)
+        elif action == "kind":
+            if r["kind"] == kind:
+                skipped.append((name, f"it is already a {routeinfo.KIND_LABELS[kind]}"))
+                continue
+            if used_by_event(rid):
+                skipped.append((name, "an event uses it"))
+                continue
+            if change_kind(r, kind):
+                to_check += 1
+        elif action == "delete":
+            if used_by_event(rid):
+                skipped.append((name, "an event uses it"))
+                continue
+            delete_one(rid)
+        elif action == "owner":
+            db.update("routes", "id = ?", [rid], owner_user_id=new_owner["id"])
+            db.run("DELETE FROM route_editors WHERE route_id = ? AND user_id = ?", rid, new_owner["id"])
+        done.append(name)
+
+    one = len(done) == 1
+    are, have, their = ("is", "has", "its") if one else ("are", "have", "their")
+    what = {"club": f"now belong{'s' if one else ''} to {club['name']}" if club else f"no longer belong{'s' if one else ''} to a club",
+            "visibility": f"{have} {their} visibility set", "delete": f"{'was' if one else 'were'} deleted",
+            "kind": f"{are} now {'a ' if one else ''}{routeinfo.KIND_LABELS.get(kind, '')}{'' if one else ' routes'}",
+            "owner": f"now belong{'s' if one else ''} to {new_owner['name'] if new_owner else ''}"}[action]
+    if done:
+        msg = f"{len(done)} route{'s' if len(done) != 1 else ''} {what}"
+        if action == "kind":
+            msg += " (saved as a new version; the previous one is in each route's history)"
+            if to_check:
+                msg += f". {to_check} of them have lines the new type can't read; open them in the editor to check"
+        flash(msg + ".")
+    if skipped:
+        flash(f"Skipped {len(skipped)}: " + "; ".join(f"{n} ({why})" for n, why in skipped[:15])
+              + (f"; and {len(skipped) - 15} more" if len(skipped) > 15 else "") + ".")
+    return redirect(back)

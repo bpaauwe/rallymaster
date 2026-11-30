@@ -26,6 +26,7 @@ The clickable mockup is a design canvas: [Route Library and Accounts mockup](htt
 8. **Data model.**
 9. **Site admin: users.**
 10. **Site admin: clubs.**
+11. **Site admin: routes:** every route on the site, with filters and bulk actions.
 
 Screenshots of the mockup:
 
@@ -39,6 +40,7 @@ Screenshots of the mockup:
 - [8. Proposed data model](8.%20Proposed%20data%20model.png)
 - [9. Site admin users](9.%20Site%20admin%20users.png)
 - [10. Site admin clubs](10.%20Site%20admin%20clubs.png)
+- [11. Site admin routes](11.%20Site%20admin%20routes.png)
 - [Shared top navigation](Shared%20top%20navigation.png)
 - [Shared print panel (editor and route page)](Shared%20print%20panel%20%28editor%20and%20route%20page%29.png)
 
@@ -118,8 +120,36 @@ Search matches the name, description, author, club, towns, counties, area descri
 - **Route text:** today's text box, help, and tutorial, unchanged.
 - **Import:** a text file, a CSV file, or another route from the library. These replace the text in the editor, and nothing is saved until Save is pressed.
 - **Export:** a text file, a CSV file, or the spreadsheet with formulas. These are the same files as today's Save buttons, so they still load into older copies of the app.
-- **Route type:** TSD rally or group drive is chosen for a new route and fixed after the first save. Copy the route to change it.
+- **Route type:** TSD rally or group drive is chosen for a new route. It can be changed later with the bulk actions (see below), which save the changed route as a new version.
 - **Anonymous use:** making sheets without an account still works.
+
+## Changing many routes at once
+
+Bulk actions are for tidying up many routes at once, such as the routes brought in from the old database. Tick routes in a table, pick an action, and press **Apply**. A box in the heading row ticks every route shown.
+
+They appear in two places:
+
+- **My routes** on the signed-in home page (screen 4), for the routes you own or can edit.
+- **Site admin: routes** (screen 11), which lists every route on the site. It filters by name or author, owner, club, type, visibility, and "imported only", so a set of routes can be narrowed down and then all ticked.
+
+| Action | What it does | Who |
+| --- | --- | --- |
+| Set the owning club | Gives the routes to a club you belong to, or to no club. A route shared with "My club" becomes Private when its club is removed. | Anyone who can manage the route |
+| Set who can see them | Private, My club, Public after the event (with a date), or Public | Anyone who can manage the route |
+| Change the route type | TSD rally or group drive. Each route is saved as a new version, so the previous text stays in its history. Routes with lines the new type can't read are counted, so they can be checked in the editor. | Anyone who can manage the route |
+| Delete | Deletes the routes after a confirmation | Anyone who can manage the route |
+| Give them to another owner | Moves the routes to the account with the given email address | Site admins only |
+
+Each route is checked as if it were changed on its own page. A route that can't be changed is skipped, and the message after Apply lists each skipped route with the reason:
+
+- You can't change who owns or sees it.
+- An event uses it, so it isn't deleted or given a new type, because an event's sheets must not change under it.
+- It has no owning club, so it can't be shared with "My club".
+- It is already the chosen type.
+
+Making routes public needs a confirmed email address, the same as for a single route.
+
+Both tables, and **My events**, sort by clicking a column heading. Each person's choice of sort is remembered.
 
 ## Printing in three places
 
