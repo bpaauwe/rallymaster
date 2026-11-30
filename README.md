@@ -161,6 +161,8 @@ A one-off, two-step import (see `tsd_rally/importer.py` for how each field is ma
 
 The old `info` column (question answers and the like) becomes the route's **Additional information**, which prints as its own sheet. A route imported before this mapping had it put in the description: running the import again moves it, unless the description has been edited since.
 
+HTML in the old text (bold, italic, paragraphs, line breaks, lists, links, tables) is turned into the sheets' markup. `--update` imports again every route that hasn't been edited in the app since it was imported, so routes imported before a conversion improved get it too; edited routes are left alone and listed.
+
 The dry run lists every route and anything to check (checkpoint or rally-master-only lines, unreadable mileages or durations) and saves nothing. Routes are matched on their old id, so running the import again skips routes already imported. The owner must already have an account.
 
 ## License

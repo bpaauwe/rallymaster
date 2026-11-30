@@ -19,9 +19,15 @@ Each old route becomes a group drive in the library, saved as version 1:
     public       -> Public, otherwise Private
     rating, map  -> not imported (listed in the report)
 
+HTML in the text (<b>, <i>, <p>, <br>, lists, links ...) is turned into the sheets' markup
+(see htmlmarkup.py), in the description, footer and info, and in route instructions.
+
 Routes are matched on the old id, so running the import again skips routes already imported.
 A route imported by the first version of this tool had `info` put in its description; running the
 import again moves it to the additional information, unless the description has been edited.
+
+--update imports again every route that hasn't been edited in the app since it was imported
+(so a better conversion, such as the HTML one, reaches routes already imported).
 """
 import json
 import re
@@ -32,6 +38,7 @@ from flask.cli import with_appcontext
 
 import db
 import drive
+import htmlmarkup
 import routeinfo
 
 SOURCE = "old-db"
@@ -44,7 +51,9 @@ def _lines(text):
 def _text_section(name, text, warnings):
     """[BEFORE] / [AFTER] lines. Lines the parser would read as comments or headers are noted."""
     out = []
-    for line in _lines(text):
+    if htmlmarkup.looks_like_html(text):
+        warnings.append(f"HTML in the {name} was turned into markup")
+    for line in _lines(htmlmarkup.to_markup(text)):
         s = line.strip()
         if s.startswith("#") or re.fullmatch(r"\[.*\]", s):
             warnings.append(f"{name} line '{s[:50]}' would not print (it looks like a comment or a section header)")
@@ -64,7 +73,9 @@ def _route_lines(text, warnings):
             continue
         parts = [p.strip() for p in line.split("|")]
         parts += [""] * (3 - len(parts))
-        mile, instr, note = parts[0], parts[1], " / ".join(p for p in parts[2:] if p)
+        mile = parts[0]
+        instr = htmlmarkup.to_markup_inline(parts[1]).replace("|", "/")
+        note = htmlmarkup.to_markup_inline(" / ".join(p for p in parts[2:] if p)).replace("|", "/")
         head = mile.upper()
         if head in ("CP", "RM"):
             label = "checkpoint" if head == "CP" else "rally master only"
@@ -131,7 +142,7 @@ def convert(rec):
             warnings.append(f"{field.replace('has_', '')} isn't imported")
     note = f"Imported from the old route database (route {rec.get('id')}"
     note += f", dated {rec['date']})." if rec.get("date") else ")."
-    st["extra_info"] = "\n".join(_text_section("info", rec.get("info"), []))
+    st["extra_info"] = "\n".join(_text_section("info", rec.get("info"), warnings))
     values = dict(kind="drive", name=name, description="",
                   author_name=(rec.get("owner") or "").strip(), attribution_note=note,
                   visibility="public" if str(rec.get("public") or "0").strip() not in ("0", "", "False", "false")
@@ -143,20 +154,36 @@ def convert(rec):
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
 @click.option("--owner", required=True, help="Email of the account that will own the imported routes.")
 @click.option("--dry-run", is_flag=True, help="Report what would be imported without saving anything.")
+@click.option("--update", is_flag=True, help="Import again the routes not edited since they were imported.")
 @with_appcontext
-def import_routes(path, owner, dry_run):
+def import_routes(path, owner, dry_run, update):
     """Import routes exported from the old route database (see importer.py)."""
     with open(path, encoding="utf-8") as fh:
         records = json.load(fh)
     user = db.one("SELECT * FROM users WHERE email = ?", owner)
     if user is None:
         raise click.ClickException(f"No account has the email {owner}. Create it (or sign up) first.")
-    made = skipped = 0
+    made = skipped = updated = 0
     for rec in records:
         ref = f"{SOURCE}:{rec.get('id')}"
         values, text, st, warnings = convert(rec)
-        old = db.one("SELECT r.id, r.description, v.id AS vid, v.extra_info FROM routes r "
+        old = db.one("SELECT r.id, r.description, r.created_at, r.updated_at, v.id AS vid, v.extra_info, "
+                     "(SELECT COUNT(*) FROM route_versions x WHERE x.route_id = r.id) AS n_versions FROM routes r "
                      "JOIN route_versions v ON v.id = r.current_version_id WHERE r.source_ref = ?", ref)
+        if old and update:
+            if old["n_versions"] != 1 or old["updated_at"] != old["created_at"]:
+                skipped += 1
+                click.echo(f"skip  {values['name']} (edited since it was imported; not updated)")
+                continue
+            click.echo(f"{'would update' if dry_run else 'update'}  {values['name']}")
+            for w in warnings:
+                click.echo(f"      - {w}")
+            if not dry_run:
+                keep = {k: v for k, v in values.items() if k != "visibility"}   # visibility may have been changed
+                db.update("routes", "id = ?", [old["id"]], **keep)
+                db.update("route_versions", "id = ?", [old["vid"]], text=text, **st)
+                updated += 1
+            continue
         if old:
             skipped += 1
             info = st["extra_info"]
@@ -183,7 +210,11 @@ def import_routes(path, owner, dry_run):
         db.update("routes", "id = ?", [rid], current_version_id=vid)
         made += 1
     verb = "Would import" if dry_run else "Imported"
-    click.echo(f"\n{verb} {len(records) - skipped if dry_run else made} route(s); {skipped} already imported.")
+    new = sum(1 for r in records if not db.one("SELECT 1 FROM routes WHERE source_ref = ?", f"{SOURCE}:{r.get('id')}")) \
+        if dry_run else made
+    click.echo(f"\n{verb} {new} new route(s)" + (f"; {'would update' if dry_run else 'updated'} "
+               f"{updated if not dry_run else len(records) - new - skipped}" if update else "") +
+               f"; {skipped} skipped.")
     if dry_run:
         click.echo("Nothing was saved (--dry-run).")
     current_app.logger.info("import-routes: %s %d, skipped %d", verb.lower(), made, skipped)

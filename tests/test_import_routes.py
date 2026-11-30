@@ -138,3 +138,53 @@ def test_rerun_moves_info_out_of_the_description(app, client, tmp_path):
         db.run("UPDATE route_versions SET extra_info = ''")
     res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
     assert "moved" not in res.output and row(app, "SELECT description FROM routes")["description"] == "My own words"
+
+
+def test_html_to_markup():
+    from htmlmarkup import to_markup, to_markup_inline
+    cases = {
+        "<p><b>Start:</b> Bel Air Market<br>Coffee at 8:30</p><p>We leave at <strong>9:00 sharp</strong>.</p>":
+            "**Start:** Bel Air Market\nCoffee at 8:30\n\nWe leave at **9:00 sharp**.",
+        "<ul><li>Lunch</li><li>Map <a href='https://maps.example.com/x'>here</a></li></ul>":
+            "- Lunch\n- Map here (https://maps.example.com/x)",
+        "<h3>Answers</h3><ol><li>Red barn</li><li><i>Seven</i> cows</li></ol>": "**Answers**\n\n1. Red barn\n2. *Seven* cows",
+        "Meet at 8:30.\n\n<b>Lunch</b> at noon &amp; coffee": "Meet at 8:30.\n\n**Lunch** at noon & coffee",
+        "Fish &amp; chips": "Fish & chips",
+        "<table><tr><th>Q</th><th>A</th></tr><tr><td>1</td><td>Red barn</td></tr></table>": "Q | A\n1 | Red barn",
+        "<div>One<br/>Two <em> three </em></div><script>x()</script><hr><p>After&nbsp;rule</p>": "One\nTwo *three*\n\nAfter rule",
+        "plain text\nsecond line": "plain text\nsecond line",
+    }
+    for html, want in cases.items():
+        assert to_markup(html) == want, html
+    assert to_markup_inline("Left at <b>Oak</b><br>watch for deer") == "Left at **Oak**\\nwatch for deer"
+
+
+def test_import_converts_html_and_update_refreshes(app, client, tmp_path):
+    client().signup("Bob", "bpaauwe@yahoo.com")
+    recs = [{"id": 1, "title": "Html Drive", "owner": "J. Founder", "description": "<p>Meet at <b>8:30</b>.</p><p>Coffee.</p>",
+             "route": "1.0|Left at <b>Oak</b>|\n2.0|Right|", "footer": "<ul><li>Lunch</li></ul>",
+             "info": "<h3>Answers</h3><ol><li>Red barn</li></ol>"},
+            {"id": 2, "title": "Edited Drive", "owner": "J. Founder", "route": "1.0|Left|", "info": "<b>A</b>"}]
+    out = tmp_path / "routes.json"
+    out.write_text(json.dumps(recs))
+    runner = app.test_cli_runner()
+    res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
+    assert "HTML in the description was turned into markup" in res.output
+    v = row(app, "SELECT v.* FROM route_versions v JOIN routes r ON r.id = v.route_id WHERE r.name = 'Html Drive'")
+    assert "[BEFORE]\nMeet at **8:30**.\n\nCoffee.\n" in v["text"] and "1.0 | Left at **Oak**" in v["text"]
+    assert "[AFTER]\n- Lunch" in v["text"] and v["extra_info"] == "**Answers**\n\n1. Red barn"
+    assert b"<strong>8:30</strong>" in client().post("/generate", {"kind": "drive", "data": v["text"]}, csrf=False).data
+
+    # pretend the first import had no HTML conversion, and that route 2 was edited in the app since
+    import db
+    with app.app_context():
+        db.run("UPDATE route_versions SET extra_info = '<b>raw</b>'")
+        db.run("UPDATE routes SET updated_at = '2999-01-01 00:00:00' WHERE name = 'Edited Drive'")
+    dry = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update", "--dry-run"])
+    assert "would update  Html Drive" in dry.output and "skip  Edited Drive (edited since" in dry.output
+    assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = 1")["extra_info"] == "<b>raw</b>"
+    res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update"])
+    assert "update  Html Drive" in res.output
+    assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = 1")["extra_info"] == "**Answers**\n\n1. Red barn"
+    assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = 2")["extra_info"] == "<b>raw</b>"
+    assert row(app, "SELECT COUNT(*) n FROM routes")["n"] == 2
