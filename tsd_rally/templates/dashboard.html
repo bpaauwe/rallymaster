@@ -43,9 +43,10 @@
 
  <section class="card" id="my-routes">
   <div class="row between base"><h2>My routes</h2><span class="small muted">Routes you own or can edit</span></div>
-  {% if routes %}<div class="scroll"><table class="list" style="min-width:720px">
-   <thead><tr>{{ sort_head(route_headers) }}</tr></thead><tbody>
-   {% for r in routes %}<tr><td><a href="{{ url_for('library.route_page', rid=r.id) }}"><strong>{{ r.name }}</strong></a>{% if r.copied_from_id %}<br><span class="tiny muted">a copy</span>{% endif %}</td>
+  {% if routes %}{% include '_bulk_bar.html' %}
+  <div class="scroll"><table class="list" style="min-width:760px">
+   <thead><tr><th style="width:28px"><input type="checkbox" data-bulk-all aria-label="Select all routes"></th>{{ sort_head(route_headers) }}</tr></thead><tbody>
+   {% for r in routes %}<tr><td><input type="checkbox" form="bulk-form" name="route_ids" value="{{ r.id }}" aria-label="Select {{ r.name }}"></td><td><a href="{{ url_for('library.route_page', rid=r.id) }}"><strong>{{ r.name }}</strong></a>{% if r.copied_from_id %}<br><span class="tiny muted">a copy</span>{% endif %}</td>
     <td>{{ r.kind_label }}</td><td>{{ '%.1f'|format(r.eff_distance) if r.eff_distance is not none else '—' }}</td><td>{{ r.vis_label }}</td>
     <td>{{ r.my_role }}</td><td>{{ r.updated_at[:10] }}</td><td><a href="{{ url_for('library.edit_route', rid=r.id) }}">Edit</a></td></tr>{% endfor %}
   </tbody></table></div>

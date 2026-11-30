@@ -13,6 +13,7 @@ import auth
 import clubs
 import db
 import perms
+import routeinfo
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -179,6 +180,46 @@ def delete_user(u, routes):
                        ("route_editors", "granted_by"), ("access_requests", "decided_by"), ("clubs", "created_by")):
         db.run(f"UPDATE {table} SET {col} = NULL WHERE {col} = ?", uid)
     db.run("DELETE FROM users WHERE id = ?", uid)
+
+
+# ---------------------------------------------------------------- routes
+
+@bp.route("/routes")
+@site_admin_required
+def routes():
+    """Every route, with filters, for bulk changes."""
+    a = request.args
+    where, args = ["1 = 1"], []
+    if a.get("q", "").strip():
+        where.append("(r.name LIKE ? OR r.author_name LIKE ?)")
+        args += [f"%{a['q'].strip()}%"] * 2
+    if a.get("owner", "").strip():
+        where.append("(u.email LIKE ? OR u.name LIKE ?)")
+        args += [f"%{a['owner'].strip()}%"] * 2
+    if a.get("club") == "none":
+        where.append("r.owner_club_id IS NULL")
+    elif a.get("club", "").isdigit():
+        where.append("r.owner_club_id = ?")
+        args.append(int(a["club"]))
+    if a.get("type") in routeinfo.KIND_LABELS:
+        where.append("r.kind = ?")
+        args.append(a["type"])
+    if a.get("visibility") in ("private", "club", "public_after", "public"):
+        where.append("r.visibility = ?")
+        args.append(a["visibility"])
+    if a.get("imported") == "1":
+        where.append("r.source_ref IS NOT NULL")
+    rows = db.all(f"SELECT r.*, u.name AS owner_name, u.email AS owner_email, c.name AS club_name, "
+                  f"{routeinfo.DISTANCE_SQL} AS eff_distance, "
+                  "(SELECT COUNT(*) FROM route_versions x WHERE x.route_id = r.id) AS n_versions "
+                  "FROM routes r JOIN users u ON u.id = r.owner_user_id LEFT JOIN clubs c ON c.id = r.owner_club_id "
+                  "JOIN route_versions v ON v.id = r.current_version_id WHERE " + " AND ".join(where) +
+                  " ORDER BY r.name COLLATE NOCASE LIMIT 1000", *args)
+    from library import visibility_label
+    rows = [dict(r, vis_label=visibility_label(r), kind_label=routeinfo.KIND_LABELS.get(r["kind"], r["kind"])) for r in rows]
+    all_clubs = db.all("SELECT id, name FROM clubs ORDER BY name")
+    return render_template("admin_routes.html", rows=rows, a=a, all_clubs=all_clubs, bulk_clubs=all_clubs,
+                           bulk_back=request.full_path.rstrip("?"), total=db.one("SELECT COUNT(*) AS n FROM routes")["n"])
 
 
 # ---------------------------------------------------------------- clubs

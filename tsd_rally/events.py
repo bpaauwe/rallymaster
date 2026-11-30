@@ -144,6 +144,10 @@ def dashboard():
     routes = sorted_rows(routes, ROUTE_SORTS, rk, rd)
     return render_template("dashboard.html", events=events, routes=routes, my_clubs=my_clubs,
                            event_headers=sort_headers("events", EVENT_SORTS, ek, ed),
+                           bulk_clubs=db.all("SELECT id, name FROM clubs ORDER BY name") if perms.is_site_admin(g.user) else
+                           db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? "
+                                  "AND m.status = 'active' ORDER BY c.name", uid),
+                           bulk_back=url_for("events.dashboard") + "#my-routes",
                            route_headers=sort_headers("routes", ROUTE_SORTS, rk, rd),
                            route_requests=route_requests, join_requests=join_requests, org_clubs=org_clubs,
                            event_routes=event_routes, all_clubs=all_clubs, new_route_id=request.args.get("route", type=int),

@@ -84,6 +84,7 @@ def create_app(config=None):
     app.before_request(auth.check_csrf)
 
     import admin
+    import bulk
     import clubs
     import events
     import library
@@ -92,6 +93,7 @@ def create_app(config=None):
     app.register_blueprint(events.bp)
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
+    app.register_blueprint(bulk.bp)
     register_sheet_routes(app)
     import importer
     app.cli.add_command(importer.import_routes)

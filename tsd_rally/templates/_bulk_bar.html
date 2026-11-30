@@ -1,0 +1,50 @@
+{# Bulk actions on the ticked routes. Needs: bulk_clubs (clubs the routes can be given to),
+   bulk_back (where to come back to). The route checkboxes use form="bulk-form" name="route_ids". #}
+<form method="post" action="{{ url_for('bulk.bulk') }}" id="bulk-form" class="bulk-bar"
+      onsubmit="if (this.action.value === 'delete') return confirm('Delete the ticked routes? Routes an event uses are kept.'); return true;">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ bulk_back }}">
+ <span class="small"><strong data-bulk-count>0</strong> selected</span>
+ <label class="vh" for="bulk-action">Action</label>
+ <select id="bulk-action" name="action">
+  <option value="">With the selected routes…</option>
+  <option value="club">Set the owning club</option>
+  <option value="visibility">Set who can see them</option>
+  <option value="kind">Change the route type</option>
+  {% if g.user.is_site_admin %}<option value="owner">Give them to another owner</option>{% endif %}
+  <option value="delete">Delete</option>
+ </select>
+ <span data-for="club"><label class="vh" for="bulk-club">Club</label>
+  <select id="bulk-club" name="club_id"><option value="">No club</option>{% for c in bulk_clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></span>
+ <span data-for="visibility"><label class="vh" for="bulk-vis">Who can see them</label>
+  <select id="bulk-vis" name="visibility"><option value="private">Private</option><option value="club">My club</option>
+   <option value="public_after">Public after the event</option><option value="public">Public</option></select>
+  <label class="small" data-for-vis="public_after">on <input type="date" name="public_after"></label></span>
+ <span data-for="kind"><label class="vh" for="bulk-kind">Route type</label>
+  <select id="bulk-kind" name="kind"><option value="drive">Group drive</option><option value="tsd">TSD rally</option></select></span>
+ <span data-for="owner"><label class="vh" for="bulk-owner">New owner's email</label>
+  <input id="bulk-owner" type="email" name="owner_email" placeholder="New owner's email"></span>
+ <button class="small primary">Apply</button>
+</form>
+<script>
+(function () {
+  const form = document.getElementById('bulk-form'), action = form.querySelector('[name=action]');
+  const vis = form.querySelector('[name=visibility]');
+  const boxes = () => document.querySelectorAll('input[form=bulk-form][name=route_ids]');
+  function sync() {
+    form.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== action.value; });
+    form.querySelectorAll('[data-for-vis]').forEach(el => { el.hidden = el.dataset.forVis !== vis.value; });
+    const n = [...boxes()].filter(b => b.checked).length;
+    form.querySelector('[data-bulk-count]').textContent = n;
+    const all = document.querySelector('[data-bulk-all]');
+    if (all) { all.checked = n && n === boxes().length; all.indeterminate = n && n < boxes().length; }
+  }
+  action.addEventListener('change', sync); vis.addEventListener('change', sync);
+  // The table comes after this bar, so listen on the document rather than on its boxes
+  document.addEventListener('change', e => {
+    if (e.target.matches('[data-bulk-all]')) boxes().forEach(b => { b.checked = e.target.checked; });
+    if (e.target.matches('[data-bulk-all], input[form=bulk-form]')) sync();
+  });
+  document.addEventListener('DOMContentLoaded', sync);
+  sync();
+})();
+</script>
