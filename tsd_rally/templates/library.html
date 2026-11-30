@@ -59,7 +59,7 @@
     </div>
     <div class="row small" style="gap:4px 18px;color:#334155">
      {% if r.area %}<span>{{ r.area }}</span>{% endif %}
-     {% if r.distance_mi is not none %}<span><strong>{{ '%.1f'|format(r.distance_mi) }}</strong> mi</span>{% endif %}
+     {% if r.eff_distance is not none %}<span><strong>{{ '%.1f'|format(r.eff_distance) }}</strong> mi</span>{% endif %}
      {% if r.time %}<span><strong>{{ r.time }}</strong></span>{% endif %}
      <span>{{ r.counts }}</span>
     </div>

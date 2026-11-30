@@ -526,3 +526,26 @@ def test_additional_information_on_the_event(app, client, make_club):
     packet = bob.get(f"/events/{eid}/packet.pdf").data
     texts = [p.extract_text() for p in PdfReader(io.BytesIO(packet)).pages]
     assert sum("Seven cows" in t for t in texts) == 2
+
+
+
+def test_distance_and_driving_time_in_route_details(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Loop", "[ROUTE]\n| Left at the oak\n| Right at the barn\n", kind="drive", visibility="public",
+                     distance="23.4", driving_time="1:15")
+    assert dict(row(app, "SELECT distance, driving_time_s FROM routes")) == {"distance": 23.4, "driving_time_s": 4500}
+    page = bob.get(f"/routes/{rid}/edit").data
+    assert b'inputmode="decimal" value="23.4"' in page and b'value="1:15"' in page
+    lib = client().get("/").data
+    assert b"23.4" in lib and b"1 h 15 min" in lib
+    assert b"Loop" in client().get("/?min_mi=20&max_mi=25").data and b"Loop" not in client().get("/?max_mi=10").data
+    assert b"Loop" in client().get("/?time=1to2").data
+    # bad input is reported and left blank
+    r = bob.post(f"/routes/{rid}/save", {"title": "Loop", "data": "[ROUTE]\n| Left\n", "distance": "far", "driving_time": "soon"},
+                 follow_redirects=True)
+    assert b"isn&#39;t a number of miles" in r.data and b"couldn&#39;t be read" in r.data
+    assert dict(row(app, "SELECT distance, driving_time_s FROM routes")) == {"distance": None, "driving_time_s": None}
+    # a TSD route: the worked-out values are the hints
+    t = make_route(bob, "Rally", SIMPLE, distance="", driving_time="")
+    page = bob.get(f"/routes/{t}/edit").data
+    assert b"Leave blank to use 12.00" in page and b"perfect time of the timed sections (0:" in page

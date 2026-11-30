@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS routes (
     difficulty TEXT NOT NULL DEFAULT '',      -- novice | intermediate | expert
     tags TEXT NOT NULL DEFAULT '',            -- comma separated
     measured_on TEXT,
+    distance REAL,                            -- miles, as entered (blank: worked out from the mileages)
+    driving_time_s INTEGER,                   -- as entered (blank: a TSD route's perfect time)
     current_version_id INTEGER,
     copied_from_id INTEGER REFERENCES routes(id) ON DELETE SET NULL,
     source_ref TEXT,                          -- where an imported route came from, e.g. old-db:12
@@ -187,6 +189,8 @@ ADDED_COLUMNS = [
     ("events", "master_car", "INTEGER NOT NULL DEFAULT 1"),
     ("routes", "source_ref", "TEXT"),
     ("route_versions", "extra_info", "TEXT NOT NULL DEFAULT ''"),
+    ("routes", "distance", "REAL"),
+    ("routes", "driving_time_s", "INTEGER"),
 ]
 
 

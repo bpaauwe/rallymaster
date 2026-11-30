@@ -68,6 +68,7 @@ def test_export_then_import(app, client, tmp_path):
     assert "would add  Foothills Loop  [public, 41.4 mi" in dry.output
     assert "checkpoint line" in dry.output and "rally master only line" in dry.output
     assert "unreadable mileage 'x.y'" in dry.output and "Nothing was saved" in dry.output
+    assert "would add  Delta Run  [private, no distance" in dry.output and "set it in Route details" in dry.output
     assert row(app, "SELECT COUNT(*) n FROM routes")["n"] == 0
 
     res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
@@ -77,7 +78,8 @@ def test_export_then_import(app, client, tmp_path):
     assert r1["description"] == ""
     assert "route 1, dated 2019-05-04" in r1["attribution_note"]
     v = row(app, "SELECT * FROM route_versions WHERE route_id = ?", r1["id"])
-    assert v["distance_mi"] == 41.4 and v["perfect_time_s"] == 5400
+    assert (r1["distance"], r1["driving_time_s"]) == (41.4, 5400)            # editable in Route details
+    assert v["distance_mi"] == 8.95 and v["perfect_time_s"] is None          # what the mileages give
     assert v["extra_info"] == "An easy loop through the foothills."
     text = v["text"]
     assert text.startswith("Type: Group drive\nTitle: Foothills Loop\n\n[BEFORE]\nMeet at the market at 8:30.\n\nCoffee provided.")
@@ -87,15 +89,15 @@ def test_export_then_import(app, client, tmp_path):
     assert v["n_instructions"] == 5          # the note, CP and RM lines are not numbered
     r2 = row(app, "SELECT * FROM routes WHERE name = 'Delta Run'")
     assert r2["visibility"] == "private"
-    assert row(app, "SELECT perfect_time_s FROM route_versions WHERE route_id = ?", r2["id"])["perfect_time_s"] == 5400
+    assert (r2["distance"], r2["driving_time_s"]) == (None, 5400)
 
     # the imported routes work in the app, and keep their distance and time when edited
     bob = client(); bob.login("bpaauwe@yahoo.com")
     page = client().get(f"/routes/{r1['id']}").data
-    assert b"Driving time" in page and b"1:30:00" in page and b"41.40 mi" in page
+    assert b"Driving time" in page and b"1 h 30 min" in page and b"41.40 mi" in page
     assert bob.get(f"/routes/{r1['id']}/download/participant.pdf").data.startswith(b"%PDF-")
     bob.post(f"/routes/{r2['id']}/save", {"title": "Delta Run", "data": "[ROUTE]\n| Left at the levee\n"})
-    assert row(app, "SELECT perfect_time_s FROM route_versions WHERE route_id = ?", r2["id"])["perfect_time_s"] == 5400
+    assert row(app, "SELECT driving_time_s FROM routes WHERE id = ?", r2["id"])["driving_time_s"] == 5400
 
     again = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
     assert "skip  Foothills Loop (already imported)" in again.output
@@ -188,3 +190,17 @@ def test_import_converts_html_and_update_refreshes(app, client, tmp_path):
     assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = 1")["extra_info"] == "**Answers**\n\n1. Red barn"
     assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = 2")["extra_info"] == "<b>raw</b>"
     assert row(app, "SELECT COUNT(*) n FROM routes")["n"] == 2
+
+
+def test_update_fills_distance_and_time_on_edited_routes(app, client, tmp_path):
+    client().signup("Bob", "bpaauwe@yahoo.com")
+    out = tmp_path / "routes.json"
+    out.write_text(json.dumps([{"id": 3, "title": "Edited", "owner": "X", "route": "| Left", "distance": 12.5, "duration": "45 min"}]))
+    runner = app.test_cli_runner()
+    runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
+    import db
+    with app.app_context():
+        db.run("UPDATE routes SET distance = NULL, driving_time_s = NULL, updated_at = '2999-01-01 00:00:00'")
+    res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update"])
+    assert "filled in its distance and driving time" in res.output
+    assert (row(app, "SELECT distance FROM routes")["distance"], row(app, "SELECT driving_time_s FROM routes")["driving_time_s"]) == (12.5, 2700)

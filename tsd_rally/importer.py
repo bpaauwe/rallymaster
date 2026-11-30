@@ -15,7 +15,7 @@ Each old route becomes a group drive in the library, saved as version 1:
     footer       -> [AFTER] text, with map_url added as a "Map:" line
     info         -> the route's additional information (question answers etc.), its own sheet
     date         -> kept in the attribution note
-    distance     -> distance (miles); duration -> driving time
+    distance     -> the route's Distance; duration -> its Driving time (both editable in Route details)
     public       -> Public, otherwise Private
     rating, map  -> not imported (listed in the report)
 
@@ -92,21 +92,7 @@ def _route_lines(text, warnings):
     return out
 
 
-def parse_duration(s):
-    """Seconds from '1:30', '1:30:00', '90', '90 min', '1.5 h', '1 hr 30 min'; None if unreadable."""
-    s = (s or "").strip().lower()
-    if not s:
-        return None
-    m = re.fullmatch(r"(\d+):(\d{1,2})(?::(\d{1,2}))?", s)
-    if m:
-        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3) or 0)
-    m = re.fullmatch(r"(?:(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours))?\s*(?:(\d+)\s*(?:m|min|mins|minutes?))?", s)
-    if m and (m.group(1) or m.group(2)):
-        return int(float(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60)
-    m = re.fullmatch(r"\d+(\.\d+)?", s)
-    if m:                                      # a bare number: minutes
-        return int(float(s) * 60)
-    return None
+parse_duration = routeinfo.parse_duration
 
 
 def convert(rec):
@@ -128,22 +114,24 @@ def convert(rec):
     _, perrors = drive.parse_input(routeinfo.body(text))
     warnings += [f"check: {e}" for e in perrors]
     st = routeinfo.stats("drive", text)
+    distance = None
     try:
         if rec.get("distance") not in (None, ""):
-            st["distance_mi"] = round(float(rec["distance"]), 2)
+            distance = round(float(rec["distance"]), 2)
     except (TypeError, ValueError):
-        warnings.append(f"distance '{rec.get('distance')}' isn't a number; worked out from the mileages instead")
+        warnings.append(f"distance '{rec.get('distance')}' isn't a number; left blank")
     secs = parse_duration(rec.get("duration"))
     if rec.get("duration") and secs is None:
-        warnings.append(f"duration '{rec.get('duration')}' couldn't be read; left out")
-    st["perfect_time_s"] = secs
+        warnings.append(f"duration '{rec.get('duration')}' couldn't be read; left blank")
+    if distance is None and st["distance_mi"] is None:
+        warnings.append("no distance (none in the old data, and the mileages don't give one); set it in Route details")
     for field in ("rating", "has_map"):
         if rec.get(field):
             warnings.append(f"{field.replace('has_', '')} isn't imported")
     note = f"Imported from the old route database (route {rec.get('id')}"
     note += f", dated {rec['date']})." if rec.get("date") else ")."
     st["extra_info"] = "\n".join(_text_section("info", rec.get("info"), warnings))
-    values = dict(kind="drive", name=name, description="",
+    values = dict(kind="drive", name=name, description="", distance=distance, driving_time_s=secs,
                   author_name=(rec.get("owner") or "").strip(), attribution_note=note,
                   visibility="public" if str(rec.get("public") or "0").strip() not in ("0", "", "False", "false")
                   else "private")
@@ -167,13 +155,20 @@ def import_routes(path, owner, dry_run, update):
     for rec in records:
         ref = f"{SOURCE}:{rec.get('id')}"
         values, text, st, warnings = convert(rec)
-        old = db.one("SELECT r.id, r.description, r.created_at, r.updated_at, v.id AS vid, v.extra_info, "
+        old = db.one("SELECT r.id, r.description, r.created_at, r.updated_at, r.distance, r.driving_time_s, "
+                     "v.id AS vid, v.extra_info, "
                      "(SELECT COUNT(*) FROM route_versions x WHERE x.route_id = r.id) AS n_versions FROM routes r "
                      "JOIN route_versions v ON v.id = r.current_version_id WHERE r.source_ref = ?", ref)
         if old and update:
             if old["n_versions"] != 1 or old["updated_at"] != old["created_at"]:
                 skipped += 1
-                click.echo(f"skip  {values['name']} (edited since it was imported; not updated)")
+                fill = {k: values[k] for k in ("distance", "driving_time_s") if old[k] is None and values[k] is not None}
+                if fill and not dry_run:
+                    db.update("routes", "id = ?", [old["id"]], **fill)
+                click.echo(f"skip  {values['name']} (edited since it was imported; not updated" +
+                           (f"; {'would fill in' if dry_run else 'filled in'} its "
+                            + " and ".join("distance" if k == "distance" else "driving time" for k in fill) if fill else "")
+                           + ")")
                 continue
             click.echo(f"{'would update' if dry_run else 'update'}  {values['name']}")
             for w in warnings:
@@ -196,7 +191,8 @@ def import_routes(path, owner, dry_run, update):
                        ((f"; info {'would move' if dry_run else 'moved'} from the description to the additional information")
                         if moved else "") + ")")
             continue
-        miles = "—" if st["distance_mi"] is None else f"{st['distance_mi']:.1f} mi"
+        d = values["distance"] if values["distance"] is not None else st["distance_mi"]
+        miles = "no distance" if d is None else f"{d:.1f} mi"
         click.echo(f"{'would add' if dry_run else 'add'}  {values['name']}  [{values['visibility']}, {miles}, "
                    f"{st['n_instructions']} instructions]")
         for w in warnings:

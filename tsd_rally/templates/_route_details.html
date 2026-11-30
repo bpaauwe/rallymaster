@@ -27,6 +27,10 @@
   <label class="f"><span>Tags</span><input name="tags" form="route-form" value="{{ r.tags }}" placeholder="scenic, twisty, novice-friendly"></label>
   <label class="f full"><span>Description</span><textarea class="prose" name="description" form="route-form" rows="4" placeholder="What the route is like: roads, scenery, who it suits">{{ r.description }}</textarea>
    <span class="hint" style="margin:0">A blank line starts a paragraph, &ldquo;- &rdquo; starts a bullet, and **bold** and *italic* work. The first lines show in the library.</span></label>
+  <label class="f"><span>Distance (miles)</span><input name="distance" form="route-form" inputmode="decimal" value="{{ '%g'|format(r.distance) if r.distance is not none else '' }}" placeholder="{{ '%.2f'|format(worked_out.distance) if worked_out.distance is not none else '' }}">
+   <span class="hint" style="margin:0">{% if worked_out.distance is not none %}Leave blank to use {{ '%.2f'|format(worked_out.distance) }}, worked out from the mileages.{% else %}The mileages don't give a distance yet, so enter it here.{% endif %}</span></label>
+  <label class="f"><span>Driving time</span><input name="driving_time" form="route-form" value="{{ driving_time }}" placeholder="{{ worked_out.time or 'h:mm' }}">
+   <span class="hint" style="margin:0">Hours and minutes, such as 1:30 or 90 min.{% if worked_out.time %} Leave blank to use the perfect time of the timed sections ({{ worked_out.time }}).{% endif %}</span></label>
   <label class="f"><span>Last measured</span><input type="date" name="measured_on" form="route-form" value="{{ r.measured_on or '' }}">
    {% if route %}<span class="hint" style="margin:0">Created {{ route.created_at[:10] }}, updated {{ route.updated_at[:10] }}</span>{% endif %}</label>
 

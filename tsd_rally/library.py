@@ -118,10 +118,10 @@ def index():
             val = float(a.get(key, ""))
         except ValueError:
             continue
-        where.append(f"v.distance_mi {op} ?")
+        where.append(f"{routeinfo.DISTANCE_SQL} {op} ?")
         args.append(val)
-    times = {"lt1": "v.perfect_time_s < 3600", "1to2": "(v.perfect_time_s >= 3600 AND v.perfect_time_s < 7200)",
-             "gt2": "v.perfect_time_s >= 7200"}
+    t = routeinfo.TIME_SQL
+    times = {"lt1": f"{t} < 3600", "1to2": f"({t} >= 3600 AND {t} < 7200)", "gt2": f"{t} >= 7200"}
     chosen = [times[t] for t in a.getlist("time") if t in times]
     if chosen:
         where.append("(" + " OR ".join(chosen) + ")")
@@ -147,8 +147,9 @@ def index():
             args += [g.user["id"], g.user["id"]]
         if cond:
             where.append("(" + " OR ".join(cond) + ")")
-    order = {"name": "r.name COLLATE NOCASE", "shortest": "v.distance_mi IS NULL, v.distance_mi",
-             "longest": "v.distance_mi DESC"}.get(a.get("sort"), "r.updated_at DESC")
+    dist = routeinfo.DISTANCE_SQL
+    order = {"name": "r.name COLLATE NOCASE", "shortest": f"{dist} IS NULL, {dist}",
+             "longest": f"{dist} DESC"}.get(a.get("sort"), "r.updated_at DESC")
     base = ("FROM routes r JOIN route_versions v ON v.id = r.current_version_id JOIN users u ON u.id = r.owner_user_id "
             "LEFT JOIN clubs c ON c.id = r.owner_club_id WHERE " + " AND ".join(where))
     total = db.one("SELECT COUNT(*) AS n " + base, *args)["n"]
@@ -156,10 +157,11 @@ def index():
         page = max(int(a.get("page", 1)), 1)
     except ValueError:
         page = 1
-    rows = db.all("SELECT r.*, v.distance_mi, v.perfect_time_s, v.n_instructions, v.n_checkpoints, v.n_transit, "
+    rows = db.all(f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, {routeinfo.TIME_SQL} AS eff_time, "
+                  "v.n_instructions, v.n_checkpoints, v.n_transit, "
                   "c.name AS club_name, u.name AS owner_name " + base + f" ORDER BY {order} LIMIT ? OFFSET ?",
                   *args, PAGE_SIZE, (page - 1) * PAGE_SIZE)
-    routes = [dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["perfect_time_s"]),
+    routes = [dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
                    counts=counts_text(r["kind"], r), kind_label=routeinfo.KIND_LABELS.get(r["kind"], r["kind"]))
               for r in rows]
     pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
@@ -221,6 +223,8 @@ def route_page(rid):
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
         kind_label=routeinfo.KIND_LABELS.get(route["kind"], route["kind"]), counts=counts_text(route["kind"], version),
         time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(version["text"]),
+        distance=route["distance"] if route["distance"] is not None else version["distance_mi"],
+        driving_time=routeinfo.fmt_duration(route["driving_time_s"]),
         modes=dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
                    **({"info": "Additional information"} if version["extra_info"].strip() else {})))
 
@@ -279,7 +283,7 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
     from app import editor_context
     ctx = editor_context(kind=kind or (route["kind"] if route else "tsd"))
     v = dict(route) if route else {"kind": kind or "tsd", "name": "", "author_name": g.user["name"],
-                                   "visibility": "private"}
+                                   "visibility": "private", "distance": None, "driving_time_s": None}
     if values:
         v.update(values)
     if route is not None or values:
@@ -288,6 +292,9 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
         ctx["sample"] = ""
     ctx["form"] = {"title": v.get("name", ""), "subtitle": "", "start_time": "09:00:00"}
     ctx["extra_info"] = (values or {}).get("extra_info", version["extra_info"] if version else "")
+    ctx["worked_out"] = {"distance": version["distance_mi"] if version else None,
+                         "time": routeinfo.fmt_hm(version["perfect_time_s"]) if version else ""}
+    ctx["driving_time"] = (values or {}).get("driving_time", routeinfo.fmt_hm(v.get("driving_time_s")))
     ctx["kind"] = v.get("kind", "tsd")
     vis_sql, vis_args = perms.visible_sql(g.user)
     imports = db.all("SELECT r.id, r.name, r.kind FROM routes r WHERE " + vis_sql +
@@ -357,10 +364,22 @@ def save(route):
     values.update(name=name, kind=kind, difficulty=f.get("difficulty") if f.get("difficulty") in DIFFICULTIES else "",
                   tags=_tags(f.get("tags")), measured_on=_date_or_none(f.get("measured_on")))
     values["author_name"] = values["author_name"] or g.user["name"]
+    if "distance" in f:
+        try:
+            miles = float(f["distance"]) if f["distance"].strip() else None
+            values["distance"] = round(miles, 2) if miles is not None and miles >= 0 else None
+        except ValueError:
+            flash(f"The distance \"{f['distance']}\" isn't a number of miles; it was left blank.")
+            values["distance"] = None
+    if "driving_time" in f:
+        values["driving_time_s"] = routeinfo.parse_duration(f["driving_time"])
+        if f["driving_time"].strip() and values["driving_time_s"] is None:
+            flash(f"The driving time \"{f['driving_time']}\" couldn't be read (try 1:30 or 90 min); it was left blank.")
     if not name:
         flash("Give the route a name before saving.")
         return editor_page(route, version_of(route) if route else None,
-                           dict(values, data=body, extra_info=f.get("extra_info", "")), kind=kind, status=400)
+                           dict(values, data=body, extra_info=f.get("extra_info", ""),
+                                driving_time=f.get("driving_time", "")), kind=kind, status=400)
 
     if route is None or perms.can_manage_route(route, g.user):
         vis = f.get("visibility") if f.get("visibility") in VISIBILITIES else "private"
@@ -378,7 +397,7 @@ def save(route):
                       public_after=_date_or_none(f.get("public_after")) if vis == "public_after" else None)
 
     text = routeinfo.compose(kind, name, body)
-    st = routeinfo.stats_keeping(kind, text, version_of(route) if route else None)
+    st = routeinfo.stats(kind, text)
     note = f.get("note", "").strip()
     extra = f.get("extra_info", "").replace("\r\n", "\n").strip("\n")
     stamp = db.now()
@@ -425,13 +444,13 @@ def copy_route(rid):
     name = f"{route['name']} (copy)"
     keep = {k: route[k] for k in ("kind", "description", "author_name", "attribution_note", "start_address",
                                   "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
-                                  "measured_on")}
+                                  "measured_on", "distance", "driving_time_s")}
     new = db.insert("routes", name=name, owner_user_id=g.user["id"], visibility="private", copied_from_id=rid,
                     created_at=stamp, updated_at=stamp, **keep)
     text = routeinfo.compose(route["kind"], name, routeinfo.body(v["text"]))
     vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"],
                     note=f"Copied from {route['name']} v{v['number']}",
-                    created_by=g.user["id"], created_at=stamp, **routeinfo.stats_keeping(route["kind"], text, v))
+                    created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
     db.update("routes", "id = ?", [new], current_version_id=vid)
     flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
     return redirect(url_for("library.edit_route", rid=new))
@@ -446,7 +465,7 @@ def restore_version(rid, number):
     text = routeinfo.compose(route["kind"], route["name"], routeinfo.body(old["text"]))
     vid = db.insert("route_versions", route_id=rid, number=n, text=text, extra_info=old["extra_info"],
                     note=f"Restored from version {number}",
-                    created_by=g.user["id"], created_at=db.now(), **routeinfo.stats_keeping(route["kind"], text, old))
+                    created_by=g.user["id"], created_at=db.now(), **routeinfo.stats(route["kind"], text))
     db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=db.now())
     flash(f"Version {number} is restored as version {n}.")
     return redirect(url_for("library.route_page", rid=rid))

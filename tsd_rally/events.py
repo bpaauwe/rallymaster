@@ -48,7 +48,7 @@ def dashboard():
         "ORDER BY e.event_date IS NULL, e.event_date DESC", uid, uid)
     events = [dict(e, role=perms.event_role(e, g.user)) for e in events]
     routes = db.all(
-        "SELECT r.*, v.distance_mi, v.number AS version_number, c.name AS club_name, "
+        f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, v.number AS version_number, c.name AS club_name, "
         "CASE WHEN r.owner_user_id = ? THEN 'Owner' ELSE 'Editor' END AS my_role "
         "FROM routes r JOIN route_versions v ON v.id = r.current_version_id LEFT JOIN clubs c ON c.id = r.owner_club_id "
         "WHERE r.owner_user_id = ? OR r.id IN (SELECT route_id FROM route_editors WHERE user_id = ?) "
