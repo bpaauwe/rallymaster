@@ -63,7 +63,7 @@
      {% if r.time %}<span><strong>{{ r.time }}</strong></span>{% endif %}
      <span>{{ r.counts }}</span>
     </div>
-    {% if r.description %}<p class="muted" style="margin:0">{{ r.description }}</p>{% endif %}
+    {% if r.description %}<p class="muted" style="margin:0">{{ r.description|plain_text }}</p>{% endif %}
     <div class="row between">
      <span class="small muted">By {{ r.author_name or r.owner_name }}{% if r.club_name %} · {{ r.club_name }}{% endif %}{% if r.tags %} · {{ r.tags }}{% endif %}</span>
      <span class="row" style="gap:8px"><a class="btn small" href="{{ url_for('library.route_page', rid=r.id) }}">View and download</a></span>

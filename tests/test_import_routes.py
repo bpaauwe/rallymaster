@@ -74,10 +74,11 @@ def test_export_then_import(app, client, tmp_path):
     assert res.exit_code == 0, res.output
     r1 = row(app, "SELECT * FROM routes WHERE name = 'Foothills Loop'")
     assert (r1["kind"], r1["author_name"], r1["visibility"]) == ("drive", "J. Founder", "public")
-    assert r1["description"] == "An easy loop through the foothills."
+    assert r1["description"] == ""
     assert "route 1, dated 2019-05-04" in r1["attribution_note"]
     v = row(app, "SELECT * FROM route_versions WHERE route_id = ?", r1["id"])
     assert v["distance_mi"] == 41.4 and v["perfect_time_s"] == 5400
+    assert v["extra_info"] == "An easy loop through the foothills."
     text = v["text"]
     assert text.startswith("Type: Group drive\nTitle: Foothills Loop\n\n[BEFORE]\nMeet at the market at 8:30.\n\nCoffee provided.")
     assert "NOTE | REGROUP at the vista" in text and "# CP (checkpoint): Checkpoint 1 at the barn" in text
@@ -113,3 +114,27 @@ def test_durations():
     for s, want in [("1:30", 5400), ("1:30:15", 5415), ("90", 5400), ("90 min", 5400), ("1.5 h", 5400),
                     ("1 hr 30 min", 5400), ("2 hours", 7200), ("", None), ("about an hour", None)]:
         assert parse_duration(s) == want, s
+
+
+def test_rerun_moves_info_out_of_the_description(app, client, tmp_path):
+    """Routes imported by the first version had `info` in the description: a re-run moves it."""
+    client().signup("Bob", "bpaauwe@yahoo.com")
+    out = tmp_path / "routes.json"
+    out.write_text(json.dumps([{"id": 7, "title": "Quiz Drive", "owner": "J. Founder", "route": "1.0|Left|",
+                                "info": "Answers:\n- 1. Red barn\n- 2. **Seven** cows"}]))
+    runner = app.test_cli_runner()
+    runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
+    import db
+    with app.app_context():          # what the first version did
+        db.run("UPDATE routes SET description = 'Answers: - 1. Red barn - 2. **Seven** cows'")
+        db.run("UPDATE route_versions SET extra_info = ''")
+    res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
+    assert "info moved from the description" in res.output
+    assert row(app, "SELECT description FROM routes")["description"] == ""
+    assert row(app, "SELECT extra_info FROM route_versions")["extra_info"] == "Answers:\n- 1. Red barn\n- 2. **Seven** cows"
+    # an edited description is left alone
+    with app.app_context():
+        db.run("UPDATE routes SET description = 'My own words'")
+        db.run("UPDATE route_versions SET extra_info = ''")
+    res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
+    assert "moved" not in res.output and row(app, "SELECT description FROM routes")["description"] == "My own words"

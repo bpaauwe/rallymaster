@@ -174,7 +174,7 @@ def index():
 def sheet_form(route, version, mode="participant", **extra):
     """Form data for a sheet of a saved version (the text box content, without header lines)."""
     f = {"data": routeinfo.body(version["text"]), "kind": route["kind"], "mode": mode, "title": route["name"],
-         "start_time": "09:00:00", "car": "1"}
+         "start_time": "09:00:00", "car": "1", "extra_info": version["extra_info"]}
     f.update({k: v for k, v in extra.items() if v is not None})
     return f
 
@@ -221,7 +221,8 @@ def route_page(rid):
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
         kind_label=routeinfo.KIND_LABELS.get(route["kind"], route["kind"]), counts=counts_text(route["kind"], version),
         time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(version["text"]),
-        modes=SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"})
+        modes=dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
+                   **({"info": "Additional information"} if version["extra_info"].strip() else {})))
 
 
 @bp.route("/routes/<int:rid>/v/<int:number>")
@@ -252,7 +253,7 @@ def download(rid, fmt):
         text, _ = spreadsheet(sheet_form(route, v))
         return Response(text, mimetype="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{name}_spreadsheet.csv"'})
-    m = re.fullmatch(r"(participant|master|measure)\.pdf", fmt)
+    m = re.fullmatch(r"(participant|master|measure|info)\.pdf", fmt)
     if m and not (m.group(1) == "master" and route["kind"] != "tsd"):
         from app import pdf_response
         return pdf_response(sheet.build_sheet(sheet_form(route, v, m.group(1))))
@@ -267,6 +268,7 @@ def route_text(rid):
         return resp
     v = version_of(route)
     return jsonify({"kind": route["kind"], "name": route["name"], "text": routeinfo.body(v["text"]),
+                    "extra_info": v["extra_info"],
                     "author": route["author_name"]})
 
 
@@ -285,6 +287,7 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
     else:
         ctx["sample"] = ""
     ctx["form"] = {"title": v.get("name", ""), "subtitle": "", "start_time": "09:00:00"}
+    ctx["extra_info"] = (values or {}).get("extra_info", version["extra_info"] if version else "")
     ctx["kind"] = v.get("kind", "tsd")
     vis_sql, vis_args = perms.visible_sql(g.user)
     imports = db.all("SELECT r.id, r.name, r.kind FROM routes r WHERE " + vis_sql +
@@ -356,7 +359,8 @@ def save(route):
     values["author_name"] = values["author_name"] or g.user["name"]
     if not name:
         flash("Give the route a name before saving.")
-        return editor_page(route, version_of(route) if route else None, dict(values, data=body), kind=kind, status=400)
+        return editor_page(route, version_of(route) if route else None,
+                           dict(values, data=body, extra_info=f.get("extra_info", "")), kind=kind, status=400)
 
     if route is None or perms.can_manage_route(route, g.user):
         vis = f.get("visibility") if f.get("visibility") in VISIBILITIES else "private"
@@ -376,11 +380,12 @@ def save(route):
     text = routeinfo.compose(kind, name, body)
     st = routeinfo.stats_keeping(kind, text, version_of(route) if route else None)
     note = f.get("note", "").strip()
+    extra = f.get("extra_info", "").replace("\r\n", "\n").strip("\n")
     stamp = db.now()
     if route is None:
         rid = db.insert("routes", owner_user_id=g.user["id"], created_at=stamp, updated_at=stamp, **values)
-        vid = db.insert("route_versions", route_id=rid, number=1, text=text, note=note or "First version",
-                        created_by=g.user["id"], created_at=stamp, **st)
+        vid = db.insert("route_versions", route_id=rid, number=1, text=text, extra_info=extra,
+                        note=note or "First version", created_by=g.user["id"], created_at=stamp, **st)
         db.update("routes", "id = ?", [rid], current_version_id=vid)
         flash("Saved to the library as version 1.")
         return redirect(url_for("library.edit_route", rid=rid))
@@ -388,18 +393,21 @@ def save(route):
     rid = route["id"]
     cur = version_of(route)
     in_use = db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", cur["id"])["n"]
-    changed = text != cur["text"]
+    if "extra_info" not in f:          # a form without the box (e.g. the editor without an account)
+        extra = cur["extra_info"]
+    changed = text != cur["text"] or extra != cur["extra_info"]
     db.update("routes", "id = ?", [rid], updated_at=stamp, **{k: v for k, v in values.items() if k != "kind"})
     if f.get("action") == "new_version" or (changed and in_use):
         number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
-        vid = db.insert("route_versions", route_id=rid, number=number, text=text, note=note,
+        vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=extra, note=note,
                         created_by=g.user["id"], created_at=stamp, **st)
         db.update("routes", "id = ?", [rid], current_version_id=vid)
         flash(f"Saved as version {number}." + (f" Version {cur['number']} is kept unchanged for the events that use it."
                                                if in_use and f.get("action") != "new_version" else ""))
     else:
         if changed:
-            db.update("route_versions", "id = ?", [cur["id"]], text=text, **st, **({"note": note} if note else {}))
+            db.update("route_versions", "id = ?", [cur["id"]], text=text, extra_info=extra, **st,
+                      **({"note": note} if note else {}))
         flash(f"Saved (version {cur['number']}).")
     return redirect(url_for("library.edit_route", rid=rid))
 
@@ -421,7 +429,8 @@ def copy_route(rid):
     new = db.insert("routes", name=name, owner_user_id=g.user["id"], visibility="private", copied_from_id=rid,
                     created_at=stamp, updated_at=stamp, **keep)
     text = routeinfo.compose(route["kind"], name, routeinfo.body(v["text"]))
-    vid = db.insert("route_versions", route_id=new, number=1, text=text, note=f"Copied from {route['name']} v{v['number']}",
+    vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"],
+                    note=f"Copied from {route['name']} v{v['number']}",
                     created_by=g.user["id"], created_at=stamp, **routeinfo.stats_keeping(route["kind"], text, v))
     db.update("routes", "id = ?", [new], current_version_id=vid)
     flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
@@ -435,7 +444,8 @@ def restore_version(rid, number):
     old = version_of(route, number)
     n = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
     text = routeinfo.compose(route["kind"], route["name"], routeinfo.body(old["text"]))
-    vid = db.insert("route_versions", route_id=rid, number=n, text=text, note=f"Restored from version {number}",
+    vid = db.insert("route_versions", route_id=rid, number=n, text=text, extra_info=old["extra_info"],
+                    note=f"Restored from version {number}",
                     created_by=g.user["id"], created_at=db.now(), **routeinfo.stats_keeping(route["kind"], text, old))
     db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=db.now())
     flash(f"Version {number} is restored as version {n}.")

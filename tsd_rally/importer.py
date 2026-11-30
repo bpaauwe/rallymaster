@@ -13,13 +13,15 @@ Each old route becomes a group drive in the library, saved as version 1:
                     "CP" or "RM" lines (checkpoint or rally-master-only) become comment lines,
                     kept in the text but not printed, and are listed so they can be checked
     footer       -> [AFTER] text, with map_url added as a "Map:" line
-    info         -> the route's description (the summary shown in the library)
+    info         -> the route's additional information (question answers etc.), its own sheet
     date         -> kept in the attribution note
     distance     -> distance (miles); duration -> driving time
     public       -> Public, otherwise Private
     rating, map  -> not imported (listed in the report)
 
 Routes are matched on the old id, so running the import again skips routes already imported.
+A route imported by the first version of this tool had `info` put in its description; running the
+import again moves it to the additional information, unless the description has been edited.
 """
 import json
 import re
@@ -129,7 +131,8 @@ def convert(rec):
             warnings.append(f"{field.replace('has_', '')} isn't imported")
     note = f"Imported from the old route database (route {rec.get('id')}"
     note += f", dated {rec['date']})." if rec.get("date") else ")."
-    values = dict(kind="drive", name=name, description=" ".join((rec.get("info") or "").split()),
+    st["extra_info"] = "\n".join(_text_section("info", rec.get("info"), []))
+    values = dict(kind="drive", name=name, description="",
                   author_name=(rec.get("owner") or "").strip(), attribution_note=note,
                   visibility="public" if str(rec.get("public") or "0").strip() not in ("0", "", "False", "false")
                   else "private")
@@ -152,9 +155,19 @@ def import_routes(path, owner, dry_run):
     for rec in records:
         ref = f"{SOURCE}:{rec.get('id')}"
         values, text, st, warnings = convert(rec)
-        if db.one("SELECT 1 FROM routes WHERE source_ref = ?", ref):
+        old = db.one("SELECT r.id, r.description, v.id AS vid, v.extra_info FROM routes r "
+                     "JOIN route_versions v ON v.id = r.current_version_id WHERE r.source_ref = ?", ref)
+        if old:
             skipped += 1
-            click.echo(f"skip  {values['name']} (already imported)")
+            info = st["extra_info"]
+            moved = (info and not old["extra_info"].strip()
+                     and " ".join(old["description"].split()) == " ".join(info.split()))
+            if moved and not dry_run:
+                db.update("route_versions", "id = ?", [old["vid"]], extra_info=info)
+                db.update("routes", "id = ?", [old["id"]], description="")
+            click.echo(f"skip  {values['name']} (already imported" +
+                       ((f"; info {'would move' if dry_run else 'moved'} from the description to the additional information")
+                        if moved else "") + ")")
             continue
         miles = "—" if st["distance_mi"] is None else f"{st['distance_mi']:.1f} mi"
         click.echo(f"{'would add' if dry_run else 'add'}  {values['name']}  [{values['visibility']}, {miles}, "

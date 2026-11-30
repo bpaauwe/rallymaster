@@ -72,6 +72,7 @@
       {% elif d.kind == 'general_instructions' %}Definitions and rules entrants read before the start
       {% elif d.kind == 'participant' %}The route instructions, version {{ route.version_number }}
       {% elif d.kind == 'master' %}Perfect times and out times for the organizers
+      {% elif d.kind == 'info' %}{% if route.version_extra.strip() %}The route's additional information: question answers and the like{% else %}This route has no additional information{% endif %}
       {% else %}Blank mileage cells for a check run{% endif %}</span></div>
      <div class="how">
       {% if d.kind == 'cover' and can_edit %}
@@ -88,7 +89,7 @@
       {% endif %}
      </div>
      <label class="small" style="width:120px">Copies <input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}" style="width:5em"{{ ro }}></label>
-     <span class="small" style="white-space:nowrap">{% if d.kind in ('participant', 'master', 'measure') or (d.kind == 'cover' and not d.document_id) %}<a href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">Print</a> · {% endif %}<a href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">PDF</a></span>
+     <span class="small" style="white-space:nowrap">{% if d.kind in ('participant', 'master', 'measure', 'info') or (d.kind == 'cover' and not d.document_id) %}<a href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">Print</a> · {% endif %}<a href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">PDF</a></span>
     </div>
     {% if d.kind == 'cover' and not d.document_id %}
     <details class="stack" style="padding:12px 0;border-bottom:1px solid #f1f5f9"{% if can_edit and not d.cover_text %} open{% endif %}>

@@ -76,6 +76,8 @@ def create_app(config=None):
     auth.bootstrap_master(app)
 
     app.jinja_env.filters["rich"] = rich
+    app.jinja_env.filters["formatted"] = formatted
+    app.jinja_env.filters["plain_text"] = plain_text
     app.jinja_env.globals.update(csrf_token=auth.csrf_token, today=lambda: date.today().isoformat(),
                                  is_master=auth.is_master)
     app.before_request(auth.load_user)
@@ -103,13 +105,34 @@ def rich(text):
                                      r"<strong>\1</strong>", r"<em>\1</em>"))
 
 
+def formatted(text):
+    """Text with the sheets' markup as HTML: paragraphs, '- ' bullets, **bold**, *italic*."""
+    block = sheet.text_blocks(text)
+    if not block:
+        return Markup("")
+    html = []
+    for it in block["paras"]:
+        if it["kind"] == "ul":
+            html.append("<ul>" + "".join("<li>" + "<br>".join(rich(l) for l in li) + "</li>" for li in it["bullets"]) + "</ul>")
+        else:
+            html.append("<p>" + "<br>".join(rich(l) for l in it["lines"]) + "</p>")
+    return Markup("".join(html))
+
+
+def plain_text(text, limit=240):
+    """Text without markup, on one line, cut to about `limit` characters (for summaries)."""
+    s = " ".join((text or "").replace("*", "").split())
+    s = s.replace(" - ", " · ")
+    return s if len(s) <= limit else s[:limit].rsplit(" ", 1)[0] + "…"
+
+
 def css_text(s):
     """Text for a CSS content:"..." string (drops characters that would end the string)."""
     return Markup(re.sub(r'["\\<>\r\n]', "", s or ""))
 
 
 FORM_KEYS = ("data", "mode", "title", "subtitle", "event_date", "start_time", "car", "resolution", "show_leg",
-             "hide_headings", "logo", "kind", "hide_miles")
+             "hide_headings", "logo", "kind", "hide_miles", "extra_info")
 
 
 def render_output(f, preview=False, model=None):

@@ -159,6 +159,8 @@ A one-off, two-step import (see `tsd_rally/importer.py` for how each field is ma
    flask --app app import-routes routes.json --owner you@example.com
    ```
 
+The old `info` column (question answers and the like) becomes the route's **Additional information**, which prints as its own sheet. A route imported before this mapping had it put in the description: running the import again moves it, unless the description has been edited since.
+
 The dry run lists every route and anything to check (checkpoint or rally-master-only lines, unreadable mileages or durations) and saves nothing. Routes are matched on their old id, so running the import again skips routes already imported. The owner must already have an account.
 
 ## License

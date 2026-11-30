@@ -74,7 +74,33 @@ def _mile_text(r, mode):
     return "%.2f" % r.mileage + ("*" if r.hide_mileage else "")
 
 
+def text_blocks(text, title=""):
+    """Free text with markup (a blank line starts a paragraph, '- ' a bullet, **bold**, *italic*)
+    as a sheet 'text' block, like a group drive's Before and After boxes. None if empty."""
+    import drive
+    paras = drive.text_items((text or "").replace("\r\n", "\n").split("\n"))
+    return {"type": "text", "title": title, "paras": paras} if paras else None
+
+
+def info_sheet(f):
+    """The route's additional information (question answers and the like) as its own sheet."""
+    title = f.get("title") or "Route"
+    date_text = pretty_date(f.get("event_date", ""))
+    block = text_blocks(f.get("extra_info"))
+    label = "Additional Information"
+    return {
+        "kind": "info", "mode": "participant", "label": label, "title": title,
+        "subtitle": (f.get("subtitle") or "").strip(), "date_text": date_text, "notes": [],
+        "errors": [] if block else ["This route has no additional information yet."],
+        "blocks": [block] if block else [],
+        "footer_left": f"{title} - {label}", "footer_right": date_text,
+        "logo": f.get("logo") if logo_bytes(f.get("logo")) else "",
+    }
+
+
 def build_sheet(f):
+    if f.get("mode") == "info":      # the route's additional information
+        return info_sheet(f)
     if f.get("kind") == "drive":     # group drive: driver or measure sheet, no timing
         import drive
         return drive.build_sheet(f)

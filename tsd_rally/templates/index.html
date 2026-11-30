@@ -77,6 +77,8 @@
  .rd label.f{display:flex;flex-direction:column;gap:.25rem;font-size:14px} .rd label.f>span:first-child{font-weight:600}
  .rd .wide{grid-column:span 2} .rd .full{grid-column:1/-1}
  .rd input:not([type=radio]):not([type=checkbox]),.rd select{padding:.4rem;font:inherit;font-size:14px}
+ textarea.prose{height:auto;min-height:0;font:inherit;font-size:14px;line-height:1.45;padding:.4rem;resize:vertical}
+ details.acc>textarea.prose{width:calc(100% - 1.8rem);margin-top:.6rem}
  .rd fieldset{border:1px solid #8886;border-radius:6px;margin:0;padding:.5rem .8rem}
  .rd fieldset legend{font-weight:600;font-size:14px;padding:0 .3rem}
  .rd .opt{display:block;margin:.2rem 0;font-size:14px}
@@ -226,6 +228,12 @@
 <form method="post" action="/generate" target="_blank" id="route-form">
  {% if g.user %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
  <textarea name="data" id="data" spellcheck="false">{{ sample }}</textarea>
+ {% if mode_ctx == 'route' %}<details class="acc" id="extra-box"{% if extra_info %} open{% endif %}>
+  <summary>Additional information <span style="font-weight:400;opacity:.75;font-size:14px">· question answers and anything else, printed as its own sheet</span></summary>
+  <label class="vh" for="extra_info">Additional information</label>
+  <textarea class="prose" id="extra_info" name="extra_info" rows="8" placeholder="Answers to the questions on the route, notes for the organizers…">{{ extra_info }}</textarea>
+  <span class="hint" style="margin:.3rem 0 0">A blank line starts a paragraph, &ldquo;- &rdquo; starts a bullet, and **bold** and *italic* work. Choose <b>Additional information</b> under Output to print it. It is saved with the route's version.</span>
+ </details>{% endif %}
 
  {% if mode_ctx == 'route' %}<div class="row">
   <label><input type="checkbox" id="draft-mark" checked> Print &ldquo;Draft&rdquo; under the title</label>
@@ -250,6 +258,7 @@
   <label title="Numbered instructions with mileage. Checkpoints and rally master notes are left out."><input type="radio" name="mode" value="participant" checked> <span class="tsd-only">Participant</span><span class="drive-only">Driver sheet</span></label>
   <label class="tsd-only" title="Every line, with perfect times, out times and checkpoint times."><input type="radio" name="mode" value="master"> Rally master</label>
   <label title="Every line in the participant layout with blank mileage cells to write in. No calculations."><input type="radio" name="mode" value="measure"> Measure</label>
+  {% if mode_ctx == 'route' %}<label title="The Additional information box as its own sheet"><input type="radio" name="mode" value="info"> Additional information</label>{% endif %}
   <button class="go">Generate printable output</button>
   <button type="button" class="go" id="pdf-btn" title="Download the sheet as a PDF with the same layout as the print output">Download PDF</button>
   {% if mode_ctx != 'route' and g.user %}<button class="go" formaction="{{ url_for('library.new_route') }}" formtarget="_self" title="Save this route to the library as a new route">Save to the library</button>
@@ -621,6 +630,8 @@ if (ROUTE_MODE) {
       if (!res.ok) throw new Error(res.status);
       const r = await res.json();
       box.value = r.text;
+      const extra = document.getElementById('extra_info');
+      if (extra && r.extra_info) { extra.value = r.extra_info; extra.closest('details').open = true; }
       if (!fields.title.value.trim()) fields.title.value = r.name;
       const author = document.getElementById('author_name');
       if (author && r.author) status.textContent = 'Imported ' + r.name + ' (author: ' + r.author + '; set the author in Route details if needed)';
@@ -634,6 +645,8 @@ if (ROUTE_MODE) {
   function markDirty() { if (!dirty && state) { state.textContent = 'Unsaved changes'; state.classList.add('dirty'); } dirty = true; }
   window.markDirty = markDirty;
   box.addEventListener('input', markDirty);
+  const extraBox = document.getElementById('extra_info');
+  if (extraBox) extraBox.addEventListener('input', markDirty);
   document.querySelectorAll('[form=route-form]').forEach(el => el.addEventListener('input', markDirty));
   document.getElementById('file').addEventListener('change', markDirty);
   document.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => { dirty = false; }));

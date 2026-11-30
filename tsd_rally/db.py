@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS route_versions (
     route_id INTEGER NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
     number INTEGER NOT NULL,
     text TEXT NOT NULL,                       -- as "Save as text file" writes it
+    extra_info TEXT NOT NULL DEFAULT '',      -- additional information (answers etc.), its own sheet
     distance_mi REAL,
     perfect_time_s INTEGER,
     n_instructions INTEGER NOT NULL DEFAULT 0,
@@ -185,6 +186,7 @@ ADDED_COLUMNS = [
     ("users", "last_login_at", "TEXT"),
     ("events", "master_car", "INTEGER NOT NULL DEFAULT 1"),
     ("routes", "source_ref", "TEXT"),
+    ("route_versions", "extra_info", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 

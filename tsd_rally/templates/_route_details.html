@@ -21,11 +21,12 @@
  <summary>Route details <span style="font-weight:400;opacity:.75;font-size:14px">· about the route itself, whatever event runs it</span></summary>
  <div class="rd">
   <label class="f"><span>Route name</span><input id="title" name="title" form="route-form" value="{{ r.name }}" required placeholder="Autumn Classic - Route 2"></label>
-  <label class="f wide"><span>Description</span><input name="description" form="route-form" value="{{ r.description }}" placeholder="What the route is like: roads, scenery, who it suits"></label>
   <label class="f"><span>Author</span><input id="author_name" name="author_name" form="route-form" value="{{ r.author_name }}"><span class="hint" style="margin:0">Who wrote the route. Change it for an imported route.</span></label>
-  <label class="f wide"><span>Attribution notes <span style="font-weight:400">(optional)</span></span><input name="attribution_note" form="route-form" value="{{ r.attribution_note }}" placeholder="First run as the 1998 Autumn Classic"><span class="hint" style="margin:0">Co-authors, the original event, where it came from.</span></label>
   <label class="f"><span>Difficulty</span><select name="difficulty" form="route-form"><option value="">Not set</option>{% for d in DIFFICULTIES %}<option value="{{ d }}"{% if r.difficulty == d %} selected{% endif %}>{{ d|capitalize }}</option>{% endfor %}</select></label>
+  <label class="f wide"><span>Attribution notes <span style="font-weight:400">(optional)</span></span><input name="attribution_note" form="route-form" value="{{ r.attribution_note }}" placeholder="First run as the 1998 Autumn Classic"><span class="hint" style="margin:0">Co-authors, the original event, where it came from.</span></label>
   <label class="f"><span>Tags</span><input name="tags" form="route-form" value="{{ r.tags }}" placeholder="scenic, twisty, novice-friendly"></label>
+  <label class="f full"><span>Description</span><textarea class="prose" name="description" form="route-form" rows="4" placeholder="What the route is like: roads, scenery, who it suits">{{ r.description }}</textarea>
+   <span class="hint" style="margin:0">A blank line starts a paragraph, &ldquo;- &rdquo; starts a bullet, and **bold** and *italic* work. The first lines show in the library.</span></label>
   <label class="f"><span>Last measured</span><input type="date" name="measured_on" form="route-form" value="{{ r.measured_on or '' }}">
    {% if route %}<span class="hint" style="margin:0">Created {{ route.created_at[:10] }}, updated {{ route.updated_at[:10] }}</span>{% endif %}</label>
 
