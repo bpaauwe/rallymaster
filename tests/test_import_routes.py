@@ -65,10 +65,10 @@ def test_export_then_import(app, client, tmp_path):
     runner = app.test_cli_runner()
     dry = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--dry-run"])
     assert dry.exit_code == 0, dry.output
-    assert "would add  Foothills Loop  [public, 41.4 mi" in dry.output
+    assert "would add  Foothills Loop  [old 1]  public, 41.4 mi" in dry.output
     assert "checkpoint line" in dry.output and "rally master only line" in dry.output
     assert "unreadable mileage 'x.y'" in dry.output and "Nothing was saved" in dry.output
-    assert "would add  Delta Run  [private, no distance" in dry.output and "set it in Route details" in dry.output
+    assert "would add  Delta Run  [old 2]  private, no distance" in dry.output and "set it in Route details" in dry.output
     assert row(app, "SELECT COUNT(*) n FROM routes")["n"] == 0
 
     res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
@@ -100,7 +100,7 @@ def test_export_then_import(app, client, tmp_path):
     assert row(app, "SELECT driving_time_s FROM routes WHERE id = ?", r2["id"])["driving_time_s"] == 5400
 
     again = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
-    assert "skip  Foothills Loop (already imported)" in again.output
+    assert "skip  Foothills Loop  [old 1] (already imported)" in again.output
     assert row(app, "SELECT COUNT(*) n FROM routes")["n"] == 2
 
 
@@ -183,7 +183,7 @@ def test_import_converts_html_and_update_refreshes(app, client, tmp_path):
         db.run("UPDATE route_versions SET extra_info = '<b>raw</b>'")
         db.run("UPDATE routes SET updated_at = '2999-01-01 00:00:00' WHERE name = 'Edited Drive'")
     dry = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update", "--dry-run"])
-    assert "would update  Html Drive" in dry.output and "skip  Edited Drive (edited since" in dry.output
+    assert "would update  Html Drive  [old 1]" in dry.output and "skip  Edited Drive  [old 2] (edited since" in dry.output
     assert row(app, "SELECT extra_info FROM route_versions WHERE route_id = 1")["extra_info"] == "<b>raw</b>"
     res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update"])
     assert "update  Html Drive" in res.output
@@ -202,5 +202,79 @@ def test_update_fills_distance_and_time_on_edited_routes(app, client, tmp_path):
     with app.app_context():
         db.run("UPDATE routes SET distance = NULL, driving_time_s = NULL, updated_at = '2999-01-01 00:00:00'")
     res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update"])
-    assert "filled in its distance and driving time" in res.output
+    assert "set its distance and driving time" in res.output
     assert (row(app, "SELECT distance FROM routes")["distance"], row(app, "SELECT driving_time_s FROM routes")["driving_time_s"]) == (12.5, 2700)
+
+
+PLAIN = """Leave the lot and turn right on Main
+1.2|Left at Oak
+Go straight through two lights
+-|Regroup at the gas station
+Turn left at the barn|watch for deer
+x.y|Odd mileage line
+5.0|Finish"""
+
+
+def test_lines_without_a_mileage_are_kept(app, client, tmp_path):
+    client().signup("Bob", "bpaauwe@yahoo.com")
+    out = tmp_path / "routes.json"
+    out.write_text(json.dumps([{"id": 1, "title": "Old Style", "owner": "X", "route": PLAIN, "distance": 0}]))
+    res = app.test_cli_runner().invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
+    text = row(app, "SELECT text FROM route_versions")["text"]
+    for line in ("| Leave the lot and turn right on Main", "1.2 | Left at Oak", "| Go straight through two lights",
+                 "NOTE | Regroup at the gas station", "| Turn left at the barn | watch for deer",
+                 "| Odd mileage line | old mileage x.y", "5.0 | Finish"):
+        assert line in text, line
+    r = row(app, "SELECT * FROM routes")
+    assert r["distance"] is None                                   # 0 in the old database: left blank
+    assert row(app, "SELECT distance_mi, n_instructions FROM route_versions")["distance_mi"] == 3.8
+    assert row(app, "SELECT n_instructions FROM route_versions")["n_instructions"] == 6
+    assert "starts with 'Turn left at the barn' instead of a mileage" in res.output
+
+
+def test_reimport_edited_keeps_the_edits_in_history(app, client, tmp_path):
+    client().signup("Bob", "bpaauwe@yahoo.com")
+    out = tmp_path / "routes.json"
+    recs = [{"id": 1, "title": "Edited", "owner": "X", "route": PLAIN, "distance": 0},
+            {"id": 2, "title": "Untouched", "owner": "X", "route": PLAIN},
+            {"id": 3, "title": "Other", "owner": "X", "route": PLAIN}]
+    out.write_text(json.dumps(recs))
+    runner = app.test_cli_runner()
+    runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com"])
+    import db
+    with app.app_context():      # as the first import left them: lines lost, distance 0; route 1 then edited
+        db.run("UPDATE route_versions SET text = 'Type: Group drive\nTitle: X\n\n[ROUTE]\n | \n1.2 | Left at Oak\n'")
+        db.run("UPDATE routes SET distance = 0")
+        db.run("UPDATE routes SET description = 'My notes', updated_at = '2999-01-01 00:00:00' WHERE name = 'Edited'")
+    # --update alone: the untouched routes are redone; the edited one only gets its distance fixed
+    res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update", "--only", "1,2"])
+    assert "update  Untouched  [old 2]" in res.output and "Other" not in res.output
+    assert "skip  Edited  [old 1] (edited since it was imported; not updated; set its distance)" in res.output
+    assert row(app, "SELECT distance FROM routes WHERE name = 'Edited'")["distance"] is None
+    assert "Go straight" in row(app, "SELECT v.text FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
+                                     "WHERE r.name = 'Untouched'")["text"]
+    # --reimport-edited: a new version; the edited one is still there and the route details are kept
+    dry = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update", "--reimport-edited",
+                              "--only", "1", "--dry-run"])
+    assert "would re-import  Edited  [old 1] as version 2; your edited version 1 stays in its history" in dry.output
+    res = runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--update", "--reimport-edited",
+                              "--only", "1"])
+    rid = row(app, "SELECT id FROM routes WHERE name = 'Edited'")["id"]
+    versions = [dict(v) for v in [row(app, "SELECT number, text, note FROM route_versions WHERE route_id = ? AND number = ?", rid, n)
+                                  for n in (1, 2)]]
+    assert "Go straight" not in versions[0]["text"] and "Go straight" in versions[1]["text"]
+    assert "edited version: 1" in versions[1]["note"]
+    assert row(app, "SELECT description FROM routes WHERE id = ?", rid)["description"] == "My notes"
+    bob = client(); bob.login("bpaauwe@yahoo.com")
+    bob.post(f"/routes/{rid}/v/1/restore")          # the edits can be brought back
+    assert row(app, "SELECT v.number FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?",
+               rid)["number"] == 3
+    assert runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--reimport-edited"]).exit_code != 0
+
+
+
+def test_mileages_without_a_leading_zero():
+    from importer import _route_lines
+    w = []
+    out = _route_lines(".3|Left at the oak\n@.75|Hidden\n12.|Right\n0.5|Straight", w)
+    assert out == ["0.3 | Left at the oak", "@0.75 | Hidden", "12 | Right", "0.5 | Straight"] and not w

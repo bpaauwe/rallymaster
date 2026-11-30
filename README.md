@@ -165,6 +165,8 @@ The old `distance` and `duration` become the route's **Distance** and **Driving 
 
 HTML in the old text (bold, italic, paragraphs, line breaks, lists, links, tables) is turned into the sheets' markup. `--update` imports again every route that hasn't been edited in the app since it was imported, so routes imported before a conversion improved get it too; edited routes are left alone and listed.
 
+Lines with no `|` (older routes) are imported as instructions with no mileage, and a distance of 0 in the old database is left blank. Routes edited in the app since they were imported are left alone by `--update`, except that a blank or 0 distance is set; add `--reimport-edited` to import those again too, each as a new version, so the edited version stays in the route's history (View or Restore it on the route page). `--only 12,15` limits a run to those old database ids, which the report shows as `[old N]`.
+
 The dry run lists every route and anything to check (checkpoint or rally-master-only lines, unreadable mileages or durations) and saves nothing. Routes are matched on their old id, so running the import again skips routes already imported. The owner must already have an account.
 
 ## License

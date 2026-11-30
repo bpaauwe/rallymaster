@@ -10,6 +10,8 @@ Each old route becomes a group drive in the library, saved as version 1:
     owner        -> author
     description  -> [BEFORE] text
     route        -> [ROUTE] lines (mileage|instruction|note); "-" as the mileage makes a NOTE line;
+                    a line with no "|" (older routes) is an instruction with no mileage, and so is a
+                    line whose first field isn't a mileage (that field is kept as the instruction);
                     "CP" or "RM" lines (checkpoint or rally-master-only) become comment lines,
                     kept in the text but not printed, and are listed so they can be checked
     footer       -> [AFTER] text, with map_url added as a "Map:" line
@@ -27,7 +29,11 @@ A route imported by the first version of this tool had `info` put in its descrip
 import again moves it to the additional information, unless the description has been edited.
 
 --update imports again every route that hasn't been edited in the app since it was imported
-(so a better conversion, such as the HTML one, reaches routes already imported).
+(so a better conversion, such as the HTML one, reaches routes already imported). Routes edited
+since import are left alone, except that a blank distance or driving time (or a distance of 0) is
+set from the old database. With --reimport-edited they are imported again too, as a new version:
+the edited version stays in the route's history, where it can be viewed or restored.
+--only 12,15 limits any of this to those old database ids (each route's id is shown as [old N]).
 """
 import json
 import re
@@ -42,6 +48,15 @@ import htmlmarkup
 import routeinfo
 
 SOURCE = "old-db"
+MILE_RE = re.compile(r"@?\s*(?:\d+(?:\.\d*)?|\.\d+)")      # 4.25, .3, 12., @4.25
+
+
+def _mileage(text):
+    """A mileage as the app writes it: '.3' -> '0.3', '12.' -> '12', '@ .3' -> '@0.3'."""
+    hide, num = text.startswith("@"), text.lstrip("@").strip()
+    if num.startswith("."):
+        num = "0" + num
+    return ("@" if hide else "") + num.rstrip(".")
 
 
 def _lines(text):
@@ -71,9 +86,24 @@ def _route_lines(text, warnings):
         line = raw.strip()
         if not line:
             continue
-        parts = [p.strip() for p in line.split("|")]
+        if "|" not in line:                  # older routes: every line is an instruction
+            parts = ["", line]
+        else:
+            parts = [p.strip() for p in line.split("|")]
         parts += [""] * (3 - len(parts))
-        mile = parts[0]
+        first = parts[0]
+        if first and first != "-" and first.upper() not in ("CP", "RM") and not MILE_RE.fullmatch(first):
+            if " " in first or len(first) > 8 or not parts[1]:
+                # words where the mileage should be: they are the instruction; the rest is kept as a note
+                rest = " / ".join(p for p in parts[1:] if p)
+                parts = ["", first, rest]
+                warnings.append(f"route line {n} starts with '{first[:30]}' instead of a mileage; kept as an "
+                                f"instruction with no mileage" + (" (the rest as a note, not printed)" if rest else ""))
+            else:
+                # a garbled mileage such as 'x.y': drop it, keep the instruction, note what it was
+                parts = ["", parts[1], " / ".join(p for p in [f"old mileage {first}", *parts[2:]] if p)]
+                warnings.append(f"route line {n} has an unreadable mileage '{first}'; imported without it")
+        mile = _mileage(parts[0]) if MILE_RE.fullmatch(parts[0]) else parts[0]
         instr = htmlmarkup.to_markup_inline(parts[1]).replace("|", "/")
         note = htmlmarkup.to_markup_inline(" / ".join(p for p in parts[2:] if p)).replace("|", "/")
         head = mile.upper()
@@ -85,9 +115,6 @@ def _route_lines(text, warnings):
         if mile == "-":
             out.append(f"NOTE | {instr}" + (f" | {note}" if note else ""))
             continue
-        if mile and not re.fullmatch(r"@?\d+(\.\d+)?", mile):
-            warnings.append(f"route line {n} has an unreadable mileage '{mile}'; imported without it")
-            mile = ""
         out.append(f"{mile} | {instr}" + (f" | {note}" if note else ""))
     return out
 
@@ -117,7 +144,7 @@ def convert(rec):
     distance = None
     try:
         if rec.get("distance") not in (None, ""):
-            distance = round(float(rec["distance"]), 2)
+            distance = round(float(rec["distance"]), 2) or None    # 0 means "not known"
     except (TypeError, ValueError):
         warnings.append(f"distance '{rec.get('distance')}' isn't a number; left blank")
     secs = parse_duration(rec.get("duration"))
@@ -138,79 +165,123 @@ def convert(rec):
     return values, text, st, warnings
 
 
+def _fill(old, values):
+    """Distance and driving time to set on a route edited since import: blanks (and a distance of 0,
+    which the first import put there when the old database had none) take the old database's value."""
+    fill = {}
+    if old["distance"] in (None, 0) and old["distance"] != values["distance"]:
+        fill["distance"] = values["distance"]
+    if old["driving_time_s"] is None and values["driving_time_s"] is not None:
+        fill["driving_time_s"] = values["driving_time_s"]
+    return fill
+
+
+def _fill_text(fill, dry_run):
+    if not fill:
+        return ""
+    names = " and ".join("distance" if k == "distance" else "driving time" for k in fill)
+    return f"; {'would set' if dry_run else 'set'} its {names}"
+
+
 @click.command("import-routes")
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
 @click.option("--owner", required=True, help="Email of the account that will own the imported routes.")
-@click.option("--dry-run", is_flag=True, help="Report what would be imported without saving anything.")
+@click.option("--dry-run", is_flag=True, help="Report what would be done without saving anything.")
 @click.option("--update", is_flag=True, help="Import again the routes not edited since they were imported.")
+@click.option("--reimport-edited", is_flag=True,
+              help="With --update: also import again the routes edited since import, as a new version "
+                   "(the edited version stays in the route's history).")
+@click.option("--only", default="", help="Only these routes: old database ids, comma separated (shown as [old N]).")
 @with_appcontext
-def import_routes(path, owner, dry_run, update):
+def import_routes(path, owner, dry_run, update, reimport_edited, only):
     """Import routes exported from the old route database (see importer.py)."""
     with open(path, encoding="utf-8") as fh:
         records = json.load(fh)
     user = db.one("SELECT * FROM users WHERE email = ?", owner)
     if user is None:
         raise click.ClickException(f"No account has the email {owner}. Create it (or sign up) first.")
-    made = skipped = updated = 0
+    if reimport_edited and not update:
+        raise click.ClickException("--reimport-edited goes with --update.")
+    wanted = {x.strip() for x in only.split(",") if x.strip()}
+    would = "would " if dry_run else ""
+    counts = {"added": 0, "updated": 0, "reimported": 0, "skipped": 0}
+
+    def show(action, name, rec, extra="", warnings=()):
+        click.echo(f"{would}{action}  {name}  [old {rec.get('id')}]{extra}")
+        for w in warnings:
+            click.echo(f"      - {w}")
+
     for rec in records:
+        if wanted and str(rec.get("id")) not in wanted:
+            continue
         ref = f"{SOURCE}:{rec.get('id')}"
         values, text, st, warnings = convert(rec)
         old = db.one("SELECT r.id, r.description, r.created_at, r.updated_at, r.distance, r.driving_time_s, "
-                     "v.id AS vid, v.extra_info, "
+                     "v.id AS vid, v.number, v.extra_info, "
                      "(SELECT COUNT(*) FROM route_versions x WHERE x.route_id = r.id) AS n_versions FROM routes r "
                      "JOIN route_versions v ON v.id = r.current_version_id WHERE r.source_ref = ?", ref)
-        if old and update:
-            if old["n_versions"] != 1 or old["updated_at"] != old["created_at"]:
-                skipped += 1
-                fill = {k: values[k] for k in ("distance", "driving_time_s") if old[k] is None and values[k] is not None}
-                if fill and not dry_run:
-                    db.update("routes", "id = ?", [old["id"]], **fill)
-                click.echo(f"skip  {values['name']} (edited since it was imported; not updated" +
-                           (f"; {'would fill in' if dry_run else 'filled in'} its "
-                            + " and ".join("distance" if k == "distance" else "driving time" for k in fill) if fill else "")
-                           + ")")
-                continue
-            click.echo(f"{'would update' if dry_run else 'update'}  {values['name']}")
-            for w in warnings:
-                click.echo(f"      - {w}")
+        stamp = db.now()
+
+        if old is None:                                       # a new route
+            d = values["distance"] if values["distance"] is not None else st["distance_mi"]
+            miles = "no distance" if d is None else f"{d:.1f} mi"
+            show("add", values["name"], rec, f"  {values['visibility']}, {miles}, {st['n_instructions']} instructions",
+                 warnings)
+            counts["added"] += 1
             if not dry_run:
-                keep = {k: v for k, v in values.items() if k != "visibility"}   # visibility may have been changed
-                db.update("routes", "id = ?", [old["id"]], **keep)
-                db.update("route_versions", "id = ?", [old["vid"]], text=text, **st)
-                updated += 1
+                rid = db.insert("routes", owner_user_id=user["id"], source_ref=ref, created_at=stamp, updated_at=stamp,
+                                **values)
+                vid = db.insert("route_versions", route_id=rid, number=1, text=text, note="Imported",
+                                created_by=user["id"], created_at=stamp, **st)
+                db.update("routes", "id = ?", [rid], current_version_id=vid)
             continue
-        if old:
-            skipped += 1
+
+        if not update:                                        # already imported: only move info (first version)
+            counts["skipped"] += 1
             info = st["extra_info"]
             moved = (info and not old["extra_info"].strip()
                      and " ".join(old["description"].split()) == " ".join(info.split()))
             if moved and not dry_run:
                 db.update("route_versions", "id = ?", [old["vid"]], extra_info=info)
                 db.update("routes", "id = ?", [old["id"]], description="")
-            click.echo(f"skip  {values['name']} (already imported" +
-                       ((f"; info {'would move' if dry_run else 'moved'} from the description to the additional information")
-                        if moved else "") + ")")
+            click.echo(f"skip  {values['name']}  [old {rec.get('id')}] (already imported" +
+                       (f"; info {'would move' if dry_run else 'moved'} from the description to the additional "
+                        "information" if moved else "") + ")")
             continue
-        d = values["distance"] if values["distance"] is not None else st["distance_mi"]
-        miles = "no distance" if d is None else f"{d:.1f} mi"
-        click.echo(f"{'would add' if dry_run else 'add'}  {values['name']}  [{values['visibility']}, {miles}, "
-                   f"{st['n_instructions']} instructions]")
-        for w in warnings:
-            click.echo(f"      - {w}")
-        if dry_run:
+
+        untouched = old["n_versions"] == 1 and old["updated_at"] == old["created_at"]
+        if untouched:                                         # never edited: replace it in place
+            show("update", values["name"], rec, "", warnings)
+            counts["updated"] += 1
+            if not dry_run:
+                keep = {k: v for k, v in values.items() if k != "visibility"}   # visibility may have been changed
+                db.update("routes", "id = ?", [old["id"]], **keep)
+                db.update("route_versions", "id = ?", [old["vid"]], text=text, **st)
             continue
-        stamp = db.now()
-        rid = db.insert("routes", owner_user_id=user["id"], source_ref=ref, created_at=stamp, updated_at=stamp, **values)
-        vid = db.insert("route_versions", route_id=rid, number=1, text=text, note="Imported",
-                        created_by=user["id"], created_at=stamp, **st)
-        db.update("routes", "id = ?", [rid], current_version_id=vid)
-        made += 1
-    verb = "Would import" if dry_run else "Imported"
-    new = sum(1 for r in records if not db.one("SELECT 1 FROM routes WHERE source_ref = ?", f"{SOURCE}:{r.get('id')}")) \
-        if dry_run else made
-    click.echo(f"\n{verb} {new} new route(s)" + (f"; {'would update' if dry_run else 'updated'} "
-               f"{updated if not dry_run else len(records) - new - skipped}" if update else "") +
-               f"; {skipped} skipped.")
+
+        fill = _fill(old, values)
+        if reimport_edited:                                   # edited: a new version, the edits kept in history
+            number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", old["id"])["n"] + 1
+            show("re-import", values["name"], rec,
+                 f" as version {number}; your edited version {old['number']} stays in its history"
+                 + _fill_text(fill, dry_run), warnings)
+            counts["reimported"] += 1
+            if not dry_run:
+                vid = db.insert("route_versions", route_id=old["id"], number=number, text=text,
+                                note=f"Re-imported from the old database (edited version: {old['number']})",
+                                created_by=user["id"], created_at=stamp, **st)
+                db.update("routes", "id = ?", [old["id"]], current_version_id=vid, updated_at=stamp, **fill)
+            continue
+
+        counts["skipped"] += 1                                # edited, left alone
+        if fill and not dry_run:
+            db.update("routes", "id = ?", [old["id"]], **fill)
+        click.echo(f"skip  {values['name']}  [old {rec.get('id')}] (edited since it was imported; not updated"
+                   + _fill_text(fill, dry_run) + ")")
+
+    words = {"added": "add", "updated": "update", "reimported": "re-import", "skipped": "skip"}
+    done = [f"{words[k] if dry_run else k} {n}" for k, n in counts.items() if n or k == "skipped"]
+    click.echo("\n" + (("Would " + ", ".join(done)) if dry_run else ", ".join(done).capitalize()) + ".")
     if dry_run:
         click.echo("Nothing was saved (--dry-run).")
-    current_app.logger.info("import-routes: %s %d, skipped %d", verb.lower(), made, skipped)
+    current_app.logger.info("import-routes: %s", counts)
