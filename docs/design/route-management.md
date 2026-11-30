@@ -42,6 +42,7 @@ Screenshots of the mockup:
 - [9. Site admin users](9.%20Site%20admin%20users.png)
 - [10. Site admin clubs](10.%20Site%20admin%20clubs.png)
 - [11. Site admin routes](11.%20Site%20admin%20routes.png)
+- [12. Share a route or event](12.%20Share%20a%20route%20or%20event.png)
 - [Shared top navigation](Shared%20top%20navigation.png)
 - [Shared print panel (editor and route page)](Shared%20print%20panel%20%28editor%20and%20route%20page%29.png)
 
