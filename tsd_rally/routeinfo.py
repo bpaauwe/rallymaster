@@ -73,11 +73,23 @@ def stats(kind, text):
     return out
 
 
+def stats_keeping(kind, text, prev):
+    """stats(), but a group drive keeps the previous version's distance and driving time when
+    they can't be worked out from the text (a drive has no timing, and may have no mileages;
+    imported routes bring both from the old database)."""
+    st = stats(kind, text)
+    if kind == "drive" and prev is not None:
+        for key in ("distance_mi", "perfect_time_s"):
+            if st[key] is None and prev[key] is not None:
+                st[key] = prev[key]
+    return st
+
+
 def _distance(rows):
     """Miles driven: the mileage runs from start to end, adding up each run where the odometer
-    is reset (such as the out point after an odometer check). None if nothing is measured."""
+    is reset (such as the out point after an odometer check). None with fewer than two mileages."""
     miles = [r.mileage for r in rows if not r.is_note and r.mileage is not None]
-    if not miles:
+    if len(miles) < 2:            # nothing measured yet, or a single mileage: no distance to give
         return None
     total, lo, prev = 0.0, miles[0], miles[0]
     for m in miles[1:]:

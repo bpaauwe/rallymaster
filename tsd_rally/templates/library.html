@@ -30,7 +30,7 @@
     <div class="row" style="gap:6px"><input name="min_mi" value="{{ a.min_mi }}" inputmode="decimal" aria-label="Minimum miles" placeholder="Min" style="width:80px"> to
      <input name="max_mi" value="{{ a.max_mi }}" inputmode="decimal" aria-label="Maximum miles" placeholder="Max" style="width:80px"></div>
    </fieldset>
-   <fieldset><legend>Perfect time (TSD)</legend>
+   <fieldset><legend>Time</legend>
     {% for k, label in [('lt1', 'Under 1 hour'), ('1to2', '1 to 2 hours'), ('gt2', '2 hours or more')] %}
     <label><input type="checkbox" name="time" value="{{ k }}"{% if k in times %} checked{% endif %}> {{ label }}</label>{% endfor %}
    </fieldset>

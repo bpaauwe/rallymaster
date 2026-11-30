@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS routes (
     measured_on TEXT,
     current_version_id INTEGER,
     copied_from_id INTEGER REFERENCES routes(id) ON DELETE SET NULL,
+    source_ref TEXT,                          -- where an imported route came from, e.g. old-db:12
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -183,6 +184,7 @@ ADDED_COLUMNS = [
     ("users", "disabled_at", "TEXT"),
     ("users", "last_login_at", "TEXT"),
     ("events", "master_car", "INTEGER NOT NULL DEFAULT 1"),
+    ("routes", "source_ref", "TEXT"),
 ]
 
 

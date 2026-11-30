@@ -374,7 +374,7 @@ def save(route):
                       public_after=_date_or_none(f.get("public_after")) if vis == "public_after" else None)
 
     text = routeinfo.compose(kind, name, body)
-    st = routeinfo.stats(kind, text)
+    st = routeinfo.stats_keeping(kind, text, version_of(route) if route else None)
     note = f.get("note", "").strip()
     stamp = db.now()
     if route is None:
@@ -422,7 +422,7 @@ def copy_route(rid):
                     created_at=stamp, updated_at=stamp, **keep)
     text = routeinfo.compose(route["kind"], name, routeinfo.body(v["text"]))
     vid = db.insert("route_versions", route_id=new, number=1, text=text, note=f"Copied from {route['name']} v{v['number']}",
-                    created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
+                    created_by=g.user["id"], created_at=stamp, **routeinfo.stats_keeping(route["kind"], text, v))
     db.update("routes", "id = ?", [new], current_version_id=vid)
     flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
     return redirect(url_for("library.edit_route", rid=new))
@@ -436,7 +436,7 @@ def restore_version(rid, number):
     n = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
     text = routeinfo.compose(route["kind"], route["name"], routeinfo.body(old["text"]))
     vid = db.insert("route_versions", route_id=rid, number=n, text=text, note=f"Restored from version {number}",
-                    created_by=g.user["id"], created_at=db.now(), **routeinfo.stats(route["kind"], text))
+                    created_by=g.user["id"], created_at=db.now(), **routeinfo.stats_keeping(route["kind"], text, old))
     db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=db.now())
     flash(f"Version {number} is restored as version {n}.")
     return redirect(url_for("library.route_page", rid=rid))

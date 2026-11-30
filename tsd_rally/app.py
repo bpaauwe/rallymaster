@@ -91,6 +91,8 @@ def create_app(config=None):
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
     register_sheet_routes(app)
+    import importer
+    app.cli.add_command(importer.import_routes)
     return app
 
 
