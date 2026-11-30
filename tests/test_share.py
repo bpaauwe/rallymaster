@@ -25,8 +25,9 @@ def test_share_private_route_by_email(app, client):
                                          "message": "For Saturday."}, follow_redirects=True)
     assert b"Sent a link to pat@example.com, lee@example.com" in r.data
     mail = app.extensions["outbox"][-1]
-    assert mail["to"] == "lee@example.com" and mail["reply_to"] == "bob@example.com"
-    assert 'Bob shared the route "Secret Loop"' in mail["subject"] and "For Saturday." in mail["body"]
+    assert mail["to"] == "lee@example.com" and mail["reply_to"] is None
+    assert mail["subject"] == "Route Sheets: Secret Loop" and "For Saturday." in mail["body"]
+    assert "write to Bob at bob@example.com" in mail["body"]
     assert row(app, "SELECT COUNT(*) n FROM share_links WHERE kind = 'route'")["n"] == 2
 
     link = last_link(app)
@@ -97,7 +98,7 @@ def test_share_event(app, client, event_setup):
     assert f"/share/event/{eid}".encode() in bob.get("/dashboard").data
     assert f"/share/event/{eid}".encode() in bob.get(f"/events/{eid}").data
     bob.post(f"/share/event/{eid}", {"action": "send", "emails": "entrant@example.com", "scope": "entrant"})
-    assert "The link opens: what entrants need" in app.extensions["outbox"][-1]["body"]
+    assert "event page with: what entrants need" in app.extensions["outbox"][-1]["body"]
     guest = client()
     r = guest.get(last_link(app))
     assert r.headers["Location"].endswith(f"/events/{eid}/shared")

@@ -13,7 +13,7 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
 
 import auth
 import db
@@ -153,19 +153,24 @@ def share_page(kind, tid):
 
 def send_share_email(kind, row, name, scope, to, link, message):
     from events import SHARE_SCOPES
-    who = f"{g.user['name']} ({g.user['email']})"
+    """Plain wording on purpose: mail relays' spam filters (GoDaddy's rejected the first version)
+    score "X shared Y with you" subjects and a Reply-To on another domain as phishing. The
+    sharer's address is in the text instead; RALLY_MAIL_SHARE_REPLY_TO=1 adds the Reply-To back."""
+    sender = g.user["name"]
     if kind == "route":
-        what = f'the route "{name}"'
-        opens = "You can view the route and download its sheets, no account needed."
+        what = f"the route {name}"
+        opens = "The link opens the route page, where you can view the route and download its sheets."
     else:
         when = sheet.pretty_date(row["event_date"] or "")
-        what = f'the event "{name}"' + (f" on {when}" if when else "")
-        opens = f"The link opens: {SHARE_SCOPES[scope][0][0].lower() + SHARE_SCOPES[scope][0][1:]}. No account needed."
-    body = f"{who} shared {what} with you on Route Sheets.\n\n"
+        what = f"the event {name}" + (f" on {when}" if when else "")
+        opens = f"The link opens the event page with: {SHARE_SCOPES[scope][0][0].lower() + SHARE_SCOPES[scope][0][1:]}."
+    body = f"Hello,\n\n{sender} sent you {what} from Route Sheets, the club's rally route site.\n\n"
     if message:
-        body += message + "\n\n"
-    body += f"Open it here:\n\n{link}\n\n{opens}\nReplying to this email reaches {g.user['name']}.\n"
-    return auth.send_mail(to, f"{g.user['name']} shared {what} with you", body, link, reply_to=g.user["email"])
+        body += f"Message from {sender}:\n{message}\n\n"
+    body += (f"{link}\n\n{opens} You don't need an account.\n\n"
+             f"To reply, write to {sender} at {g.user['email']}.\n")
+    reply_to = g.user["email"] if current_app.config.get("MAIL_SHARE_REPLY_TO") else None
+    return auth.send_mail(to, f"Route Sheets: {name}", body, link, reply_to=reply_to)
 
 
 @bp.route("/share/<kind>/<int:tid>/link", methods=["POST"])

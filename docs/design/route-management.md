@@ -191,7 +191,7 @@ A public route's own address is used. A private route gets a share link, fetched
 
 **The email:**
 
-- **Sender and reply:** it comes from the site's address with the sharer's name in the subject, and replies go to the sharer (`Reply-To`).
+- **Sender and reply:** it comes from the site's address, with the subject "Route Sheets: <name>". The body gives the sharer's name and email address so the person can reply. A `Reply-To` header pointing at the sharer is off by default, because GoDaddy's relay rejected the first version as spam. A Reply-To on another domain, together with a "shared … with you" subject, looks like phishing to spam filters. `RALLY_MAIL_SHARE_REPLY_TO=1` turns it back on.
 - **Contents:** it includes the sharer's optional message and says what the link opens.
 - **Limits:** to keep the site from being used for spam, sending needs a confirmed email address, and allows 10 addresses at a time and 50 a day per person. Making a link to copy has no limit.
 

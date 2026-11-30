@@ -13,6 +13,7 @@ import re
 import secrets
 import smtplib
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 from urllib.parse import urlparse
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
@@ -146,6 +147,8 @@ def send_mail(to, subject, body, link=None, reply_to=None):
     if cfg.get("MAIL_SERVER"):
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = cfg["MAIL_FROM"], to, subject
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid(domain=parseaddr(cfg["MAIL_FROM"])[1].rpartition("@")[2] or None)
         if reply_to:
             msg["Reply-To"] = reply_to
         msg.set_content(body)

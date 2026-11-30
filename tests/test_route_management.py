@@ -446,7 +446,7 @@ def test_mail_failure_is_reported(app, client):
 def test_relay_without_tls_or_login(app, client, monkeypatch):
     """GoDaddy's hosting relay: localhost:25, no STARTTLS, no login."""
     import auth
-    calls = []
+    calls, sent = [], []
 
     class FakeSMTP:
         def __init__(self, host, port, timeout=None):
@@ -461,6 +461,7 @@ def test_relay_without_tls_or_login(app, client, monkeypatch):
             calls.append(("login",))
         def send_message(self, msg):
             calls.append(("send", msg["From"], msg["To"]))
+            sent.append(msg)
 
     monkeypatch.setattr(auth.smtplib, "SMTP", FakeSMTP)
     app.config.update(MAIL_SERVER="localhost", MAIL_PORT=25, MAIL_TLS=False, MAIL_USERNAME="",
@@ -470,6 +471,8 @@ def test_relay_without_tls_or_login(app, client, monkeypatch):
                follow_redirects=True)
     assert b"We&#39;ve sent you an email" in r.data
     assert calls == [("connect", "localhost", 25), ("send", "Route Sheets <noreply@example.org>", "bob@example.com")]
+    # spam filters expect these; a message without them looks hand-made
+    assert sent[0]["Date"] and sent[0]["Message-ID"].endswith("@example.org>") and sent[0]["Reply-To"] is None
 
 
 
