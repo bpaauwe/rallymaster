@@ -26,6 +26,13 @@ DOC_LABELS = {"cover": "Cover page", "general_instructions": "General instructio
               "info": "Additional information"}
 STATUSES = ("draft", "scheduled", "done", "cancelled")
 SHEET_KINDS = ("participant", "master", "measure", "info")
+# What a share link for an event opens: (label, print list kinds)
+SHARE_SCOPES = {
+    "info": ("Cover page and general instructions", ("cover", "general_instructions")),
+    "entrant": ("What entrants need: cover page, general instructions, participant sheets and additional information",
+                ("cover", "general_instructions", "participant", "info")),
+    "all": ("Everything in the print list, including the rally master and measure sheets", DOC_ORDER),
+}
 
 
 def doc_label(kind, route_kind):
@@ -113,6 +120,8 @@ def dashboard():
     from library import visibility_label
     for r in routes:
         r["vis_label"] = visibility_label(r)
+        r["can_share"] = perms.can_share_route(r, g.user)
+        r["is_public"] = perms.is_public(r)
     my_clubs = db.all(
         "SELECT c.*, m.role, m.status, (SELECT COUNT(*) FROM club_members x WHERE x.club_id = c.id AND x.status = 'active') AS n_members "
         "FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? ORDER BY c.name", uid)
@@ -161,6 +170,30 @@ def get_event(eid):
     if e is None or not perms.can_view_event(e, g.user):
         abort(404)
     return e
+
+
+def shared_kinds(eid):
+    """Print list kinds this browser may open through share links for the event (empty: none)."""
+    return {k for scope in perms.share_scopes("event", eid) for k in SHARE_SCOPES.get(scope, ("", ()))[1]}
+
+
+def doc_event(eid, kind=None):
+    """The event for a document request: (event, kinds or None for everything, response).
+    Organizers and helpers see everything; someone with a share link sees what the link allows."""
+    e = db.one("SELECT * FROM events WHERE id = ?", eid)
+    if e is None:
+        abort(404)
+    if perms.can_view_event(e, g.user):
+        return e, None, None
+    kinds = shared_kinds(eid)
+    if not kinds:
+        if g.user is None:
+            flash("Sign in to continue.")
+            return None, None, redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
+        abort(404)
+    if kind is not None and kind not in kinds:
+        abort(404)
+    return e, kinds, None
 
 
 def editable_event(eid):
@@ -474,9 +507,10 @@ def _doc_row(eid, kind):
 
 
 @bp.route("/events/<int:eid>/doc/<kind>.pdf")
-@auth.login_required
 def doc_file(eid, kind):
-    e = get_event(eid)
+    e, kinds, resp = doc_event(eid, kind)
+    if resp:
+        return resp
     d = _doc_row(eid, kind)
     try:
         data = doc_pdf(e, route_for_version(e["route_version_id"]), d)
@@ -485,17 +519,18 @@ def doc_file(eid, kind):
     if data is None:
         flash("This route has no additional information to print." if kind == "info"
               else "Choose or upload general instructions for this event first.")
-        return redirect(url_for("events.event", eid=eid) + "#print")
+        return redirect(url_for("share.shared_event", eid=eid) if kinds else url_for("events.event", eid=eid) + "#print")
     name = routeinfo.file_name(f"{e['title']} {DOC_LABELS[kind]}")
     return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}.pdf"'})
 
 
 @bp.route("/events/<int:eid>/doc/<kind>/print")
-@auth.login_required
 def doc_print(eid, kind):
     """The printable page (browser print) of a route sheet or the cover page written here."""
     from app import render_output
-    e = get_event(eid)
+    e, _kinds, resp = doc_event(eid, kind)
+    if resp:
+        return resp
     d = _doc_row(eid, kind)
     route = route_for_version(e["route_version_id"])
     if kind in SHEET_KINDS:
@@ -506,14 +541,15 @@ def doc_print(eid, kind):
 
 
 @bp.route("/events/<int:eid>/packet.pdf")
-@auth.login_required
 def packet(eid):
-    """The saved print list as one PDF (helpers can print it too)."""
-    return packet_response(get_event(eid))
+    """The saved print list as one PDF (helpers, and share links, can print it too)."""
+    e, kinds, resp = doc_event(eid)
+    return resp or packet_response(e, kinds)
 
 
-def packet_response(e):
-    """Every included print list item, in order, each repeated for its number of copies, as one PDF."""
+def packet_response(e, kinds=None):
+    """Every included print list item, in order, each repeated for its number of copies, as one PDF.
+    With kinds (a share link), only those items, one copy each."""
     ensure_docs(e)
     try:
         from pypdf import PdfReader, PdfWriter
@@ -527,19 +563,21 @@ def packet_response(e):
     route = route_for_version(e["route_version_id"])
     writer, missing = PdfWriter(), []
     for d in edocs(e["id"]):
-        if not d["include"]:
+        if not d["include"] or (kinds is not None and d["kind"] not in kinds):
             continue
         data = doc_pdf(e, route, d)
         if data is None:
             missing.append(DOC_LABELS[d["kind"]])
             continue
         pages = PdfReader(io.BytesIO(data)).pages
-        for _ in range(d["copies"]):
+        for _ in range(1 if kinds is not None else d["copies"]):
             for p in pages:
                 writer.add_page(p)
     if not writer.pages:
         flash("Nothing to print: tick at least one document" +
               (f" (and choose a file for: {', '.join(missing)})" if missing else "") + ".")
+        if kinds is not None:
+            return redirect(url_for("share.shared_event", eid=e["id"]))
         return redirect(url_for("events.event", eid=e["id"]) + "#print")
     buf = io.BytesIO()
     writer.write(buf)

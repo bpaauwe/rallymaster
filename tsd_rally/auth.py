@@ -13,6 +13,7 @@ import re
 import secrets
 import smtplib
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 from urllib.parse import urlparse
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request,
@@ -135,17 +136,21 @@ def mail_route():
     return f"{cfg['MAIL_SERVER']}:{cfg['MAIL_PORT']}" if cfg.get("MAIL_SERVER") else None
 
 
-def send_mail(to, subject, body, link=None):
+def send_mail(to, subject, body, link=None, reply_to=None):
     """Send an email (SMTP if configured). Returns None when it was sent (or logged, with no mail
     server set), or a short description of what went wrong. The last messages are kept in
     app.extensions['outbox'] so tests can read them."""
     cfg = current_app.config
     outbox = current_app.extensions.setdefault("outbox", [])
-    outbox.append({"to": to, "subject": subject, "body": body})
+    outbox.append({"to": to, "subject": subject, "body": body, "reply_to": reply_to})
     del outbox[:-50]
     if cfg.get("MAIL_SERVER"):
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = cfg["MAIL_FROM"], to, subject
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid(domain=parseaddr(cfg["MAIL_FROM"])[1].rpartition("@")[2] or None)
+        if reply_to:
+            msg["Reply-To"] = reply_to
         msg.set_content(body)
         try:
             with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=20) as s:

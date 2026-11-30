@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}{{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+{% if preview %}<p class="notice" style="margin:0 0 16px">This is what people with a share link see. <a href="{{ url_for('events.event', eid=e.id) }}">Back to the event page</a></p>{% endif %}
+<section class="card" style="max-width:860px">
+ <div class="row between top">
+  <div class="stack" style="gap:6px">
+   <h1 style="margin:0">{{ e.title }}</h1>
+   {% if e.subtitle %}<span style="font-size:18px">{{ e.subtitle }}</span>{% endif %}
+   <span class="muted">{{ pretty_date or 'Date to be announced' }}{% if route.kind == 'tsd' and e.start_time %} · first car out {{ e.start_time[:5] }}{% endif %} · {{ club.name }}</span>
+   <span class="muted">Route: {% if route_visible %}<a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a>{% else %}{{ route.name }}{% endif %}
+    ({{ 'TSD rally' if route.kind == 'tsd' else 'group drive' }})</span>
+  </div>
+  {% if logo %}<img src="{{ logo }}" alt="{{ club.name }} logo" style="max-width:160px;max-height:90px">{% endif %}
+ </div>
+ <h2 style="margin:22px 0 10px">Documents</h2>
+ {% if docs %}<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+  {% for d in docs %}<li class="row between"><strong>{{ d.label }}</strong>
+   <span class="row" style="gap:8px"><a class="btn small" href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}">PDF</a>
+   {% if d.printable %}<a class="btn small" href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}">Print page</a>{% endif %}</span></li>{% endfor %}
+ </ul>
+ {% if docs|length > 1 %}<p style="margin:16px 0 0"><a class="btn primary" href="{{ url_for('events.packet', eid=e.id) }}">All documents as one PDF</a></p>{% endif %}
+ {% else %}<p class="muted" style="margin:0">The organizers haven't added any documents yet. The link will show them when they do.</p>{% endif %}
+</section>
+{% endblock %}

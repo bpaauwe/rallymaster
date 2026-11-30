@@ -13,7 +13,8 @@ Settings come from environment variables:
   SECRET_KEY            signs sessions and email links (else one is made and kept in instance/)
   RALLY_DATABASE        path of the SQLite database (default instance/rally.sqlite3)
   RALLY_MAIL_SERVER, RALLY_MAIL_PORT (587), RALLY_MAIL_USERNAME, RALLY_MAIL_PASSWORD,
-  RALLY_MAIL_FROM, RALLY_MAIL_TLS (1)   SMTP for confirmation and password reset emails
+  RALLY_MAIL_FROM, RALLY_MAIL_TLS (1)   SMTP for confirmation, password reset and share emails
+  RALLY_MAIL_SHARE_REPLY_TO (0)  1: share emails get Reply-To the sharer (some relays call it spam)
   RALLY_ADMIN_EMAIL     the master account (always a site admin; only it makes site admins)
   RALLY_ADMIN_PASSWORD  its password, used only to create it if it doesn't exist yet
   RALLY_ADMIN_NAME      its display name when it is created (default "Site admin")
@@ -64,6 +65,7 @@ def create_app(config=None):
         MAIL_USERNAME=env("RALLY_MAIL_USERNAME", ""), MAIL_PASSWORD=env("RALLY_MAIL_PASSWORD", ""),
         MAIL_FROM=env("RALLY_MAIL_FROM", "Route Sheets <noreply@localhost>"),
         MAIL_TLS=env("RALLY_MAIL_TLS", "1") == "1",
+        MAIL_SHARE_REPLY_TO=env("RALLY_MAIL_SHARE_REPLY_TO", "0") == "1",
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
@@ -85,6 +87,7 @@ def create_app(config=None):
 
     import admin
     import bulk
+    import share
     import clubs
     import events
     import library
@@ -94,6 +97,7 @@ def create_app(config=None):
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(bulk.bp)
+    app.register_blueprint(share.bp)
     register_sheet_routes(app)
     import importer
     app.cli.add_command(importer.import_routes)

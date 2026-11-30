@@ -153,6 +153,28 @@ CREATE TABLE IF NOT EXISTS access_requests (
 CREATE INDEX IF NOT EXISTS ix_versions_route ON route_versions(route_id);
 CREATE INDEX IF NOT EXISTS ix_routes_owner ON routes(owner_user_id);
 CREATE INDEX IF NOT EXISTS ix_events_club ON events(club_id);
+
+-- Share links: a secret link that opens one route or event, read-only, for someone without an
+-- account (or without access). One link per email sent, or per "make a link to copy".
+CREATE TABLE IF NOT EXISTS share_links (
+    id INTEGER PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL,                       -- route | event
+    target_id INTEGER NOT NULL,
+    scope TEXT NOT NULL DEFAULT 'all',        -- events: info | entrant | all (see events.SHARE_SCOPES)
+    email TEXT,                               -- who it was emailed to; NULL for a copied link
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT,
+    last_opened_at TEXT,
+    open_count INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_share_target ON share_links(kind, target_id);
+-- Row ids can be reused, so a deleted route's or event's links must go with it.
+CREATE TRIGGER IF NOT EXISTS share_links_route_gone AFTER DELETE ON routes
+BEGIN DELETE FROM share_links WHERE kind = 'route' AND target_id = OLD.id; END;
+CREATE TRIGGER IF NOT EXISTS share_links_event_gone AFTER DELETE ON events
+BEGIN DELETE FROM share_links WHERE kind = 'event' AND target_id = OLD.id; END;
 """
 
 

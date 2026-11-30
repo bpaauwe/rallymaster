@@ -27,6 +27,7 @@ The clickable mockup is a design canvas: [Route Library and Accounts mockup](htt
 9. **Site admin: users.**
 10. **Site admin: clubs.**
 11. **Site admin: routes:** every route on the site, with filters and bulk actions.
+12. **Share a route or event:** emailing a link, making a link to copy, the list of links, and what the person sees.
 
 Screenshots of the mockup:
 
@@ -41,6 +42,7 @@ Screenshots of the mockup:
 - [9. Site admin users](9.%20Site%20admin%20users.png)
 - [10. Site admin clubs](10.%20Site%20admin%20clubs.png)
 - [11. Site admin routes](11.%20Site%20admin%20routes.png)
+- [12. Share a route or event](12.%20Share%20a%20route%20or%20event.png)
 - [Shared top navigation](Shared%20top%20navigation.png)
 - [Shared print panel (editor and route page)](Shared%20print%20panel%20%28editor%20and%20route%20page%29.png)
 
@@ -151,6 +153,48 @@ Making routes public needs a confirmed email address, the same as for a single r
 
 Both tables, and **My events**, sort by clicking a column heading. Each person's choice of sort is remembered.
 
+## Sharing a route or event
+
+**Share** emails a link to someone, usually someone without an account. The link opens the route or event read-only, even when it is private (screen 12). Share appears in the My routes and My events tables, on the route page, and on the event page.
+
+**The Share menu for routes.** In My routes and on the route page, Share opens a menu:
+
+- **Copy link** copies the link straight away.
+- **Share to…** opens the device's own share sheet (Messages, AirDrop, mail and other apps). It only shows where the browser supports it, which includes phones and tablets.
+- **Email a link or manage links…** goes to the share page.
+
+A public route's own address is used. A private route gets a share link, fetched when the menu opens, so Copy and Share work right from the click. Each person reuses their own copied link for a route until it's turned off, so opening the menu again doesn't pile up links. Events keep a plain Share link to the share page, because an event link needs a choice of what it opens.
+
+**Who can share:**
+
+- **A route:** whoever manages it (the owner, the owning club's organizers, site admins). Once a route is public, its editors can share it too.
+- **An event:** its organizers and the club's admins. Helpers can't share.
+
+**What a link opens:**
+
+- **A route:** the normal route page, with every download (text, CSV, spreadsheet, every sheet). This follows the rule that hiding only some downloads keeps nothing secret. The route doesn't appear in the person's library searches.
+- **An event:** a read-only page with the event's title, date, start time, club, logo and route name, and the documents ticked in its print list. They can open each document as a PDF or a printable page, or get them all as one PDF (one copy each). Each link has a scope, because an event's print list can include the rally master sheet:
+
+| Scope | Documents |
+| --- | --- |
+| Cover page and general instructions | Cover page, general instructions |
+| What entrants need (default) | Also the participant sheets and additional information |
+| Everything | Everything in the print list, including the rally master and measure sheets |
+
+**Links:**
+
+- **One link per email:** each address gets its own link, so one person's link can be turned off without the others. **Make a link to copy** makes a link with no email, for a club newsletter or a text message.
+- **The list of links:** the share page lists every link for the route or event. It shows who it was sent to, its scope, who made it, and how often and when it was last opened. Each link has **Copy** and **Turn off**. A link that is turned off shows a "This link has been turned off" page.
+- **How a link works:** opening a link remembers it for that browser session. The route page, the shared event page and their downloads then work without signing in, until the link is turned off.
+- **When the route or event is deleted:** its links are deleted too.
+- **Links don't expire:** they last until they're turned off.
+
+**The email:**
+
+- **Sender and reply:** it comes from the site's address, with the subject "Route Sheets: <name>". The body gives the sharer's name and email address so the person can reply. A `Reply-To` header pointing at the sharer is off by default, because GoDaddy's relay rejected the first version as spam. A Reply-To on another domain, together with a "shared … with you" subject, looks like phishing to spam filters. `RALLY_MAIL_SHARE_REPLY_TO=1` turns it back on.
+- **Contents:** it includes the sharer's optional message and says what the link opens.
+- **Limits:** to keep the site from being used for spam, sending needs a confirmed email address, and allows 10 addresses at a time and 50 a day per person. Making a link to copy has no limit.
+
 ## Printing in three places
 
 All three use the existing sheet layout (`sheet.py`) and PDF code (`pdf_output.py`).
@@ -195,6 +239,7 @@ erDiagram
     clubs |o--o{ documents : keeps
     documents |o--o{ event_documents : "used in"
     users ||--o{ access_requests : makes
+    users ||--o{ share_links : makes
 
     users {
         int id PK
@@ -300,6 +345,18 @@ erDiagram
         text target "route, club"
         int target_id
         text status
+    }
+    share_links {
+        int id PK
+        text token UK
+        text kind "route, event"
+        int target_id
+        text scope "info, entrant, all"
+        text email "NULL for a copied link"
+        int created_by FK
+        datetime revoked_at
+        datetime last_opened_at
+        int open_count
     }
 ```
 
