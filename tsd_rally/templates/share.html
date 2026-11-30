@@ -1,0 +1,71 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Share {{ name }} - Route Sheets{% endblock %}
+{% macro scope_choice(prefix) %}{% if kind == 'event' %}
+<fieldset class="scopes"><legend>What the link opens</legend>
+ {% for key, s in scopes.items() %}<label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="scope" value="{{ key }}"{% if key == 'entrant' %} checked{% endif %}> <span>{{ s[0] }}</span></label>{% endfor %}
+ <span class="small muted">Only documents ticked in the event's print list are shown.</span>
+</fieldset>{% endif %}{% endmacro %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My routes and events</a> / <a href="{{ back }}">{{ name }}</a> / Share</nav>
+<h1 style="margin:10px 0 6px">Share {{ 'the route' if kind == 'route' else 'the event' }} “{{ name }}”</h1>
+<p class="muted" style="margin:0 0 20px;max-width:760px">
+{% if kind == 'route' %}Anyone with a share link can view this route and download all of its sheets and files, without an account{% if not is_public %}, even though the route isn't public{% endif %}.
+{% else %}Anyone with a share link can see this event's details and open the documents the link allows, without an account. They can't change anything.{% endif %}
+Each email gets its own link, and you can turn any link off below.</p>
+
+{% if is_public %}<p class="notice" style="max-width:760px">This route is public, so you can also just send its address: <a href="{{ public_url }}">{{ public_url }}</a></p>{% endif %}
+
+<div class="cols" style="margin-top:16px">
+ <section class="card" style="flex:1 1 460px">
+  <h2>Email a link</h2>
+  {% if not g.user.email_verified_at %}<p class="notice warn">Confirm your email address before sharing by email. You can still make a link to copy.</p>{% endif %}
+  <form method="post" class="stack" style="gap:14px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <label class="f"><span>Email addresses <span class="muted" style="font-weight:400">(up to {{ max_recipients }}, separated by commas or lines)</span></span>
+    <textarea name="emails" rows="3" required placeholder="pat@example.com, lee@example.com"></textarea></label>
+   <label class="f"><span>Message <span class="muted" style="font-weight:400">(optional)</span></span>
+    <textarea name="message" rows="3" maxlength="2000" placeholder="Here's the route for Saturday's drive."></textarea></label>
+   {{ scope_choice('send') }}
+   <p class="small muted" style="margin:0">The email comes from Route Sheets, with your name and your address to reply to. {{ left if left > 0 else 0 }} of your 50 emails a day are left.</p>
+   <div><button class="primary" name="action" value="send"{% if not g.user.email_verified_at %} disabled{% endif %}>Send</button></div>
+  </form>
+ </section>
+ <section class="card" style="flex:1 1 320px">
+  <h2>Make a link to copy</h2>
+  <form method="post" class="stack" style="gap:14px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <p class="small muted" style="margin:0">For pasting into a text, a club email or a newsletter. Anyone the link reaches can open it.</p>
+   {{ scope_choice('copy') }}
+   <div><button name="action" value="copy">Make a link</button></div>
+  </form>
+ </section>
+</div>
+
+<section class="card" id="links" style="margin-top:22px">
+ <h2>Links for this {{ kind }}</h2>
+ {% if links %}<div class="scroll"><table class="list" style="min-width:760px">
+  <thead><tr><th>Sent to</th>{% if kind == 'event' %}<th>Opens</th>{% endif %}<th>Made by</th><th>Opened</th><th>Link</th><th><span class="vh">Actions</span></th></tr></thead><tbody>
+  {% for l in links %}<tr{% if l.id == new_id %} class="hl"{% endif %}{% if l.revoked_at %} style="color:var(--muted)"{% endif %}>
+   <td>{{ l.email or 'Copied link' }}</td>
+   {% if kind == 'event' %}<td class="small">{{ {'info': 'Cover and general instructions', 'entrant': 'Entrant documents', 'all': 'Everything'}[l.scope] }}</td>{% endif %}
+   <td class="small">{{ l.by_name or '—' }}, {{ l.created_at[:10] }}</td>
+   <td class="small">{% if l.open_count %}{{ l.open_count }} time{{ '' if l.open_count == 1 else 's' }}, last {{ l.last_opened_at[:10] }}{% else %}Not yet{% endif %}</td>
+   <td>{% if l.revoked_at %}<span class="small">Turned off {{ l.revoked_at[:10] }}</span>{% else %}
+    <span class="row" style="gap:6px;flex-wrap:nowrap"><label class="vh" for="u{{ l.id }}">Link</label><input id="u{{ l.id }}" value="{{ l.url }}" readonly style="width:200px;font-size:13px"{% if l.id == new_id %} autofocus{% endif %}>
+    <button type="button" class="small" data-copy="u{{ l.id }}">Copy</button></span>{% endif %}</td>
+   <td>{% if not l.revoked_at %}<form method="post" class="inline" onsubmit="return confirm('Turn this link off? Anyone using it will no longer be able to open the {{ kind }}.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="link_id" value="{{ l.id }}">
+    <button class="small" name="action" value="off">Turn off</button></form>{% endif %}</td></tr>{% endfor %}
+ </tbody></table></div>
+ {% else %}<p class="muted" style="margin:0">No links yet.</p>{% endif %}
+</section>
+<script>
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-copy]'); if (!b) return;
+  var input = document.getElementById(b.getAttribute('data-copy')); input.select();
+  var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(done, function () { document.execCommand('copy'); done(); });
+  else { document.execCommand('copy'); done(); }
+});
+</script>
+{% endblock %}

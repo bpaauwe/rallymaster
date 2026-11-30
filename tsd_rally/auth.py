@@ -135,17 +135,19 @@ def mail_route():
     return f"{cfg['MAIL_SERVER']}:{cfg['MAIL_PORT']}" if cfg.get("MAIL_SERVER") else None
 
 
-def send_mail(to, subject, body, link=None):
+def send_mail(to, subject, body, link=None, reply_to=None):
     """Send an email (SMTP if configured). Returns None when it was sent (or logged, with no mail
     server set), or a short description of what went wrong. The last messages are kept in
     app.extensions['outbox'] so tests can read them."""
     cfg = current_app.config
     outbox = current_app.extensions.setdefault("outbox", [])
-    outbox.append({"to": to, "subject": subject, "body": body})
+    outbox.append({"to": to, "subject": subject, "body": body, "reply_to": reply_to})
     del outbox[:-50]
     if cfg.get("MAIL_SERVER"):
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = cfg["MAIL_FROM"], to, subject
+        if reply_to:
+            msg["Reply-To"] = reply_to
         msg.set_content(body)
         try:
             with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=20) as s:

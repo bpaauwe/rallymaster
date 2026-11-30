@@ -17,6 +17,7 @@
  </div>
  <div class="row" style="gap:8px">
   {% if can_edit %}<a class="btn primary" href="{{ url_for('library.edit_route', rid=route.id) }}">Open in editor</a>{% endif %}
+  {% if can_share %}<a class="btn" href="{{ url_for('share.share_page', kind='route', tid=route.id) }}">Share</a>{% endif %}
   {% if organizer_clubs %}<a class="btn" href="{{ url_for('events.dashboard', new_event=1, route=route.id) }}#new-event">Create an event</a>{% endif %}
   {% if g.user %}
   <form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Copy to my routes</button></form>

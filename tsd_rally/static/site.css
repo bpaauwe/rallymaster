@@ -80,3 +80,7 @@ pre.route{margin:0;max-height:480px;overflow:auto;border:1px solid var(--line);b
 .sn-verify form{margin:0} .sn-verify button{padding:6px 12px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#7c2d12;
  font:inherit;font-size:14px;cursor:pointer}
 @media print{.sn-bar,.sn-verify{display:none}}
+/* share page */
+table.list tr.hl td{background:#eff6ff}
+fieldset.scopes{border:1px solid var(--line);border-radius:8px;margin:0;padding:10px 14px;display:flex;flex-direction:column;gap:8px;font-size:15px}
+fieldset.scopes legend{font-weight:600;padding:0 4px}

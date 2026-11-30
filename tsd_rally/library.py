@@ -220,6 +220,7 @@ def route_page(rid):
         "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
         copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
+        can_share=perms.can_share_route(route, g.user),
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
         kind_label=routeinfo.KIND_LABELS.get(route["kind"], route["kind"]), counts=counts_text(route["kind"], version),
         time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(version["text"]),

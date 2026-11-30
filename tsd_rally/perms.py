@@ -6,6 +6,8 @@ Event: organizers (edit), helpers (view and print), and the club's admins (edit)
 """
 from datetime import date
 
+from flask import has_request_context, session
+
 import db
 
 ORGANIZER_ROLES = ("admin", "organizer")
@@ -70,8 +72,26 @@ def can_edit_route(route, user):
     return can_manage_route(route, user) or is_route_editor(route, user)
 
 
+def share_scopes(kind, target_id):
+    """Scopes of the active share links for this route or event that were opened in this browser
+    session (see share.py)."""
+    ids = [i for i in (session.get("shares") or []) if isinstance(i, int)] if has_request_context() else []
+    if not ids:
+        return set()
+    rows = db.all(f"SELECT scope FROM share_links WHERE id IN ({','.join('?' * len(ids))}) "
+                  "AND kind = ? AND target_id = ? AND revoked_at IS NULL", *ids, kind, target_id)
+    return {r["scope"] for r in rows}
+
+
+def can_share_route(route, user):
+    """Share by link: whoever manages it, or any editor once the route is public anyway."""
+    return can_manage_route(route, user) or (is_public(route) and can_edit_route(route, user))
+
+
 def can_view_route(route, user):
     if is_public(route):
+        return True
+    if share_scopes("route", route["id"]):
         return True
     if user is None:
         return False

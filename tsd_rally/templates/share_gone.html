@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Link not available - Route Sheets{% endblock %}
+{% block main %}
+<section class="card" style="max-width:640px">
+ <h1 style="margin:0 0 10px">{{ 'This link has been turned off' if turned_off else 'This link doesn’t work' }}</h1>
+ <p style="margin:0">{% if turned_off %}The person who shared it has turned it off, or the route or event is gone. Ask them for a new link.{% else %}Check that the whole link was copied, or ask the person who shared it for a new one.{% endif %}</p>
+ <p style="margin:14px 0 0"><a href="{{ url_for('library.index') }}">Browse the public route library</a></p>
+</section>
+{% endblock %}
