@@ -35,6 +35,9 @@ body.site{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-u
 .stat span{font-size:13px;color:var(--muted)}
 table.list{border-collapse:collapse;width:100%;font-size:15px}
 table.list th{text-align:left;color:var(--muted);font-size:14px;font-weight:600;padding:8px;border-bottom:1px solid var(--line)}
+a.sorter{color:inherit!important;text-decoration:none;display:inline-flex;gap:4px;align-items:center}
+a.sorter:hover{color:var(--accent)!important;text-decoration:underline}
+th[aria-sort]{color:var(--ink)}
 table.list td{padding:10px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
 .scroll{overflow-x:auto}
 table.sheet{border-collapse:collapse;width:100%;font-size:15px}

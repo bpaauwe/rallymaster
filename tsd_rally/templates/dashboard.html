@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
 {% block title %}My routes and events - Route Sheets{% endblock %}
+{% macro sort_head(headers) %}{% for h in headers %}<th{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a class="sorter" href="{{ h.url }}">{{ h.label }}<span aria-hidden="true">{{ h.arrow }}</span></a></th>{% endfor %}<th><span class="vh">Actions</span></th>{% endmacro %}
 {% block main %}
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
  <div><h1>Hi, {{ g.user.name }}</h1><p class="muted" style="margin:6px 0 0">Your routes, the events you organize, and your clubs.</p></div>
@@ -28,10 +29,10 @@
   </form>
  </details>{% endif %}
 
- <section class="card">
+ <section class="card" id="my-events">
   <h2>My events</h2>
   {% if events %}<div class="scroll"><table class="list" style="min-width:720px">
-   <thead><tr><th>Event</th><th>Date</th><th>Club</th><th>Route</th><th>Your role</th><th>Status</th><th></th></tr></thead><tbody>
+   <thead><tr>{{ sort_head(event_headers) }}</tr></thead><tbody>
    {% for e in events %}<tr><td><a href="{{ url_for('events.event', eid=e.id) }}"><strong>{{ e.title }}</strong></a></td><td>{{ e.event_date or '—' }}</td><td>{{ e.club_name }}</td>
     <td><a href="{{ url_for('library.route_page', rid=e.route_id) }}">{{ e.route_name }}</a> v{{ e.version_number }}</td><td>{{ {'admin': 'Club admin', 'organizer': 'Organizer', 'helper': 'Helper'}[e.role] }}</td>
     <td><span class="badge {{ 'warn' if e.status == 'draft' else ('tsd' if e.status == 'scheduled' else 'plain') }}">{{ e.status|capitalize }}</span></td>
@@ -40,10 +41,10 @@
   {% else %}<p class="muted" style="margin:0">No events yet.{% if org_clubs %} Use <b>New event</b> above.{% else %} Club organizers and admins create events.{% endif %}</p>{% endif %}
  </section>
 
- <section class="card">
+ <section class="card" id="my-routes">
   <div class="row between base"><h2>My routes</h2><span class="small muted">Routes you own or can edit</span></div>
   {% if routes %}<div class="scroll"><table class="list" style="min-width:720px">
-   <thead><tr><th>Route</th><th>Type</th><th>Miles</th><th>Visibility</th><th>Your role</th><th>Updated</th><th></th></tr></thead><tbody>
+   <thead><tr>{{ sort_head(route_headers) }}</tr></thead><tbody>
    {% for r in routes %}<tr><td><a href="{{ url_for('library.route_page', rid=r.id) }}"><strong>{{ r.name }}</strong></a>{% if r.copied_from_id %}<br><span class="tiny muted">a copy</span>{% endif %}</td>
     <td>{{ r.kind_label }}</td><td>{{ '%.1f'|format(r.eff_distance) if r.eff_distance is not none else '—' }}</td><td>{{ r.vis_label }}</td>
     <td>{{ r.my_role }}</td><td>{{ r.updated_at[:10] }}</td><td><a href="{{ url_for('library.edit_route', rid=r.id) }}">Edit</a></td></tr>{% endfor %}

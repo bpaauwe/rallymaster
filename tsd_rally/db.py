@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS users (
     is_site_admin INTEGER NOT NULL DEFAULT 0,
     disabled_at TEXT,                         -- set: the account can't sign in
     last_login_at TEXT,
+    prefs TEXT NOT NULL DEFAULT '{}',         -- JSON: remembered choices, such as how tables are sorted
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS clubs (
@@ -191,6 +192,7 @@ ADDED_COLUMNS = [
     ("route_versions", "extra_info", "TEXT NOT NULL DEFAULT ''"),
     ("routes", "distance", "REAL"),
     ("routes", "driving_time_s", "INTEGER"),
+    ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"),
 ]
 
 
