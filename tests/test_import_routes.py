@@ -270,3 +270,11 @@ def test_reimport_edited_keeps_the_edits_in_history(app, client, tmp_path):
     assert row(app, "SELECT v.number FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?",
                rid)["number"] == 3
     assert runner.invoke(args=["import-routes", str(out), "--owner", "bpaauwe@yahoo.com", "--reimport-edited"]).exit_code != 0
+
+
+
+def test_mileages_without_a_leading_zero():
+    from importer import _route_lines
+    w = []
+    out = _route_lines(".3|Left at the oak\n@.75|Hidden\n12.|Right\n0.5|Straight", w)
+    assert out == ["0.3 | Left at the oak", "@0.75 | Hidden", "12 | Right", "0.5 | Straight"] and not w

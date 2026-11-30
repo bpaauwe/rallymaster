@@ -48,6 +48,15 @@ import htmlmarkup
 import routeinfo
 
 SOURCE = "old-db"
+MILE_RE = re.compile(r"@?\s*(?:\d+(?:\.\d*)?|\.\d+)")      # 4.25, .3, 12., @4.25
+
+
+def _mileage(text):
+    """A mileage as the app writes it: '.3' -> '0.3', '12.' -> '12', '@ .3' -> '@0.3'."""
+    hide, num = text.startswith("@"), text.lstrip("@").strip()
+    if num.startswith("."):
+        num = "0" + num
+    return ("@" if hide else "") + num.rstrip(".")
 
 
 def _lines(text):
@@ -83,7 +92,7 @@ def _route_lines(text, warnings):
             parts = [p.strip() for p in line.split("|")]
         parts += [""] * (3 - len(parts))
         first = parts[0]
-        if first and first != "-" and first.upper() not in ("CP", "RM") and not re.fullmatch(r"@?\d+(\.\d+)?", first):
+        if first and first != "-" and first.upper() not in ("CP", "RM") and not MILE_RE.fullmatch(first):
             if " " in first or len(first) > 8 or not parts[1]:
                 # words where the mileage should be: they are the instruction; the rest is kept as a note
                 rest = " / ".join(p for p in parts[1:] if p)
@@ -94,7 +103,7 @@ def _route_lines(text, warnings):
                 # a garbled mileage such as 'x.y': drop it, keep the instruction, note what it was
                 parts = ["", parts[1], " / ".join(p for p in [f"old mileage {first}", *parts[2:]] if p)]
                 warnings.append(f"route line {n} has an unreadable mileage '{first}'; imported without it")
-        mile = parts[0]
+        mile = _mileage(parts[0]) if MILE_RE.fullmatch(parts[0]) else parts[0]
         instr = htmlmarkup.to_markup_inline(parts[1]).replace("|", "/")
         note = htmlmarkup.to_markup_inline(" / ".join(p for p in parts[2:] if p)).replace("|", "/")
         head = mile.upper()
