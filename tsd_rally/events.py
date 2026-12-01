@@ -268,10 +268,14 @@ def new_event():
         db.insert("event_documents", event_id=eid, kind=kind, position=pos,
                   document_id=default_gi["id"] if kind == "general_instructions" and default_gi else None,
                   include=0 if kind in ("measure", "info") or (kind == "general_instructions" and not default_gi) else 1,
-                  copies={"participant": cars, "cover": cars, "general_instructions": cars}.get(kind, 1))
+                  copies=cars if kind in PER_CAR else 1)
     bump_public_after(route["id"], event_date)
     flash("Event created. Fill in the details and the print list.")
     return redirect(url_for("events.event", eid=eid))
+
+
+# print list items printed once per car; their copies follow the event's number of cars
+PER_CAR = ("participant", "cover", "general_instructions")
 
 
 # ---------------------------------------------------------------- the event page
@@ -338,12 +342,20 @@ def details(eid):
     values = dict(title=f.get("title", "").strip() or e["title"], subtitle=f.get("subtitle", "").strip(),
                   status=f.get("status") if f.get("status") in STATUSES else e["status"],
                   event_date=_clean_date(f.get("event_date")), start_time=_clean_time(f.get("start_time")),
-                  car_count=max(f.get("car_count", type=int) or 1, 1),
+                  car_count=max(f.get("car_count", type=int) or 1, 1) if "car_count" in f else e["car_count"],
                   time_resolution="decimal" if f.get("time_resolution") == "decimal" else "second",
                   logo_source=source, logo=logo, updated_at=db.now())
     db.update("events", "id = ?", [eid], **values)
     bump_public_after(route_for_version(e["route_version_id"])["id"], values["event_date"])
-    flash("Event details saved.")
+    note = ""
+    if values["car_count"] != e["car_count"]:
+        # one per car: follow the new count, unless the organizer set another number for that item
+        match = "event_id = ? AND copies = ? AND kind IN (" + ",".join("?" * len(PER_CAR)) + ")"
+        moved = db.one("SELECT COUNT(*) AS n FROM event_documents WHERE " + match, eid, e["car_count"], *PER_CAR)["n"]
+        db.run("UPDATE event_documents SET copies = ? WHERE " + match, values["car_count"], eid, e["car_count"], *PER_CAR)
+        if moved:
+            note = f" Copies of {moved} print list item{'s' if moved != 1 else ''} changed to {values['car_count']}."
+    flash("Event details saved." + note)
     return redirect(url_for("events.event", eid=eid))
 
 
