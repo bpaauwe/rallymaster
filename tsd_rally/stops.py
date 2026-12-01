@@ -2,7 +2,7 @@
 
 One stop per line:
 
-    key | kind | where | options | text
+    key | kind | where | options | text | details
 
   key      a name for the stop, unique in the route: C1, P4, Q12 (a letter, then letters,
            digits, _ or -)
@@ -20,7 +20,10 @@ One stop per line:
            unlock=KEY: a question opens when the team reaches that stop
            ans=red; maroon: accepted answers (questions). It must come last: it takes the rest
                   of the field.
-  text     the marker message, the question, or the photo caption
+  text     the marker message, the question, or a photo spot's name: short, for the
+           team's list of spots
+  details  photo spots only, optional: a longer description, shown under the photo when a
+           team opens the spot. (For other kinds a | in the text is kept as part of it.)
 
 The whole section is organizer-only. strip() removes it for everyone else (see routeinfo and
 library): entrants never see stop positions or answers, wherever the route is shown or
@@ -69,6 +72,7 @@ class Stop:
     unlock: str = ""
     answers: list = field(default_factory=list)
     text: str = ""
+    details: str = ""             # photo spots: the description under the photo
 
 
 def parse_distance(text):
@@ -165,9 +169,12 @@ def parse(lines, stop_kinds, route_rows=()):
             continue
         parts = [p.strip() for p in line.split("|")]
         parts += [""] * (5 - len(parts))
-        if len(parts) > 5:
-            parts = parts[:4] + [" | ".join(parts[4:])]      # a | in the text is kept
         key, kind = parts[0], parts[1].lower()
+        details = ""
+        if kind == "photo" and len(parts) > 5:
+            details, parts = " | ".join(parts[5:]), parts[:5]   # name | description
+        elif len(parts) > 5:
+            parts = parts[:4] + [" | ".join(parts[4:])]         # a | in the text is kept
         if not KEY_RE.match(key):
             errors.append(f"Line {n}: a stop line is key | kind | where | options | text, and the key "
                           f"('{key}') should be a letter followed by letters or digits")
@@ -180,7 +187,7 @@ def parse(lines, stop_kinds, route_rows=()):
             errors.append(f"Line {n}: stop {key} is already used on line {seen[key.upper()]}")
             continue
         seen[key.upper()] = n
-        stop = Stop(n, key, kind, text=parts[4])
+        stop = Stop(n, key, kind, text=parts[4], details=details)
         _where(stop, parts[2], errors)
         _options(stop, parts[3], errors)
         stops.append(stop)

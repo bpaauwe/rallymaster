@@ -7,6 +7,7 @@
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> /
  <a href="{{ url_for('photo.spots', rid=route.id) }}">photo spots</a> / {{ row.key }}</nav>
 <div style="margin:10px 0 14px"><h1>{{ row.key }}{% if row.stop.text %} · {{ row.stop.text }}{% endif %}</h1>
+ {% if row.stop.details %}<p style="margin:4px 0 0">{{ row.stop.details }}</p>{% endif %}
  <p class="muted small" style="margin:4px 0 0">Spot {{ n }} of {{ total }}{% if row.draft %} · has unsaved changes{% endif %}</p></div>
 <form id="spot-form" method="post" enctype="multipart/form-data" class="stack" style="gap:16px;max-width:44rem">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

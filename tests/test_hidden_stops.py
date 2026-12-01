@@ -9,7 +9,7 @@ from pypdf import PdfReader
 
 from test_route_management import PDF, make_route, row  # noqa: F401
 
-SECRETS = (b"38.74213", b"-120.79871", b"SECRET-CAPTION", b"[STOPS]")
+SECRETS = (b"38.74213", b"-120.79871", b"SECRET-CAPTION", b"SECRET-DETAILS", b"[STOPS]")
 BODY = """[BEFORE]
 Meet at the Grange at 8:30.
 [ROUTE]
@@ -17,7 +17,7 @@ Meet at the Grange at 8:30.
 4.25 | Left on Carson Rd | C1
 6.10 | Right on Larsen Dr
 [STOPS]
-P1 | photo | 38.74213,-120.79871 | r=200ft | SECRET-CAPTION red barn
+P1 | photo | 38.74213,-120.79871 | r=200ft | SECRET-CAPTION red barn | SECRET-DETAILS quilt block on the end wall
 P2 | photo | @C1 +0.40
 [AFTER]
 Lunch at the Grange.

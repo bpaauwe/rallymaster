@@ -3,9 +3,9 @@
 {% block title %}{{ team.name }} - Route Sheets{% endblock %}
 {% block main %}
 {{ top(cfg) }}
-<div class="eyebrow">{{ e.title }}{% if e.event_date %} · {{ e.event_date }}{% endif %}</div>
-<h1>{% if new %}You're signed up{% else %}{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}{% endif %}</h1>
-{% if new %}<p class="muted" style="margin-top:4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</p>{% endif %}
+{% if new %}<div class="flash" role="status" style="margin-bottom:14px">You're signed up as {% if team.car_no %}car {{ team.car_no }}, {% endif %}{{ team.name }}.</div>{% endif %}
+{% if e.event_date %}<div class="eyebrow">{{ e.event_date|long_date }}</div>{% endif %}
+<h1>{{ e.title }}</h1>
 <div class="chips"><span class="chip{{ ' ok' if e.live_status == 'running' }}">{{ status }}</span></div>
 
 {% if e.live_status == 'closed' %}
@@ -19,14 +19,15 @@
  {% if results_url %}<a class="btn primary" href="{{ results_url }}">See results</a>{% endif %}
  <a class="btn" href="{{ url_for('run.route') }}">Route instructions</a>
 </div>
-{% if stops %}<div class="card" style="margin-top:14px;padding-top:6px;padding-bottom:6px">
+{% if stops %}<h2 class="list-head">{{ spots_label(e) }}</h2>
  <ul class="stops">{% for s in stops %}<li><a href="{{ url_for('run.stop', token=s.token) }}">
-  <span class="row" style="gap:10px;flex-wrap:nowrap">{% if s.photo %}<img src="{{ s.photo }}" alt="" style="width:52px;height:40px;object-fit:cover;border-radius:5px;flex:none">{% endif %}<span>{{ s.title }}</span></span>
+  {% if s.photo %}<img class="thumb" src="{{ s.photo }}" alt="">{% else %}<span class="thumb"></span>{% endif %}
+  <span class="name">{{ s.title }}</span>
   <span class="state"><span class="ok" data-marked-for="{{ s.token }}"{% if not s.marks %} hidden{% endif %}>Marked &#10003;</span>
    <span class="muted" data-unmarked-for="{{ s.token }}"{% if s.marks %} hidden{% endif %}>Not marked</span>
    <span class="pending" data-pending-for="{{ s.token }}" hidden>Waiting to send</span></span>
  </a></li>{% endfor %}</ul>
-</div>{% endif %}
+{% endif %}
 {% endif %}
 
 <div class="card stack" style="gap:6px;margin-top:14px;text-align:center">

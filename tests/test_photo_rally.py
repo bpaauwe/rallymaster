@@ -14,7 +14,7 @@ BODY = """[ROUTE]
 0.00 | Right onto Main St
 4.25 | Left on Carson Rd | C1
 [STOPS]
-P1 | photo | 38.7421,-120.7987 | | Red barn
+P1 | photo | 38.7421,-120.7987 | | Red barn | A red barn with a quilt block on the end wall, just past the creek
 P2 | photo | | | Quilt block
 P3 | photo | | | Never placed
 """
@@ -108,7 +108,7 @@ def photo_event(app, client, make_club, photo_route):
 def stop_tokens(phone):
     """{caption: token} from the team page."""
     page = phone.get("/team/").data.decode()
-    return dict((cap, tok) for tok, cap in re.findall(r'/team/stop/([0-9a-f]{16})">.*?<span>([^<]+)</span>', page, re.S))
+    return dict((cap, tok) for tok, cap in re.findall(r'/team/stop/([0-9a-f]{16})">.*?<span class="name">([^<]+)</span>', page, re.S))
 
 
 def mark(phone, token, lat, lon):

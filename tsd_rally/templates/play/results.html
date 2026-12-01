@@ -1,7 +1,7 @@
 {% extends 'play/base.html' %}
 {% block title %}Results - {{ e.title }}{% endblock %}
 {% block main %}
-<p><a href="{{ url_for('run.home') }}">&larr; {{ team.name }}</a></p>
+<p><a href="{{ url_for('run.home') }}">&larr; {{ spots_label(e) }}</a></p>
 <h1>Results</h1>
 {% if mine %}{% set me = (d.ranked|selectattr('team_id', 'equalto', team.id)|list)[0] %}
 <div class="card stack" style="gap:4px;margin-top:12px">

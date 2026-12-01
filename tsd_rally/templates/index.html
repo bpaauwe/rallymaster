@@ -216,10 +216,10 @@
  </details>
 
  <details class="acc sub" data-for-type="photo"><summary>Photo spots ([STOPS])</summary>
-  <p>Each photo spot is one line in the <code>[STOPS]</code> section: <code>key | photo | where | options | caption</code>. Teams see each spot's photo and caption, in their own order; they never see where it is.</p>
+  <p>Each photo spot is one line in the <code>[STOPS]</code> section: <code>key | photo | where | options | name | description</code>. Teams see a list of the spots by photo and name, in their own order; opening one shows the name, the photo, and the description under it. They never see where a spot is.</p>
   <table class="ref">
    <tr><th>Line</th><th>What it does</th></tr>
-   <tr><td><code>P1 | photo | | | Red barn with a quilt block</code></td><td>A spot with only a caption. Take its photo and capture its position on the route's <b>Photo spots</b> page, on your phone at the spot.</td></tr>
+   <tr><td><code>P1 | photo | | | Red barn | A red barn with a quilt block on the end wall</code></td><td>A short name for the list, and a description for when a team opens the spot. The description is optional. Take the photo and capture the position on the route's <b>Photo spots</b> page, on your phone at the spot.</td></tr>
    <tr><td><code>P2 | photo | 38.7421,-120.7987 | | Old water tower</code></td><td>A position typed in (latitude, then longitude). It's used until one is captured.</td></tr>
    <tr><td><code>P3 | photo | @CH +0.10 | | Mailbox shaped like a fish</code></td><td>Where it is along the route: 0.10 mile after the line labeled <code>CH</code> (a minus number is before it). This is for your reference; capture the position for scoring.</td></tr>
    <tr><td>Key</td><td>A letter, then letters or digits (<code>P1</code>, <code>BARN</code>), different for each spot. Teams never see it.</td></tr>

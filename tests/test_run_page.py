@@ -59,6 +59,7 @@ def test_home_lists_stops_without_giving_anything_away(app, running):
     bob, phone, eid = running
     page = phone.get("/team/").data
     assert b"Gravel Travelers" in page and b"Route instructions" in page
+    assert b"<h1>Photo Day</h1>" in page and b'<h2 class="list-head">Photo spots</h2>' in page
     assert b"SECRET-CAPTION red barn" in page                     # a photo spot's caption is shown
     assert b"Spot 1" in page or b"Spot 2" in page                  # one with no caption gets a number
     assert len(tokens(page)) == 2 and not re.search(rb'[>/"]P[12][<"/ ]', page)   # keys never shown
@@ -76,6 +77,11 @@ def test_stop_page_and_marking(app, client, running):
     t1, t2 = t1.decode(), t2.decode()
     page = phone.get(f"/team/stop/{t1}").data
     assert b"Marking opens when the event starts" in page and b"mark-btn" not in page
+    assert b"&larr; Photo spots</a>" in page                        # back to the list, not "the team"
+    pages = [page, phone.get(f"/team/stop/{t2}").data]
+    named = next(p for p in pages if b"SECRET-CAPTION" in p)
+    assert re.search(rb"<h1>SECRET-CAPTION red barn</h1>.*SECRET-DETAILS quilt block", named, re.S)
+    assert b"SECRET-DETAILS" not in phone.get("/team/").data      # the list shows names only
     assert phone.get("/team/stop/0123456789abcdef").status_code == 404
     assert mark(phone, t1).status_code == 403                     # not running yet
     assert mark(client(), t1).status_code == 401                 # not in a team
