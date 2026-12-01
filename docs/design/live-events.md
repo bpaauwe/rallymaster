@@ -30,6 +30,12 @@ The mockup is a design canvas: [Live event types mock-ups](https://claude.ai/art
 - [8. Live board](live-events/8.%20Live%20board.png)
 - [9. Results](live-events/9.%20Results.png)
 - [10. Q&A grading queue](live-events/10.%20Q%26A%20grading%20queue.png)
+- [11. Event page, draft](live-events/11.%20Event%20page%2C%20draft.png)
+- [12. Event page, open](live-events/12.%20Event%20page%2C%20open.png)
+- [12b. Make the event active](live-events/12b.%20Make%20the%20event%20active.png)
+- [13. Event page, active](live-events/13.%20Event%20page%2C%20active.png)
+- [14. Event page, closed](live-events/14.%20Event%20page%2C%20closed.png)
+- [15. Phone, before the event is active](live-events/15.%20Phone%2C%20before%20the%20event%20is%20active.png)
 
 Names, places and numbers on the screens are placeholders.
 
@@ -203,13 +209,56 @@ Column positions stay as they are, so no saved route changes:
 
 | Decision | Settled Nov 30, 2026 |
 | --- | --- |
-| Event status | `events.status` stays as it is (draft, scheduled, done, cancelled). Live types add `live_status`, using photo-rally's steps: closed, open for viewing, running, scoring, final. |
+| Event status | Superseded on Dec 1, 2026 by [Event stages and access](#event-stages-and-access): draft, open, active, closed (and cancelled), with a live phase of viewing, running or scoring while active. |
 | Positions and photos | `[STOPS]` text holds each stop's key, kind, options and text. Captured positions and photos go in `stop_positions`, copied forward to each new version. A capture session in the field becomes one new version when the organizer taps **Save version**. Photos are files named by content hash, so versions share them. |
 | Pin corrections | Stored on the event, so results re-score at once. The organizer can copy a correction into the route as a new version. |
-| Helpers | Can see the live board and do manual check-ins at staffed stops. Can't edit teams or scoring. |
+| Helpers | Can see the live board and do manual check-ins at staffed stops. Can't edit teams or scoring. From Dec 1, 2026 they see an event's route, photos and board only once it is active (see [Event stages and access](#event-stages-and-access)). |
 | Units | Stored in meters, as GPS reports them. Shown in feet and miles by default, with metric as an event setting that each phone can also switch for itself. |
 | Login throttle | photo-rally's `throttle.py` moves into Route Sheets sign-in. |
 | HTTPS | Both apps already run over HTTPS on GoDaddy, which phone GPS and service workers need. |
+
+## Event stages and access
+
+Decided Dec 1, 2026. The event page tried to serve setup and running at once, with two statuses to keep in step (`events.status` and `live_status`). An event now moves through four stages, and the page shows what matters at each one.
+
+| Stage | Who sees it | Teams | What can change | The event page leads with |
+| --- | --- | --- | --- | --- |
+| **Draft** | The event's organizers and the club's admins | Can't join | Everything | Event details (with distance units), route, scoring rules, print list; **Open the event** |
+| **Open** | Also helpers: name, date and teams only | Added by organizers or self sign-up. Phones join and see only the name and date. **Pre-run** teams also see the route and photos and can mark, shown as Test. | Everything; changing the route clears test marks | Teams, live settings, then the setup sections folded; **Make active…** |
+| **Active** | Helpers: everything they need (board, check-ins by hand, photos, printing) | Every team sees the route and photos. Joining and self sign-up go on. | Teams, live settings, print copies, scoring rules and pin corrections. Details, route and print list are locked. | The live phase (Viewing, Running, Scoring), live board, results, teams; **Close the event** |
+| **Closed** | Organizers and helpers; teams see final results | Results only | Nothing | Results, print downloads, **Copy to a new event** |
+
+**Live phase.** Only an active event has one: *viewing* (teams join and look; nothing is recorded), *running* (marking is on) and *scoring* (marking is off while results are checked). It replaces `live_status`: its *closed* is now Draft or Open, and *final* is now Closed, when teams see results.
+
+**Pre-run teams.** A team can be given pre-run permission while the event is open, so organizers can prove the course. Their marks appear as Test on the live board and results. **Make active** asks whether to delete the test teams and their marks (the default) or keep the teams and delete their marks. A team without permission that joins early sees only the event's name and date: no route, no photos, no stops.
+
+**Number of cars.** For live events it follows the number of teams, so print copies follow as teams sign up. TSD and group drive events keep the number they're given.
+
+**Going back.** One step at a time, confirmed and logged:
+
+- Open to Draft, only while no team's phone has joined (otherwise codes would stop working unnoticed).
+- Active to Open, only while no team has a real (non-test) mark.
+- Closed to Active (scoring), to fix a result; teams stop seeing results until it is closed again.
+
+**Copy to a new event** makes a new draft from any event, with the same route, rules and print list and no teams.
+
+**Printed-only events** (TSD, group drive) use the same stages without the live parts. **Cancelled** can be chosen from Draft, Open or Active. Existing events map as draft to Draft, scheduled to Open, done to Closed, and cancelled to Cancelled.
+
+### Who sees what
+
+Fairness matters: helpers and club organizers may also enter the event, so nobody gets the route or the photo spots early by holding a role.
+
+| Who | Draft | Open | Active | Closed |
+| --- | --- | --- | --- | --- |
+| Event organizers, club admins | Everything | Everything | Everything | Everything, read-only |
+| Helpers | Not listed | Name, date, teams | Board, check-ins by hand, photos, printing | Results, printing |
+| Pre-run teams | Can't join | Route, photos, marking (Test) | As other teams | Results |
+| Other teams | Can't join | Name and date | Route and photos; marking while running | Results |
+| Route editors | The route, as today | The route | The route | The route |
+
+**The event holds its route back.** While an event is open or active, its route's instructions, photos and stops are shown only to the route's editors and the event's organizers, whatever the route's visibility says. Once the event closes, the route's own visibility applies again, as *Public after the event* does today. This stops a "club" route showing its instructions to every member, and a helper reading the participant sheet early.
+
+**Club organizers.** Today they can edit every route the club owns, which shows them every event's stops and photos. Whether to keep that automatic access is an open question below; the hold-back above covers event routes either way for anyone who isn't a route editor or one of the event's organizers.
 
 ## Sharing and packages
 
@@ -244,6 +293,7 @@ Every download and share path gets a test that hidden content stays out of the e
 
 ## Open questions
 
+- [ ] **Club organizers and routes:** keep their automatic edit access to every club route, or only routes they own or are listed on as an editor? (Asked Dec 1, 2026.)
 - [ ] **Poker deck:** shared shoe or a fresh deck per team as the default?
 - [ ] **Course marker rules:** count once per team, cancel off-course on return, order required?
 - [ ] **Hosting for automatic check-ins:** stay on GoDaddy, or move live events to a small VPS where WebSockets and background jobs work?
