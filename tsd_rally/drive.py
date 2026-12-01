@@ -7,6 +7,8 @@ A group drive route has up to three kinds of section, written in this order:
   [ROUTE]    one instruction per line:  mileage | instruction | label
   [AFTER]    free text printed in a box after the route: finish location, lunch,
              directions home
+  [STOPS]    live event route types only (photo rally, poker run...): one stop per line,
+             never printed on the sheets. See stops.py.
 
 A section header can give the box its own title: [BEFORE: Meeting point]. Lines before any
 section header are route lines.
@@ -17,6 +19,8 @@ Route lines:
   NOTE | text           unnumbered line, e.g. a regroup stop
 The optional third field is a label for <LABEL> references (as in the TSD general field); it is
 never printed.
+Mileages shouldn't go backwards within a section; a new [ROUTE] section may start again from
+zero (after an odometer reset).
 
 Text sections: each line prints as typed, a blank line starts a new paragraph, and a line
 starting with '- ' is a bullet. **bold**, *italic*, \\n and <LABEL> references work everywhere.
@@ -25,6 +29,8 @@ Lines starting with # are comments.
 import re
 from dataclasses import dataclass, field
 
+import kinds
+import stops as stops_mod
 import tsd
 
 TEXT_KINDS = ("before", "after")
@@ -46,14 +52,24 @@ def section_kind(name):
     """'BEFORE: Meeting point' -> ('before', 'Meeting point'); unknown names -> (None, '')."""
     head, _, title = name.partition(":")
     head = head.strip().lower()
+    if head.startswith("stop"):
+        return "stops", title.strip()
     for kind in ("before", "route", "after"):
         if kind in head:
             return kind, title.strip()
     return None, ""
 
 
-def parse_input(text):
-    """Returns (sections, errors)."""
+def parse_input(text, kind="drive"):
+    """Returns (sections, errors). `kind` is the route type: its [STOPS] lines are checked too."""
+    sections, _, errors = parse_route(text, kind)
+    return sections, errors
+
+
+def parse_route(text, kind="drive"):
+    """Returns (sections, stops, errors). A [STOPS] section is a Section of kind 'stops' with
+    its lines kept as typed; the parsed stops come back separately (none for a group drive)."""
+    stop_kinds = kinds.get(kind).stop_kinds
     sections, errors = [], []
     cur = None
 
@@ -69,13 +85,16 @@ def parse_input(text):
         m = re.fullmatch(r"\[(.*)\]", line)
         if m:
             kind, title = section_kind(m.group(1))
-            if kind:
+            if kind == "stops" and not stop_kinds:
+                errors.append(f"Line {n}: [STOPS] is only used in live event routes (photo rally, poker run...)")
+                begin("stops", title, n)
+            elif kind:
                 begin(kind, title, n)
             else:
                 errors.append(f"Line {n}: {line} isn't used in a group drive ({SECTIONS_HELP})")
                 begin("route", "", n)      # keep going: what follows is most likely route lines
             continue
-        if cur is not None and cur.kind in TEXT_KINDS:
+        if cur is not None and (cur.kind in TEXT_KINDS or cur.kind == "stops"):
             cur.lines.append((n, line))
             continue
         if not line:
@@ -102,15 +121,23 @@ def parse_input(text):
         cur.rows.append(tsd.Row(n, mile, parts[1], general=parts[2], hide_mileage=hide,
                                 mileage_raw=mtext))
 
-    # Mileages, where given, should not go backwards
-    prev = None
-    for r in (r for s in sections for r in s.rows):
-        if r.mileage is None:
-            continue
-        if prev is not None and r.mileage < prev:
-            errors.append(f"Line {r.line_no}: mileage {r.mileage:.2f} is less than previous {prev:.2f}")
-        prev = r.mileage
-    return sections, errors
+    # Mileages, where given, should not go backwards within a section (a new [ROUTE] section may
+    # start again from zero, as after an odometer reset)
+    for s in sections:
+        prev = None
+        for r in s.rows:
+            if r.mileage is None:
+                continue
+            if prev is not None and r.mileage < prev:
+                errors.append(f"Line {r.line_no}: mileage {r.mileage:.2f} is less than previous {prev:.2f}")
+            prev = r.mileage
+
+    stops = []
+    if stop_kinds:
+        lines = [x for s in sections if s.kind == "stops" for x in s.lines]
+        stops, serrors = stops_mod.parse(lines, stop_kinds, [r for s in sections for r in s.rows])
+        errors += serrors
+    return sections, stops, errors
 
 
 def text_items(lines):
@@ -149,12 +176,13 @@ def build_sheet(f):
     show_leg = not measure and bool(f.get("show_leg"))
     errors = []
     text, meta, _, _ = sheet.read_settings(f, errors)
-    sections, perrors = parse_input(text)
+    sections, perrors = parse_input(text, f.get("kind") or "drive")
     errors += perrors
 
     tsd.number_rows(sections)
     # References may also appear in Before and After text: check those too
-    probe = [tsd.Row(n, None, line, is_note=True) for s in sections for n, line in s.lines]
+    probe = [tsd.Row(n, None, line, is_note=True) for s in sections if s.kind in TEXT_KINDS
+             for n, line in s.lines]
     for r in probe:
         r.num = ""
     ref_errors = []

@@ -8,6 +8,7 @@ import re
 from datetime import datetime
 import base64
 
+import kinds
 import tsd
 
 # **bold**, *italic* and ***bold italic*** markup (used by the HTML page and the PDF)
@@ -101,7 +102,7 @@ def info_sheet(f):
 def build_sheet(f):
     if f.get("mode") == "info":      # the route's additional information
         return info_sheet(f)
-    if f.get("kind") == "drive":     # group drive: driver or measure sheet, no timing
+    if kinds.is_drive_layout(f.get("kind")):   # group drive layout: driver or measure sheet, no timing
         import drive
         return drive.build_sheet(f)
     mode = f.get("mode", "participant")

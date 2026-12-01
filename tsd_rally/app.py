@@ -31,6 +31,7 @@ from markupsafe import Markup, escape
 import auth
 import db
 import export
+import kinds
 import sheet
 import tsd
 from examples import CHECKPOINT, EXAMPLES
@@ -231,7 +232,7 @@ def register_sheet_routes(app):
     def export_csv():
         """Spreadsheet backup: inputs plus formulas for every calculated value."""
         f = request.form
-        if f.get("kind") == "drive":
+        if kinds.is_drive_layout(f.get("kind")):
             return Response("The spreadsheet with formulas is for TSD rallies only: a group drive has no times "
                             "to calculate. Use Save as text file or CSV instead.", status=400, mimetype="text/plain")
         csv_text, name = spreadsheet(f)

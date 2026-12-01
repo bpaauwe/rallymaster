@@ -81,19 +81,22 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `db.py` | The SQLite database: tables and query helpers |
 | `auth.py` | Accounts: sign up, sign in, email confirmation, password reset, form protection |
 | `perms.py` | Who can see and change routes, clubs and events |
-| `library.py` | The route library, route pages, downloads, and the route editor (save, versions, copy, editors) |
-| `routeinfo.py` | Distance, time and counts worked out from a route's text; the text and CSV downloads |
+| `library.py` | The route library, route pages, downloads, and the route editor (save, versions, copy, Copy as…, editors) |
+| `routeinfo.py` | Distance, time and counts worked out from a route's text; the text and CSV downloads; `for_viewer()`, which leaves organizer-only parts out of what others see |
+| `kinds.py` | Route types and their line layouts (TSD rally, group drive, and the live event types still being built) |
+| `stops.py` | The `[STOPS]` section of live event routes: parsing, and removing it for entrants |
+| `convert.py` | Copy as another route type: rewrites the route text and lists what changed |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
 | `events.py` | The dashboard, events and event printing |
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
 | `tsd.py` | Parsing and time/speed/distance calculations |
-| `drive.py` | Group drive parsing and sheet model |
+| `drive.py` | Group drive layout parsing (also used by live event routes) and sheet model |
 | `sheet.py` | Builds the printable sheet as a data model (shared by HTML and PDF) |
 | `pdf_output.py` | PDF output (reportlab) |
 | `export.py` | Spreadsheet CSV with formulas |
 | `templates/` | Editor, printable output, tutorial, and the library, route, event, club and account pages |
-| `tests/` (repository root) | Tests for accounts, the library, clubs and events |
+| `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops and route conversion |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 

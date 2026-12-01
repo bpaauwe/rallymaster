@@ -10,15 +10,17 @@ import io
 import re
 
 import drive
+import kinds
+import stops
 import tsd
 
-KIND_LABELS = {"tsd": "TSD rally", "drive": "Group drive"}
+KIND_LABELS = kinds.enabled_labels()      # the types people can pick (kinds.label() names any type)
 HEADER_RE = tsd.HEADER_RE
 
 
 def compose(kind, name, body):
     """The stored text: header lines, then the route body."""
-    head = [f"Type: {KIND_LABELS.get(kind, 'TSD rally')}"]
+    head = [f"Type: {kinds.get(kind).label}"]
     if name.strip():
         head.append(f"Title: {name.strip()}")
     return "\n".join(head) + "\n\n" + body.strip("\n") + "\n"
@@ -45,14 +47,21 @@ def body(text):
     return split_header(text)[1]
 
 
+def for_viewer(text, full):
+    """The route text as a viewer may see it. Organizer-only parts (the [STOPS] section, with stop
+    positions and answers) are left out unless `full`: someone who can edit the route. Every
+    place a saved route's text leaves the server goes through this."""
+    return text if full else stops.strip(text)
+
+
 def stats(kind, text):
     """{'distance_mi', 'perfect_time_s', 'n_instructions', 'n_checkpoints', 'n_transit'}.
     Distance and time are None when they can't be worked out (e.g. mileages not measured yet)."""
     out = {"distance_mi": None, "perfect_time_s": None, "n_instructions": 0, "n_checkpoints": 0, "n_transit": 0}
     _, text = tsd.extract_header(text)
     try:
-        if kind == "drive":
-            sections, _ = drive.parse_input(text)
+        if kinds.is_drive_layout(kind):
+            sections, _ = drive.parse_input(text, kind)
             rows = [r for s in sections for r in s.rows]
             out["n_instructions"] = sum(1 for r in rows if not r.is_note)
             out["distance_mi"] = _distance(rows)
@@ -134,18 +143,19 @@ def fmt_clock(sec):
 
 # ---------------------------------------------------------------- downloads
 
-TEXT_SECTION_RE = re.compile(r"^\s*\[\s*(before|after)\b", re.I)
+TEXT_SECTION_RE = re.compile(r"^\s*\[\s*(before|after|stops)\b", re.I)    # kept as one-cell rows
 
 
 def to_csv(kind, text):
     """The route as CSV, the same layout as the editor's "Save as CSV": title-area rows, a
     column header row, one row per line; section headers and comments are one-cell rows."""
     meta, rest = split_header(text)
-    head = [("Type", KIND_LABELS.get(kind, "TSD rally"))]
+    head = [("Type", kinds.get(kind).label)]
     for key, label in (("title", "Title"), ("subtitle", "Subtitle"), ("date", "Date"), ("start", "Start time")):
         if meta.get(key):
             head.append((label, meta[key]))
-    data, width, in_text = [], 3 if kind == "drive" else 6, False
+    columns = list(kinds.get(kind).columns)
+    data, width, in_text = [], len(columns), False
     for raw in rest.splitlines():
         line = raw.strip()
         if re.fullmatch(r"\[.*\]", line):
@@ -162,8 +172,7 @@ def to_csv(kind, text):
         data.append((cells, True))
     rows = [list(p) for p in head]
     if data:
-        rows.append(["Mileage", "Instruction", "Label"] if kind == "drive"
-                    else ["Mileage", "Instruction", "Speed", "Pause", "Suffix", "General"])
+        rows.append(columns)
     for cells, pad in data:
         rows.append(cells + [""] * (width - len(cells)) if pad else cells)
     buf = io.StringIO()

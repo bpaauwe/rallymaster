@@ -15,6 +15,7 @@ from flask import Blueprint, flash, g, redirect, request, url_for
 
 import auth
 import db
+import kinds
 import perms
 import routeinfo
 
@@ -53,7 +54,7 @@ def problems(kind, text):
     import drive
     import tsd
     body = tsd.extract_header(text)[1]
-    _, errors = drive.parse_input(body) if kind == "drive" else tsd.parse_input(body)
+    _, errors = drive.parse_input(body, kind) if kinds.is_drive_layout(kind) else tsd.parse_input(body)
     return len(errors)
 
 

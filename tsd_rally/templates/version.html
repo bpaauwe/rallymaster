@@ -13,5 +13,5 @@
   {% if can_edit and not is_current %}<form method="post" action="{{ url_for('library.restore_version', rid=route.id, number=v.number) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Restore this version</button></form>{% endif %}
  </div>
 </div>
-<pre class="route">{{ v.text }}</pre>
+<pre class="route">{{ text }}</pre>
 {% endblock %}

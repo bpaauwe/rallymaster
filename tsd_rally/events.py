@@ -14,6 +14,7 @@ import auth
 import clubs
 import db
 import drive
+import kinds as route_kinds
 import perms
 import routeinfo
 import sheet
@@ -36,7 +37,7 @@ SHARE_SCOPES = {
 
 
 def doc_label(kind, route_kind):
-    if kind == "participant" and route_kind == "drive":
+    if kind == "participant" and route_kinds.is_drive_layout(route_kind):
         return "Driver sheets"
     return DOC_LABELS[kind]
 
@@ -116,7 +117,7 @@ def dashboard():
         "FROM routes r JOIN route_versions v ON v.id = r.current_version_id LEFT JOIN clubs c ON c.id = r.owner_club_id "
         "WHERE r.owner_user_id = ? OR r.id IN (SELECT route_id FROM route_editors WHERE user_id = ?) "
         "ORDER BY r.updated_at DESC", uid, uid, uid)
-    routes = [dict(r, kind_label=routeinfo.KIND_LABELS.get(r["kind"], r["kind"])) for r in routes]
+    routes = [dict(r, kind_label=route_kinds.label(r["kind"])) for r in routes]
     from library import visibility_label
     for r in routes:
         r["vis_label"] = visibility_label(r)
@@ -313,7 +314,7 @@ def event(eid):
         organizers=organizers, role=perms.event_role(e, g.user), can_edit=perms.can_edit_event(e, g.user),
         other_routes=other_routes, STATUSES=STATUSES, label=lambda k: doc_label(k, route["kind"]),
         pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
-        kind_label=routeinfo.KIND_LABELS.get(route["kind"], route["kind"]))
+        kind_label=route_kinds.label(route["kind"]))
 
 
 def event_logo(e, club):
@@ -460,8 +461,11 @@ def delete(eid):
 # ---------------------------------------------------------------- printing
 
 def sheet_fields(e, route, mode):
+    """Form fields for one of the event's sheets. The print page writes these back into itself
+    (for its PDF button), and sheets never show stops, so the [STOPS] section is left out for
+    everyone, organizers included."""
     club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
-    return {"data": routeinfo.body(route["version_text"]), "kind": route["kind"], "mode": mode,
+    return {"data": routeinfo.body(routeinfo.for_viewer(route["version_text"], False)), "kind": route["kind"], "mode": mode,
             "title": e["title"], "subtitle": e["subtitle"], "event_date": e["event_date"] or "",
             "start_time": e["start_time"], "car": str(e["master_car"]), "resolution": e["time_resolution"],
             "logo": event_logo(e, club), "extra_info": route["version_extra"]}

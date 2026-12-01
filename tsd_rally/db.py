@@ -194,6 +194,9 @@ def get():
         con = sqlite3.connect(path())
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys = ON")
+        # Route text as entrants see it (no [STOPS] section), so searching can't reveal hidden stops
+        import stops
+        con.create_function("entrant_text", 1, stops.strip, deterministic=True)
         g.db = con
     return g.db
 
