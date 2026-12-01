@@ -8,6 +8,7 @@ Pages:
   /login, /signup   accounts                               auth.py
   /editor           the editor without an account (the original page)
   /generate, /pdf, /export   sheets from posted route text (no account needed)
+  /join, /signup/..., /team  phones joining a live event's team (no account)  live.py
 
 Settings come from environment variables:
   SECRET_KEY            signs sessions and email links (else one is made and kept in instance/)
@@ -18,6 +19,10 @@ Settings come from environment variables:
   RALLY_ADMIN_EMAIL     the master account (always a site admin; only it makes site admins)
   RALLY_ADMIN_PASSWORD  its password, used only to create it if it doesn't exist yet
   RALLY_ADMIN_NAME      its display name when it is created (default "Site admin")
+  RALLY_PUBLIC_URL      the https address printed in QR codes, e.g. https://example.com/rally
+                        (blank: the address each request came in on)
+  RALLY_TRUST_PROXY (0) 1 only if exactly one proxy in front of the app sets X-Forwarded-For
+                        (the sign-in throttle counts failures per address)
 """
 import os
 import re
@@ -69,12 +74,16 @@ def create_app(config=None):
         MAIL_SHARE_REPLY_TO=env("RALLY_MAIL_SHARE_REPLY_TO", "0") == "1",
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
+        PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
     if config:
         app.config.update(config)
     app.secret_key = app.config.get("SECRET_KEY") or _secret_key(app.instance_path)
+    if app.config["TRUST_PROXY"]:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     db.init(app)
     auth.bootstrap_master(app)
 
@@ -92,9 +101,11 @@ def create_app(config=None):
     import clubs
     import events
     import library
+    import live
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
+    app.register_blueprint(live.bp)
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(bulk.bp)

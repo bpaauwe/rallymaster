@@ -1,0 +1,22 @@
+{% extends 'play/base.html' %}
+{% block title %}{{ team.name }} - Route Sheets{% endblock %}
+{% block main %}
+<div class="eyebrow">{{ e.title }}{% if e.event_date %} · {{ e.event_date }}{% endif %}</div>
+<h1>{% if new %}You're signed up{% else %}{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}{% endif %}</h1>
+{% if new %}<p class="muted" style="margin-top:4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</p>{% endif %}
+<div class="card stack" style="gap:6px;margin-top:14px;text-align:center">
+ <span class="small muted">Your team code</span>
+ <span class="code" style="font-size:30px">{{ team.join_code }}</span>
+ {% if svg %}<div class="qr">{{ svg }}</div>{% endif %}
+ <span class="small muted">A second phone in the car can join with this code{% if svg %} or by scanning the QR code{% endif %}. If this phone stops working, join again on another with the same code.</span>
+</div>
+<div class="card stack" style="gap:4px;margin-top:14px">
+ <span class="small muted">Event status</span>
+ <strong>{{ status }}</strong>
+ <span class="small muted">The route and check-ins appear here when the event is ready.</span>
+</div>
+<form method="post" action="{{ url_for('live.leave') }}" style="margin-top:18px">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <button class="link small">Leave this team on this phone</button>
+</form>
+{% endblock %}

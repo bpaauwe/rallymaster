@@ -1,0 +1,13 @@
+{% extends 'play/base.html' %}
+{% block title %}Join a team - Route Sheets{% endblock %}
+{% block main %}
+<h1>Join your team</h1>
+<p class="muted">Scan the QR code on your team card, or type the code printed on it.</p>
+{% if current %}<p class="notice">This phone is in <a href="{{ url_for('live.team') }}"><strong>{{ current.name }}</strong></a> for {{ current_event.title }}. Joining another team switches it.</p>{% endif %}
+<form method="post" class="card stack" style="gap:12px">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <label class="f"><span>Team code</span><input class="code" name="code" value="{{ code }}" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+ <button class="primary big">Continue</button>
+</form>
+<p class="small muted">No team card? If the organizer allows it, enter the event's code instead to sign your team up. No account is needed.</p>
+{% endblock %}
