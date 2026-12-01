@@ -91,6 +91,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
 | `live.py` | Live events: live settings, teams, team cards, and phones joining or signing a team up |
+| `board.py` | The live board: counts, map and check-in feed for organizers and helpers, check-ins by hand, merging duplicate teams |
 | `photo.py` | Photo rallies: photo spots, capture on the phone, scoring rules, results and pin corrections (from photo-rally) |
 | `positions.py` | Stop positions and photos kept beside the route text, drafts, and who may see a photo |
 | `photo_scoring.py` | Photo rally scoring and the pin check, pure functions (from photo-rally) |
@@ -115,6 +116,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 2. **Photo spots:** on the route page, **Photo spots**. Open each spot on your phone at the place itself: take its photo and capture its position (about 30 seconds of GPS). Changes are drafts until you press **Save version**, so a session in the field makes one new version. A position typed on the stop's line (`P1 | photo | 38.7421,-120.7987`) is used until one is captured.
 3. **Event:** create an event from the route. On the event page, under **Live event**, set the scoring rules, add teams (or turn on self sign-up) and print the team cards.
 4. **On the day:** set the status to **Open for viewing** so teams can join and save the event for offline use, then **Running**. Teams stop at each spot and press **Mark**.
+   Watch the **Live board** (on the event page, under **Live event**): counts, a map of the spots and where each team last marked, and the check-ins as they arrive, refreshed every 15 seconds. A team not seen for 20 minutes is flagged. Helpers can see it and **Check in by hand** for a team whose phone failed; organizers can also rename, merge or remove self sign-ups there.
 5. **Results:** the event's **Results** page ranks the teams and checks each pin against where teams marked it. Correct a pin for the event if most teams sit off to one side. Set the status to **Final** to show teams the results.
 
 ## Design notes

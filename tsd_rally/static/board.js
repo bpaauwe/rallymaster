@@ -1,0 +1,181 @@
+// The live board (board.py): counts, a map of the stops and teams, and the check-in feed, refreshed
+// every few seconds from board.json. Everything here is drawn from that data, so a refresh redraws it.
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const cfg = $('board-config').dataset;
+  let data = JSON.parse($('board-data').textContent);
+  let fetchedAt = Date.now(), failed = false, map = null, layer = null, fitted = false;
+
+  const el = (tag, props, ...kids) => {
+    const n = document.createElement(tag);
+    Object.entries(props || {}).forEach(([k, v]) => {
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else n.setAttribute(k, v);
+    });
+    kids.flat().forEach(k => n.append(k));
+    return n;
+  };
+  const clock = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  const word = data.stop_word;
+
+  // ---------- counts ----------
+  function tiles() {
+    const c = data.counts, box = $('tiles');
+    const tile = (label, value, extra, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') },
+      el('span', { text: label }), el('strong', {}, String(value), extra ? el('small', { text: ' ' + extra }) : ''));
+    box.replaceChildren(
+      tile('Teams', c.teams),
+      tile('Phones joined', c.joined, 'of ' + c.teams),
+      tile(word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
+      tile('Finished', c.finished, 'all ' + word + 's'),
+      tile('Not seen ' + data.stale_min + '+ min', c.stale, '', c.stale > 0));
+  }
+
+  // ---------- feed ----------
+  function post(url, fields, ask) {
+    if (ask && !confirm(ask)) return;
+    const f = $('action-form');
+    f.action = url;
+    Object.entries(fields).forEach(([k, v]) => { f.elements[k].value = v; });
+    f.submit();
+  }
+  const linkBtn = (text, fn) => { const b = el('button', { type: 'button', text }); b.addEventListener('click', fn); return b; };
+
+  function feedItem(f) {
+    const acts = el('span', { class: 'acts' });
+    let what;
+    if (f.type === 'signup') {
+      what = el('span', {}, el('strong', { text: f.team }), ' signed up');
+      if (data.can_edit) {
+        acts.append(linkBtn('Rename', () => openRename(f.team_id)), linkBtn('Merge', () => openMerge(f.team_id)),
+          linkBtn('Remove', () => post(cfg.teamUrl, { action: 'remove', team_id: f.team_id },
+            'Remove ' + f.team + '? Its code stops working and its check-ins are deleted.')));
+      }
+    } else {
+      const how = f.source === 'staff'
+        ? 'by hand' + (f.by ? ' (' + f.by + ')' : '') + (f.note ? ': ' + f.note : '')
+        : 'mark' + (f.accuracy ? ' ±' + f.accuracy : '');
+      what = el('span', {}, el('strong', { text: f.team }), ' at ' + f.stop + ' ',
+        el('span', { class: 'muted', text: f.stop_name !== f.stop ? f.stop_name + ' · ' : '' }),
+        el('span', { class: 'muted', text: how + (f.source === 'staff' && /^0 /.test(f.distance) ? ' · at the ' + word
+          : f.distance ? ' · ' + f.distance + ' off' : '') +
+          (f.sent_late ? ' · sent ' + clock(f.sent_late) : '') }));
+      if (f.can_remove) {
+        acts.append(linkBtn('Remove', () => post(cfg.removeUrl.replace('/0/remove', '/' + f.id + '/remove'), {},
+          'Remove this check-in by hand?')));
+      }
+    }
+    return el('li', { class: f.type }, el('span', { class: 't', text: clock(f.time) }), what, acts);
+  }
+
+  function feed() {
+    const list = $('feed');
+    list.replaceChildren(...(data.feed.length ? data.feed.map(feedItem)
+      : [el('li', { class: 'empty', text: 'No check-ins yet.' })]));
+    const alerts = $('alerts');
+    alerts.replaceChildren(...data.stale.map(t => {
+      const box = el('div', { class: 'alert' }, el('strong', { text: t.label + ' not seen for ' + t.idle_min + ' min.' }),
+        t.last_stop ? ' Last check-in ' + clock(t.last_time) + ' at ' + t.last_stop + '.' : ' No check-ins yet.');
+      if (data.can_check_in) {
+        const b = el('button', { type: 'button', class: 'small', text: 'Check in by hand' });
+        b.addEventListener('click', () => openCheckin(t.id));
+        box.append(el('div', { class: 'row' }, b));
+      }
+      return box;
+    }));
+  }
+
+  // ---------- dialogs ----------
+  function options(select, items, chosen) {
+    select.replaceChildren(...items.map(([v, t]) => { const o = el('option', { value: v, text: t }); if (String(v) === String(chosen)) o.selected = true; return o; }));
+  }
+  function openCheckin(teamId) {
+    const d = $('checkin-dialog');
+    options($('checkin-team'), data.teams.map(t => [t.id, t.label]), teamId);
+    options($('checkin-stop'), data.stops.filter(s => s.lat !== null).map(s => [s.key, s.key + (s.name !== s.key ? ' · ' + s.name : '')]));
+    d.showModal();
+  }
+  function openRename(teamId) {
+    const t = data.teams.find(x => x.id === teamId), d = $('rename-dialog');
+    if (!t || !d) return;
+    const f = d.querySelector('form:not([method=dialog])');
+    f.elements.team_id.value = t.id;
+    f.elements.car_no.value = t.car === null ? '' : t.car;
+    f.elements.name.value = t.name; f.elements.driver.value = t.driver; f.elements.navigator.value = t.navigator;
+    d.showModal();
+  }
+  function openMerge(teamId) {
+    const t = data.teams.find(x => x.id === teamId), d = $('merge-dialog');
+    if (!t || !d) return;
+    const f = d.querySelector('form:not([method=dialog])');
+    f.elements.team_id.value = t.id;
+    d.querySelector('[data-merge-name]').textContent = t.label;
+    options($('merge-into'), data.teams.filter(x => x.id !== t.id).map(x => [x.id, x.label]));
+    d.showModal();
+  }
+  $('open-checkin').addEventListener('click', () => openCheckin());
+  document.querySelectorAll('dialog.popup').forEach(d => d.addEventListener('click', ev => { if (ev.target === d) d.close(); }));
+
+  // ---------- map ----------
+  function drawMap() {
+    if (typeof L === 'undefined') {
+      $('map').replaceChildren(el('p', { class: 'muted', style: 'padding:16px', text: "The map couldn't load. The counts and check-ins still update." }));
+      return;
+    }
+    if (!map) {
+      map = L.map('map', { scrollWheelZoom: true });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+      layer = L.layerGroup().addTo(map);
+      map.setView([39.5, -98.35], 4);
+    }
+    layer.clearLayers();
+    const pts = [];
+    // stops: a dark label on the point; teams: a pin standing above the point, so both stay visible
+    data.stops.filter(s => s.lat !== null).forEach(s => {
+      const icon = L.divIcon({ className: '', html: '<div class="stop-pin"></div>', iconSize: null, iconAnchor: [0, 0] });
+      const m = L.marker([s.lat, s.lon], { icon, keyboard: false, zIndexOffset: -1000 }).addTo(layer);
+      m.getElement().firstChild.textContent = s.key;
+      m.bindTooltip(s.key + (s.name !== s.key ? ' · ' + s.name : ''));
+      pts.push([s.lat, s.lon]);
+    });
+    data.teams.filter(t => t.lat !== null).forEach(t => {
+      const icon = L.divIcon({ className: '', html: '<div class="car-pin' + (t.stale ? ' stale' : '') + '"><b></b></div>', iconSize: [28, 36], iconAnchor: [14, 36] });
+      const m = L.marker([t.lat, t.lon], { icon, title: t.label }).addTo(layer);
+      m.getElement().querySelector('b').textContent = t.car !== null ? t.car : t.name.slice(0, 2);
+      m.bindTooltip(t.label + ' · ' + t.last_stop + ' at ' + clock(t.last_time));
+      pts.push([t.lat, t.lon]);
+    });
+    if (!fitted && pts.length) {
+      map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+      fitted = true;
+    }
+  }
+
+  // ---------- refresh ----------
+  function draw() { tiles(); feed(); drawMap(); }
+  function ago() {
+    const s = Math.round((Date.now() - fetchedAt) / 1000);
+    $('refreshed').textContent = (failed ? "Couldn't refresh. " : '') + 'Refreshed ' + (s < 5 ? 'just now' : s + ' s ago');
+  }
+  async function refresh() {
+    if (document.hidden || document.querySelector('dialog[open]')) return;
+    try {
+      const r = await fetch(cfg.jsonUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(r.status);
+      data = await r.json();
+      fetchedAt = Date.now(); failed = false;
+      $('open-checkin').hidden = !data.can_check_in;
+      const badge = $('status-badge');
+      badge.textContent = data.event.status_label;
+      badge.className = 'badge ' + (data.event.status === 'running' ? 'ok' : 'plain');
+      draw();
+    } catch (e) {
+      failed = true;
+    }
+    ago();
+  }
+  draw();
+  setInterval(refresh, data.poll_s * 1000);
+  setInterval(ago, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+})();

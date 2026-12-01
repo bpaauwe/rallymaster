@@ -199,7 +199,8 @@ def save_team(eid):
     """Add, change or remove a team."""
     organizer_event(eid)
     f = request.form
-    back = redirect(url_for("events.event", eid=eid) + "#teams")
+    back = redirect(url_for("board.board", eid=eid) if f.get("next") == "board"
+                    else url_for("events.event", eid=eid) + "#teams")
     action = f.get("action")
     team = None
     if action in ("save", "remove"):
@@ -262,15 +263,40 @@ def cards(eid):
 # ---------------------------------------------------------------- phones
 
 def current_team():
-    """(team, event) this phone has joined, or (None, None)."""
+    """(team, event) this phone has joined, or (None, None). A phone whose team was merged into
+    another follows it there."""
     tid = session.get("team_id")
     if not isinstance(tid, int):
         return None, None
     t = db.one("SELECT * FROM teams WHERE id = ?", tid)
     if t is None:
-        session.pop("team_id", None)
-        return None, None
+        moved = db.one("SELECT new_team_id FROM team_merges WHERE old_team_id = ?", tid)
+        t = db.one("SELECT * FROM teams WHERE id = ?", moved["new_team_id"]) if moved else None
+        if t is None:
+            session.pop("team_id", None)
+            return None, None
+        session["team_id"] = t["id"]
     return t, db.one("SELECT * FROM events WHERE id = ?", t["event_id"])
+
+
+SEEN_EVERY_S = 60       # how often a phone's visits update teams.last_seen_at
+
+
+def join_team(team):
+    """This phone joins the team."""
+    session["team_id"] = team["id"]
+    session.permanent = True
+    stamp = db.now()
+    db.run("UPDATE teams SET joined_at = COALESCE(joined_at, ?), last_seen_at = ? WHERE id = ?", stamp, stamp, team["id"])
+
+
+def seen(team):
+    """Note that one of the team's phones is in use (for the live board), at most once a minute."""
+    last = team["last_seen_at"]
+    stamp = db.now()
+    if last is None or db.seconds_between(last, stamp) >= SEEN_EVERY_S:
+        db.run("UPDATE teams SET last_seen_at = ?, joined_at = COALESCE(joined_at, ?) WHERE id = ?",
+               stamp, stamp, team["id"])
 
 
 def _not_open(e):
@@ -310,8 +336,7 @@ def join_link(code):
     if not can_join(e):
         return _not_open(e)
     if request.method == "POST":
-        session["team_id"] = team["id"]
-        session.permanent = True
+        join_team(team)
         return redirect(url_for("run.home"))
     return render_template("play/join_confirm.html", team=team, e=e)
 
@@ -339,7 +364,6 @@ def signup(code):
             stamp = db.now()
             tid = db.insert("teams", event_id=e["id"], join_code=new_code(), source="self", created_at=stamp,
                             updated_at=stamp, **values)
-            session["team_id"] = tid
-            session.permanent = True
+            join_team(db.one("SELECT * FROM teams WHERE id = ?", tid))
             return redirect(url_for("run.home", new=1))
     return render_template("play/signup.html", e=e, form=form, problem=problem), 400 if problem else 200

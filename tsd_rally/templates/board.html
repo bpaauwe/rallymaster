@@ -1,0 +1,117 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Live board - {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+ .board-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:10px 0 16px}
+ .board-top h1{margin:0;font-size:26px} .board-top .grow{flex:1 1 auto}
+ .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+ .tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+ .tile span{display:block;font-size:13px;color:var(--muted)} .tile strong{font-size:28px;line-height:1.2}
+ .tile small{font-size:14px;color:var(--muted);font-weight:400}
+ .tile.warn{background:#fff7ed;border-color:#fdba74} .tile.warn span,.tile.warn strong{color:#9a3412}
+ .board-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;align-items:start}
+ @media (max-width:900px){.board-grid{grid-template-columns:1fr}}
+ #map{height:560px;border-radius:10px;border:1px solid var(--line);background:#e8ece6}
+ .map-note{font-size:13px;color:var(--muted);margin:6px 2px 0}
+ .feed{padding:0;overflow:hidden} .feed h2{margin:0;padding:14px 16px;font-size:18px;border-bottom:1px solid var(--line)}
+ .feed ol{list-style:none;margin:0;padding:0;max-height:520px;overflow:auto}
+ .feed li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:4px 10px;padding:10px 16px;border-bottom:1px solid #f1f5f9;font-size:14px}
+ .feed li .t{color:var(--muted);white-space:nowrap} .feed li .acts{display:flex;gap:10px;align-items:start;white-space:nowrap}
+ .feed li .acts button{font-size:13px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer}
+ .feed li.signup{background:#f8fafc} .feed .empty{padding:16px;color:var(--muted)}
+ .alert{background:#fff7ed;border-bottom:1px solid #fed7aa;padding:12px 16px;font-size:14px}
+ .alert .row{margin-top:8px}
+ .car-pin{position:relative;width:28px;height:36px}
+ .car-pin b{position:absolute;top:0;left:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;box-sizing:border-box;
+  border-radius:50%;background:#1d4ed8;color:#fff;font:700 12px system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+ .car-pin::after{content:"";position:absolute;left:10px;top:25px;border:4px solid transparent;border-top:9px solid #1d4ed8}
+ .car-pin.stale b{background:#c2410c} .car-pin.stale::after{border-top-color:#c2410c}
+ .stop-pin{transform:translate(-50%,-50%);display:inline-block;padding:2px 6px;border-radius:6px;background:#111827;color:#fff;
+  font:700 11px system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0005;white-space:nowrap}
+ .legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin:0 2px 8px}
+ .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+ dialog.popup form.stack label.f span{font-weight:600}
+</style>
+
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / live board</nav>
+<div class="board-top">
+ <h1>Live board</h1>
+ <span class="badge {{ 'ok' if e.live_status == 'running' else 'plain' }}" id="status-badge">{{ data.event.status_label }}</span>
+ <span class="grow small muted">{{ e.title }}{% if e.live_until %} · live until {{ e.live_until }}{% endif %}</span>
+ <span class="small muted" id="refreshed" role="status">Refreshed just now</span>
+ <button type="button" id="open-checkin"{% if not data.can_check_in %} hidden{% endif %}>Check in by hand</button>
+ {% if results_url %}<a class="btn primary" href="{{ results_url }}">Results</a>{% endif %}
+</div>
+
+<div class="tiles" id="tiles"></div>
+
+<div class="board-grid">
+ <div>
+  <div class="legend"><span><i style="background:#1d4ed8"></i>Team</span><span><i style="background:#c2410c"></i>Not seen {{ data.stale_min }}+ min</span><span><i style="background:#111827"></i>{{ data.stop_word|capitalize }}</span></div>
+  <div id="map" role="img" aria-label="Map of the {{ data.stop_word }}s and where each team last checked in"></div>
+  <p class="map-note">Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.</p>
+ </div>
+ <section class="card feed" aria-labelledby="feed-title">
+  <h2 id="feed-title">Check-ins</h2>
+  <div id="alerts"></div>
+  <ol id="feed"></ol>
+ </section>
+</div>
+
+{# check in by hand: helpers and organizers #}
+<dialog class="popup" id="checkin-dialog" aria-labelledby="checkin-title">
+ <div class="row between" style="margin-bottom:10px"><h2 id="checkin-title" style="margin:0">Check in by hand</h2>
+  <form method="dialog"><button class="small">Close</button></form></div>
+ <form method="post" action="{{ url_for('board.manual_checkin', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p class="small muted" style="margin:0">For a team whose phone couldn't mark the {{ data.stop_word }}. It counts like a mark, and the board shows who made it.</p>
+  <label class="f"><span>Team</span><select name="team_id" id="checkin-team" required></select></label>
+  <label class="f"><span>{{ data.stop_word|capitalize }}</span><select name="stop" id="checkin-stop" required></select></label>
+  <label class="f"><span>Distance from the {{ data.stop_word }} ({{ data.unit_label }})</span>
+   <input name="distance" inputmode="decimal" placeholder="Leave blank: at the {{ data.stop_word }}"></label>
+  <label class="f"><span>Note <span class="muted" style="font-weight:400">(optional)</span></span><input name="note" maxlength="200" placeholder="Phone battery died; helper saw them stop"></label>
+  <div><button class="primary">Check in</button></div>
+ </form>
+</dialog>
+
+{% if data.can_edit %}
+<dialog class="popup" id="rename-dialog" aria-labelledby="rename-title">
+ <div class="row between" style="margin-bottom:10px"><h2 id="rename-title" style="margin:0">Rename team</h2>
+  <form method="dialog"><button class="small">Close</button></form></div>
+ <form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="save">
+  <input type="hidden" name="next" value="board"><input type="hidden" name="team_id">
+  <div class="grid3" style="grid-template-columns:7rem 1fr">
+   <label class="f"><span>Car</span><input name="car_no" inputmode="numeric"></label>
+   <label class="f"><span>Team name</span><input name="name" required maxlength="80"></label>
+  </div>
+  <div class="grid3" style="grid-template-columns:1fr 1fr">
+   <label class="f"><span>Driver</span><input name="driver" maxlength="80"></label>
+   <label class="f"><span>Navigator</span><input name="navigator" maxlength="80"></label>
+  </div>
+  <div><button class="primary">Save</button></div>
+ </form>
+</dialog>
+
+<dialog class="popup" id="merge-dialog" aria-labelledby="merge-title">
+ <div class="row between" style="margin-bottom:10px"><h2 id="merge-title" style="margin:0">Merge a duplicate team</h2>
+  <form method="dialog"><button class="small">Close</button></form></div>
+ <form method="post" action="{{ url_for('board.merge', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="team_id">
+  <p style="margin:0">Merge <strong data-merge-name></strong> into:</p>
+  <label class="vh" for="merge-into">Team to keep</label><select name="into" id="merge-into" required></select>
+  <p class="small muted" style="margin:0">Its check-ins move to the team you keep, and its phones switch to that team. Its code stops working. This can't be undone.</p>
+  <div><button class="primary">Merge</button></div>
+ </form>
+</dialog>
+{% endif %}
+
+<form method="post" id="action-form" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action"><input type="hidden" name="team_id"><input type="hidden" name="next" value="board"></form>
+<script type="application/json" id="board-data">{{ data|tojson }}</script>
+<span id="board-config" hidden data-json-url="{{ url_for('board.board_json', eid=e.id) }}"
+      data-team-url="{{ url_for('live.save_team', eid=e.id) }}"
+      data-remove-url="{{ url_for('board.remove_checkin', eid=e.id, cid=0) }}"></span>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='board.js') }}"></script>
+{% endblock %}
