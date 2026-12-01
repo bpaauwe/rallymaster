@@ -21,6 +21,7 @@ def running(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
     make_club("Example SCC", "bob@example.com")
     rid = make_live_route(app, bob, visibility="private")
+    place(app, rid, "P2", 38.7425, -120.7990)                     # P1's position is typed on its line
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Photo Day"})
     eid = row(app, "SELECT id FROM events")["id"]
     bob.post(f"/events/{eid}/live", {"live_status": "open", "units": "imperial", "self_signup": "off"})
@@ -28,6 +29,15 @@ def running(app, client, make_club):
     phone = client()
     phone.post(f"/join/{row(app, 'SELECT join_code FROM teams')['join_code']}")
     return bob, phone, eid
+
+
+def place(app, rid, key, lat, lon, photo=None):
+    """Give a stop of the route's current version a captured position (as the photo spot page does)."""
+    import db
+    with app.app_context():
+        vid = db.one("SELECT current_version_id FROM routes WHERE id = ?", rid)[0]
+        db.run("INSERT OR REPLACE INTO stop_positions (route_version_id, stop_key, lat, lon, photo) VALUES (?, ?, ?, ?, ?)",
+               vid, key, lat, lon, photo)
 
 
 def status(bob, eid, s):
@@ -130,7 +140,7 @@ def test_each_team_gets_its_own_order(app, client, make_club):
     rid = make_live_route(app, bob, visibility="private")
     import db
     import routeinfo
-    body = "[ROUTE]\n0.00 | Start\n[STOPS]\n" + "".join(f"P{i} | photo | | | Spot caption {i}\n" for i in range(1, 9))
+    body = "[ROUTE]\n0.00 | Start\n[STOPS]\n" + "".join(f"P{i} | photo | 38.7{i},-120.7 | | Spot caption {i}\n" for i in range(1, 9))
     with app.app_context():
         db.run("UPDATE route_versions SET text = ? WHERE route_id = ?", routeinfo.compose("photo", "R", body), rid)
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Photo Day"})
@@ -147,31 +157,31 @@ def test_each_team_gets_its_own_order(app, client, make_club):
     assert len({tuple(o) for o in orders}) > 1                    # not every team in route order
 
 
-def test_preview_types_offer_a_photo_rally(tmp_path, client):
+def test_preview_types_offer_a_poker_run(tmp_path, client):
     os.environ["RALLY_DATABASE"] = str(tmp_path / "m.sqlite3")
     import app as app_module
     import routeinfo
     from conftest import Client
     a = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "p.sqlite3"), "SECRET_KEY": "t",
-                               "PREVIEW_TYPES": "photo, nonsense"})
+                               "PREVIEW_TYPES": "poker, nonsense"})
     try:
-        assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally"}
+        assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "poker": "Poker run"}
         bob = Client(a).signup("Bob", "bob@example.com")
         page = bob.get("/routes/new").data
-        assert b'value="photo" data-layout="drive" data-label="Photo rally"' in page
-        rid = make_route(bob, "Barn Hunt", "[ROUTE]\n0.00 | Start | S\n[STOPS]\nP1 | photo | @S +0.1\n", kind="photo")
+        assert b'value="poker" data-layout="drive" data-label="Poker run"' in page
+        rid = make_route(bob, "Card Run", "[ROUTE]\n0.00 | Start | S\n[STOPS]\nC1 | card | @S +0.1\n", kind="poker")
         got = row(a, "SELECT r.kind, v.text FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
                      "WHERE r.id = ?", rid)
-        assert got["kind"] == "photo" and got["text"].startswith("Type: Photo rally")
+        assert got["kind"] == "poker" and got["text"].startswith("Type: Poker run")
         editor = bob.get(f"/routes/{rid}/edit").data
-        assert b'<body data-kind="drive">' in editor and b">Photo rally</span>" in editor
-        # sheets for a photo rally are built with the group drive layout, and check its stops
-        r = bob.post("/generate", {"data": "[ROUTE]\n0.00 | Start\n[STOPS]\nP1 | card\n", "kind": "photo",
+        assert b'<body data-kind="drive">' in editor and b">Poker run</span>" in editor
+        # sheets for a poker run are built with the group drive layout, and check its stops
+        r = bob.post("/generate", {"data": "[ROUTE]\n0.00 | Start\n[STOPS]\nP1 | photo\n", "kind": "poker",
                                    "mode": "participant", "title": "T"})
-        assert b"&#39;card&#39; stops aren&#39;t used in this route type" in r.data
+        assert b"&#39;photo&#39; stops aren&#39;t used in this route type" in r.data
     finally:
         app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "q.sqlite3"), "SECRET_KEY": "t"})
-    assert "photo" not in routeinfo.KIND_LABELS                    # the next app without the setting resets it
+    assert "poker" not in routeinfo.KIND_LABELS                    # the next app without the setting resets it
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node isn't installed")

@@ -137,7 +137,10 @@ def event_context(e, route):
     """What the event page's Live event section needs (None for a printed-only event)."""
     if not is_live(route["kind"]):
         return None
-    return {"statuses": STATUSES, "status_help": STATUS_HELP, "signup": SIGNUP, "units": units.SYSTEMS,
+    import photo
+    return {"photo": photo.rules_context(e) if route["kind"] == "photo" else None,
+            "can_edit_route": perms.can_edit_route(route, g.user),
+            "statuses": STATUSES, "status_help": STATUS_HELP, "signup": SIGNUP, "units": units.SYSTEMS,
             "unit": units_of(e), "teams": teams_of(e["id"]), "code": event_code(e) if e["self_signup"] != "off" else "",
             "signup_open": signup_open(e), "join_url": public_base() + url_for("live.join")}
 

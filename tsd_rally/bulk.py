@@ -19,6 +19,7 @@ import convert
 import db
 import kinds
 import perms
+import positions
 import routeinfo
 
 bp = Blueprint("bulk", __name__)
@@ -52,6 +53,7 @@ def change_kind(r, kind):
                     note=" ".join([f"Route type changed to {routeinfo.KIND_LABELS[kind]}."] + changes),
                     created_by=g.user["id"],
                     created_at=stamp, **routeinfo.stats(kind, text))
+    positions.copy_forward(v["id"], vid)
     db.update("routes", "id = ?", [r["id"]], kind=kind, current_version_id=vid, updated_at=stamp)
     return problems(kind, text)
 

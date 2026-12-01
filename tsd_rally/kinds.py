@@ -30,7 +30,7 @@ DRIVE_COLUMNS = ("Mileage", "Instruction", "Label")
 KINDS = {k.key: k for k in (
     Kind("tsd", "TSD rally", "tsd", ("Mileage", "Instruction", "Speed", "Pause", "Suffix", "General")),
     Kind("drive", "Group drive", "drive", DRIVE_COLUMNS),
-    Kind("photo", "Photo rally", "drive", DRIVE_COLUMNS, ("photo",), enabled=False),
+    Kind("photo", "Photo rally", "drive", DRIVE_COLUMNS, ("photo",)),
     Kind("hunt", "Scavenger hunt / Q&A", "drive", DRIVE_COLUMNS, ("question",), enabled=False),
     Kind("poker", "Poker run", "drive", DRIVE_COLUMNS, ("card",), enabled=False),
     Kind("markers", "Course marker rally", "drive", DRIVE_COLUMNS, ("marker",), enabled=False),

@@ -27,6 +27,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, rend
 import db
 import drive
 import live
+import positions
 import qr
 import routeinfo
 import sheet
@@ -69,12 +70,21 @@ def mark_counts(team_id):
 
 
 def team_stops(e, team):
-    """The stops this team marks by hand, in its own order, with how many marks each has.
-    Nothing about where a stop is goes in here."""
+    """The stops this team marks by hand, in its own order, with how many marks each has and their
+    photo. Only stops the organizer has placed are listed (they can't be scored otherwise), and
+    nothing about where a stop is goes in here."""
     marked = mark_counts(team["id"])
-    mine = sorted((s for s in event_stops(e) if s.kind in MARK_KINDS), key=lambda s: _team_order(team["id"], s.key))
-    return [{"token": stop_token(e["id"], s.key), "key": s.key, "n": i,
-             "title": s.text or f"Spot {i}", "marks": marked.get(s.key, 0)} for i, s in enumerate(mine, 1)]
+    pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
+    placed = [s for s in event_stops(e) if s.kind in MARK_KINDS and
+              positions.reference_point(pos.get(s.key.upper()), over.get(s.key.upper()), s) is not None]
+    mine = sorted(placed, key=lambda s: _team_order(team["id"], s.key))
+    out = []
+    for i, s in enumerate(mine, 1):
+        p = pos.get(s.key.upper())
+        out.append({"token": stop_token(e["id"], s.key), "key": s.key.upper(), "n": i, "title": s.text or f"Spot {i}",
+                    "marks": marked.get(s.key.upper(), 0),
+                    "photo": url_for("photo.get", name=p["photo"]) if p and p["photo"] else None})
+    return out
 
 
 def find_stop(e, team, token):
@@ -109,8 +119,9 @@ def home():
     svg = qr.svg(live.public_base() + url_for("live.join_link", code=team["join_code"]),
                  f"QR code to join {team['name']}") if new else None
     stops = team_stops(e, team) if e["live_status"] != "closed" else []
+    results_url = url_for("photo.team_results") if e["live_status"] == "final" and route_of(e)["kind"] == "photo" else None
     return render_template("play/team.html", team=team, e=e, status=live.STATUSES[e["live_status"]], svg=svg,
-                           new=new, stops=stops, can_mark=can_mark(e), cfg=page_config(e, team))
+                           new=new, stops=stops, can_mark=can_mark(e), cfg=page_config(e, team), results_url=results_url)
 
 
 @bp.route("/route")
@@ -164,8 +175,13 @@ def offline_manifest():
     if e["live_status"] != "closed":
         pages.append(url_for("run.route"))
         pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
+    media = []
+    if e["live_status"] != "closed":
+        media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
+        if e["live_status"] == "final" and route_of(e)["kind"] == "photo":
+            pages.append(url_for("photo.team_results"))
     assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "apple-touch-icon.png")]
-    resp = jsonify(ok=True, pages=pages, media=[], assets=assets)
+    resp = jsonify(ok=True, pages=pages, media=media, assets=assets)
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
