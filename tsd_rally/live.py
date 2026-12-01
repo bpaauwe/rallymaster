@@ -6,8 +6,8 @@ phones. This module holds what every live event type shares before the run start
   phones       joining a team with its code (typed, or a card's QR code, which asks first), or
                signing a team up with the event's code when the organizer allows it
 
-A phone has no account: the team it joined is kept in its session. The run page itself (marks and
-check-ins) comes with each event type.
+A phone has no account: the team it joined is kept in its session. The run page (the team's page,
+route, stops and marks) is in run.py.
 
 Live status (events.live_status), from photo-rally:
   closed    teams can't join yet
@@ -309,7 +309,7 @@ def join_link(code):
     if request.method == "POST":
         session["team_id"] = team["id"]
         session.permanent = True
-        return redirect(url_for("live.team"))
+        return redirect(url_for("run.home"))
     return render_template("play/join_confirm.html", team=team, e=e)
 
 
@@ -338,25 +338,5 @@ def signup(code):
                             updated_at=stamp, **values)
             session["team_id"] = tid
             session.permanent = True
-            return redirect(url_for("live.team", new=1))
+            return redirect(url_for("run.home", new=1))
     return render_template("play/signup.html", e=e, form=form, problem=problem), 400 if problem else 200
-
-
-@bp.route("/team")
-def team():
-    """The joined team's page. The run page (route, stops, marks) arrives with each event type."""
-    t, e = current_team()
-    if t is None:
-        return redirect(url_for("live.join"))
-    svg = None
-    if request.args.get("new"):
-        svg = qr.svg(public_base() + url_for("live.join_link", code=t["join_code"]), f"QR code to join {t['name']}")
-    return render_template("play/team.html", team=t, e=e, status=STATUSES[e["live_status"]], svg=svg,
-                           new=bool(request.args.get("new")))
-
-
-@bp.route("/team/leave", methods=["POST"])
-def leave():
-    session.pop("team_id", None)
-    flash("This phone has left the team. Enter a code to join again.")
-    return redirect(url_for("live.join"))

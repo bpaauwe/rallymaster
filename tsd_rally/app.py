@@ -8,7 +8,8 @@ Pages:
   /login, /signup   accounts                               auth.py
   /editor           the editor without an account (the original page)
   /generate, /pdf, /export   sheets from posted route text (no account needed)
-  /join, /signup/..., /team  phones joining a live event's team (no account)  live.py
+  /join, /signup/...  phones joining a live event's team (no account)   live.py
+  /team/...         the team's run page: route, stops, marks, offline use    run.py
 
 Settings come from environment variables:
   SECRET_KEY            signs sessions and email links (else one is made and kept in instance/)
@@ -23,6 +24,8 @@ Settings come from environment variables:
                         (blank: the address each request came in on)
   RALLY_TRUST_PROXY (0) 1 only if exactly one proxy in front of the app sets X-Forwarded-For
                         (the sign-in throttle counts failures per address)
+  RALLY_PREVIEW_TYPES   live route types to offer before they're finished, for a test site,
+                        e.g. "photo" (comma separated; see kinds.py)
 """
 import os
 import re
@@ -75,12 +78,18 @@ def create_app(config=None):
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
         PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
+        PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
     if config:
         app.config.update(config)
     app.secret_key = app.config.get("SECRET_KEY") or _secret_key(app.instance_path)
+    preview = app.config["PREVIEW_TYPES"]
+    kinds.set_preview([p.strip() for p in preview.split(",")] if isinstance(preview, str) else preview)
+    import routeinfo
+    routeinfo.KIND_LABELS.clear()                 # the same dict everywhere: refresh it in place
+    routeinfo.KIND_LABELS.update(kinds.enabled_labels())
     if app.config["TRUST_PROXY"]:
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
@@ -102,10 +111,12 @@ def create_app(config=None):
     import events
     import library
     import live
+    import run
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
     app.register_blueprint(live.bp)
+    app.register_blueprint(run.bp)
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(bulk.bp)
@@ -182,14 +193,20 @@ def pdf_response(model, name=None, inline=False):
 
 def editor_context(name="", kind=None):
     """What templates/index.html needs for the editor without an account (/editor)."""
-    name = name if name in EXAMPLES else ("drive" if kind == "drive" else "sample")
+    layout = kinds.layout(kind) if kind else "tsd"
+    name = name if name in EXAMPLES else ("drive" if layout == "drive" else "sample")
     ex = EXAMPLES[name]
-    kind = ex.get("kind", "tsd")
+    ex_kind = ex.get("kind", "tsd")
+    # a live type (photo rally...) starts from the group drive example, as it uses that layout
+    kind = kind if kind in kinds.KINDS and kinds.layout(kind) == kinds.layout(ex_kind) else ex_kind
     # The starting route for each event type, used when the event type is switched
     samples = {k: {"text": EXAMPLES[n]["text"], "title": EXAMPLES[n]["title"], "subtitle": EXAMPLES[n]["subtitle"]}
                for k, n in (("tsd", "sample"), ("drive", "drive"))}
     samples[kind] = {"text": ex["text"], "title": ex["title"], "subtitle": ex["subtitle"]}
-    return dict(sample=ex["text"], today=date.today().isoformat(), form=ex, kind=kind, samples=samples)
+    import routeinfo
+    type_options = [{"key": k, "label": l, "layout": kinds.layout(k)} for k, l in routeinfo.KIND_LABELS.items()]
+    return dict(sample=ex["text"], today=date.today().isoformat(), form=ex, kind=kind, samples=samples,
+                type_options=type_options, layout=kinds.layout(kind), kind_label=kinds.label(kind))
 
 
 def register_sheet_routes(app):

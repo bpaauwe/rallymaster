@@ -128,20 +128,20 @@ def test_join_with_a_team_code(app, client, live_event):
     assert r.status_code == 302 and r.headers["Location"].endswith(f"/join/{code}")
     page = phone.get(f"/join/{code}").data
     assert b"Join this team?" in page and b"Car 12 \xc2\xb7 Gravel Travelers" in page
-    assert phone.get("/team").status_code == 302                             # looking doesn't join
+    assert phone.get("/team/").status_code == 302                             # looking doesn't join
     r = phone.post(f"/join/{code}")
-    assert r.headers["Location"].endswith("/team")
-    page = phone.get("/team").data
+    assert r.headers["Location"].endswith("/team/")
+    page = phone.get("/team/").data
     assert b"Gravel Travelers" in page and code.encode() in page and b"Open for viewing" in page
     assert b"This phone is in" in phone.get("/join").data
     assert phone.post("/join", {"code": "ZZZZZZ"}).status_code == 404
     phone.post("/team/leave")
-    assert phone.get("/team").status_code == 302
+    assert phone.get("/team/").status_code == 302
     # a removed team's phone is let go
     phone.post(f"/join/{code}")
     tid = row(app, "SELECT id FROM teams")["id"]
     bob.post(f"/events/{eid}/teams", {"action": "remove", "team_id": tid})
-    assert phone.get("/team").status_code == 302
+    assert phone.get("/team/").status_code == 302
 
 
 def test_self_signup(app, client, live_event):
@@ -158,8 +158,8 @@ def test_self_signup(app, client, live_event):
     r = phone.post(f"/signup/{code}", {"car_no": "7", "name": "Rookies"})
     assert r.status_code == 400 and b"Car 7 has already signed up" in r.data
     r = phone.post(f"/signup/{code}", {"car_no": "21", "name": "Rally Rookies", "navigator": "Lee"})
-    assert r.headers["Location"].endswith("/team?new=1")
-    page = phone.get("/team?new=1").data
+    assert r.headers["Location"].endswith("/team/?new=1")
+    page = phone.get("/team/?new=1").data
     t = row(app, "SELECT * FROM teams WHERE name = 'Rally Rookies'")
     assert t["source"] == "self" and t["car_no"] == 21 and t["navigator"] == "Lee"
     assert b"You're signed up" in page and t["join_code"].encode() in page and b"<svg" in page

@@ -91,6 +91,8 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
 | `live.py` | Live events: live settings, teams, team cards, and phones joining or signing a team up |
+| `run.py` | The team's run page: stops in the team's own order, route instructions, the Mark API, offline use (from photo-rally) |
+| `static/run.js`, `static/gps.js`, `static/run-sw.js` | The run page's mark queue and GPS sampling, and its service worker (from photo-rally) |
 | `qr.py` | QR codes as SVG, pure Python (from photo-rally) |
 | `throttle.py` | Pauses sign-in after repeated wrong passwords |
 | `units.py` | Distances shown in feet and miles, or meters and km |
@@ -100,7 +102,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `pdf_output.py` | PDF output (reportlab) |
 | `export.py` | Spreadsheet CSV with formulas |
 | `templates/` | Editor, printable output, tutorial, and the library, route, event, club and account pages |
-| `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops and route conversion |
+| `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops, route conversion, live events and the run page; `tests/js/sw_test.js` tests the service worker with Node (run by pytest when Node is installed) |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 
@@ -133,6 +135,7 @@ Set these as environment variables (in cPanel's "Setup Python App", under Enviro
 | `RALLY_DATABASE` | Path of the SQLite database (default `instance/rally.sqlite3`) |
 | `RALLY_MAIL_SERVER`, `RALLY_MAIL_PORT` (587), `RALLY_MAIL_USERNAME`, `RALLY_MAIL_PASSWORD`, `RALLY_MAIL_FROM`, `RALLY_MAIL_TLS` (1) | SMTP for the confirmation and password reset emails. Without a mail server the emails are written to the log instead. |
 | `RALLY_PUBLIC_URL` | The https address printed in team card QR codes, e.g. `https://example.com/rally` (blank: the address each request came in on). Phone GPS needs https. |
+| `RALLY_PREVIEW_TYPES` | Live route types to offer before they're finished, for a test site, e.g. `photo` (comma separated). Leave unset on the live site. |
 | `RALLY_TRUST_PROXY` (0) | `1` only if exactly one proxy in front of the app sets `X-Forwarded-For`. Sign-in pauses after 5 wrong passwords from one address, or 10 against one account, for up to 15 minutes; behind a proxy every visitor can look like the same address. |
 
 On GoDaddy cPanel hosting, outgoing connections to other mail servers (ports 587 and 465) may be blocked. Use GoDaddy's local relay instead: `RALLY_MAIL_SERVER=localhost`, `RALLY_MAIL_PORT=25`, `RALLY_MAIL_TLS=0`, no username or password, and a `RALLY_MAIL_FROM` address on your own domain. Add `include:secureserver.net` to the domain's existing SPF record (one SPF record only) so the emails aren't marked as spam.

@@ -9,7 +9,8 @@ change; the parser for each layout maps its columns onto tsd.Row:
 
 The live event types use the drive layout plus a [STOPS] section (see stops.py). They are
 registered here so their routes parse, print, filter and convert, but they aren't offered in
-the editor or library until each one's event code is built (`enabled`).
+the editor or library until each one's event code is built (`enabled`). A test site can offer
+them early with RALLY_PREVIEW_TYPES (e.g. "photo"; see set_preview).
 """
 from dataclasses import dataclass
 
@@ -59,9 +60,19 @@ def is_drive_layout(key):
     return get(key).layout == "drive"
 
 
+_preview = set()
+
+
+def set_preview(keys):
+    """Offer these not-yet-enabled types too (RALLY_PREVIEW_TYPES, for trying them on a test site).
+    Called when the app starts; unknown keys are ignored."""
+    _preview.clear()
+    _preview.update(k for k in keys if k in KINDS)
+
+
 def enabled_labels():
-    """{key: label} for the types people can pick today."""
-    return {k.key: k.label for k in KINDS.values() if k.enabled}
+    """{key: label} for the types people can pick today (plus any being previewed)."""
+    return {k.key: k.label for k in KINDS.values() if k.enabled or k.key in _preview}
 
 
 def from_label(text):
