@@ -22,6 +22,9 @@
   {% if organizer_clubs %}<a class="btn" href="{{ url_for('events.dashboard', new_event=1, route=route.id) }}#new-event">Create an event</a>{% endif %}
   {% if g.user %}
   <form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Copy to my routes</button></form>
+  {% if copy_kinds %}<details class="menu"><summary class="btn">Copy as ▾</summary><div>
+   {% for k, l in copy_kinds.items() %}<a href="{{ url_for('library.copy_as', rid=route.id, kind=k) }}">{{ l }}</a>{% endfor %}
+  </div></details>{% endif %}
   {% if not can_edit %}{% if pending %}<span class="small muted">Edit access requested</span>{% else %}
   <form method="post" action="{{ url_for('library.request_edit', rid=route.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Ask to edit</button></form>{% endif %}{% endif %}
   {% else %}<a class="small" href="{{ url_for('auth.login', next=request.path) }}">Sign in to copy this route or run it as an event</a>{% endif %}
@@ -86,7 +89,7 @@
     </div>{% endif %}
     <div class="row"><label><input type="checkbox" name="show_leg"> Show leg distance</label>
      <label><input type="checkbox" name="hide_headings"> Hide section headings</label>
-     {% if route.kind == 'drive' %}<label><input type="checkbox" name="hide_miles"> Hide mileage column</label>{% endif %}</div>
+     {% if route.kind != 'tsd' %}<label><input type="checkbox" name="hide_miles"> Hide mileage column</label>{% endif %}</div>
     <div class="row"><button class="dark">Generate printable output</button>
      <button formaction="{{ url_for('pdf') }}" formtarget="_self">Download PDF</button></div>
    </form>

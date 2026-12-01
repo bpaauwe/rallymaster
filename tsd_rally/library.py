@@ -10,10 +10,13 @@ from flask import (Blueprint, Response, abort, flash, g, jsonify, redirect, rend
                    url_for)
 
 import auth
+import convert
 import db
+import kinds
 import perms
 import routeinfo
 import sheet
+import tsd
 from examples import EXAMPLES
 
 bp = Blueprint("library", __name__)
@@ -43,6 +46,11 @@ def viewable_route(rid):
             return None, redirect(url_for("auth.login", next=request.path))
         abort(404)       # don't confirm that a private route exists
     return r, None
+
+
+def visible_text(route, text):
+    """The route text this user may see (routeinfo.for_viewer)."""
+    return routeinfo.for_viewer(text, perms.can_edit_route(route, g.user))
 
 
 def editable_route(rid):
@@ -76,7 +84,7 @@ def area_text(r):
 
 
 def counts_text(kind, v):
-    if kind == "drive":
+    if kinds.is_drive_layout(kind):
         return f"{v['n_instructions']} instructions"
     bits = [f"{v['n_instructions']} instructions"]
     if v["n_checkpoints"]:
@@ -101,7 +109,7 @@ def index():
     args += vis_args
     words = a.get("q", "").split()
     fields = ["r.name", "r.description", "r.author_name", "r.attribution_note", "r.area_towns", "r.area_counties",
-              "r.area_note", "r.tags", "r.start_address", "r.end_address", "COALESCE(c.name, '')", "u.name", "v.text"]
+              "r.area_note", "r.tags", "r.start_address", "r.end_address", "COALESCE(c.name, '')", "u.name", "entrant_text(v.text)"]
     for w in words[:8]:
         where.append("(" + " OR ".join(f"{f} LIKE ?" for f in fields) + ")")
         args += [f"%{w}%"] * len(fields)
@@ -109,10 +117,10 @@ def index():
         where.append("(r.area_towns LIKE ? OR r.area_counties LIKE ? OR r.area_note LIKE ? "
                      "OR r.start_address LIKE ? OR r.end_address LIKE ?)")
         args += [f"%{a['area'].strip()}%"] * 5
-    kinds = [k for k in a.getlist("type") if k in routeinfo.KIND_LABELS]
-    if kinds:
-        where.append("r.kind IN (%s)" % ",".join("?" * len(kinds)))
-        args += kinds
+    type_keys = [k for k in a.getlist("type") if k in routeinfo.KIND_LABELS]
+    if type_keys:
+        where.append("r.kind IN (%s)" % ",".join("?" * len(type_keys)))
+        args += type_keys
     for key, op in (("min_mi", ">="), ("max_mi", "<=")):
         try:
             val = float(a.get(key, ""))
@@ -162,12 +170,12 @@ def index():
                   "c.name AS club_name, u.name AS owner_name " + base + f" ORDER BY {order} LIMIT ? OFFSET ?",
                   *args, PAGE_SIZE, (page - 1) * PAGE_SIZE)
     routes = [dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
-                   counts=counts_text(r["kind"], r), kind_label=routeinfo.KIND_LABELS.get(r["kind"], r["kind"]))
+                   counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]))
               for r in rows]
     pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
     args_wo_page = [(k, v) for k, v in a.items(multi=True) if k != "page"]
     return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a,
-                           kinds=kinds, diffs=diffs, times=a.getlist("time"), scope=scope,
+                           kinds=type_keys, diffs=diffs, times=a.getlist("time"), scope=scope,
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
 
 
@@ -222,8 +230,9 @@ def route_page(rid):
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
-        kind_label=routeinfo.KIND_LABELS.get(route["kind"], route["kind"]), counts=counts_text(route["kind"], version),
-        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(version["text"]),
+        kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
+        copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"]},
+        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(visible_text(route, version["text"])),
         distance=route["distance"] if route["distance"] is not None else version["distance_mi"],
         driving_time=routeinfo.fmt_duration(route["driving_time_s"]),
         modes=dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
@@ -236,7 +245,8 @@ def version_page(rid, number):
     if resp:
         return resp
     v = version_of(route, number)
-    return render_template("version.html", route=route, v=v, can_edit=perms.can_edit_route(route, g.user),
+    return render_template("version.html", route=route, v=v, text=visible_text(route, v["text"]),
+                           can_edit=perms.can_edit_route(route, g.user),
                            is_current=v["id"] == route["current_version_id"])
 
 
@@ -246,6 +256,7 @@ def download(rid, fmt):
     if resp:
         return resp
     v = version_of(route, request.args.get("v", type=int))
+    v = dict(v, text=visible_text(route, v["text"]))
     name = routeinfo.file_name(route["name"])
     if fmt == "txt":
         return Response(v["text"], mimetype="text/plain; charset=utf-8",
@@ -272,7 +283,7 @@ def route_text(rid):
     if resp:
         return resp
     v = version_of(route)
-    return jsonify({"kind": route["kind"], "name": route["name"], "text": routeinfo.body(v["text"]),
+    return jsonify({"kind": route["kind"], "name": route["name"], "text": routeinfo.body(visible_text(route, v["text"])),
                     "extra_info": v["extra_info"],
                     "author": route["author_name"]})
 
@@ -434,6 +445,22 @@ def save(route):
 
 # ---------------------------------------------------------------- copy, restore, delete
 
+def save_copy(route, v, kind, name, body, note):
+    """A new private route owned by this user, copied from `route` (details and author credit kept)
+    with `body` as its first version. Returns the new route's id."""
+    stamp = db.now()
+    keep = {k: route[k] for k in ("description", "author_name", "attribution_note", "start_address",
+                                  "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
+                                  "measured_on", "distance", "driving_time_s")}
+    new = db.insert("routes", name=name, kind=kind, owner_user_id=g.user["id"], visibility="private",
+                    copied_from_id=route["id"], created_at=stamp, updated_at=stamp, **keep)
+    text = routeinfo.compose(kind, name, body)
+    vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"], note=note,
+                    created_by=g.user["id"], created_at=stamp, **routeinfo.stats(kind, text))
+    db.update("routes", "id = ?", [new], current_version_id=vid)
+    return new
+
+
 @bp.route("/routes/<int:rid>/copy", methods=["POST"])
 @auth.login_required
 def copy_route(rid):
@@ -441,20 +468,46 @@ def copy_route(rid):
     if resp:
         return resp
     v = version_of(route)
-    stamp = db.now()
     name = f"{route['name']} (copy)"
-    keep = {k: route[k] for k in ("kind", "description", "author_name", "attribution_note", "start_address",
-                                  "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
-                                  "measured_on", "distance", "driving_time_s")}
-    new = db.insert("routes", name=name, owner_user_id=g.user["id"], visibility="private", copied_from_id=rid,
-                    created_at=stamp, updated_at=stamp, **keep)
-    text = routeinfo.compose(route["kind"], name, routeinfo.body(v["text"]))
-    vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"],
-                    note=f"Copied from {route['name']} v{v['number']}",
-                    created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
-    db.update("routes", "id = ?", [new], current_version_id=vid)
+    new = save_copy(route, v, route["kind"], name, routeinfo.body(visible_text(route, v["text"])),
+                    f"Copied from {route['name']} v{v['number']}")
     flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
     return redirect(url_for("library.edit_route", rid=new))
+
+
+def converted(route, v, kind):
+    """(new body, what changed, problems the sheets would report) for a copy as route type `kind`."""
+    body, changes = convert.convert(routeinfo.body(visible_text(route, v["text"])), route["kind"], kind)
+    _, text = tsd.extract_header(body)
+    if kinds.is_drive_layout(kind):
+        import drive
+        _, problems = drive.parse_input(text, kind)
+    else:
+        _, problems = tsd.parse_input(text)
+        problems = [p for p in problems if "speed" not in p.lower()]    # blank speeds are already listed
+    return body, changes, problems
+
+
+@bp.route("/routes/<int:rid>/copy-as/<kind>", methods=["GET", "POST"])
+@auth.login_required
+def copy_as(rid, kind):
+    """Copy a route as another route type. GET shows what changes; POST saves the copy."""
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    if kind not in routeinfo.KIND_LABELS or kind == route["kind"]:
+        abort(404)
+    v = version_of(route)
+    body, changes, problems = converted(route, v, kind)
+    label = kinds.in_sentence(kind)
+    name = f"{route['name']} ({label})"
+    if request.method == "POST":
+        new = save_copy(route, v, kind, name, body,
+                        f"Copied from {route['name']} v{v['number']} as a {label}")
+        flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
+        return redirect(url_for("library.edit_route", rid=new))
+    return render_template("copy_as.html", route=route, v=v, kind=kind, label=label, name=name, body=body,
+                           changes=changes, problems=problems, from_label=kinds.in_sentence(route["kind"]))
 
 
 @bp.route("/routes/<int:rid>/v/<int:number>/restore", methods=["POST"])

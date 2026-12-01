@@ -12,6 +12,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 import auth
 import clubs
 import db
+import kinds
 import perms
 import routeinfo
 
@@ -216,7 +217,7 @@ def routes():
                   "JOIN route_versions v ON v.id = r.current_version_id WHERE " + " AND ".join(where) +
                   " ORDER BY r.name COLLATE NOCASE LIMIT 1000", *args)
     from library import visibility_label
-    rows = [dict(r, vis_label=visibility_label(r), kind_label=routeinfo.KIND_LABELS.get(r["kind"], r["kind"])) for r in rows]
+    rows = [dict(r, vis_label=visibility_label(r), kind_label=kinds.label(r["kind"])) for r in rows]
     all_clubs = db.all("SELECT id, name FROM clubs ORDER BY name")
     return render_template("admin_routes.html", rows=rows, a=a, all_clubs=all_clubs, bulk_clubs=all_clubs,
                            bulk_back=request.full_path.rstrip("?"), total=db.one("SELECT COUNT(*) AS n FROM routes")["n"])

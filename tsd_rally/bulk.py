@@ -5,7 +5,8 @@ can't be changed are skipped and listed with the reason.
 
     club        set (or remove) the owning club     you must be in the club (site admins: any club)
     visibility  private | club | public_after | public
-    kind        change the route type               a new version; not for routes an event uses
+    kind        change the route type               a new version, the text converted as Copy as…
+                                                    does; not for routes an event uses
     delete      delete the routes                   not routes an event uses
     owner       give the routes to another account  site admins only
 """
@@ -14,7 +15,9 @@ from datetime import date
 from flask import Blueprint, flash, g, redirect, request, url_for
 
 import auth
+import convert
 import db
+import kinds
 import perms
 import routeinfo
 
@@ -36,13 +39,18 @@ def delete_one(rid):
 
 
 def change_kind(r, kind):
-    """A new version with the new Type: line; the route text itself is unchanged."""
+    """A new version of the route as the new type. The text is converted the same way as Copy as…
+    (convert.py): fields move to the new type's columns (a group drive label lands in the TSD
+    general column), and anything the new type can't hold is rewritten or dropped. The version
+    note says what changed; the previous version stays in the route's history."""
     v = db.one("SELECT * FROM route_versions WHERE id = ?", r["current_version_id"])
-    text = routeinfo.compose(kind, r["name"], routeinfo.body(v["text"]))
+    body, changes = convert.convert(routeinfo.body(v["text"]), r["kind"], kind)
+    text = routeinfo.compose(kind, r["name"], body)
     number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", r["id"])["n"] + 1
     stamp = db.now()
     vid = db.insert("route_versions", route_id=r["id"], number=number, text=text, extra_info=v["extra_info"],
-                    note=f"Route type changed to {routeinfo.KIND_LABELS[kind]}", created_by=g.user["id"],
+                    note=" ".join([f"Route type changed to {routeinfo.KIND_LABELS[kind]}."] + changes),
+                    created_by=g.user["id"],
                     created_at=stamp, **routeinfo.stats(kind, text))
     db.update("routes", "id = ?", [r["id"]], kind=kind, current_version_id=vid, updated_at=stamp)
     return problems(kind, text)
@@ -53,7 +61,7 @@ def problems(kind, text):
     import drive
     import tsd
     body = tsd.extract_header(text)[1]
-    _, errors = drive.parse_input(body) if kind == "drive" else tsd.parse_input(body)
+    _, errors = drive.parse_input(body, kind) if kinds.is_drive_layout(kind) else tsd.parse_input(body)
     return len(errors)
 
 
@@ -154,7 +162,8 @@ def bulk():
     if done:
         msg = f"{len(done)} route{'s' if len(done) != 1 else ''} {what}"
         if action == "kind":
-            msg += " (saved as a new version; the previous one is in each route's history)"
+            msg += (" (saved as a new version with the text converted, as Copy as… does; each version's note "
+                    "says what changed, and the previous one is in the route's history)")
             if to_check:
                 msg += f". {to_check} of them have lines the new type can't read; open them in the editor to check"
         flash(msg + ".")

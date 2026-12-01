@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% block title %}Copy {{ route.name }} as a {{ label }} - Route Sheets{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.index') }}">Route library</a> /
+ <a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / copy as a {{ label }}</nav>
+<div class="row between top" style="margin:10px 0 16px">
+ <div><h1>Copy as a {{ label }}</h1>
+  <p class="muted" style="margin:6px 0 0">A new private route, <b>{{ name }}</b>, from version {{ v.number }} of this {{ from_label }}.
+   The original isn't changed.</p></div>
+ <form method="post" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="primary">Copy as a {{ label }}</button></form>
+</div>
+<section class="card">
+ <h2>What changed</h2>
+ {% if changes %}<ul>{% for c in changes %}<li>{{ c }}</li>{% endfor %}</ul>
+ {% else %}<p class="muted">Nothing: every line carries over as it is.</p>{% endif %}
+ {% if problems %}<h3 style="margin-top:14px">To check in the copy</h3>
+ <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+</section>
+<section class="card" style="margin-top:16px">
+ <h2>The copied route</h2>
+ <pre class="route">{{ body }}</pre>
+</section>
+{% endblock %}

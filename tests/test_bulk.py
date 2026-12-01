@@ -52,6 +52,28 @@ def test_change_kind_makes_a_new_version(app, client):
     assert v["number"] == 2 and v["text"].startswith("Type: Group drive") and "Route type changed" in v["note"]
     assert row(app, "SELECT kind FROM routes WHERE id = ?", rid)["kind"] == "drive"
     assert client().get(f"/routes/{rid}").status_code in (200, 302)
+    # the text is converted, as Copy as… does: no TSD columns or out points are left behind
+    import drive
+    import routeinfo
+    assert "OUTPOINT" not in v["text"]
+    assert drive.parse_input(routeinfo.body(v["text"]))[1] == []
+
+
+def test_change_kind_to_tsd_moves_labels_to_the_general_column(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    make_route(bob, "Labeled", "[ROUTE]\n0.00 | Start at the park | START\n2.50 | Left on Oak | TZ1\n"
+                               "NOTE | Regroup | stop here\n", kind="drive")
+    r = bulk(bob, ids(app, "Labeled"), "kind", kind="tsd")
+    assert b"1 route is now a TSD rally" in r.data and b"have lines the new type can" not in r.data
+    rid = ids(app, "Labeled")[0]
+    v = row(app, "SELECT v.* FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", rid)
+    import routeinfo
+    import tsd
+    assert "2.50 | Left on Oak | | | | TZ1" in v["text"] and "Speeds are blank" in v["note"]
+    segments, errors = tsd.parse_input(routeinfo.body(v["text"]))
+    assert errors == []
+    rows = [x for s in segments for x in s.rows]
+    assert [x.general for x in rows] == ["START", "TZ1", "stop here"] and all(x.speed is None for x in rows)
 
 
 def test_permissions(app, client, master, make_club):
