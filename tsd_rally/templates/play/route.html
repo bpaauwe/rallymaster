@@ -1,0 +1,20 @@
+{% extends 'play/base.html' %}
+{% from 'play/_run.html' import top, bottom %}
+{% block title %}Route instructions - {{ e.title }}{% endblock %}
+{% block main %}
+{{ top(cfg) }}
+<p><a href="{{ url_for('run.home') }}">&larr; {{ team.name }}</a></p>
+<h1>Route instructions</h1>
+{% if not model %}<p class="muted">This event isn't open yet.</p>
+{% else %}{% for b in model.blocks %}
+ {% if b.type == 'heading' %}<h2 style="margin:18px 0 8px">{{ b.text }}</h2>
+ {% elif b.type == 'text' %}<div class="card" style="margin:12px 0">{% if b.title %}<h2 style="margin:0 0 6px">{{ b.title }}</h2>{% endif %}
+  {% for p in b.paras %}{% if p.kind == 'ul' %}<ul>{% for item in p.bullets %}<li>{% for l in item %}{{ l|rich }}{% endfor %}</li>{% endfor %}</ul>
+  {% else %}<p>{% for l in p.lines %}{{ l|rich }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}{% endfor %}</div>
+ {% elif b.type == 'table' %}<div class="scroll"><table class="sheet">
+  <thead><tr>{% for h in b.head %}<th>{{ h.t }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in b.rows %}<tr{% if r.cls %} class="{{ r.cls }}"{% endif %}>{% for c in r.cells %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.lines %}{% for l in c.lines %}<div>{{ l|rich }}</div>{% endfor %}{% else %}{{ c.t }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+ </table></div>{% endif %}
+{% endfor %}{% endif %}
+{{ bottom(cfg) }}
+{% endblock %}

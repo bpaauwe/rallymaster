@@ -83,22 +83,23 @@
  .rd fieldset legend{font-weight:600;font-size:14px;padding:0 .3rem}
  .rd .opt{display:block;margin:.2rem 0;font-size:14px}
  @media (max-width:700px){.rd{grid-template-columns:1fr}.rd .wide{grid-column:auto}}
-</style></head><body data-kind="{{ kind }}">
+</style></head><body data-kind="{{ layout }}">
 {% include '_nav.html' with context %}
 <div class="page">
 {% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
 {% if mode_ctx == 'route' %}{% include '_route_details.html' %}{% endif %}
 <div class="top"><div class="brand"><h1>{{ 'Route text' if mode_ctx == 'route' else 'Route Sheets' }}</h1>
+ {# one option per route type people can pick; the route's own type is always there #}
+ {% set opts = type_options if type_options|selectattr('key', 'equalto', kind)|list else type_options + [{'key': kind, 'label': kind_label, 'layout': layout}] %}
  <fieldset class="kind"{% if route %} hidden style="display:none"{% endif %}><legend class="vh">Event type</legend>
-  <label><input type="radio" name="kind" value="tsd" form="route-form"{% if kind != 'drive' %} checked{% endif %}><span>TSD rally</span></label>
-  <label><input type="radio" name="kind" value="drive" form="route-form"{% if kind == 'drive' %} checked{% endif %}><span>Group drive</span></label>
- </fieldset>{% if route %}<span class="badge {{ kind }}">{{ 'Group drive' if kind == 'drive' else 'TSD rally' }}</span>{% endif %}</div>
+  {% for t in opts %}<label><input type="radio" name="kind" value="{{ t.key }}" data-layout="{{ t.layout }}" data-label="{{ t.label }}" form="route-form"{% if t.key == kind %} checked{% endif %}><span>{{ t.label }}</span></label>{% endfor %}
+ </fieldset>{% if route %}<span class="badge {{ layout }}">{{ kind_label }}</span>{% endif %}</div>
  <div class="io-bar">
   <details class="menu io" id="import-menu"><summary class="btn">Import ▾</summary><div>
    <button type="button" class="item" data-pick=".txt,.text,.tsd,text/plain">From a text file (.txt)</button>
    <button type="button" class="item" data-pick=".csv,text/csv">From a CSV file</button>
    {% if mode_ctx == 'route' and imports %}<div class="lib"><label for="lib-route">From another route in the library</label>
-    <span class="librow"><select id="lib-route"><option value="">Choose a route…</option>{% for i in imports %}<option value="{{ i.id }}" data-kind="{{ i.kind }}">{{ i.name }}</option>{% endfor %}</select>
+    <span class="librow"><select id="lib-route"><option value="">Choose a route…</option>{% for i in imports %}<option value="{{ i.id }}" data-kind="{{ i.kind }}" data-layout="{{ i.layout }}" data-label="{{ i.label }}">{{ i.name }}</option>{% endfor %}</select>
     <button type="button" id="lib-import">Import</button></span></div>{% endif %}
    <p class="note">Replaces the text in the editor{% if mode_ctx == 'route' %}. Nothing is saved until you press Save. A Title: line fills in the route name if it is empty{% else %}. A Title: line fills in the title{% endif %}. You can also drop a file on the text box.</p>
    <input type="file" id="file" hidden accept=".txt,.text,.tsd,.csv,text/plain,text/csv">
@@ -340,7 +341,7 @@ function csvToText(text) {
 function csvCell(s) { return /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 function textToCsv(text, head) {
   const data = [];
-  let width = kind === 'drive' ? 3 : 6, inText = false;
+  let width = layout === 'drive' ? 3 : 6, inText = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (/^\[.*\]$/.test(line)) inText = TEXT_SECTION_RE.test(line);
@@ -351,7 +352,7 @@ function textToCsv(text, head) {
     data.push({ cells, pad: true });
   }
   const rows = head.map(([k, v]) => [k, v]);
-  if (data.length) rows.push(kind === 'drive' ? ['Mileage', 'Instruction', 'Label']
+  if (data.length) rows.push(layout === 'drive' ? ['Mileage', 'Instruction', 'Label']
                              : ['Mileage', 'Instruction', 'Speed', 'Pause', 'Suffix', 'General']);
   for (const d of data) {
     const cells = d.cells.slice();
@@ -365,7 +366,7 @@ function textToCsv(text, head) {
 //<hdr
 // "Title: ...", "Subtitle: ...", "Date: ...", "Start time: ..." lines at the top of the text.
 const HEADER_RE = /^\s*(title|subtitle|date|start(?:\s*time)?|type)\s*:\s*(.*?)\s*$/i;
-const SECTION_RE = /^\s*\[.*\]\s*$/, TEXT_SECTION_RE = /^\s*\[\s*(before|after)\b/i;   // group drive free text
+const SECTION_RE = /^\s*\[.*\]\s*$/, TEXT_SECTION_RE = /^\s*\[\s*(before|after|stops)\b/i;   // kept as one-cell CSV rows
 function splitHeader(text) {
   const found = {}, rest = [];
   let inText = false;               // header lines inside [BEFORE] / [AFTER] are just text
@@ -410,7 +411,11 @@ function pullHeader() {
   for (const k of keys) {
     let v = found[k];
     if (k === 'type') {
-      const t = /drive|group/i.test(v) ? 'drive' : /tsd|rally/i.test(v) ? 'tsd' : null;
+      // an exact route type ('Photo rally'), else older files' looser wording ('TSD', 'Group drive')
+      const want = v.trim().toLowerCase();
+      const exact = [...document.querySelectorAll('input[name=kind]')].find(r => r.value === want || r.dataset.label.toLowerCase() === want);
+      const t = exact ? exact.value : /photo|poker|marker|scavenger|hunt/i.test(v) ? null
+              : /drive|group/i.test(v) ? 'drive' : /tsd|rally/i.test(v) ? 'tsd' : null;
       if (t) { setKind(t); done.push('type'); } else bad.push('type');
       continue;
     }
@@ -517,16 +522,16 @@ box.addEventListener('paste', () => setTimeout(headerFromBox, 0));
 box.addEventListener('change', headerFromBox);
 
 function headPairs() {
-  const p = [['Type', kind === 'drive' ? 'Group drive' : 'TSD rally']];
+  const p = [['Type', kindLabel()]];
   if (fields.title.value.trim()) p.push(['Title', fields.title.value.trim()]);
   if (ROUTE_MODE) return p;       // a route keeps only its type and name; dates and subtitles belong to events
   if (fields.subtitle.value.trim()) p.push(['Subtitle', fields.subtitle.value.trim()]);
   if (fields.date.value) p.push(['Date', fields.date.value]);
-  if (fields.start.value && kind === 'tsd') p.push(['Start time', fields.start.value]);
+  if (fields.start.value && layout === 'tsd') p.push(['Start time', fields.start.value]);
   return p;
 }
 function baseName() {
-  const d = kind === 'drive' ? 'drive' : 'rally';
+  const d = layout === 'drive' ? 'drive' : 'rally';
   return (fields.title.value || d).trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || d;
 }
 function download(name, content, type) {
@@ -564,7 +569,7 @@ document.getElementById('save-csv').addEventListener('click', () => {
 
 // Dim and disable the display options that do not apply to the chosen output type
 function syncOptions() {
-  if (kind !== 'tsd') return;       // these options are all TSD rally settings
+  if (layout !== 'tsd') return;     // these options are all TSD rally settings
   const mode = document.querySelector('input[name=mode]:checked').value;
   const set = (id, on) => {
     const el = document.getElementById(id);
@@ -580,17 +585,22 @@ document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('c
 // Event type: TSD rally or group drive. Controls for the other type are hidden and disabled (so they
 // are not sent with the form); each type keeps its own route text and title while you switch.
 const SAMPLES = {{ samples|tojson }}, drafts = {};
-let kind = document.querySelector('input[name=kind]:checked').value;
+// A route type's layout (tsd or drive) decides the controls; a live type such as a photo rally
+// uses the group drive layout plus a [STOPS] section.
+const kindRadio = k => document.querySelector('input[name=kind][value="' + k + '"]');
+let kind = document.querySelector('input[name=kind]:checked').value, layout = kindRadio(kind).dataset.layout;
+function kindLabel(k) { return kindRadio(k || kind).dataset.label; }
 function setKind(k) {
   kind = k;
-  document.querySelector('input[name=kind][value=' + k + ']').checked = true;
-  document.body.dataset.kind = k;
+  layout = kindRadio(k).dataset.layout;
+  kindRadio(k).checked = true;
+  document.body.dataset.kind = layout;
   document.querySelectorAll('.tsd-only, .drive-only').forEach(el => {
-    const on = el.classList.contains(k + '-only');
+    const on = el.classList.contains(layout + '-only');
     if (el.matches('input, select, button')) el.disabled = !on;
     el.querySelectorAll('input, select, button').forEach(i => { i.disabled = !on; });
   });
-  if (k === 'drive' && document.querySelector('input[name=mode][value=master]').checked)
+  if (layout === 'drive' && document.querySelector('input[name=mode][value=master]').checked)
     document.querySelector('input[name=mode][value=participant]').checked = true;
   syncOptions();
   if (!ROUTE_MODE) try { localStorage.setItem('routeKind', k); } catch (e) { /* storage unavailable: not remembered */ }
@@ -601,12 +611,12 @@ function switchKind(next) {
   drafts[kind] = { text: box.value, title: fields.title.value, subtitle: fields.subtitle.value };
   if (ROUTE_MODE) {                 // a new route: the name stays, and each type keeps its own text
     box.value = drafts[next] ? drafts[next].text : '';
-    status.textContent = next === 'drive' ? 'Group drive' : 'TSD rally';
+    status.textContent = kindLabel(next);
     setKind(next);
     return;
   }
-  const d = drafts[next] || SAMPLES[next];
-  status.textContent = (next === 'drive' ? 'Group drive' : 'TSD rally') + (drafts[next] ? '' : ': example route loaded');
+  const d = drafts[next] || SAMPLES[next] || SAMPLES[kindRadio(next).dataset.layout];
+  status.textContent = kindLabel(next) + (drafts[next] ? '' : ': example route loaded');
   box.value = d.text; fields.title.value = d.title; fields.subtitle.value = d.subtitle;
   setKind(next);
 }
@@ -614,7 +624,7 @@ document.querySelectorAll('input[name=kind]').forEach(r => r.addEventListener('c
 let saved = null;
 try { saved = localStorage.getItem('routeKind'); } catch (e) { /* ignore */ }
 setKind(kind);
-{% if not fixed %}if ((saved === 'drive' || saved === 'tsd') && saved !== kind) { switchKind(saved); status.textContent = ''; }{% endif %}
+{% if not fixed %}if (saved && saved !== kind && kindRadio(saved)) { switchKind(saved); status.textContent = ''; }{% endif %}
 if (ROUTE_MODE) {
   // "Draft" under the title while the route is being developed
   const draft = document.getElementById('draft-mark');
@@ -624,7 +634,7 @@ if (ROUTE_MODE) {
   if (lib) libBtn.addEventListener('click', async () => {
     if (!lib.value) { status.textContent = 'Choose a route to import first'; return; }
     const opt = lib.selectedOptions[0];
-    if (opt.dataset.kind !== kind) { status.textContent = 'That route is a ' + (opt.dataset.kind === 'drive' ? 'group drive' : 'TSD rally') + '; import a route of the same type'; return; }
+    if (opt.dataset.layout !== layout) { status.textContent = 'That route is a ' + opt.dataset.label + '; its lines don\'t fit a ' + kindLabel(); return; }
     try {
       const res = await fetch('{{ url_for('library.index') }}routes/' + lib.value + '/text', { credentials: 'same-origin' });
       if (!res.ok) throw new Error(res.status);

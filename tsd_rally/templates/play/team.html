@@ -1,22 +1,42 @@
 {% extends 'play/base.html' %}
+{% from 'play/_run.html' import top, bottom %}
 {% block title %}{{ team.name }} - Route Sheets{% endblock %}
 {% block main %}
+{{ top(cfg) }}
 <div class="eyebrow">{{ e.title }}{% if e.event_date %} · {{ e.event_date }}{% endif %}</div>
 <h1>{% if new %}You're signed up{% else %}{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}{% endif %}</h1>
 {% if new %}<p class="muted" style="margin-top:4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</p>{% endif %}
+<div class="chips"><span class="chip{{ ' ok' if e.live_status == 'running' }}">{{ status }}</span></div>
+
+{% if e.live_status == 'closed' %}
+<div class="card" style="margin-top:14px"><p style="margin:0">This event isn't open yet. Check back closer to the day.</p></div>
+{% else %}
+<div class="card stack" style="gap:8px;margin-top:14px">
+ <p class="small muted" style="margin:0">
+  {% if e.live_status == 'open' %}You can look over the route and the stops now. Marking opens when the event starts.
+  {% elif can_mark %}At each stop, park somewhere safe, open it, and press Mark.
+  {% else %}Marking is closed.{% endif %}</p>
+ <a class="btn" href="{{ url_for('run.route') }}">Route instructions</a>
+</div>
+{% if stops %}<div class="card" style="margin-top:14px;padding-top:6px;padding-bottom:6px">
+ <ul class="stops">{% for s in stops %}<li><a href="{{ url_for('run.stop', token=s.token) }}">
+  <span>{{ s.title }}</span>
+  <span class="state"><span class="ok" data-marked-for="{{ s.token }}"{% if not s.marks %} hidden{% endif %}>Marked &#10003;</span>
+   <span class="muted" data-unmarked-for="{{ s.token }}"{% if s.marks %} hidden{% endif %}>Not marked</span>
+   <span class="pending" data-pending-for="{{ s.token }}" hidden>Waiting to send</span></span>
+ </a></li>{% endfor %}</ul>
+</div>{% endif %}
+{% endif %}
+
 <div class="card stack" style="gap:6px;margin-top:14px;text-align:center">
  <span class="small muted">Your team code</span>
- <span class="code" style="font-size:30px">{{ team.join_code }}</span>
+ <span class="code" style="font-size:28px">{{ team.join_code }}</span>
  {% if svg %}<div class="qr">{{ svg }}</div>{% endif %}
- <span class="small muted">A second phone in the car can join with this code{% if svg %} or by scanning the QR code{% endif %}. If this phone stops working, join again on another with the same code.</span>
+ <span class="note">A second phone in the car can join with this code{% if svg %} or by scanning the QR code{% endif %}. If this phone stops working, join again on another with the same code.</span>
 </div>
-<div class="card stack" style="gap:4px;margin-top:14px">
- <span class="small muted">Event status</span>
- <strong>{{ status }}</strong>
- <span class="small muted">The route and check-ins appear here when the event is ready.</span>
-</div>
-<form method="post" action="{{ url_for('live.leave') }}" style="margin-top:18px">
+<form method="post" action="{{ url_for('run.leave') }}" style="margin-top:14px">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <button class="link small">Leave this team on this phone</button>
 </form>
+{{ bottom(cfg) }}
 {% endblock %}

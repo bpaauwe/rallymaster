@@ -308,10 +308,11 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
                          "time": routeinfo.fmt_hm(version["perfect_time_s"]) if version else ""}
     ctx["driving_time"] = (values or {}).get("driving_time", routeinfo.fmt_hm(v.get("driving_time_s")))
     ctx["kind"] = v.get("kind", "tsd")
+    ctx["layout"], ctx["kind_label"] = kinds.layout(ctx["kind"]), kinds.label(ctx["kind"])
     vis_sql, vis_args = perms.visible_sql(g.user)
-    imports = db.all("SELECT r.id, r.name, r.kind FROM routes r WHERE " + vis_sql +
-                     (" AND r.id != ?" if route else "") + " ORDER BY r.name COLLATE NOCASE LIMIT 500",
-                     *vis_args, *([route["id"]] if route else []))
+    imports = [dict(r, layout=kinds.layout(r["kind"]), label=kinds.in_sentence(r["kind"])) for r in db.all(
+        "SELECT r.id, r.name, r.kind FROM routes r WHERE " + vis_sql + (" AND r.id != ?" if route else "") +
+        " ORDER BY r.name COLLATE NOCASE LIMIT 500", *vis_args, *([route["id"]] if route else []))]
     clubs = db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id "
                    "WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.name", g.user["id"])
     editors = db.all("SELECT u.id, u.name, u.email FROM route_editors e JOIN users u ON u.id = e.user_id "

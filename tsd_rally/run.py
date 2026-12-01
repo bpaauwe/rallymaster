@@ -1,0 +1,230 @@
+"""The run page: what a team's phone shows and sends during a live event (ported from photo-rally).
+
+  /team/               the team's page: its code, the event status, and the stops it marks by hand
+  /team/route          the route instructions, as entrants see them (no [STOPS] section)
+  /team/stop/<token>   one stop, with the Mark button while the event is running
+  /team/mark           POST: one mark, idempotent on client_uuid so the phone can resend it
+  /team/sw.js          the service worker (scope /team/): pages, photos and app files work offline
+  /team/offline-manifest   what the phone saves for offline use (no positions in it)
+
+Stops appear by a token, not their key: keys like P1, P2 would give away the order along the route,
+and each team sees the stops in its own random order for the same reason. The token is derived
+from the app's secret key, so it needs nothing stored and can't be guessed.
+
+Marking (photo-rally's method): the team stops, presses Mark, and the phone samples GPS for about
+8 seconds, keeps the best 60% of readings by accuracy, takes the median, and refuses if the car is
+moving (gps.js, run.js). The mark is queued on the phone and sent when there's signal.
+"""
+import hashlib
+import hmac
+import math
+import re
+import sqlite3
+
+from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request,
+                   send_from_directory, session, url_for)
+
+import db
+import drive
+import live
+import qr
+import routeinfo
+import sheet
+
+bp = Blueprint("run", __name__, url_prefix="/team")
+
+MARK_KINDS = {"photo"}          # stops a team checks in to by stopping and pressing Mark
+UUID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+
+def _key():
+    k = current_app.secret_key
+    return k.encode() if isinstance(k, str) else k
+
+
+def stop_token(event_id, key):
+    return hmac.new(_key(), f"stop:{event_id}:{key.upper()}".encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def _team_order(team_id, key):
+    """Each team's own stable, unguessable order of the stops (photo-rally's team_order_key)."""
+    return hmac.new(_key(), f"order:{team_id}:{key.upper()}".encode(), hashlib.sha256).digest()
+
+
+def route_of(e):
+    return db.one("SELECT r.kind, v.text FROM route_versions v JOIN routes r ON r.id = v.route_id WHERE v.id = ?",
+                  e["route_version_id"])
+
+
+def event_stops(e):
+    """The event route's stops (parsed from its [STOPS] section)."""
+    r = route_of(e)
+    _, stops, _ = drive.parse_route(routeinfo.body(r["text"]), r["kind"])
+    return stops
+
+
+def mark_counts(team_id):
+    return {row["stop_key"]: row["n"] for row in db.all(
+        "SELECT stop_key, COUNT(*) AS n FROM checkins WHERE team_id = ? GROUP BY stop_key", team_id)}
+
+
+def team_stops(e, team):
+    """The stops this team marks by hand, in its own order, with how many marks each has.
+    Nothing about where a stop is goes in here."""
+    marked = mark_counts(team["id"])
+    mine = sorted((s for s in event_stops(e) if s.kind in MARK_KINDS), key=lambda s: _team_order(team["id"], s.key))
+    return [{"token": stop_token(e["id"], s.key), "key": s.key, "n": i,
+             "title": s.text or f"Spot {i}", "marks": marked.get(s.key, 0)} for i, s in enumerate(mine, 1)]
+
+
+def find_stop(e, team, token):
+    return next((s for s in team_stops(e, team) if hmac.compare_digest(s["token"], token or "")), None)
+
+
+def can_mark(e):
+    return e["live_status"] == "running"
+
+
+def joined():
+    """(team, event), or a redirect to the join page."""
+    team, e = live.current_team()
+    if team is None:
+        return None, None, redirect(url_for("live.join"))
+    return team, e, None
+
+
+def page_config(e, team):
+    return {"mark_url": url_for("run.mark"), "team": team["id"], "sw_url": url_for("run.service_worker"),
+            "scope": url_for("run.home"), "manifest_url": url_for("run.offline_manifest"), "units": live.units_of(e)}
+
+
+# ---------------------------------------------------------------- pages
+
+@bp.route("/")
+def home():
+    team, e, resp = joined()
+    if resp:
+        return resp
+    new = bool(request.args.get("new"))
+    svg = qr.svg(live.public_base() + url_for("live.join_link", code=team["join_code"]),
+                 f"QR code to join {team['name']}") if new else None
+    stops = team_stops(e, team) if e["live_status"] != "closed" else []
+    return render_template("play/team.html", team=team, e=e, status=live.STATUSES[e["live_status"]], svg=svg,
+                           new=new, stops=stops, can_mark=can_mark(e), cfg=page_config(e, team))
+
+
+@bp.route("/route")
+def route():
+    team, e, resp = joined()
+    if resp:
+        return resp
+    r = route_of(e)
+    model = None
+    if e["live_status"] != "closed":
+        text = routeinfo.body(routeinfo.for_viewer(r["text"], False))
+        model = sheet.build_sheet({"data": text, "kind": r["kind"], "mode": "participant", "title": e["title"]})
+    return render_template("play/route.html", team=team, e=e, model=model, cfg=page_config(e, team))
+
+
+@bp.route("/stop/<token>")
+def stop(token):
+    team, e, resp = joined()
+    if resp:
+        return resp
+    s = find_stop(e, team, token) if e["live_status"] != "closed" else None
+    if s is None:
+        abort(404)
+    return render_template("play/stop.html", team=team, e=e, s=s, can_mark=can_mark(e), cfg=page_config(e, team))
+
+
+@bp.route("/leave", methods=["POST"])
+def leave():
+    session.pop("team_id", None)
+    flash("This phone has left the team. Enter a code to join again.")
+    return redirect(url_for("live.join"))
+
+
+# ---------------------------------------------------------------- offline use
+
+@bp.route("/sw.js")
+def service_worker():
+    """Served from /team/ so its scope covers the run pages. Never cached, so updates arrive."""
+    resp = send_from_directory(current_app.static_folder, "run-sw.js", mimetype="text/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@bp.route("/offline-manifest")
+def offline_manifest():
+    """The pages and files the phone should save so the event works without signal. No positions."""
+    team, e = live.current_team()
+    if team is None:
+        return jsonify(ok=False), 401
+    pages = [url_for("run.home")]
+    if e["live_status"] != "closed":
+        pages.append(url_for("run.route"))
+        pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
+    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "apple-touch-icon.png")]
+    resp = jsonify(ok=True, pages=pages, media=[], assets=assets)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------------------------------------------------------------- marks
+
+def _fail(msg, code=400):
+    return jsonify(ok=False, error=msg), code
+
+
+def _number(data, key, lo, hi, required=True):
+    v = data.get(key)
+    if v is None and not required:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not lo <= v <= hi:
+        raise ValueError(key)
+    return float(v)
+
+
+@bp.route("/mark", methods=["POST"])
+def mark():
+    """Store one mark. Idempotent on client_uuid, so the phone can safely send it again."""
+    team, e = live.current_team()
+    if team is None:
+        return _fail("Join your team first.", 401)
+    if not can_mark(e):
+        return _fail("Marking isn't open for this event.", 403)
+    if not request.is_json:          # also what keeps other sites from posting here (no CSRF token)
+        return _fail("Bad request.")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _fail("Bad request.")
+    try:
+        lat = _number(data, "lat", -90, 90)
+        lon = _number(data, "lon", -180, 180)
+        acc = _number(data, "accuracy_m", 0, 100000, required=False)
+        n_samples = _number(data, "n_samples", 0, 100000, required=False)
+    except ValueError as err:
+        return _fail(f"Invalid {err}.")
+    uuid = data.get("client_uuid")
+    if not isinstance(uuid, str) or not UUID_RE.match(uuid):
+        return _fail("Invalid client_uuid.")
+    client_ts = data.get("client_ts")
+    client_ts = client_ts[:40] if isinstance(client_ts, str) else None
+    s = find_stop(e, team, data.get("spot") if isinstance(data.get("spot"), str) else "")
+    if s is None:
+        return _fail("Unknown stop.")
+    con = db.get()
+    try:
+        con.execute("INSERT INTO checkins (event_id, team_id, stop_key, lat, lon, accuracy_m, n_samples, source, "
+                    "client_ts, server_ts, client_uuid) VALUES (?, ?, ?, ?, ?, ?, ?, 'mark', ?, ?, ?)",
+                    (e["id"], team["id"], s["key"], lat, lon, acc, None if n_samples is None else int(n_samples),
+                     client_ts, db.now(), uuid))
+        con.commit()
+    except sqlite3.IntegrityError:
+        con.rollback()
+        same = db.one("SELECT 1 FROM checkins WHERE client_uuid = ? AND team_id = ? AND stop_key = ?",
+                      uuid, team["id"], s["key"])
+        if not same:
+            return _fail("Duplicate id.", 409)
+    n = db.one("SELECT COUNT(*) AS n FROM checkins WHERE team_id = ? AND stop_key = ?", team["id"], s["key"])["n"]
+    return jsonify(ok=True, marks=n)

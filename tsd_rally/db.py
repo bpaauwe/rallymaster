@@ -194,6 +194,26 @@ CREATE TABLE IF NOT EXISTS teams (
 );
 CREATE INDEX IF NOT EXISTS ix_teams_event ON teams(event_id);
 
+-- A team reaching a stop. 'mark': the team stopped and pressed Mark, and the phone sent the median
+-- of a few seconds of GPS readings (as photo-rally does). Every mark is kept; each event type decides
+-- which one counts. client_uuid makes a resend from the phone's offline queue harmless.
+CREATE TABLE IF NOT EXISTS checkins (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,                   -- the stop's key in the route's [STOPS] section
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    accuracy_m REAL,
+    n_samples INTEGER,
+    source TEXT NOT NULL DEFAULT 'mark',      -- mark (later: gps, qr, code, staff, manual)
+    client_ts TEXT,                           -- when the phone made it (it may send it later)
+    server_ts TEXT NOT NULL,
+    client_uuid TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS ix_checkins_team ON checkins(team_id, stop_key);
+CREATE INDEX IF NOT EXISTS ix_checkins_event ON checkins(event_id);
+
 -- Failed sign-ins, to slow down password guessing (throttle.py). Kept in the database so every
 -- worker process sees the same count.
 CREATE TABLE IF NOT EXISTS login_failures (
