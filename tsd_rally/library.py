@@ -14,6 +14,7 @@ import convert
 import db
 import kinds
 import perms
+import positions
 import routeinfo
 import sheet
 import tsd
@@ -433,6 +434,7 @@ def save(route):
         number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
         vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=extra, note=note,
                         created_by=g.user["id"], created_at=stamp, **st)
+        positions.copy_forward(cur["id"], vid)
         db.update("routes", "id = ?", [rid], current_version_id=vid)
         flash(f"Saved as version {number}." + (f" Version {cur['number']} is kept unchanged for the events that use it."
                                                if in_use and f.get("action") != "new_version" else ""))
@@ -458,6 +460,8 @@ def save_copy(route, v, kind, name, body, note):
     text = routeinfo.compose(kind, name, body)
     vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"], note=note,
                     created_by=g.user["id"], created_at=stamp, **routeinfo.stats(kind, text))
+    if perms.can_edit_route(route, g.user):        # stop positions and photos are organizer-only
+        positions.copy_forward(v["id"], vid)
     db.update("routes", "id = ?", [new], current_version_id=vid)
     return new
 
@@ -521,6 +525,7 @@ def restore_version(rid, number):
     vid = db.insert("route_versions", route_id=rid, number=n, text=text, extra_info=old["extra_info"],
                     note=f"Restored from version {number}",
                     created_by=g.user["id"], created_at=db.now(), **routeinfo.stats(route["kind"], text))
+    positions.copy_forward(old["id"], vid)
     db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=db.now())
     flash(f"Version {number} is restored as version {n}.")
     return redirect(url_for("library.route_page", rid=rid))

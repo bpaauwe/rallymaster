@@ -24,6 +24,7 @@ Settings come from environment variables:
                         (blank: the address each request came in on)
   RALLY_TRUST_PROXY (0) 1 only if exactly one proxy in front of the app sets X-Forwarded-For
                         (the sign-in throttle counts failures per address)
+  RALLY_PHOTOS          folder for photo rally photos (default instance/photos)
   RALLY_PREVIEW_TYPES   live route types to offer before they're finished, for a test site,
                         e.g. "photo" (comma separated; see kinds.py)
 """
@@ -62,6 +63,11 @@ def _secret_key(instance):
         return fh.read().strip()
 
 
+def routeinfo_labels():
+    import routeinfo
+    return routeinfo.KIND_LABELS
+
+
 def create_app(config=None):
     app = Flask(__name__, template_folder=TPL if os.path.isdir(TPL) else HERE,
                 instance_path=os.path.join(HERE, "instance"))
@@ -78,7 +84,7 @@ def create_app(config=None):
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
         PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
-        PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""),
+        PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""), PHOTO_DIR=env("RALLY_PHOTOS", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
@@ -99,7 +105,8 @@ def create_app(config=None):
     app.jinja_env.filters["rich"] = rich
     app.jinja_env.filters["formatted"] = formatted
     app.jinja_env.filters["plain_text"] = plain_text
-    app.jinja_env.globals.update(csrf_token=auth.csrf_token, today=lambda: date.today().isoformat(),
+    app.jinja_env.globals.update(route_types=lambda: dict(sorted(routeinfo_labels().items(), key=lambda kv: kv[0] != "drive")),
+                                 csrf_token=auth.csrf_token, today=lambda: date.today().isoformat(),
                                  is_master=auth.is_master)
     app.before_request(auth.load_user)
     app.before_request(auth.check_csrf)
@@ -111,12 +118,14 @@ def create_app(config=None):
     import events
     import library
     import live
+    import photo
     import run
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
     app.register_blueprint(live.bp)
     app.register_blueprint(run.bp)
+    app.register_blueprint(photo.bp)
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(bulk.bp)

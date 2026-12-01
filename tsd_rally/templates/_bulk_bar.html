@@ -20,7 +20,7 @@
    <option value="public_after">Public after the event</option><option value="public">Public</option></select>
   <label class="small" data-for-vis="public_after">on <input type="date" name="public_after"></label></span>
  <span data-for="kind"><label class="vh" for="bulk-kind">Route type</label>
-  <select id="bulk-kind" name="kind"><option value="drive">Group drive</option><option value="tsd">TSD rally</option></select></span>
+  <select id="bulk-kind" name="kind">{% for k, l in route_types().items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></span>
  <span data-for="owner"><label class="vh" for="bulk-owner">New owner's email</label>
   <input id="bulk-owner" type="email" name="owner_email" placeholder="New owner's email"></span>
  <button class="small primary">Apply</button>

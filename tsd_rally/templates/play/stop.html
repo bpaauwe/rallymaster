@@ -5,6 +5,7 @@
 {{ top(cfg) }}
 <p><a href="{{ url_for('run.home') }}">&larr; {{ team.name }}</a></p>
 <h1>{{ s.title }}</h1>
+{% if s.photo %}<a href="{{ s.photo }}"><img src="{{ s.photo }}" alt="Photo of {{ s.title }}" style="width:100%;border-radius:10px;margin-top:10px"></a>{% endif %}
 {% if can_mark %}
 <section class="card stack" id="mark-panel" data-spot="{{ s.token }}" data-marks="{{ s.marks }}" style="gap:10px;margin-top:14px">
  <p style="margin:0"><strong>Stop somewhere safe</strong> at the spot, then press Mark. Stay still while it reads the GPS.</p>

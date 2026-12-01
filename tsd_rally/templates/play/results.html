@@ -1,0 +1,20 @@
+{% extends 'play/base.html' %}
+{% block title %}Results - {{ e.title }}{% endblock %}
+{% block main %}
+<p><a href="{{ url_for('run.home') }}">&larr; {{ team.name }}</a></p>
+<h1>Results</h1>
+{% if mine %}{% set me = (d.ranked|selectattr('team_id', 'equalto', team.id)|list)[0] %}
+<div class="card stack" style="gap:4px;margin-top:12px">
+ <span class="small muted">Your team</span>
+ <strong style="font-size:22px">Place {{ me.rank }}{% if me.tied %} (tie){% endif %} · {{ fmt(mine.total) }}</strong>
+ <span class="small muted">{{ mine.missing }} spot{{ 's' if mine.missing != 1 }} missed{% if mine.best is not none %} · best spot {{ fmt(mine.best) }}{% endif %}</span>
+</div>{% endif %}
+<div class="card" style="margin-top:12px;padding:0"><table class="list">
+ <thead><tr><th>Place</th><th>Team</th><th style="text-align:right">Total</th></tr></thead>
+ <tbody>{% for r in d.ranked %}<tr{% if r.team_id == team.id %} class="hl"{% endif %}><td>{{ r.rank }}</td>
+  <td>{% if r.team.car_no %}{{ r.team.car_no }} · {% endif %}{{ r.team.name }}</td><td style="text-align:right">{{ fmt(r.result.total) }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if mine %}<h2 style="margin:18px 0 8px">Your spots</h2>
+<div class="card" style="padding:0"><table class="list"><tbody>{% for o in mine.objects %}<tr><td>{{ o.name }}</td>
+ <td style="text-align:right">{% if o.missing %}<span class="muted">not marked</span>{% else %}{{ fmt(o.raw_m) }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endblock %}

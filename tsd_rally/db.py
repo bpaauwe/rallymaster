@@ -214,6 +214,40 @@ CREATE TABLE IF NOT EXISTS checkins (
 CREATE INDEX IF NOT EXISTS ix_checkins_team ON checkins(team_id, stop_key);
 CREATE INDEX IF NOT EXISTS ix_checkins_event ON checkins(event_id);
 
+-- Where each stop of a route version is, as captured by the organizer (positions.py). Kept out of the
+-- route text: a capture carries accuracy, scatter and a photo, and is organizer-only. Rows are copied
+-- forward whenever a new version is made from an old one.
+CREATE TABLE IF NOT EXISTS stop_positions (
+    route_version_id INTEGER NOT NULL REFERENCES route_versions(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,                   -- upper case
+    lat REAL, lon REAL,                       -- the captured position (never overwritten by an adjustment)
+    accuracy_m REAL, samples INTEGER, spread_m REAL,
+    adj_lat REAL, adj_lon REAL,               -- an adjusted pin: used for scoring when set
+    photo TEXT,                               -- file name in instance/photos (content hash)
+    note TEXT NOT NULL DEFAULT '',            -- organizer-only: where exactly to stop
+    PRIMARY KEY (route_version_id, stop_key)
+);
+-- Captures and edits not saved as a version yet: one row per stop, replacing its saved row when the
+-- organizer taps Save version (so a capture session in the field makes one new version).
+CREATE TABLE IF NOT EXISTS stop_drafts (
+    route_id INTEGER NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,
+    lat REAL, lon REAL, accuracy_m REAL, samples INTEGER, spread_m REAL,
+    adj_lat REAL, adj_lon REAL, photo TEXT, note TEXT NOT NULL DEFAULT '',
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (route_id, stop_key)
+);
+-- A pin corrected on the event's results page: scoring uses it in place of the route's, at once.
+CREATE TABLE IF NOT EXISTS event_stop_overrides (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,
+    lat REAL NOT NULL, lon REAL NOT NULL,
+    set_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    set_at TEXT NOT NULL,
+    PRIMARY KEY (event_id, stop_key)
+);
+
 -- Failed sign-ins, to slow down password guessing (throttle.py). Kept in the database so every
 -- worker process sees the same count.
 CREATE TABLE IF NOT EXISTS login_failures (

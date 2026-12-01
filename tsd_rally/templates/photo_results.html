@@ -1,0 +1,47 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Results - {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+<div class="row between top" style="margin:10px 0 16px">
+ <div><h1>Results</h1>
+  <p class="muted" style="margin:6px 0 0">{{ d.teams|length }} team{{ 's' if d.teams|length != 1 }} · {{ d.objects|length }} photo spot{{ 's' if d.objects|length != 1 }}
+   · each spot scores up to {{ fmt(d.rules.cap_m) }}, a missed one {{ fmt(d.rules.missing_penalty_m) }} · {{ policy|lower }} counts
+   {% if e.live_status != 'final' %}· <strong>not final</strong>: teams see results when you set the status to Final{% endif %}</p></div>
+ <a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a>
+</div>
+{% if d.unplaced %}<p class="notice warn">{{ d.unplaced|map(attribute='id')|join(', ') }} {{ 'has' if d.unplaced|length == 1 else 'have' }} no position yet, so {{ 'it isn\'t' if d.unplaced|length == 1 else 'they aren\'t' }} scored.</p>{% endif %}
+
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Total</th><th style="text-align:right">Missed</th><th style="text-align:right">Best spot</th><th></th></tr></thead>
+ <tbody>{% for r in d.ranked %}<tr>
+  <td><strong>{{ r.rank }}</strong>{% if r.tied %} <span class="muted small">tie</span>{% endif %}</td>
+  <td>{{ r.team.car_no or '' }}</td><td>{{ r.team.name }}</td>
+  <td style="text-align:right">{{ fmt(r.result.total) }}</td><td style="text-align:right">{{ r.result.missing }}</td>
+  <td style="text-align:right">{{ fmt(r.result.best) if r.result.best is not none else '—' }}</td>
+  <td><details class="menu"><summary class="btn small">Spots</summary><div style="min-width:300px">
+   <table class="list"><tbody>{% for o in r.result.objects %}<tr><td>{{ o.object_id }}</td>
+    <td style="text-align:right">{% if o.missing %}<span class="muted">not marked</span>{% else %}{{ fmt(o.raw_m) }}{% if o.capped %} <span class="muted small">(capped)</span>{% endif %}{% endif %}</td>
+    <td class="muted small">{{ o.n_marks }} mark{{ 's' if o.n_marks != 1 }}</td></tr>{% endfor %}</tbody></table>
+  </div></details></td>
+ </tr>{% else %}<tr><td colspan="7" class="muted">No teams yet.</td></tr>{% endfor %}</tbody></table></div></section>
+
+<h2 id="spots" style="margin:24px 0 10px">Photo spots</h2>
+<p class="small muted" style="margin:0 0 10px">The pin check compares where teams marked each spot with its pin. When most teams sit off to one side, the pin itself is the likely culprit: correct it for this event, and every result is worked out again.</p>
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th>Spot</th><th>Caption</th><th style="text-align:right">Marked</th><th style="text-align:right">Typical miss</th><th>Pin check</th><th></th></tr></thead>
+ <tbody>{% for o in d.objects %}{% set po = d.per_object[o.id] %}{% set b = po.bias %}<tr>
+  <td><strong>{{ o.id }}</strong>{% if o.override %}<br><span class="badge warn">Pin corrected</span>{% endif %}</td>
+  <td>{{ o.name }}</td>
+  <td style="text-align:right">{{ po.n_marked }} of {{ d.teams|length }}</td>
+  <td style="text-align:right">{{ fmt(po.median) if po.median is not none else '—' }}</td>
+  <td class="small">{% if b %}{% if b.flagged %}<strong>Check this pin:</strong> marks sit {{ fmt(b.bias_m) }} {{ compass(b.bearing_deg) }} of it
+   {% else %}<span class="muted">Looks right ({{ b.n }} mark{{ 's' if b.n != 1 }})</span>{% endif %}{% else %}<span class="muted">No marks yet</span>{% endif %}</td>
+  <td>{% if can_edit %}<form method="post" action="{{ url_for('photo.set_pin', eid=e.id) }}" class="row" style="gap:6px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ o.id }}">
+   {% if b and b.flagged and not o.override %}<input type="hidden" name="lat" value="{{ b.suggested[0] }}"><input type="hidden" name="lon" value="{{ b.suggested[1] }}">
+    <button class="small primary" name="action" value="set">Use the suggested pin</button>{% endif %}
+   {% if o.override %}<button class="small" name="action" value="clear">Use the route's pin</button>
+    <button class="small" name="action" value="to_route">Copy into the route</button>{% endif %}
+  </form>{% endif %}</td>
+ </tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}
