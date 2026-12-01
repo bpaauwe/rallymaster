@@ -202,7 +202,7 @@ def compute(e):
                         "route_ref": positions.reference_point(pos.get(key), None, s), "override": over.get(key)})
     scored = [o for o in objects if o["ref"] is not None]
     teams = live.teams_of(e["id"])
-    marks = db.all("SELECT * FROM checkins WHERE event_id = ? AND source = 'mark'", e["id"])
+    marks = db.all("SELECT * FROM checkins WHERE event_id = ? AND source IN ('mark', 'staff')", e["id"])
     by_team, by_pair = defaultdict(list), defaultdict(list)
     for m in marks:
         by_team[m["team_id"]].append(m)

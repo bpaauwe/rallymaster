@@ -111,6 +111,7 @@ def joined():
     team, e = live.current_team()
     if team is None:
         return None, None, redirect(url_for("live.join"))
+    live.seen(team)
     return team, e, None
 
 
@@ -253,5 +254,6 @@ def mark():
                       uuid, team["id"], s["key"])
         if not same:
             return _fail("Duplicate id.", 409)
+    live.seen(team)
     n = db.one("SELECT COUNT(*) AS n FROM checkins WHERE team_id = ? AND stop_key = ?", team["id"], s["key"])["n"]
     return jsonify(ok=True, marks=n)

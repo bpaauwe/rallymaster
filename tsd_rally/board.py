@@ -1,0 +1,248 @@
+"""The live board: what organizers and helpers watch while a live event runs.
+
+  /events/<eid>/board            the page: counts, a map of the stops and teams, and the check-in feed
+  /events/<eid>/board.json       the same, polled by the page every 15 s (GoDaddy has no WebSockets)
+  /events/<eid>/board/checkin    a check-in by hand, for a team whose phone failed (helpers can too)
+  /events/<eid>/board/checkin/<id>/remove   undo a check-in made by hand (organizers)
+  /events/<eid>/board/merge      merge a duplicate team into another (organizers)
+
+Teams are placed on the map where they last checked in: a photo rally's phones send nothing between
+marks. A phone's visits to its run pages update teams.last_seen_at, so a team that goes quiet while
+the event runs is flagged.
+"""
+import uuid
+from datetime import datetime, timezone
+
+from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
+
+import auth
+import db
+import live
+import perms
+import photo_scoring as geo
+import positions
+import run
+import units
+
+bp = Blueprint("board", __name__)
+
+POLL_S = 15
+STALE_MIN = 20          # a joined team not seen this long while the event runs is flagged
+FEED_LIMIT = 200
+LATE_S = 120            # a mark sent this long after it was made was queued offline
+MAX_MANUAL_OFFSET_M = 2000
+
+
+def board_event(eid, edit=False):
+    """(event, route) for the event's organizers (edit) or anyone who can see it, such as helpers."""
+    return live.organizer_event(eid, edit=edit)
+
+
+def _stops(e):
+    """The event's stops that have a position, as dicts: key, name, lat, lon."""
+    pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
+    out = []
+    for s in run.event_stops(e):
+        key = s.key.upper()
+        ref = positions.reference_point(pos.get(key), over.get(key), s)
+        out.append({"key": key, "name": s.text or key, "kind": s.kind,
+                    "lat": ref[0] if ref else None, "lon": ref[1] if ref else None})
+    return out
+
+
+def _iso(stamp):
+    """A stored UTC timestamp as ISO 8601, for the page to show in local time."""
+    return stamp.replace(" ", "T") + "Z" if stamp else None
+
+
+def _client_time(text):
+    try:
+        t = datetime.fromisoformat((text or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def _team_label(t):
+    return (f"Car {t['car_no']} · " if t["car_no"] is not None else "") + t["name"]
+
+
+def board_data(e, route):
+    """Everything the board shows, as plain data."""
+    u = live.units_of(e)
+    fmt = lambda m: units.fmt_distance(m, u)        # noqa: E731
+    can_edit = perms.can_edit_event(e, g.user)
+    stops = _stops(e)
+    placed = [s for s in stops if s["lat"] is not None]
+    by_key = {s["key"]: s for s in stops}
+    placed_keys = {s["key"] for s in placed}
+    teams = live.teams_of(e["id"])
+    team_by_id = {t["id"]: t for t in teams}
+    checks = db.all("SELECT c.*, u.name AS by_name FROM checkins c LEFT JOIN users u ON u.id = c.recorded_by "
+                    "WHERE c.event_id = ? ORDER BY c.server_ts DESC, c.id DESC", e["id"])
+    now = db.now()
+    running = e["live_status"] == "running"
+
+    reached, last = {}, {}
+    for c in checks:
+        reached.setdefault(c["team_id"], set()).add(c["stop_key"])
+        last.setdefault(c["team_id"], c)                    # newest first
+    team_rows, stale = [], []
+    for t in teams:
+        seen = t["last_seen_at"]
+        idle = db.seconds_between(seen, now) / 60 if seen else None
+        is_stale = running and t["joined_at"] is not None and idle is not None and idle >= STALE_MIN
+        lc = last.get(t["id"])
+        row = {"id": t["id"], "car": t["car_no"], "name": t["name"], "label": _team_label(t), "source": t["source"],
+               "driver": t["driver"], "navigator": t["navigator"],
+               "joined": t["joined_at"] is not None, "last_seen": _iso(seen),
+               "idle_min": None if idle is None else int(idle), "stale": is_stale,
+               "reached": len(reached.get(t["id"], set()) & placed_keys),
+               "lat": lc["lat"] if lc else None, "lon": lc["lon"] if lc else None,
+               "last_stop": lc["stop_key"] if lc else None, "last_time": _iso(lc["server_ts"]) if lc else None}
+        team_rows.append(row)
+        if is_stale:
+            stale.append(row)
+    stale.sort(key=lambda r: -r["idle_min"])
+
+    feed = []
+    for c in checks[:FEED_LIMIT]:
+        t = team_by_id.get(c["team_id"])
+        s = by_key.get(c["stop_key"])
+        dist = geo.haversine_m(c["lat"], c["lon"], s["lat"], s["lon"]) if s and s["lat"] is not None else None
+        sent_late = None
+        made = _client_time(c["client_ts"])
+        if made is not None and (db.parse_ts(c["server_ts"]) - made).total_seconds() >= LATE_S:
+            sent_late = _iso(c["server_ts"])
+        when = made.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if made else _iso(c["server_ts"])
+        feed.append({"type": "checkin", "id": c["id"], "time": when,
+                     "team_id": c["team_id"], "team": _team_label(t) if t else "?",
+                     "stop": c["stop_key"], "stop_name": s["name"] if s else c["stop_key"],
+                     "source": c["source"], "accuracy": fmt(c["accuracy_m"]) if c["accuracy_m"] is not None else "",
+                     "distance": fmt(dist) if dist is not None else "", "sent_late": sent_late,
+                     "by": c["by_name"] or "", "note": c["note"],
+                     "can_remove": can_edit and c["source"] == "staff"})
+    for t in teams:
+        if t["source"] == "self":
+            feed.append({"type": "signup", "time": _iso(t["created_at"]), "team_id": t["id"], "team": _team_label(t)})
+    feed.sort(key=lambda f: f["time"] or "", reverse=True)
+
+    finished = sum(1 for r in team_rows if placed and r["reached"] >= len(placed))
+    return {
+        "event": {"id": e["id"], "title": e["title"], "status": e["live_status"],
+                  "status_label": live.STATUSES[e["live_status"]], "live_until": e["live_until"] or ""},
+        "now": _iso(now), "poll_s": POLL_S, "stale_min": STALE_MIN, "units": u,
+        "unit_label": "m" if u == "metric" else "ft",
+        "can_edit": can_edit, "can_check_in": e["live_status"] in ("running", "scoring"),
+        "stop_word": "spot" if route["kind"] == "photo" else "stop",
+        "counts": {"teams": len(teams), "joined": sum(1 for r in team_rows if r["joined"]),
+                   "reached": sum(r["reached"] for r in team_rows), "possible": len(teams) * len(placed),
+                   "finished": finished, "stale": len(stale)},
+        "stops": stops, "teams": team_rows, "stale": stale, "feed": feed,
+    }
+
+
+@bp.route("/events/<int:eid>/board")
+@auth.login_required
+def board(eid):
+    e, route = board_event(eid)
+    data = board_data(e, route)
+    return render_template("board.html", e=e, route=route, data=data,
+                           results_url=url_for("photo.results", eid=eid) if route["kind"] == "photo" else None)
+
+
+@bp.route("/events/<int:eid>/board.json")
+@auth.login_required
+def board_json(eid):
+    e, route = board_event(eid)
+    resp = jsonify(board_data(e, route))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _back(eid):
+    return redirect(url_for("board.board", eid=eid))
+
+
+@bp.route("/events/<int:eid>/board/checkin", methods=["POST"])
+@auth.login_required
+def manual_checkin(eid):
+    """Check a team in by hand: at the stop's pin, or a given distance from it (what a helper saw, or
+    what the team's phone showed). Logged with who made it, and counted like a mark."""
+    e, route = board_event(eid)
+    f = request.form
+    if e["live_status"] not in ("running", "scoring"):
+        flash("Check-ins by hand are for while the event runs, or while you check results.")
+        return _back(eid)
+    team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", f.get("team_id", type=int), eid)
+    stop = next((s for s in _stops(e) if s["key"] == (f.get("stop") or "").upper()), None)
+    if team is None or stop is None:
+        flash("Choose a team and a stop.")
+        return _back(eid)
+    if stop["lat"] is None:
+        flash(f"{stop['key']} has no position yet, so a check-in there can't be placed.")
+        return _back(eid)
+    text = (f.get("distance") or "").strip()
+    meters = 0.0
+    if text:
+        try:
+            value = float(text)
+        except ValueError:
+            value = -1
+        if not 0 <= value:
+            flash("The distance is a number of " + ("meters." if live.units_of(e) == "metric" else "feet."))
+            return _back(eid)
+        meters = value if live.units_of(e) == "metric" else value * units.FT
+        if meters > MAX_MANUAL_OFFSET_M:
+            flash("That distance is too far from the stop.")
+            return _back(eid)
+    lat, lon = geo.move(stop["lat"], stop["lon"], 0.0, meters)      # due north of the pin: only the distance matters
+    stamp = db.now()
+    db.insert("checkins", event_id=eid, team_id=team["id"], stop_key=stop["key"], lat=lat, lon=lon,
+              accuracy_m=None, n_samples=None, source="staff", client_ts=None, server_ts=stamp,
+              client_uuid="staff-" + str(uuid.uuid4()), recorded_by=g.user["id"], note=(f.get("note") or "").strip()[:200])
+    where = "at the pin" if not meters else units.fmt_distance(meters, live.units_of(e)) + " from the pin"
+    flash(f"Checked {_team_label(team)} in at {stop['key']}, {where}.")
+    return _back(eid)
+
+
+@bp.route("/events/<int:eid>/board/checkin/<int:cid>/remove", methods=["POST"])
+@auth.login_required
+def remove_checkin(eid, cid):
+    board_event(eid, edit=True)
+    c = db.one("SELECT * FROM checkins WHERE id = ? AND event_id = ?", cid, eid)
+    if c is None:
+        abort(404)
+    if c["source"] != "staff":
+        abort(403)            # a team's own marks are kept; scoring decides which counts
+    db.run("DELETE FROM checkins WHERE id = ?", cid)
+    flash(f"Removed the check-in by hand at {c['stop_key']}.")
+    return _back(eid)
+
+
+@bp.route("/events/<int:eid>/board/merge", methods=["POST"])
+@auth.login_required
+def merge(eid):
+    """Merge a duplicate team (two phones in one car that each signed up, say) into another: its
+    check-ins move over, its phones follow, and its code stops working."""
+    board_event(eid, edit=True)
+    f = request.form
+    old = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", f.get("team_id", type=int), eid)
+    new = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", f.get("into", type=int), eid)
+    if old is None or new is None or old["id"] == new["id"]:
+        flash("Choose the team to merge it into.")
+        return _back(eid)
+    stamp = db.now()
+    con = db.get()
+    con.execute("UPDATE checkins SET team_id = ? WHERE team_id = ?", (new["id"], old["id"]))
+    con.execute("UPDATE team_merges SET new_team_id = ? WHERE new_team_id = ?", (new["id"], old["id"]))
+    con.execute("INSERT OR REPLACE INTO team_merges (old_team_id, new_team_id, event_id, merged_by, merged_at) "
+                "VALUES (?, ?, ?, ?, ?)", (old["id"], new["id"], eid, g.user["id"], stamp))
+    joined = min(x for x in (old["joined_at"], new["joined_at"]) if x) if old["joined_at"] or new["joined_at"] else None
+    seen = max(x for x in (old["last_seen_at"], new["last_seen_at"]) if x) if old["last_seen_at"] or new["last_seen_at"] else None
+    con.execute("UPDATE teams SET joined_at = ?, last_seen_at = ?, updated_at = ? WHERE id = ?",
+                (joined, seen, stamp, new["id"]))
+    con.execute("DELETE FROM teams WHERE id = ?", (old["id"],))
+    con.commit()
+    flash(f"Merged {_team_label(old)} into {_team_label(new)}. Its phones are now on {new['name']}.")
+    return _back(eid)

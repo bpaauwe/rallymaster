@@ -228,7 +228,7 @@ Every download and share path gets a test that hidden content stays out of the e
 3. Live tables and teams: `live_status`, team codes and cards, self sign-up, the login throttle.
 4. Phone run page: offline pages, the mark queue and GPS sampling, ported from photo-rally.
 5. Photo rally plug-in: stop editor, organizer capture on the phone, scoring and results, with photo-rally's tests ported.
-6. Live board, then a test photo rally with a few cars.
+6. Live board, then a test photo rally with a few cars. The board places teams where they last marked; continuous positions come with automatic check-ins (Phase 3).
 
 ## Hosting, privacy and risks
 

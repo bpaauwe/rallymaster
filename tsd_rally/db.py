@@ -206,13 +206,23 @@ CREATE TABLE IF NOT EXISTS checkins (
     lon REAL NOT NULL,
     accuracy_m REAL,
     n_samples INTEGER,
-    source TEXT NOT NULL DEFAULT 'mark',      -- mark (later: gps, qr, code, staff, manual)
+    source TEXT NOT NULL DEFAULT 'mark',      -- mark | staff (by hand, on the live board); later gps, qr, code
     client_ts TEXT,                           -- when the phone made it (it may send it later)
     server_ts TEXT NOT NULL,
     client_uuid TEXT NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS ix_checkins_team ON checkins(team_id, stop_key);
 CREATE INDEX IF NOT EXISTS ix_checkins_event ON checkins(event_id);
+
+-- A duplicate team merged into another on the live board (board.py). Phones that had joined the old
+-- team follow this to the one it was merged into.
+CREATE TABLE IF NOT EXISTS team_merges (
+    old_team_id INTEGER PRIMARY KEY,
+    new_team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    merged_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    merged_at TEXT NOT NULL
+);
 
 -- Where each stop of a route version is, as captured by the organizer (positions.py). Kept out of the
 -- route text: a capture carries accuracy, scatter and a photo, and is organizer-only. Rows are copied
@@ -266,6 +276,15 @@ def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def parse_ts(s):
+    return datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+
+
+def seconds_between(a, b):
+    """b - a in seconds, for two stored timestamps."""
+    return (parse_ts(b) - parse_ts(a)).total_seconds()
+
+
 def path():
     return current_app.config["DATABASE"]
 
@@ -308,6 +327,11 @@ ADDED_COLUMNS = [
     ("events", "join_code", "TEXT"),                               # the event's code, for self sign-up
     ("events", "self_signup", "TEXT NOT NULL DEFAULT 'off'"),      # off | until_live | open
     ("events", "settings_json", "TEXT NOT NULL DEFAULT '{}'"),     # units, and each event type's options
+    # the live board (board.py)
+    ("teams", "joined_at", "TEXT"),                                # when a phone first joined the team
+    ("teams", "last_seen_at", "TEXT"),                             # a phone's last visit or mark
+    ("checkins", "recorded_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),   # staff check-ins
+    ("checkins", "note", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 # Indexes on added columns (made after the columns exist)
