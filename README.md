@@ -100,6 +100,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 ## Design notes
 
 - [Route management](docs/design/route-management.md): a database of routes others can search and reuse, accounts and clubs, and events with their own print list.
+- [Live event types](docs/design/live-events.md): poker runs, course marker rallies, photo rallies and scavenger hunts run from phones on one shared engine, starting from photo-rally.
 
 ## Deployment
 

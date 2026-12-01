@@ -1,0 +1,250 @@
+# Live event types: design
+
+Status: design agreed Nov 30, 2026. Phase 1 (the shared engine and photo rally) is ready to build. Mocked up first on a design canvas (link below).
+
+## Goal
+
+Today the app prints sheets for TSD rallies and group drives. Live event types need the server during the event: teams carry phones, the app records when they reach a stop, and it scores the event at the end. Four types are planned:
+
+- **Poker run:** a card dealt at each card stop; the best hand wins.
+- **Course marker rally:** hidden on-course and off-course markers; the most points wins.
+- **Photo rally:** find where each photo was taken and press **Mark**; the lowest total distance wins.
+- **Scavenger hunt / Q&A:** questions and finds along the route, scored automatically where possible.
+
+Build one shared **live event engine** first, then add the four types to it as plug-ins. All four have a route, a set of **stops** (card stops, course markers, photo spots, questions), **teams** carrying phones, **check-ins** when a team reaches a stop, and a **scoring rule** over those check-ins. Only what happens at a check-in and how scores add up differ by type.
+
+## Mockup
+
+The mockup is a design canvas: [Live event types mock-ups](https://claude.ai/artifact/1W1wRyMPrLtTY2iU9tQPiA). It is private to its owner until shared. Screenshots:
+
+- [1. New event, pick a type](live-events/1.%20New%20event%2C%20pick%20a%20type.png)
+- [2. Stop editor](live-events/2.%20Stop%20editor.png)
+- [2b. Organizer phone, capture a photo spot](live-events/2b.%20Organizer%20phone%2C%20capture%20a%20photo%20spot.png)
+- [3. Phone, join with a team code](live-events/3.%20Phone%2C%20join%20with%20a%20team%20code.png)
+- [3b. Phone, self sign-up](live-events/3b.%20Phone%2C%20self%20sign-up.png)
+- [3c. Phone, signed up](live-events/3c.%20Phone%2C%20signed%20up.png)
+- [4. Phone, poker run](live-events/4.%20Phone%2C%20poker%20run.png)
+- [5. Phone, course marker found](live-events/5.%20Phone%2C%20course%20marker%20found.png)
+- [6. Phone, photo rally](live-events/6.%20Phone%2C%20photo%20rally.png)
+- [7. Phone, scavenger hunt and Q&A](live-events/7.%20Phone%2C%20scavenger%20hunt%20and%20Q%26A.png)
+- [8. Live board](live-events/8.%20Live%20board.png)
+- [9. Results](live-events/9.%20Results.png)
+- [10. Q&A grading queue](live-events/10.%20Q%26A%20grading%20queue.png)
+
+Names, places and numbers on the screens are placeholders.
+
+## Order of work
+
+1. **Move photo-rally in as the engine.** Its team codes and QR cards, offline pages, mark queue, GPS sampling and scoring become shared code, and photo rally is the first plug-in. Its own sign-in gives way to Route Sheets accounts, clubs and events.
+2. **Scavenger hunt / Q&A.** A question page works like a photo spot page, with an answer box in place of the Mark button. Paper answers can be typed in afterwards.
+3. **Automatic check-ins + poker run.** The piece neither existing app has: noticing that a moving car passed a point. Poker run is its simplest use.
+4. **Course marker rally.** Hidden markers, messages and branches on the same automatic check-ins, following vcm's design.
+
+![Roadmap: four phases, each gated by a real event or test](live-events/Roadmap.png)
+
+Phase 2 needs no GPS, so it can run on real events while the GPS work is in progress.
+
+## What photo-rally and vcm provide
+
+[photo-rally](https://github.com/bpaauwe/photo-rally) already holds most of the shared engine; [vcm](https://github.com/bpaauwe/vcm) (code on its `master` branch) contributes the course marker design. Both are Flask with `sqlite3`, the same style as Route Sheets (blueprints, SQL in one module, tables created at startup).
+
+| | photo-rally | vcm (`master` branch) |
+| --- | --- | --- |
+| State | Complete, 5 test files, runs under Passenger. Not in active use: one real event, missing many spot coordinates. | Prototype, last change Feb 9, 2026. `main` holds only the README. |
+| Teams | Organizer creates teams; each gets a join code and a printable QR card | One event password; user name and car number |
+| Check-in | Team stops and presses **Mark**. The phone samples GPS for 8 s, keeps the best 60% of fixes, takes the median, and refuses if the car is moving. | The phone compares every fix with every marker; "found" within 15 ft |
+| Who decides | The server stores raw marks and scores them on read, so a rule change re-scores everything | The phone. Every marker's coordinates are sent to the page. |
+| Offline | A service worker saves pages and photos. Marks queue on the phone with a unique id and resend safely. | None |
+| Results | Every mark stored; ranks with ties; a pin-bias check | Found markers not saved yet |
+
+**Reuse from photo-rally:** team codes and cards (`admin.py`, `cards.py`, `services/qr.py`), offline use (`sw.js` and the queue in `play.js`), GPS sampling (`gps.js`), the mark API that ignores repeats of the same `client_uuid`, each team's own random spot order (`team_order_key`), the status steps, scoring on read, and the login throttle (`throttle.py`).
+
+**Replace in photo-rally:** its user table and login (Route Sheets accounts and clubs), its `rally` table (Route Sheets events), and its instruction table (route versions). Its sheet format came from the TSD tool (`mileage | instruction | note`), and its organizer-only note is the same thing as the TSD general field. Its one real event is re-entered by hand rather than imported.
+
+**From vcm, keep the ideas, not the code:** the marker fields (name, message, on or off course) and the README's plan to check the approach heading. The code isn't carried over because every marker's coordinates are in the page source, a 15 ft radius is smaller than phone GPS error (often 5 to 15 m) and a car at 30 mph covers about 13 m between one-second fixes, `GetEvent` and `GetMarkers` build SQL by string formatting, and the secret key is hard-coded.
+
+## Architecture
+
+![One shared engine, four small plug-ins](live-events/Architecture.png)
+
+A phone's position goes to Check-ins, which hands each accepted check-in to the event's plug-in. Results asks the same plug-in for the ranking. TSD rallies and group drives are untouched; they stay print-only event kinds.
+
+## Data model and plug-in interface
+
+The new tables hang off the existing `events` and route versions. Nothing in TSD or group drive printing changes. All SQL stays in `db.py`.
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `events` (new columns) | `kind`, `live_status`, `live_from`, `live_until`, `join_code`, `self_signup`, `settings_json` | `kind` = tsd, drive, poker, markers, photo, hunt. Settings hold per-type options (scoring rules, decks, marker points, units). |
+| `stops` | `route_version_id`, `key`, `kind`, `title`, `radius_m`, `mileage`, `trigger`, `hidden`, `branch`, `points`, `payload_json` | One row per card stop, marker, photo spot or question, parsed from the route's `[STOPS]` section. |
+| `stop_positions` | `route_id`, `stop_key`, `lat`, `lon`, `accuracy_m`, `samples`, `spread_m`, `photo_hash` | Captured positions and photos, tied to the route and copied forward to each new version. |
+| `event_stop_overrides` | `event_id`, `stop_key`, `lat`, `lon` | Pin corrections after an event. |
+| `teams` | `event_id`, `car_no`, `name`, `driver`, `navigator`, `join_code`, `status` | Made by the organizer with a code and QR card (default), or by self sign-up. No accounts; the phone keeps the team in its session. |
+| `checkins` | `team_id`, `stop_id`, `at`, `lat`, `lon`, `accuracy_m`, `n_samples`, `source`, `status`, `client_uuid` | `source` = mark, gps, qr, code, staff, manual. `client_uuid` makes resends safe. Photo rally keeps every mark; the event's policy picks first, last or best. |
+| `awards` | `checkin_id`, `value_json`, `points` | The type's result: a card dealt, marker points, an answer. |
+| `answers` | `team_id`, `stop_id`, `text`, `photo_hash`, `auto_score`, `final_score`, `graded_by` | Q&A and photo proof; the grading queue works from this table. |
+| `positions` (optional) | `team_id`, `at`, `lat`, `lon`, `accuracy_m` | Breadcrumbs for automatic check-ins, the live map and disputes. Deleted after a set number of days. |
+| `login_failures` | `username`, `ip`, `ts` | From photo-rally's throttle. |
+
+Each event type is a Python module with the same small interface:
+
+```python
+class EventKind:
+    key = "photo"
+    stop_kinds = ["photo"]
+    columns = ["mileage", "instruction", "general"]       # route line layout
+    def validate_stops(self, stops) -> list[Warning]
+    def on_checkin(self, event, team, stop, checkin) -> Award
+    def team_view(self, event, team) -> dict              # what the phone shows
+    def score(self, event) -> list[ResultRow]             # ranked results
+```
+
+The engine owns joining, check-ins, duplicates, overrides, the live board and results pages. A plug-in owns only its rules, the way `drive.py` sits beside `tsd.py` today.
+
+## Check-ins, location and offline use
+
+The server decides every check-in. Hidden coordinates never reach the phone, and a team can't read them from the page source.
+
+**Two kinds of check-in.**
+
+- **Mark (manual):** photo-rally's method. The team stops and presses a button; the phone samples GPS for a few seconds and sends the median position. Used by photo rallies, Q&A unlocks and staffed stops. The code exists.
+- **Automatic:** for poker runs and course markers, where the car drives past. The phone posts a fix every 10 to 15 seconds or about every 50 m. The server watches fixes near a stop, waits until the distance stops shrinking (the closest approach), and records that fix. A fix whose accuracy is worse than the stop's radius doesn't count. An optional heading check keeps a marker from counting when reached from the wrong direction. New code, Phase 3.
+
+**Offline.** The phone keeps marks and fixes with their timestamps while there is no signal and sends them on reconnecting; the server judges them by their own time. Pages and photos are saved by photo-rally's service worker. Fallbacks: a QR code or short code at a staffed stop, a helper checking a team in, and an organizer override, all logged with their source.
+
+**Phones can't read the odometer.** A stop given only as a mileage needs coordinates: drop a pin on the stop editor's map, or record a measure run (the organizer taps **Mark** at each instruction, and mileage-only stops are placed between the two nearest marks).
+
+**Browser limits.** A web page only gets location while it's on screen. The run page installs as a web app and asks for a screen wake lock, as photo-rally does. Go native only if background tracking turns out to matter for automatic check-ins.
+
+**Joining.**
+
+- **Team codes (default):** the organizer enters teams and prints a card per team. Scanning the card's QR code joins the team with no typing.
+- **Self sign-up (optional, per event):** a team scans the event QR code and enters a car number and team name; driver and navigator are optional. Car numbers are unique in the event. The phone then shows the team's own code, so a second phone in the car can join the same team.
+- **Organizer control:** new sign-ups appear on the live board, where they can be renamed, merged or removed. Self sign-up closes when the event goes live unless the organizer leaves it open.
+
+## The four event types
+
+### Photo rally (Phase 1)
+
+- **Stops:** `photo` stops with the organizer's captured position (sampled like a mark, with accuracy and scatter kept) and an optional corrected pin that wins for scoring.
+- **Marks:** a team can mark again; the event's policy counts the first, last or best mark. Each team sees the spots in its own random order.
+- **Scoring (as photo-rally does now):** kept in meters, shown in feet by default. A cap per spot (200 m, about 656 ft), a penalty for an unmarked spot (250 m, about 820 ft), rounding (5 m), and ties broken by fewer missed spots and then the best single spot. The bias check flags a pin most teams' marks sit away from and suggests a corrected one.
+
+### Scavenger hunt and Q&A (Phase 2)
+
+- **Question kinds:** short text, a number, multiple choice, and a photo as proof. A question can be open from the start or unlocked when the team reaches a stop.
+- **Auto-scoring:** multiple choice and numbers score at once. Text matches a list of accepted answers, ignoring case, spacing and punctuation. Anything else goes to the grading queue.
+- **Grading queue:** one question at a time, every team's answer side by side, grouped when identical. Accepting an answer once accepts it for every team that gave it.
+- **Paper events still work:** print the question sheet as today, then type each team's paper answers into the same screen.
+
+### Poker run (Phase 3)
+
+- **Stops:** `card` stops by GPS, by mileage, or a staffed QR stop, each **shown** on the sheet or **hidden** until arrival.
+- **Dealing:** the server deals from a cryptographically random shuffle: a **shared shoe** of one or more decks, or a **fresh deck per team**.
+- **Options:** number of decks, wild cards, best 5 of N, a buy-an-extra-card stop, discard and redraw at the finish.
+- **Scoring:** standard hand ranks, ties broken by kickers; with several decks, five of a kind ranks above a straight flush.
+
+### Course marker rally (Phase 4)
+
+- **Stops:** `marker` stops, always hidden, each with points (for example +5 on course, −3 off course), a message shown on arrival, a branch label, and an optional approach heading.
+- **Radius:** 100 to 160 ft rather than vcm's 15 ft, with closest-approach detection.
+- **Rules to choose:** whether a marker counts once per team (the default), whether off-course points are cancelled by returning, and whether order matters.
+- **Scoring:** the sum of points, with a breakdown by marker and a trap report.
+
+## Route text format
+
+Keep the plain-text approach. Each live type is a group drive route plus a `[STOPS]` section. A stop line is `key | kind | where | options | text`:
+
+```
+Type: Poker run
+[BEFORE]
+Meet at Placerville Safeway, 8:30. Five card stops today.
+[ROUTE]
+0.00 | Right out of the lot onto Main St
+4.25 | Left on Carson Rd | C1
+...
+[STOPS]
+C1 | card | @C1 +0.40 | shown r=250ft
+C2 | card | 38.7421,-120.7987 | hidden r=200ft
+C3 | card | qr | shown | Staffed at Apple Hill Grange
+[AFTER]
+Hands are scored at lunch at the Grange.
+```
+
+- **Where:** coordinates, a mileage, an offset from a labeled route line (`@C1 +0.40`, which survives edits the way `<TZ1>` references do), `qr`, or `code`. Captured positions live in `stop_positions`, not the text.
+- **Options:** `shown` or `hidden`, `r=` radius (`r=200ft` or `r=60m`; a bare number is feet), `pts=` points, `branch=` trap name, `unlock=` for questions.
+- **Text:** the marker message, question text, or photo caption. Accepted answers go in `ans=red; maroon`.
+
+### Common fields and type fields
+
+Every route type shares three common fields, and each type adds its own.
+
+| Field | Used by | Meaning |
+| --- | --- | --- |
+| `mileage` | All types | Cumulative miles, entered to 1/1000. Optional where the type allows. |
+| `instruction` | All types | What entrants read, with bold and italic markup. |
+| `general` | All types | Organizer-only notes, and labels for `<LABEL>` references. Never printed for entrants. The TSD general field, the group drive label and photo-rally's note are all this field. |
+| `speed`, `pause`, `suffix` | TSD rally | As today. |
+
+Column positions stay as they are, so no saved route changes:
+
+| Route type | Line layout |
+| --- | --- |
+| TSD rally | `mileage \| instruction \| speed \| pause \| suffix \| general` (unchanged) |
+| Group drive | `mileage \| instruction \| general` (unchanged: `drive.py` already stores its third field as `general`) |
+| Live types | `mileage \| instruction \| general`, plus `[STOPS]` |
+
+- **One row model in code.** Each type lists its columns; the parser maps them onto one row with the common fields plus an `extra` dict for the type's own.
+- **New type fields go after `general`,** so every type except TSD shares its first three columns.
+- **Copy as another type:** a **Copy as…** action in the library saves a new route and lists anything dropped before saving. TSD speeds, pauses and suffixes are dropped; out points and checkpoints become `NOTE` lines so the route still reads in order. Copying to TSD leaves speeds blank, shown as warnings until filled in.
+- **Stops follow the same rule:** only the options differ by kind. `[STOPS]` carries over between live types where the kind fits.
+
+## Phase 1 decisions
+
+| Decision | Settled Nov 30, 2026 |
+| --- | --- |
+| Event status | `events.status` stays as it is (draft, scheduled, done, cancelled). Live types add `live_status`, using photo-rally's steps: closed, open for viewing, running, scoring, final. |
+| Positions and photos | `[STOPS]` text holds each stop's key, kind, options and text. Captured positions and photos go in `stop_positions`, copied forward to each new version. A capture session in the field becomes one new version when the organizer taps **Save version**. Photos are files named by content hash, so versions share them. |
+| Pin corrections | Stored on the event, so results re-score at once. The organizer can copy a correction into the route as a new version. |
+| Helpers | Can see the live board and do manual check-ins at staffed stops. Can't edit teams or scoring. |
+| Units | Stored in meters, as GPS reports them. Shown in feet and miles by default, with metric as an event setting that each phone can also switch for itself. |
+| Login throttle | photo-rally's `throttle.py` moves into Route Sheets sign-in. |
+| HTTPS | Both apps already run over HTTPS on GoDaddy, which phone GPS and service workers need. |
+
+## Sharing and packages
+
+Hidden content is filtered by who is looking, in one function, rather than removed for good, so routes and events stay easy to share:
+
+- **Entrant view:** public pages, share links, participant sheets and downloads leave out `[STOPS]`, positions and answers. Photo rally photos appear only while the event is open to teams.
+- **Organizer view:** everything, for route managers and the event's organizers.
+- **Event package (later):** the organizer view written to one file (route text, stops and positions as JSON, photos, event settings) that another club can import.
+
+Every download and share path gets a test that hidden content stays out of the entrant view.
+
+## Pull requests for Phase 1
+
+1. This design doc and the mock-up screenshots.
+2. Common row model and `[STOPS]`: parsing, the viewer filter with a test for every download and share path, and **Copy as…** with `NOTE` lines.
+3. Live tables and teams: `live_status`, team codes and cards, self sign-up, the login throttle.
+4. Phone run page: offline pages, the mark queue and GPS sampling, ported from photo-rally.
+5. Photo rally plug-in: stop editor, organizer capture on the phone, scoring and results, with photo-rally's tests ported.
+6. Live board, then a test photo rally with a few cars.
+
+## Hosting, privacy and risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Shared hosting load (40 cars posting a fix every 15 s is about 3 writes a second) | SQLite in WAL mode, tiny fix posts, and a 60-car load test before the first automatic check-in event. |
+| No WebSockets on GoDaddy | The live board and phones poll every 10 to 15 s; a fix post's reply carries any new award. |
+| Dead zones | The offline queue, a visible "waiting to send" count, and QR or staff fallbacks at stops in known dead zones. |
+| Phone sleeps | Screen wake lock, a "keep this screen on" note, and an organizer override with the reason logged. |
+| Cheating | Server-side decisions, the accuracy rule, implausible-speed checks, and the breadcrumb log. A club event needs deterrence, not proof. |
+| Location privacy | Positions recorded only between `live_from` and `live_until`, stated when joining, and deleted 30 days after the event (a setting). |
+| Hidden stops leak | The single viewer filter, tested on every output. |
+
+## Open questions
+
+- [ ] **Poker deck:** shared shoe or a fresh deck per team as the default?
+- [ ] **Course marker rules:** count once per team, cancel off-course on return, order required?
+- [ ] **Hosting for automatic check-ins:** stay on GoDaddy, or move live events to a small VPS where WebSockets and background jobs work?
+- [ ] **Native app:** acceptable to start as a web page, given tracking pauses when the screen locks?
