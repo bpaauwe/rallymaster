@@ -196,3 +196,13 @@ def test_event_page_has_photo_scoring(app, photo_event):
     bob, rid, eid, phones = photo_event
     page = bob.get(f"/events/{eid}").data
     assert b"Save scoring rules" in page and b'value="656"' in page and b'value="820"' in page and b"/results" in page
+
+
+def test_editor_help_follows_the_route_type(app, client, photo_route):
+    bob, rid = photo_route
+    page = bob.get(f"/routes/{rid}/edit").data.decode()
+    assert 'data-type="photo"' in page and "<span data-type-label>Photo rally</span> sections" in page
+    assert "Photo spots ([STOPS])" in page and "Type: <span data-type-label>Photo rally</span>" in page
+    drive = make_route(bob, "Drive", "0.00 | Start", kind="drive")
+    page = bob.get(f"/routes/{drive}/edit").data.decode()
+    assert 'data-type="drive"' in page and "<span data-type-label>Group drive</span> sections" in page

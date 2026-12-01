@@ -174,7 +174,7 @@ def test_preview_types_offer_a_poker_run(tmp_path, client):
                      "WHERE r.id = ?", rid)
         assert got["kind"] == "poker" and got["text"].startswith("Type: Poker run")
         editor = bob.get(f"/routes/{rid}/edit").data
-        assert b'<body data-kind="drive">' in editor and b">Poker run</span>" in editor
+        assert b'<body data-kind="drive" data-type="poker">' in editor and b">Poker run</span>" in editor
         # sheets for a poker run are built with the group drive layout, and check its stops
         r = bob.post("/generate", {"data": "[ROUTE]\n0.00 | Start\n[STOPS]\nP1 | photo\n", "kind": "poker",
                                    "mode": "participant", "title": "T"})

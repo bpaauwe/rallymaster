@@ -65,6 +65,9 @@
  fieldset.kind input:focus-visible+span{outline:3px solid #f59e0b;outline-offset:-3px}
  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  body[data-kind=drive] .tsd-only,body[data-kind=tsd] .drive-only{display:none!important}
+ /* help for one route type only (a photo rally uses the group drive layout, plus its own [STOPS] help) */
+ [data-for-type]{display:none} body[data-type=photo] [data-for-type~=photo]{display:revert}
+ body[data-type=photo] [data-not-type~=photo]{display:none}
  /* Route mode: the route's own details and Save buttons */
  .flash{margin:0 0 .8rem;padding:.6rem .8rem;border-radius:6px;background:#1d4ed81a;border:1px solid #1d4ed855}
  .savebar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.6rem 1rem;border:1px solid #8886;
@@ -83,7 +86,7 @@
  .rd fieldset legend{font-weight:600;font-size:14px;padding:0 .3rem}
  .rd .opt{display:block;margin:.2rem 0;font-size:14px}
  @media (max-width:700px){.rd{grid-template-columns:1fr}.rd .wide{grid-column:auto}}
-</style></head><body data-kind="{{ layout }}">
+</style></head><body data-kind="{{ layout }}" data-type="{{ kind }}">
 {% include '_nav.html' with context %}
 <div class="page">
 {% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
@@ -186,13 +189,16 @@
  </div>
 
  <div class="drive-only">
- <details class="acc sub"><summary>Group drive sections</summary>
-  <p>A group drive has no odometer check, transit zones, checkpoints, speeds or pauses. The route can have up to three sections, written in this order:</p>
+ <details class="acc sub"><summary><span data-type-label>{{ kind_label if layout == 'drive' else 'Group drive' }}</span> sections</summary>
+  <p>A <span data-type-label="lower">{{ (kind_label if layout == 'drive' else 'Group drive')|lower }}</span> has no odometer check, transit zones, checkpoints, speeds or pauses.
+   <span data-not-type="photo">The route can have up to three sections, written in this order:</span>
+   <span data-for-type="photo">The route can have up to four sections, written in this order:</span></p>
   <table class="ref">
    <tr><th>Section</th><th>What it holds</th></tr>
    <tr><td><code>[BEFORE]</code> &nbsp;(optional)</td><td>Free text printed in a box above the route: start location, meeting time, a description of the event, contacts.</td></tr>
    <tr><td><code>[ROUTE]</code></td><td>The instructions, one per line (see <b>Route lines</b>). Lines before any section header are route lines too.</td></tr>
    <tr><td><code>[AFTER]</code> &nbsp;(optional)</td><td>Free text printed in a box after the route: finish location, lunch, directions home.</td></tr>
+   <tr data-for-type="photo"><td><code>[STOPS]</code></td><td>The photo spots, one per line (see <b>Photo spots</b>). Never printed, and never shown to anyone who can't edit the route.</td></tr>
   </table>
   <p>The boxes are titled <b>Before you go</b> and <b>At the finish</b>, and the route <b>Route</b>. To use your own title, put it after a colon: <code>[BEFORE: Meeting point]</code>.</p>
  </details>
@@ -209,6 +215,18 @@
   <p>Mileages are optional; enter them to 1/1000 mile if you like (the sheet shows 1/100 mile). <code>**bold**</code>, <code>*italic*</code> and <code>\n</code> (new line) work as they do for TSD routes.</p>
  </details>
 
+ <details class="acc sub" data-for-type="photo"><summary>Photo spots ([STOPS])</summary>
+  <p>Each photo spot is one line in the <code>[STOPS]</code> section: <code>key | photo | where | options | caption</code>. Teams see each spot's photo and caption, in their own order; they never see where it is.</p>
+  <table class="ref">
+   <tr><th>Line</th><th>What it does</th></tr>
+   <tr><td><code>P1 | photo | | | Red barn with a quilt block</code></td><td>A spot with only a caption. Take its photo and capture its position on the route's <b>Photo spots</b> page, on your phone at the spot.</td></tr>
+   <tr><td><code>P2 | photo | 38.7421,-120.7987 | | Old water tower</code></td><td>A position typed in (latitude, then longitude). It's used until one is captured.</td></tr>
+   <tr><td><code>P3 | photo | @CH +0.10 | | Mailbox shaped like a fish</code></td><td>Where it is along the route: 0.10 mile after the line labeled <code>CH</code> (a minus number is before it). This is for your reference; capture the position for scoring.</td></tr>
+   <tr><td>Key</td><td>A letter, then letters or digits (<code>P1</code>, <code>BARN</code>), different for each spot. Teams never see it.</td></tr>
+  </table>
+  <p>Changes on the <b>Photo spots</b> page are saved as one new version when you press <b>Save version</b>. Positions and photos carry on to later versions when you edit the text here.</p>
+ </details>
+
  <details class="acc sub"><summary>Before and After text</summary>
   <p>Each line prints as you typed it. A blank line starts a new paragraph, and a line starting with <code>- </code> prints as a bullet. <code>**bold**</code>, <code>*italic*</code> and <code>&lt;LABEL&gt;</code> references work here too.</p>
   <p>Lines like <code>Start: Main St lot</code> or <code>Date: ...</code> inside these sections stay as text; they don't fill in the title area.</p>
@@ -220,8 +238,9 @@
    <tr><td>Driver sheet</td><td>The Before box, the numbered route, and the After box. The mileage column is left out automatically when no line has a mileage, or always with <b>Hide mileage column</b>.</td></tr>
    <tr><td>Measure</td><td>The route only, with wide mileage cells to write in on a test drive.</td></tr>
   </table>
-  <p><b>Download PDF</b> saves the same sheet as a PDF on US Letter paper. A <b>Logo</b> works the same way as for TSD sheets. <b>Export</b> as a text file adds a <code>Type: Group drive</code> line, so loading the file later switches the page to Group drive. A file with <code>[BEFORE]</code>, <code>[ROUTE]</code> or <code>[AFTER]</code> sections switches it too.</p>
-  <p>Text files are the safest way to keep a group drive: a spreadsheet program can misread a CSV cell that starts with <code>-</code> (a bullet).</p>
+  <p><b>Download PDF</b> saves the same sheet as a PDF on US Letter paper. A <b>Logo</b> works the same way as for TSD sheets. <b>Export</b> as a text file adds a <code>Type: <span data-type-label>{{ kind_label if layout == 'drive' else 'Group drive' }}</span></code> line, so loading the file later switches the page to that type. A file with <code>[BEFORE]</code>, <code>[ROUTE]</code> or <code>[AFTER]</code> sections switches it too.</p>
+  <p data-for-type="photo">The sheets never show the <code>[STOPS]</code> section. Text and CSV files keep it, for the route's editors.</p>
+  <p>Text files are the safest way to keep a <span data-type-label="lower">{{ (kind_label if layout == 'drive' else 'Group drive')|lower }}</span>: a spreadsheet program can misread a CSV cell that starts with <code>-</code> (a bullet).</p>
  </details>
  </div>
 </details>
@@ -595,6 +614,12 @@ function setKind(k) {
   layout = kindRadio(k).dataset.layout;
   kindRadio(k).checked = true;
   document.body.dataset.kind = layout;
+  document.body.dataset.type = k;
+  // help text names the route type ("Photo rally sections"); TSD help has its own wording
+  const name = layout === 'drive' ? kindLabel(k) : 'Group drive';
+  document.querySelectorAll('[data-type-label]').forEach(el => {
+    el.textContent = el.dataset.typeLabel === 'lower' ? name.toLowerCase() : name;
+  });
   document.querySelectorAll('.tsd-only, .drive-only').forEach(el => {
     const on = el.classList.contains(layout + '-only');
     if (el.matches('input, select, button')) el.disabled = !on;
