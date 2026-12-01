@@ -149,6 +149,11 @@ def test_scoring_results_and_pins(app, client, photo_event):
     assert re.search(r"<strong>1</strong>.*?Gravel Travelers.*?361 ft", page, re.S)
     assert re.search(r"<strong>2</strong>.*?Rally Rookies.*?886 ft", page, re.S)
     assert "P3 has no position yet" in page and "not final" in page
+    # each team's spots open in a pop-up, with the spot names
+    assert 'data-open-dialog="team-spots-1"' in page and '<dialog class="popup" id="team-spots-2"' in page
+    rookies = page[page.index('id="team-spots-2"'):]
+    assert re.search(r"Car 21 · Rally Rookies.*?<strong>P1</strong> <span class=\"muted\">Red barn</span>.*?not marked",
+                     rookies[:rookies.index("</dialog>")], re.S)
     csv_text = bob.get(f"/events/{eid}/results.csv").data.decode()
     assert "1,12,Gravel Travelers,110.0,0" in csv_text and "2,21,Rally Rookies,270.0,1" in csv_text
     # rules, entered in feet

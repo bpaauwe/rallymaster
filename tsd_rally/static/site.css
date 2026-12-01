@@ -93,6 +93,12 @@ details.share-menu>div button span{display:block;font-weight:400}
 .share-note{margin:6px 10px 4px;line-height:1.35}
 /* The hidden attribute always wins (button and other display rules above would otherwise override it) */
 .site [hidden]{display:none!important}
+/* a pop-up window (dialog) */
+dialog.popup{border:1px solid var(--line);border-radius:12px;padding:18px 20px;width:min(34rem,calc(100vw - 32px));
+ max-height:min(80vh,44rem);box-sizing:border-box;box-shadow:0 16px 48px #0f172a33;color:var(--ink)}
+dialog.popup[open]{display:flex;flex-direction:column}
+dialog.popup::backdrop{background:#0f172a66}
+dialog.popup .popup-body{overflow:auto;min-height:0;border-top:1px solid var(--line)}
 /* a card that folds to its heading (the event page) */
 details.fold>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 details.fold>summary::-webkit-details-marker{display:none}
