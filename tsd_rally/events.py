@@ -15,6 +15,7 @@ import clubs
 import db
 import drive
 import kinds as route_kinds
+import live
 import perms
 import routeinfo
 import sheet
@@ -314,7 +315,7 @@ def event(eid):
         organizers=organizers, role=perms.event_role(e, g.user), can_edit=perms.can_edit_event(e, g.user),
         other_routes=other_routes, STATUSES=STATUSES, label=lambda k: doc_label(k, route["kind"]),
         pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
-        kind_label=route_kinds.label(route["kind"]))
+        kind_label=route_kinds.label(route["kind"]), live=live.event_context(e, route))
 
 
 def event_logo(e, club):

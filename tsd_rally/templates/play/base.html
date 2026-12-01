@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{% block title %}Route Sheets · Live{% endblock %}</title>
+<link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+<style>
+ .play main{max-width:30rem;padding:20px 18px 32px}
+ .play .brand{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:14px}
+ .play .eyebrow{font-size:12px;font-weight:600;letter-spacing:.04em;color:#047857;text-transform:uppercase}
+ .play h1{font-size:26px;line-height:1.2;margin:4px 0 0}
+ .play .big{width:100%;height:52px;font-size:16px}
+ .play .code{font:700 20px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
+ .play input.code{text-transform:uppercase}
+ .play .qr svg{width:180px;height:180px;display:block;margin:6px auto}
+</style>
+</head><body class="site play">
+<main>
+<div class="brand">Route Sheets · Live</div>
+{% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
+{% block main %}{% endblock %}
+</main>
+</body></html>

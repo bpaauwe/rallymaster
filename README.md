@@ -90,6 +90,10 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `events.py` | The dashboard, events and event printing |
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
+| `live.py` | Live events: live settings, teams, team cards, and phones joining or signing a team up |
+| `qr.py` | QR codes as SVG, pure Python (from photo-rally) |
+| `throttle.py` | Pauses sign-in after repeated wrong passwords |
+| `units.py` | Distances shown in feet and miles, or meters and km |
 | `tsd.py` | Parsing and time/speed/distance calculations |
 | `drive.py` | Group drive layout parsing (also used by live event routes) and sheet model |
 | `sheet.py` | Builds the printable sheet as a data model (shared by HTML and PDF) |
@@ -128,6 +132,8 @@ Set these as environment variables (in cPanel's "Setup Python App", under Enviro
 | `SECRET_KEY` | Signs sessions and email links. If unset, one is generated and kept in `instance/secret_key`. |
 | `RALLY_DATABASE` | Path of the SQLite database (default `instance/rally.sqlite3`) |
 | `RALLY_MAIL_SERVER`, `RALLY_MAIL_PORT` (587), `RALLY_MAIL_USERNAME`, `RALLY_MAIL_PASSWORD`, `RALLY_MAIL_FROM`, `RALLY_MAIL_TLS` (1) | SMTP for the confirmation and password reset emails. Without a mail server the emails are written to the log instead. |
+| `RALLY_PUBLIC_URL` | The https address printed in team card QR codes, e.g. `https://example.com/rally` (blank: the address each request came in on). Phone GPS needs https. |
+| `RALLY_TRUST_PROXY` (0) | `1` only if exactly one proxy in front of the app sets `X-Forwarded-For`. Sign-in pauses after 5 wrong passwords from one address, or 10 against one account, for up to 15 minutes; behind a proxy every visitor can look like the same address. |
 
 On GoDaddy cPanel hosting, outgoing connections to other mail servers (ports 587 and 465) may be blocked. Use GoDaddy's local relay instead: `RALLY_MAIL_SERVER=localhost`, `RALLY_MAIL_PORT=25`, `RALLY_MAIL_TLS=0`, no username or password, and a `RALLY_MAIL_FROM` address on your own domain. Add `include:secureserver.net` to the domain's existing SPF record (one SPF record only) so the emails aren't marked as spam.
 

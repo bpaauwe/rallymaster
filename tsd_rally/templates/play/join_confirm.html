@@ -1,0 +1,16 @@
+{% extends 'play/base.html' %}
+{% block title %}Join {{ team.name }} - Route Sheets{% endblock %}
+{% block main %}
+<div class="eyebrow">{{ e.title }}{% if e.event_date %} · {{ e.event_date }}{% endif %}</div>
+<h1>Join this team?</h1>
+<div class="card stack" style="gap:4px;margin-top:14px">
+ <span class="small muted">You're joining</span>
+ <strong style="font-size:20px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</strong>
+ {% if team.driver or team.navigator %}<span class="muted">{{ [team.driver, team.navigator]|select|join(' and ') }}</span>{% endif %}
+</div>
+<form method="post" style="margin-top:16px">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <button class="primary big">Join team</button>
+</form>
+<p class="small muted">Not your team? <a href="{{ url_for('live.join') }}">Enter a different code</a>.</p>
+{% endblock %}

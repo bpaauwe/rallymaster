@@ -203,9 +203,16 @@ def _sign_in(user, remember=False):
 def login():
     nxt = safe_next(request.values.get("next"))
     if request.method == "POST":
+        import throttle
         email = request.form.get("email", "").strip()
+        ip = throttle.client_ip()
+        wait = throttle.locked_seconds(email, ip)
+        if wait:
+            flash(throttle.lock_message(wait))
+            return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 429
         user = db.one("SELECT * FROM users WHERE email = ?", email)
         if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+            throttle.clear_ip(ip)
             if user["disabled_at"]:
                 flash("This account is disabled. Contact the site's administrator.")
                 return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 403
@@ -215,6 +222,7 @@ def login():
                 flash("Your email address isn't confirmed yet. Use the link in the email we sent, "
                       "or send it again from the notice at the top of the page.")
             return redirect(nxt or url_for("events.dashboard"))
+        throttle.record_failure(email, ip)
         flash("That email and password don't match an account.")
         return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 401
     return render_template("auth/login.html", tab=request.args.get("tab", "signin"), form={}, next=nxt)

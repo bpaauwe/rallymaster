@@ -175,6 +175,35 @@ CREATE TRIGGER IF NOT EXISTS share_links_route_gone AFTER DELETE ON routes
 BEGIN DELETE FROM share_links WHERE kind = 'route' AND target_id = OLD.id; END;
 CREATE TRIGGER IF NOT EXISTS share_links_event_gone AFTER DELETE ON events
 BEGIN DELETE FROM share_links WHERE kind = 'event' AND target_id = OLD.id; END;
+
+-- Live events (photo rally, poker run...): the teams that run them from their phones. No accounts:
+-- a phone joins a team with the team's code (from its printed card), or the team signs itself up
+-- with the event's code when the organizer allows it.
+CREATE TABLE IF NOT EXISTS teams (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    car_no INTEGER,                           -- optional; unique in the event when given
+    name TEXT NOT NULL,
+    driver TEXT NOT NULL DEFAULT '',
+    navigator TEXT NOT NULL DEFAULT '',
+    join_code TEXT NOT NULL UNIQUE,
+    source TEXT NOT NULL DEFAULT 'organizer', -- organizer | self (self sign-up)
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (event_id, car_no)
+);
+CREATE INDEX IF NOT EXISTS ix_teams_event ON teams(event_id);
+
+-- Failed sign-ins, to slow down password guessing (throttle.py). Kept in the database so every
+-- worker process sees the same count.
+CREATE TABLE IF NOT EXISTS login_failures (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL,
+    ip TEXT NOT NULL,
+    ts INTEGER NOT NULL                       -- unix seconds
+);
+CREATE INDEX IF NOT EXISTS ix_login_failures_ip ON login_failures(ip, ts);
+CREATE INDEX IF NOT EXISTS ix_login_failures_email ON login_failures(email, ts);
 """
 
 
@@ -218,6 +247,18 @@ ADDED_COLUMNS = [
     ("routes", "distance", "REAL"),
     ("routes", "driving_time_s", "INTEGER"),
     ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"),
+    # live events (live.py)
+    ("events", "live_status", "TEXT NOT NULL DEFAULT 'closed'"),   # closed | open | running | scoring | final
+    ("events", "live_from", "TEXT"),                               # HH:MM on the event date: positions are
+    ("events", "live_until", "TEXT"),                              # recorded only between these times
+    ("events", "join_code", "TEXT"),                               # the event's code, for self sign-up
+    ("events", "self_signup", "TEXT NOT NULL DEFAULT 'off'"),      # off | until_live | open
+    ("events", "settings_json", "TEXT NOT NULL DEFAULT '{}'"),     # units, and each event type's options
+]
+
+# Indexes on added columns (made after the columns exist)
+ADDED_INDEXES = [
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_events_join_code ON events(join_code)",
 ]
 
 
@@ -232,6 +273,8 @@ def init(app):
             have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
             if col not in have:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
+        for sql in ADDED_INDEXES:
+            con.execute(sql)
         con.commit()
         close()
 

@@ -60,6 +60,8 @@
     <button class="small" name="action" value="change">Use this route</button></form>{% endif %}
   </section>
 
+  {% if live %}{% include '_live.html' %}{% endif %}
+
   <section class="card stack" id="print" style="gap:8px">
    <div class="row between base"><h2 style="margin:0">Print for the event</h2>
     <span class="small muted">Printed in this order, with this event's title, date, logo and start time</span></div>

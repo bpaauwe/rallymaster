@@ -1,0 +1,20 @@
+{% extends 'play/base.html' %}
+{% block title %}Sign up for {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<div class="eyebrow">{{ e.title }}{% if e.event_date %} · {{ e.event_date }}{% endif %}</div>
+<h1>Sign up your team</h1>
+<p class="muted">It takes under a minute. No account is needed.</p>
+{% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
+<form method="post" class="card stack" style="gap:12px">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px">
+  <label class="f" style="min-width:0"><span>Car number</span><input name="car_no" inputmode="numeric" value="{{ form.car_no or '' }}" required></label>
+  <label class="f" style="min-width:0"><span>Team name</span><input name="name" value="{{ form.name or '' }}" required></label>
+ </div>
+ <label class="f"><span>Driver <span class="muted">(optional)</span></span><input name="driver" value="{{ form.driver or '' }}"></label>
+ <label class="f"><span>Navigator <span class="muted">(optional)</span></span><input name="navigator" value="{{ form.navigator or '' }}"></label>
+ <span class="tiny muted">Car numbers are unique in this event.</span>
+ <button class="primary big">Sign up</button>
+</form>
+<p class="small muted">Have a team card? <a href="{{ url_for('live.join') }}">Use its code instead</a>.</p>
+{% endblock %}
