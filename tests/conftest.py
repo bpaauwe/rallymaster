@@ -78,3 +78,28 @@ def make_club(master):
         r = master.post("/admin/clubs/new", {"name": name, "region": region, "admin_email": admin_email or ""})
         assert r.status_code == 302
     return make
+
+
+# The event stages (stages.py) replaced the old live status. Tests move an event straight to a stage;
+# the moves themselves (and their rules) are tested in test_event_stages.py.
+OLD_LIVE = {"closed": ("draft", "viewing"), "open": ("active", "viewing"), "running": ("active", "running"),
+            "scoring": ("active", "scoring"), "final": ("closed", "scoring")}
+
+
+def set_stage(client, eid, status, phase=None):
+    import db
+    with client.app.app_context():
+        if phase:
+            db.run("UPDATE events SET status = ?, live_status = ? WHERE id = ?", status, phase, eid)
+        else:
+            db.run("UPDATE events SET status = ? WHERE id = ?", status, eid)
+
+
+def live_state(client, eid, old, **settings):
+    """Live settings (self sign-up, live window), then the stage that matches an old live status."""
+    if settings:
+        set_stage(client, eid, "open")
+        data = {"self_signup": "off", "live_from": "", "live_until": ""}
+        data.update(settings)
+        client.post(f"/events/{eid}/live", data)
+    set_stage(client, eid, *OLD_LIVE[old])

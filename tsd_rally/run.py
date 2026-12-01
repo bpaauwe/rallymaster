@@ -31,6 +31,7 @@ import positions
 import qr
 import routeinfo
 import sheet
+import stages
 
 bp = Blueprint("run", __name__, url_prefix="/team")
 
@@ -102,8 +103,8 @@ def find_stop(e, team, token):
     return next((s for s in team_stops(e, team) if hmac.compare_digest(s["token"], token or "")), None)
 
 
-def can_mark(e):
-    return e["live_status"] == "running"
+def can_mark(e, team):
+    return stages.can_mark(e, team)
 
 
 def joined():
@@ -130,10 +131,12 @@ def home():
     new = bool(request.args.get("new"))
     svg = qr.svg(live.public_base() + url_for("live.join_link", code=team["join_code"]),
                  f"QR code to join {team['name']}") if new else None
-    stops = team_stops(e, team) if e["live_status"] != "closed" else []
-    results_url = url_for("photo.team_results") if e["live_status"] == "final" and route_of(e)["kind"] == "photo" else None
-    return render_template("play/team.html", team=team, e=e, status=live.STATUSES[e["live_status"]], svg=svg,
-                           new=new, stops=stops, can_mark=can_mark(e), cfg=page_config(e, team), results_url=results_url)
+    sees = stages.team_sees_route(e, team)
+    stops = team_stops(e, team) if sees else []
+    results_url = url_for("photo.team_results") if stages.results_public(e) and route_of(e)["kind"] == "photo" else None
+    return render_template("play/team.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
+                           svg=svg, new=new, stops=stops, sees_route=sees, can_mark=can_mark(e, team),
+                           cfg=page_config(e, team), results_url=results_url)
 
 
 @bp.route("/route")
@@ -143,7 +146,7 @@ def route():
         return resp
     r = route_of(e)
     model = None
-    if e["live_status"] != "closed":
+    if stages.team_sees_route(e, team):
         text = routeinfo.body(routeinfo.for_viewer(r["text"], False))
         model = sheet.build_sheet({"data": text, "kind": r["kind"], "mode": "participant", "title": e["title"]})
     return render_template("play/route.html", team=team, e=e, model=model, cfg=page_config(e, team))
@@ -154,10 +157,10 @@ def stop(token):
     team, e, resp = joined()
     if resp:
         return resp
-    s = find_stop(e, team, token) if e["live_status"] != "closed" else None
+    s = find_stop(e, team, token) if stages.team_sees_route(e, team) else None
     if s is None:
         abort(404)
-    return render_template("play/stop.html", team=team, e=e, s=s, can_mark=can_mark(e), cfg=page_config(e, team))
+    return render_template("play/stop.html", team=team, e=e, s=s, can_mark=can_mark(e, team), cfg=page_config(e, team))
 
 
 @bp.route("/leave", methods=["POST"])
@@ -183,15 +186,13 @@ def offline_manifest():
     team, e = live.current_team()
     if team is None:
         return jsonify(ok=False), 401
-    pages = [url_for("run.home")]
-    if e["live_status"] != "closed":
+    pages, media = [url_for("run.home")], []
+    if stages.team_sees_route(e, team):
         pages.append(url_for("run.route"))
         pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
-    media = []
-    if e["live_status"] != "closed":
         media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
-        if e["live_status"] == "final" and route_of(e)["kind"] == "photo":
-            pages.append(url_for("photo.team_results"))
+    if stages.results_public(e) and route_of(e)["kind"] == "photo":
+        pages.append(url_for("photo.team_results"))
     assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "apple-touch-icon.png")]
     resp = jsonify(ok=True, pages=pages, media=media, assets=assets)
     resp.headers["Cache-Control"] = "no-store"
@@ -219,7 +220,7 @@ def mark():
     team, e = live.current_team()
     if team is None:
         return _fail("Join your team first.", 401)
-    if not can_mark(e):
+    if not can_mark(e, team):
         return _fail("Marking isn't open for this event.", 403)
     if not request.is_json:          # also what keeps other sites from posting here (no CSRF token)
         return _fail("Bad request.")

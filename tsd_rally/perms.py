@@ -2,7 +2,10 @@
 
 Club roles: admin, organizer, member (only active memberships count).
 Route: owner (who added it), editors, and the organizers and admins of the owning club.
-Event: organizers (edit), helpers (view and print), and the club's admins (edit).
+Event: organizers (edit), helpers (view and print), and the club's admins (edit). Helpers don't see a
+draft event, and see its route, photos, board and print list only once it is active (stages.py).
+While an event is open or active it holds its route back: only the route's editors and the event's
+own organizers see it, whatever the route's visibility says.
 """
 from datetime import date
 
@@ -88,7 +91,22 @@ def can_share_route(route, user):
     return can_manage_route(route, user) or (is_public(route) and can_edit_route(route, user))
 
 
+HELD_STATUSES = ("open", "active")
+
+
+def held_back(route, user):
+    """Is an open or active event holding this route back from this person? Route editors and the
+    holding events' own organizers (and club admins) are never held back."""
+    if can_edit_route(route, user):
+        return False
+    events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id "
+                    "WHERE v.route_id = ? AND e.status IN ('open', 'active')", route["id"])
+    return any(not can_edit_event(e, user) for e in events)
+
+
 def can_view_route(route, user):
+    if held_back(route, user):
+        return False
     if is_public(route):
         return True
     if share_scopes("route", route["id"]):
@@ -97,7 +115,12 @@ def can_view_route(route, user):
         return False
     if can_edit_route(route, user):
         return True
-    return route["visibility"] == "club" and club_role(user, route["owner_club_id"]) is not None
+    if route["visibility"] == "club" and club_role(user, route["owner_club_id"]) is not None:
+        return True
+    # an event's organizers can read the route it uses
+    events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?",
+                    route["id"])
+    return any(can_edit_event(e, user) for e in events)
 
 
 def visible_sql(user, r="r"):
@@ -105,16 +128,25 @@ def visible_sql(user, r="r"):
     sql = (f"({r}.visibility = 'public' OR ({r}.visibility = 'public_after' AND {r}.public_after IS NOT NULL "
            f"AND {r}.public_after <= ?))")
     args = [today()]
+    held = (f"EXISTS (SELECT 1 FROM events hx JOIN route_versions hv ON hv.id = hx.route_version_id "
+            f"WHERE hv.route_id = {r}.id AND hx.status IN ('open', 'active')")
     if user is None:
-        return sql, args
+        return f"({sql} AND NOT {held}))", args
     if user["is_site_admin"]:
         return "1 = 1", []
     uid = user["id"]
-    sql = (f"({sql} OR {r}.owner_user_id = ? "
-           f"OR EXISTS (SELECT 1 FROM route_editors e WHERE e.route_id = {r}.id AND e.user_id = ?) "
-           f"OR EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = {r}.owner_club_id AND m.user_id = ? "
-           f"AND m.status = 'active' AND (m.role IN ('admin', 'organizer') OR {r}.visibility = 'club')))")
-    return sql, args + [uid, uid, uid]
+    # held back unless every holding event is one this user organizes (or whose club they administer)
+    held_from_me = (held + " AND NOT EXISTS (SELECT 1 FROM event_organizers ho WHERE ho.event_id = hx.id "
+                    "AND ho.user_id = ? AND ho.role = 'organizer') AND NOT EXISTS (SELECT 1 FROM club_members ha "
+                    "WHERE ha.club_id = hx.club_id AND ha.user_id = ? AND ha.role = 'admin' AND ha.status = 'active'))")
+    editor = (f"{r}.owner_user_id = ? "
+              f"OR EXISTS (SELECT 1 FROM route_editors e WHERE e.route_id = {r}.id AND e.user_id = ?) "
+              f"OR EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = {r}.owner_club_id AND m.user_id = ? "
+              f"AND m.status = 'active' AND m.role IN ('admin', 'organizer'))")
+    member = (f"EXISTS (SELECT 1 FROM club_members cm WHERE cm.club_id = {r}.owner_club_id AND cm.user_id = ? "
+              f"AND cm.status = 'active' AND {r}.visibility = 'club')")
+    sql = f"(({editor}) OR (({sql} OR {member}) AND NOT {held_from_me}))"
+    return sql, [uid, uid, uid] + args + [uid, uid, uid]
 
 
 # ---------------------------------------------------------------- events
@@ -130,7 +162,19 @@ def event_role(event, user):
 
 
 def can_view_event(event, user):
-    return event_role(event, user) is not None
+    """See the event at all: organizers always, helpers once it isn't a draft."""
+    role = event_role(event, user)
+    if role == "helper":
+        return event["status"] != "draft"
+    return role is not None
+
+
+def can_see_event_content(event, user):
+    """The event's route, photos, board and print list: organizers always, helpers once it is active."""
+    role = event_role(event, user)
+    if role == "helper":
+        return event["status"] in ("active", "closed")
+    return role is not None
 
 
 def can_edit_event(event, user):

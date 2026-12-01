@@ -370,7 +370,13 @@ def test_event_printing(app, client, event_setup):
     # a helper can view and print, but not change anything
     sue = client().signup("Sue", "sue@example.com")
     bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
-    assert sue.get(f"/events/{eid}").status_code == 200
+    assert sue.get(f"/events/{eid}").status_code == 404                   # helpers don't see a draft
+    from conftest import set_stage
+    set_stage(bob, eid, "open")
+    page = sue.get(f"/events/{eid}")
+    assert page.status_code == 200 and b"open to you when the event is active" in page.data
+    assert sue.get(f"/events/{eid}/packet.pdf").status_code == 404        # nor its sheets before it's active
+    set_stage(bob, eid, "active")
     assert sue.get(f"/events/{eid}/packet.pdf").data.startswith(PDF)
     assert sue.post(f"/events/{eid}/details", {"title": "Hacked"}).status_code == 403
     assert sue.get(f"/events/{eid}/doc/general_instructions.pdf").data.startswith(PDF)

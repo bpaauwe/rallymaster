@@ -11,7 +11,7 @@ editing the route text never loses them. Distances are meters, as GPS reports th
 
 Photos are files in instance/photos (RALLY_PHOTOS) named by a hash of their content, so versions
 share them and a name can't be guessed. Only the route's editors, the event's organizers and
-helpers, and teams in an open event that uses the photo may see one (can_view_photo).
+helpers once the event is active, and teams the route is open to may see one (can_view_photo).
 """
 import hashlib
 import os
@@ -135,8 +135,11 @@ def save_photo(data):
     return name
 
 
-def can_view_photo(name, user, team_event=None):
-    """May this person (or this phone's team) see the photo?"""
+def can_view_photo(name, user, team=None, team_event=None):
+    """May this person (or this phone's team) see the photo? A team sees its event's photos once the
+    route is open to it (stages.team_sees_route); people see them as they may see the route or the
+    event's content (perms)."""
+    import stages
     versions = {r["route_version_id"] for r in db.all("SELECT route_version_id FROM stop_positions WHERE photo = ?", name)}
     route_ids = {r["route_id"] for r in db.all("SELECT route_id FROM stop_drafts WHERE photo = ?", name)}
     if versions:
@@ -144,7 +147,7 @@ def can_view_photo(name, user, team_event=None):
             "SELECT DISTINCT route_id FROM route_versions WHERE id IN (%s)" % ",".join("?" * len(versions)), *versions)}
     if not route_ids:
         return False
-    if team_event is not None and team_event["route_version_id"] in versions and team_event["live_status"] != "closed":
+    if team_event is not None and team_event["route_version_id"] in versions and stages.team_sees_route(team_event, team):
         return True
     if user is None:
         return False
@@ -155,6 +158,6 @@ def can_view_photo(name, user, team_event=None):
     if versions:
         for e in db.all("SELECT * FROM events WHERE route_version_id IN (%s)" % ",".join("?" * len(versions)),
                         *versions):
-            if perms.can_view_event(e, user):
+            if perms.can_see_event_content(e, user):
                 return True
     return False

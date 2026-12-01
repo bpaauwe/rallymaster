@@ -55,7 +55,7 @@
       const how = f.source === 'staff'
         ? 'by hand' + (f.by ? ' (' + f.by + ')' : '') + (f.note ? ': ' + f.note : '')
         : 'mark' + (f.accuracy ? ' ±' + f.accuracy : '');
-      what = el('span', {}, el('strong', { text: f.team }), ' at ' + f.stop + ' ',
+      what = el('span', {}, el('strong', { text: f.team }), f.test ? el('span', { class: 'badge warn', style: 'margin-left:6px', text: 'Test' }) : '', ' at ' + f.stop + ' ',
         el('span', { class: 'muted', text: f.stop_name !== f.stop ? f.stop_name + ' · ' : '' }),
         el('span', { class: 'muted', text: how + (f.source === 'staff' && /^0 /.test(f.distance) ? ' · at the ' + word
           : f.distance ? ' · ' + f.distance + ' off' : '') +
@@ -167,7 +167,7 @@
       $('open-checkin').hidden = !data.can_check_in;
       const badge = $('status-badge');
       badge.textContent = data.event.status_label;
-      badge.className = 'badge ' + (data.event.status === 'running' ? 'ok' : 'plain');
+      badge.className = 'badge ' + (data.event.running ? 'ok' : 'plain');
       draw();
     } catch (e) {
       failed = true;

@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS events (
     master_car INTEGER NOT NULL DEFAULT 1,     -- the car the rally master sheet's times are for
     logo_source TEXT NOT NULL DEFAULT 'club', -- club | own | none
     logo TEXT NOT NULL DEFAULT '',            -- the event's own logo (data URL)
-    status TEXT NOT NULL DEFAULT 'draft',     -- draft | scheduled | done | cancelled
+    status TEXT NOT NULL DEFAULT 'draft',     -- draft | open | active | closed | cancelled (stages.py)
     created_by INTEGER REFERENCES users(id),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -213,6 +213,16 @@ CREATE TABLE IF NOT EXISTS checkins (
 );
 CREATE INDEX IF NOT EXISTS ix_checkins_team ON checkins(team_id, stop_key);
 CREATE INDEX IF NOT EXISTS ix_checkins_event ON checkins(event_id);
+
+-- Each move between event stages (stages.py): draft, open, active, closed, cancelled.
+CREATE TABLE IF NOT EXISTS event_stage_log (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    from_status TEXT NOT NULL,
+    to_status TEXT NOT NULL,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    at TEXT NOT NULL
+);
 
 -- A duplicate team merged into another on the live board (board.py). Phones that had joined the old
 -- team follow this to the one it was merged into.
@@ -321,7 +331,7 @@ ADDED_COLUMNS = [
     ("routes", "driving_time_s", "INTEGER"),
     ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"),
     # live events (live.py)
-    ("events", "live_status", "TEXT NOT NULL DEFAULT 'closed'"),   # closed | open | running | scoring | final
+    ("events", "live_status", "TEXT NOT NULL DEFAULT 'viewing'"),  # an active event's phase: viewing | running | scoring
     ("events", "live_from", "TEXT"),                               # HH:MM on the event date: positions are
     ("events", "live_until", "TEXT"),                              # recorded only between these times
     ("events", "join_code", "TEXT"),                               # the event's code, for self sign-up
@@ -332,6 +342,8 @@ ADDED_COLUMNS = [
     ("teams", "last_seen_at", "TEXT"),                             # a phone's last visit or mark
     ("checkins", "recorded_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),   # staff check-ins
     ("checkins", "note", "TEXT NOT NULL DEFAULT ''"),
+    # event stages (stages.py)
+    ("teams", "prerun", "INTEGER NOT NULL DEFAULT 0"),             # may run the event before it's active
 ]
 
 # Indexes on added columns (made after the columns exist)
@@ -353,6 +365,8 @@ def init(app):
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
         for sql in ADDED_INDEXES:
             con.execute(sql)
+        import stages
+        stages.migrate(con)
         con.commit()
         close()
 

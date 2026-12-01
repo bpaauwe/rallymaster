@@ -6,19 +6,26 @@
 {% if new %}<div class="flash" role="status" style="margin-bottom:14px">You're signed up as {% if team.car_no %}car {{ team.car_no }}, {% endif %}{{ team.name }}.</div>{% endif %}
 {% if e.event_date %}<div class="eyebrow">{{ e.event_date|long_date }}</div>{% endif %}
 <h1>{{ e.title }}</h1>
-<div class="chips"><span class="chip{{ ' ok' if e.live_status == 'running' }}">{{ status }}</span></div>
+<div class="chips"><span class="chip{{ ' ok' if can_mark }}{{ ' warn' if team.prerun and stage == 'open' }}">{{ status }}</span></div>
 
-{% if e.live_status == 'closed' %}
-<div class="card" style="margin-top:14px"><p style="margin:0">This event isn't open yet. Check back closer to the day.</p></div>
+{% if not sees_route and not results_url %}
+<div class="card stack" style="gap:8px;margin-top:14px">
+ {% if stage in ('open', 'draft') %}<p style="margin:0">You're signed up. The route instructions and {{ spots_label(e)|lower }} appear here when the event starts{% if e.event_date %} on {{ e.event_date|long_date }}{% endif %}.</p>
+  <p class="small muted" style="margin:0">Keep this page saved to your home screen, or join again on the day with your team code.</p>
+ {% elif stage == 'cancelled' %}<p style="margin:0">This event has been cancelled.</p>
+ {% else %}<p style="margin:0">This event is over. Results appear here when the organizers publish them.</p>{% endif %}
+</div>
 {% else %}
 <div class="card stack" style="gap:8px;margin-top:14px">
  <p class="small muted" style="margin:0">
-  {% if e.live_status == 'open' %}You can look over the route and the stops now. Marking opens when the event starts.
+  {% if stage == 'open' %}Your team is pre-running the event: your marks are a test, and are cleared before the event starts.
+  {% elif stage == 'closed' %}The event is over. Here are the final results.
   {% elif can_mark %}At each stop, park somewhere safe, open it, and press Mark.
-  {% else %}Marking is closed.{% endif %}</p>
+  {% elif e.live_status == 'scoring' %}Marking is closed while the organizers check the results.
+  {% else %}You can look over the route and the stops now. Marking opens when the event starts.{% endif %}</p>
  <div class="row" style="gap:10px;margin-top:4px">
   {% if results_url %}<a class="btn primary tall" href="{{ results_url }}">See results</a>{% endif %}
-  <a class="btn primary tall" href="{{ url_for('run.route') }}">Route instructions</a>
+  {% if sees_route %}<a class="btn primary tall" href="{{ url_for('run.route') }}">Route instructions</a>{% endif %}
  </div>
 </div>
 {% if stops %}<h2 class="list-head">{{ spots_label(e) }}</h2>

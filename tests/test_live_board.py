@@ -2,6 +2,8 @@
 duplicate team."""
 import pytest
 
+from conftest import live_state, set_stage  # noqa: F401
+
 from test_photo_rally import D, mark, photo_event, photo_route, stop_tokens  # noqa: F401
 from test_route_management import row
 
@@ -61,7 +63,7 @@ def test_quiet_teams_are_flagged(app, photo_event):
         db.run("UPDATE teams SET last_seen_at = datetime('now', '-45 minutes') WHERE name = 'Rally Rookies'")
     d = board(bob, eid)
     assert d["counts"]["stale"] == 1 and d["stale"][0]["name"] == "Rally Rookies" and d["stale"][0]["idle_min"] >= 45
-    bob.post(f"/events/{eid}/live", {"live_status": "scoring", "units": "imperial", "self_signup": "off"})
+    live_state(bob, eid, "scoring", self_signup="off")
     assert board(bob, eid)["counts"]["stale"] == 0                   # only while the event runs
 
 
@@ -99,14 +101,14 @@ def test_check_in_by_hand(app, client, photo_event, helper):
     m = row(app, "SELECT id FROM checkins")["id"]
     assert bob.post(f"/events/{eid}/board/checkin/{m}/remove").status_code == 403
     # not before the event runs
-    bob.post(f"/events/{eid}/live", {"live_status": "open", "units": "imperial", "self_signup": "off"})
+    live_state(bob, eid, "open", self_signup="off")
     bob.post(f"/events/{eid}/board/checkin", {"team_id": rr, "stop": "P1"})
     assert row(app, "SELECT COUNT(*) n FROM checkins")["n"] == 1
 
 
 def test_merge_a_duplicate_sign_up(app, client, photo_event, helper):
     bob, rid, eid, phones = photo_event
-    bob.post(f"/events/{eid}/live", {"live_status": "running", "units": "imperial", "self_signup": "open"})
+    live_state(bob, eid, "running", self_signup="open")
     code = row(app, "SELECT join_code FROM events WHERE id = ?", eid)["join_code"]
     dup = client()
     dup.post(f"/signup/{code}", {"car_no": "13", "name": "Gravel Travellers"})    # a second phone, a typo

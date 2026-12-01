@@ -143,7 +143,7 @@
   {% if events %}<section class="card">
    <h2>Your events using this route</h2>
    <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
-    {% for e in events %}<li><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a><br><span class="small muted">{{ e.event_date or 'No date' }} · {{ e.club_name }} · {{ e.status }} · v{{ e.version_number }}</span></li>{% endfor %}
+    {% for e in events %}<li><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a><br><span class="small muted">{{ e.event_date or 'No date' }} · {{ e.club_name }} · {{ e.status|capitalize }} · v{{ e.version_number }}</span></li>{% endfor %}
    </ul>
    <p class="tiny muted" style="margin:10px 0 0">Only events you can see are listed. Events are never shown publicly.</p>
   </section>{% endif %}

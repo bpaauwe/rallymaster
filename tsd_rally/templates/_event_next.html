@@ -1,0 +1,52 @@
+{# The event page's "next step" box: move the event on, back a stage, or cancel it (organizers). #}
+{% set st = stage.status %}
+<section class="card stack next" style="gap:10px" id="next">
+ {% if st == 'draft' %}
+  <h2 style="margin:0">Next: open the event</h2>
+  <p class="small" style="margin:0">{% if live %}Teams can then be added and their phones can join. They see only the event's name and date until it's active, unless you let a team pre-run.{% else %}Helpers can then see it, and you can share its sheets.{% endif %}</p>
+  <p class="small" style="margin:0">Helpers see the event once it's open.</p>
+  <form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary" name="action" value="forward">Open the event</button></form>
+ {% elif st == 'open' %}
+  <h2 style="margin:0">Next: make the event active</h2>
+  <p class="small" style="margin:0">On the day. Event details, the route and the print list lock{% if live %}; teams, live settings and scoring stay open. Every team sees the route{% if live.photo %} and photo spots{% endif %}{% endif %}.</p>
+  {% if live and live.n_tests %}<div><button class="primary" type="button" data-open-dialog="make-active">Make active…</button></div>
+  {% else %}<form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" onsubmit="return confirm('Make the event active? Event details, the route and the print list lock.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary" name="action" value="forward">Make active</button></form>{% endif %}
+ {% elif st == 'active' %}
+  <h2 style="margin:0">Next: close the event</h2>
+  <p class="small" style="margin:0">{% if live %}When the results are checked. Teams then see the final results, and the event becomes read-only.{% else %}When it's over. The event becomes read-only.{% endif %}</p>
+  <form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" onsubmit="return confirm('Close the event? It becomes read-only{{ ", and teams see the final results" if live else "" }}.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary" name="action" value="forward">Close the event</button></form>
+ {% elif st == 'closed' %}
+  <h2 style="margin:0">This event is over</h2>
+  <p class="small" style="margin:0">Run it again with <b>Copy to a new event</b>: the same route, rules and print list, as a new draft with no teams.</p>
+  <form method="post" action="{{ url_for('events.copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Copy to a new event</button></form>
+ {% else %}
+  <h2 style="margin:0">This event is cancelled</h2>
+  <p class="small" style="margin:0">Teams can't join or mark. You can restore it, or copy it to a new event.</p>
+  <form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button name="action" value="uncancel">Restore it to {{ stage.uncancel_to }}</button></form>
+ {% endif %}
+
+ {% if stage.back %}
+  {% if stage.back_problem %}<p class="tiny muted" style="margin:0">Back to {{ stage.back }} isn't available: {{ stage.back_problem }}</p>
+  {% else %}<form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" onsubmit="return confirm(this.dataset.msg)"
+   data-msg="{{ {'open': 'Move the event back to draft? Helpers and teams lose access until it is open again.', 'active': 'Move the event back to open? Setup unlocks, and only pre-run teams can see the route.', 'closed': 'Reopen the event for scoring? Teams stop seeing the results until you close it again.'}[st] }}">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <p class="tiny muted" style="margin:0">{% if st == 'closed' %}Need to fix a result? {% endif %}<button class="link tiny" name="action" value="back">{{ {'open': 'Back to draft', 'active': 'Back to open', 'closed': 'Reopen for scoring'}[st] }}</button>{% if st == 'closed' %}: teams stop seeing results until you close it again.{% endif %}</p></form>{% endif %}
+ {% endif %}
+ {% if st in ('draft', 'open', 'active') %}<form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" onsubmit="return confirm('Cancel this event? Teams can no longer join or mark. You can restore it later.')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link tiny danger" name="action" value="cancel">Cancel the event</button></form>{% endif %}
+</section>
+
+{% if st == 'open' and live and live.n_tests %}
+<dialog class="popup" id="make-active" aria-labelledby="make-active-title">
+ <div class="row between" style="gap:12px;margin-bottom:10px"><h2 id="make-active-title" style="margin:0">Make the event active?</h2>
+  <form method="dialog"><button class="small">Close</button></form></div>
+ <form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" class="stack" style="gap:10px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p style="margin:0">Every team will see the route{% if live.photo %} and photo spots{% endif %}. Event details, the route and the print list lock.</p>
+  <p style="margin:0"><b>{{ live.n_tests }} pre-run team{{ 's' if live.n_tests != 1 }}</b> {{ 'have' if live.n_tests != 1 else 'has' }} <b>{{ live.test_marks }} mark{{ 's' if live.test_marks != 1 }}</b>. What happens to them?</p>
+  <label><input type="radio" name="tests" value="delete" checked> Delete the test teams and their marks</label>
+  <label><input type="radio" name="tests" value="keep"> Keep the teams, delete their marks</label>
+  <div class="row" style="gap:8px"><button class="primary" name="action" value="forward">Make active</button></div>
+ </form>
+</dialog>
+{% endif %}

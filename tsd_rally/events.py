@@ -19,6 +19,8 @@ import live
 import perms
 import routeinfo
 import sheet
+import stages
+import units
 
 bp = Blueprint("events", __name__)
 
@@ -26,7 +28,6 @@ DOC_ORDER = ("cover", "general_instructions", "participant", "master", "measure"
 DOC_LABELS = {"cover": "Cover page", "general_instructions": "General instructions",
               "participant": "Participant route sheets", "master": "Rally master sheet", "measure": "Measure sheet",
               "info": "Additional information"}
-STATUSES = ("draft", "scheduled", "done", "cancelled")
 SHEET_KINDS = ("participant", "master", "measure", "info")
 # What a share link for an event opens: (label, print list kinds)
 SHARE_SCOPES = {
@@ -47,7 +48,7 @@ def doc_label(kind, route_kind):
 
 # The dashboard's tables can be sorted by their headers; the choice is kept in the user's prefs.
 # Each key: (header, how to read the value from a row). Empty values sort last either way.
-STATUS_ORDER = {s: i for i, s in enumerate(STATUSES)}
+STATUS_ORDER = {s: i for i, s in enumerate(stages.STAGES + ("cancelled",))}
 EVENT_SORTS = {
     "title": ("Event", lambda e: e["title"].lower()),
     "date": ("Date", lambda e: e["event_date"]),
@@ -111,7 +112,8 @@ def dashboard():
         "WHERE e.id IN (SELECT event_id FROM event_organizers WHERE user_id = ?) "
         "OR e.club_id IN (SELECT club_id FROM club_members WHERE user_id = ? AND role = 'admin' AND status = 'active') "
         "ORDER BY e.event_date IS NULL, e.event_date DESC", uid, uid)
-    events = [dict(e, role=perms.event_role(e, g.user)) for e in events]
+    events = [dict(e, role=perms.event_role(e, g.user), stage_label=stages.label(e), stage_badge=stages.BADGES[stages.status(e)])
+              for e in events if perms.can_view_event(e, g.user)]
     routes = db.all(
         f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, v.number AS version_number, c.name AS club_name, "
         "CASE WHEN r.owner_user_id = ? THEN 'Owner' ELSE 'Editor' END AS my_role "
@@ -185,7 +187,7 @@ def doc_event(eid, kind=None):
     e = db.one("SELECT * FROM events WHERE id = ?", eid)
     if e is None:
         abort(404)
-    if perms.can_view_event(e, g.user):
+    if perms.can_see_event_content(e, g.user):
         return e, None, None
     kinds = shared_kinds(eid)
     if not kinds:
@@ -254,14 +256,15 @@ def new_event():
     event_date = _clean_date(f.get("event_date"))
     stamp = db.now()
     club = db.one("SELECT * FROM clubs WHERE id = ?", club_id)
+    is_live = live.is_live(route["kind"])
+    cars = 1 if is_live else max(f.get("car_count", type=int) or 1, 1)        # a live event's follows its teams
     eid = db.insert("events", club_id=club_id, route_version_id=route["current_version_id"], title=title,
-                    event_date=event_date, start_time=_clean_time(f.get("start_time")),
-                    car_count=max(f.get("car_count", type=int) or 1, 1), logo_source="club" if club["logo"] else "none",
+                    event_date=event_date, start_time=_clean_time(f.get("start_time")), status="draft",
+                    live_status="viewing", car_count=cars, logo_source="club" if club["logo"] else "none",
                     created_by=g.user["id"], created_at=stamp, updated_at=stamp)
     db.insert("event_organizers", event_id=eid, user_id=g.user["id"], role="organizer")
     default_gi = db.one("SELECT id FROM documents WHERE club_id = ? AND kind = 'general_instructions' AND archived = 0 "
                         "AND is_default = 1", club_id)
-    cars = max(f.get("car_count", type=int) or 1, 1)
     for pos, kind in enumerate(DOC_ORDER):
         if kind == "master" and route["kind"] != "tsd":
             continue
@@ -274,8 +277,7 @@ def new_event():
     return redirect(url_for("events.event", eid=eid))
 
 
-# print list items printed once per car; their copies follow the event's number of cars
-PER_CAR = ("participant", "cover", "general_instructions")
+PER_CAR = stages.PER_CAR
 
 
 # ---------------------------------------------------------------- the event page
@@ -314,12 +316,107 @@ def event(eid):
     vis_sql, vis_args = perms.visible_sql(g.user)
     other_routes = db.all("SELECT r.id, r.name FROM routes r WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500",
                           *vis_args)
+    st = stages.status(e)
+    can_edit = perms.can_edit_event(e, g.user)
+    lv = live.event_context(e, route)
+    n_teams = len(lv["teams"]) if lv else 0
+    stage = {"status": st, "label": stages.LABELS[st], "badge": stages.BADGES[st], "steps": [
+                 (k, stages.LABELS[k], stages.BLURBS[k]) for k in stages.STAGES],
+             "index": stages.STAGES.index(st) if st in stages.STAGES else -1,
+             "next": stages.FORWARD.get(st), "back": stages.BACK.get(st), "back_problem": stages.back_problem(e),
+             "locked": stages.setup_locked(e), "content": perms.can_see_event_content(e, g.user),
+             "teams_open": stages.teams_open(e), "scoring_editable": stages.scoring_editable(e),
+             "uncancel_to": _uncancel_to(e) if st == "cancelled" else None}
     return render_template(
         "event.html", e=e, club=club, route=route, latest=latest, docs=docs, choices=choices,
-        organizers=organizers, role=perms.event_role(e, g.user), can_edit=perms.can_edit_event(e, g.user),
-        other_routes=other_routes, STATUSES=STATUSES, label=lambda k: doc_label(k, route["kind"]),
+        organizers=organizers, role=perms.event_role(e, g.user), can_edit=can_edit,
+        other_routes=other_routes, label=lambda k: doc_label(k, route["kind"]),
         pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
-        kind_label=route_kinds.label(route["kind"]), live=live.event_context(e, route))
+        kind_label=route_kinds.label(route["kind"]), live=lv, stage=stage, n_teams=n_teams,
+        units_label=units.SYSTEMS, unit=live.units_of(e),
+        results=_results_summary(e, route) if lv and st == "closed" else None)
+
+
+def _uncancel_to(e):
+    row = db.one("SELECT from_status FROM event_stage_log WHERE event_id = ? AND to_status = 'cancelled' "
+                 "ORDER BY id DESC LIMIT 1", e["id"])
+    return row["from_status"] if row and row["from_status"] in stages.STAGES[:3] else "draft"
+
+
+def _results_summary(e, route):
+    if route["kind"] != "photo":
+        return None
+    import photo
+    u = live.units_of(e)
+    return [dict(r, total_text=units.fmt_distance(r["result"]["total"], u), missing=r["result"]["missing"])
+            for r in photo.compute(e)["ranked"][:10]]
+
+
+@bp.route("/events/<int:eid>/stage", methods=["POST"])
+@auth.login_required
+def change_stage(eid):
+    """Move the event a stage on or back, cancel it, or take it out of cancelled."""
+    e = editable_event(eid)
+    st = stages.status(e)
+    route = route_for_version(e["route_version_id"])
+    is_live = live.is_live(route["kind"])
+    action = request.form.get("action")
+    back = redirect(url_for("events.event", eid=eid))
+    if action == "forward" and stages.FORWARD.get(st):
+        to = stages.FORWARD[st]
+        if to == "active" and is_live:
+            n_tests, n_marks = stages.test_summary(eid)
+            if n_tests:
+                keep = request.form.get("tests") == "keep"
+                stages.clear_tests(eid, delete_teams=not keep)
+                stages.sync_car_count(eid)
+        stages.move(e, to, g.user["id"], live=is_live)
+        flash({"open": "The event is open. Add teams; their phones see only the name and date until it's active.",
+               "active": "The event is active. Every team now sees the route" + (" and photo spots" if route["kind"] == "photo" else "")
+                         + "; details, route and print list are locked.",
+               "closed": "The event is closed." + (" Teams can now see the final results." if is_live else "")}[to])
+    elif action == "back" and stages.BACK.get(st):
+        problem = stages.back_problem(e)
+        if problem:
+            flash(f"The event can't go back to {stages.LABELS[stages.BACK[st]].lower()}: {problem}")
+            return back
+        stages.move(e, stages.BACK[st], g.user["id"], live=is_live)
+        flash(f"The event is back to {stages.LABELS[stages.BACK[st]].lower()}.")
+    elif action == "cancel" and st in ("draft", "open", "active"):
+        stages.move(e, "cancelled", g.user["id"])
+        flash("The event is cancelled. Teams can't join or mark.")
+    elif action == "uncancel" and st == "cancelled":
+        to = _uncancel_to(e)
+        stages.move(e, to, g.user["id"], live=is_live)
+        flash(f"The event is {stages.LABELS[to].lower()} again.")
+    else:
+        abort(400)
+    return back
+
+
+@bp.route("/events/<int:eid>/copy", methods=["POST"])
+@auth.login_required
+def copy(eid):
+    """A new draft from this event: same route version, details, rules and print list; no teams."""
+    e = editable_event(eid)
+    stamp = db.now()
+    skip = {"id", "status", "live_status", "join_code", "created_by", "created_at", "updated_at", "title"}
+    values = {k: e[k] for k in e.keys() if k not in skip}
+    route = route_for_version(e["route_version_id"])
+    if live.is_live(route["kind"]):
+        values["car_count"] = 1
+    new = db.insert("events", **values, title=f"{e['title']} (copy)", status="draft", live_status="viewing",
+                    created_by=g.user["id"], created_at=stamp, updated_at=stamp)
+    db.insert("event_organizers", event_id=new, user_id=g.user["id"], role="organizer")
+    for o in db.all("SELECT * FROM event_organizers WHERE event_id = ? AND user_id != ?", eid, g.user["id"]):
+        db.insert("event_organizers", event_id=new, user_id=o["user_id"], role=o["role"])
+    for d in db.all("SELECT * FROM event_documents WHERE event_id = ?", eid):
+        row = {k: d[k] for k in d.keys() if k != "event_id"}
+        if live.is_live(route["kind"]) and row["kind"] in stages.PER_CAR:
+            row["copies"] = 1
+        db.insert("event_documents", event_id=new, **row)
+    flash("Copied to a new draft event. Set its date, then open it when you're ready.")
+    return redirect(url_for("events.event", eid=new))
 
 
 def event_logo(e, club):
@@ -334,27 +431,32 @@ def event_logo(e, club):
 @auth.login_required
 def details(eid):
     e = editable_event(eid)
+    if stages.setup_locked(e):
+        flash("Event details are locked once the event is active.")
+        return redirect(url_for("events.event", eid=eid))
     f = request.form
+    route = route_for_version(e["route_version_id"])
+    is_live = live.is_live(route["kind"])
     source = f.get("logo_source") if f.get("logo_source") in ("club", "own", "none") else e["logo_source"]
     logo = f["logo"] if sheet.logo_bytes(f.get("logo")) else e["logo"]
     if source == "own" and not logo:
         source = "none"
     values = dict(title=f.get("title", "").strip() or e["title"], subtitle=f.get("subtitle", "").strip(),
-                  status=f.get("status") if f.get("status") in STATUSES else e["status"],
                   event_date=_clean_date(f.get("event_date")), start_time=_clean_time(f.get("start_time")),
-                  car_count=max(f.get("car_count", type=int) or 1, 1) if "car_count" in f else e["car_count"],
                   time_resolution="decimal" if f.get("time_resolution") == "decimal" else "second",
                   logo_source=source, logo=logo, updated_at=db.now())
+    if "units" in f:
+        s = live.settings(e)
+        s["units"] = units.system(f.get("units"))
+        values["settings_json"] = json.dumps(s)
     db.update("events", "id = ?", [eid], **values)
-    bump_public_after(route_for_version(e["route_version_id"])["id"], values["event_date"])
+    bump_public_after(route["id"], values["event_date"])
     note = ""
-    if values["car_count"] != e["car_count"]:
-        # one per car: follow the new count, unless the organizer set another number for that item
-        match = "event_id = ? AND copies = ? AND kind IN (" + ",".join("?" * len(PER_CAR)) + ")"
-        moved = db.one("SELECT COUNT(*) AS n FROM event_documents WHERE " + match, eid, e["car_count"], *PER_CAR)["n"]
-        db.run("UPDATE event_documents SET copies = ? WHERE " + match, values["car_count"], eid, e["car_count"], *PER_CAR)
+    if not is_live and "car_count" in f:          # a live event's number of cars follows its teams
+        cars = max(f.get("car_count", type=int) or 1, 1)
+        moved = stages.set_car_count(eid, e["car_count"], cars)
         if moved:
-            note = f" Copies of {moved} print list item{'s' if moved != 1 else ''} changed to {values['car_count']}."
+            note = f" Copies of {moved} print list item{'s' if moved != 1 else ''} changed to {cars}."
     flash("Event details saved." + note)
     return redirect(url_for("events.event", eid=eid) + "#details")
 
@@ -363,6 +465,9 @@ def details(eid):
 @auth.login_required
 def change_route(eid):
     e = editable_event(eid)
+    if stages.setup_locked(e):
+        flash("The route is locked once the event is active.")
+        return redirect(url_for("events.event", eid=eid))
     f = request.form
     if f.get("action") == "latest":
         route = route_for_version(e["route_version_id"])
@@ -379,6 +484,9 @@ def change_route(eid):
             return redirect(url_for("events.event", eid=eid) + "#route")
         flash(f"The event now uses \"{route['name']}\".")
     db.update("events", "id = ?", [eid], route_version_id=vid, updated_at=db.now())
+    if vid != e["route_version_id"]:
+        # test marks were made on the old route
+        db.run("DELETE FROM checkins WHERE event_id = ? AND team_id IN (SELECT id FROM teams WHERE prerun = 1)", eid)
     bump_public_after(route["id"], e["event_date"])
     return redirect(url_for("events.event", eid=eid) + "#route")
 
@@ -409,6 +517,11 @@ def save_print_list(e):
 def print_list(eid):
     e = editable_event(eid)
     ensure_docs(e)
+    if stages.setup_locked(e):
+        if request.form.get("action") == "packet":
+            return packet_response(get_event(eid))
+        flash("The print list is locked once the event is active. You can still print and download it.")
+        return redirect(url_for("events.event", eid=eid) + "#print")
     save_print_list(e)
     if request.form.get("action") == "packet":
         return packet_response(get_event(eid))
@@ -420,6 +533,9 @@ def print_list(eid):
 @auth.login_required
 def upload(eid):
     e = editable_event(eid)
+    if stages.setup_locked(e):
+        flash("The print list is locked once the event is active.")
+        return redirect(url_for("events.event", eid=eid) + "#print")
     target = request.form.get("target")
     if target not in ("cover", "general_instructions"):
         abort(400)

@@ -256,7 +256,7 @@ Fairness matters: helpers and club organizers may also enter the event, so nobod
 | Other teams | Can't join | Name and date | Route and photos; marking while running | Results |
 | Route editors | The route, as today | The route | The route | The route |
 
-**The event holds its route back.** While an event is open or active, its route's instructions, photos and stops are shown only to the route's editors and the event's organizers, whatever the route's visibility says. Once the event closes, the route's own visibility applies again, as *Public after the event* does today. This stops a "club" route showing its instructions to every member, and a helper reading the participant sheet early.
+**The event holds its route back.** While an event is open or active, its route's instructions, photos and stops are shown only to the route's editors and the event's organizers, whatever the route's visibility says. Once the event closes, the route's own visibility applies again, as *Public after the event* does today. This stops a "club" route showing its instructions to every member, and a helper reading the participant sheet early. An event's organizers can always read the route their event uses, even when they aren't its editors.
 
 **Club organizers.** Today they can edit every route the club owns, which shows them every event's stops and photos. Whether to keep that automatic access is an open question below; the hold-back above covers event routes either way for anyone who isn't a route editor or one of the event's organizers.
 

@@ -9,13 +9,10 @@ phones. This module holds what every live event type shares before the run start
 A phone has no account: the team it joined is kept in its session. The run page (the team's page,
 route, stops and marks) is in run.py.
 
-Live status (events.live_status), from photo-rally:
-  closed    teams can't join yet
-  open      teams can join and look; nothing is recorded
-  running   the event is on
-  scoring   finished; the organizer is checking results
-  final     results are published
-Self sign-up (events.self_signup): off | until_live (while open) | open (while open or running).
+When teams may join, see the route and mark follows the event's stage (stages.py): phones join an
+open or active event, see the route once it is active (or early, for a pre-run team), and mark while
+it is running. Self sign-up (events.self_signup): off | until_live (while open) | open (while open
+or active).
 """
 import json
 import re
@@ -29,6 +26,7 @@ import db
 import kinds
 import perms
 import qr
+import stages
 import units
 
 bp = Blueprint("live", __name__)
@@ -36,15 +34,8 @@ bp = Blueprint("live", __name__)
 # Unambiguous characters only (no 0/O, 1/I/L), so codes survive being read aloud
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_LEN = 6
-STATUSES = {"closed": "Closed", "open": "Open for viewing", "running": "Running", "scoring": "Scoring",
-            "final": "Final"}
-STATUS_HELP = {"closed": "Teams can't join yet.",
-               "open": "Teams can join and look at the event; nothing is recorded.",
-               "running": "The event is on.",
-               "scoring": "The event is over and you are checking results.",
-               "final": "Results are published."}
-SIGNUP = {"off": "Off: team codes only", "until_live": "On until the event goes live",
-          "open": "On, including while it runs"}
+SIGNUP = {"off": "Off: team codes only", "until_live": "On until the event is active",
+          "open": "On, including while it's active"}
 CARD_LAYOUTS = (2, 4, 6, 8)           # cards per printed page
 TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 BASE_RE = re.compile(r"^https?://[A-Za-z0-9._~:/\-\[\]@%]+$")
@@ -92,15 +83,25 @@ def event_code(e):
 
 
 def can_join(e):
-    return e["live_status"] != "closed"
+    return stages.can_join(e)
 
 
 def signup_open(e):
     if e["self_signup"] == "until_live":
-        return e["live_status"] == "open"
+        return stages.status(e) == "open"
     if e["self_signup"] == "open":
-        return e["live_status"] in ("open", "running")
+        return stages.status(e) in ("open", "active")
     return False
+
+
+def team_status(e, team):
+    """What a team's phone shows as the event's state."""
+    s = stages.status(e)
+    if s == "open":
+        return "Pre-run" if team["prerun"] else "Not active yet"
+    if s == "active":
+        return stages.PHASES[stages.phase(e)]
+    return stages.LABELS[s]
 
 
 def public_base():
@@ -118,12 +119,16 @@ def event_and_route(eid):
     return e, route
 
 
-def organizer_event(eid, edit=True):
-    """The event, for its organizers (edit) or anyone who may view it, such as helpers."""
+def organizer_event(eid, edit=True, content=True):
+    """The event, for its organizers (edit) or anyone who may view it, such as helpers. With content,
+    a helper must also be allowed the event's route and board (once it is active)."""
     e, route = event_and_route(eid)
-    allowed = perms.can_edit_event(e, g.user) if edit else perms.can_view_event(e, g.user)
-    if not allowed:
-        abort(404 if not perms.can_view_event(e, g.user) else 403)
+    if not perms.can_view_event(e, g.user):
+        abort(404)
+    if edit and not perms.can_edit_event(e, g.user):
+        abort(403)
+    if not edit and content and not perms.can_see_event_content(e, g.user):
+        abort(403)
     if not is_live(route["kind"]):
         abort(404)
     return e, route
@@ -138,10 +143,19 @@ def event_context(e, route):
     if not is_live(route["kind"]):
         return None
     import photo
+    teams = [dict(t) for t in teams_of(e["id"])]
+    reached = {r["team_id"]: r["n"] for r in db.all(
+        "SELECT team_id, COUNT(DISTINCT stop_key) AS n FROM checkins WHERE event_id = ? GROUP BY team_id", e["id"])}
+    now = db.now()
+    for t in teams:
+        t["reached"] = reached.get(t["id"], 0)
+        t["seen_min"] = int(db.seconds_between(t["last_seen_at"], now) // 60) if t["last_seen_at"] else None
+    n_tests, test_marks = stages.test_summary(e["id"])
     return {"photo": photo.rules_context(e) if route["kind"] == "photo" else None,
             "can_edit_route": perms.can_edit_route(route, g.user),
-            "statuses": STATUSES, "status_help": STATUS_HELP, "signup": SIGNUP, "units": units.SYSTEMS,
-            "unit": units_of(e), "teams": teams_of(e["id"]), "code": event_code(e) if e["self_signup"] != "off" else "",
+            "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.PHASE_HELP,
+            "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,
+            "code": event_code(e) if e["self_signup"] != "off" else "",
             "signup_open": signup_open(e), "join_url": public_base() + url_for("live.join")}
 
 
@@ -156,22 +170,35 @@ def _clean_time(s):
 @bp.route("/events/<int:eid>/live", methods=["POST"])
 @auth.login_required
 def save_settings(eid):
+    """Self sign-up and the live window (any stage but closed)."""
     e, _ = organizer_event(eid)
+    if stages.status(e) in ("closed", "cancelled"):
+        abort(403)
     f = request.form
-    status = f.get("live_status") if f.get("live_status") in STATUSES else e["live_status"]
     signup = f.get("self_signup") if f.get("self_signup") in SIGNUP else e["self_signup"]
     live_from, live_until = _clean_time(f.get("live_from")), _clean_time(f.get("live_until"))
     if live_from and live_until and live_until <= live_from:
         flash("The live window ends before it starts, so it wasn't changed.")
         live_from, live_until = e["live_from"], e["live_until"]
-    s = settings(e)
-    s["units"] = units.system(f.get("units"))
-    db.update("events", "id = ?", [eid], live_status=status, self_signup=signup, live_from=live_from,
-              live_until=live_until, settings_json=json.dumps(s), updated_at=db.now())
+    db.update("events", "id = ?", [eid], self_signup=signup, live_from=live_from, live_until=live_until,
+              updated_at=db.now())
     if signup != "off":
         event_code(db.one("SELECT * FROM events WHERE id = ?", eid))
-    flash("Live event settings saved.")
+    flash("Live settings saved.")
     return redirect(url_for("events.event", eid=eid) + "#live")
+
+
+@bp.route("/events/<int:eid>/phase", methods=["POST"])
+@auth.login_required
+def set_phase(eid):
+    """An active event's live phase: viewing, running or scoring."""
+    e, _ = organizer_event(eid)
+    p = request.form.get("phase")
+    if stages.status(e) != "active" or p not in stages.PHASES:
+        abort(400)
+    db.update("events", "id = ?", [eid], live_status=p, updated_at=db.now())
+    flash(f"{stages.PHASES[p]}: {stages.PHASE_HELP[p]}")
+    return redirect(url_for("events.event", eid=eid))
 
 
 def _team_values(f):
@@ -186,6 +213,15 @@ def _team_values(f):
             "navigator": (f.get("navigator") or "").strip()[:80]}, None
 
 
+def _prerun(e, f, team=None):
+    """A team's pre-run permission: given while the event is open (and taken away when it goes active)."""
+    if stages.status(e) != "open":
+        return 0
+    if "prerun" in f or "prerun_set" in f:
+        return 1 if f.get("prerun") else 0
+    return team["prerun"] if team else 0
+
+
 def _car_taken(eid, car_no, team_id=None):
     if car_no is None:
         return False
@@ -196,20 +232,30 @@ def _car_taken(eid, car_no, team_id=None):
 @bp.route("/events/<int:eid>/teams", methods=["POST"])
 @auth.login_required
 def save_team(eid):
-    """Add, change or remove a team."""
-    organizer_event(eid)
+    """Add, change or remove a team (while the event is open or active)."""
+    e, _ = organizer_event(eid)
     f = request.form
     back = redirect(url_for("board.board", eid=eid) if f.get("next") == "board"
                     else url_for("events.event", eid=eid) + "#teams")
     action = f.get("action")
+    if not stages.teams_open(e):
+        flash("Teams can be added once the event is open, and changed until it closes.")
+        return back
     team = None
-    if action in ("save", "remove"):
+    if action in ("save", "remove", "prerun"):
         team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", f.get("team_id", type=int), eid)
         if team is None:
             abort(404)
     if action == "remove":
         db.run("DELETE FROM teams WHERE id = ?", team["id"])
+        stages.sync_car_count(eid)
         flash(f"Removed {team['name']}. Its code no longer works.")
+        return back
+    if action == "prerun":
+        on = _prerun(e, f, team)
+        db.update("teams", "id = ?", [team["id"]], prerun=on, updated_at=db.now())
+        flash(f"{team['name']} {'may pre-run the event' if on else 'can no longer pre-run'}." if stages.status(e) == "open"
+              else "Teams can pre-run only while the event is open.")
         return back
     if action not in ("add", "save"):
         abort(400)
@@ -223,10 +269,11 @@ def save_team(eid):
     if action == "add":
         stamp = db.now()
         db.insert("teams", event_id=eid, join_code=new_code(), source="organizer", created_at=stamp,
-                  updated_at=stamp, **values)
+                  updated_at=stamp, prerun=_prerun(e, f), **values)
+        stages.sync_car_count(eid)
         flash(f"Added {values['name']}.")
     else:
-        db.update("teams", "id = ?", [team["id"]], updated_at=db.now(), **values)
+        db.update("teams", "id = ?", [team["id"]], updated_at=db.now(), prerun=_prerun(e, f, team), **values)
         flash(f"Saved {values['name']}.")
     return back
 
@@ -236,7 +283,7 @@ def save_team(eid):
 def cards(eid):
     """Printable team cards (each team's QR code opens a "Join this team?" page) and the event's
     sign-up QR code. Helpers can print them too."""
-    e, _ = organizer_event(eid, edit=False)
+    e, _ = organizer_event(eid, edit=False, content=False)
     base = public_base()
     per = request.args.get("per", type=int)
     per = per if per in CARD_LAYOUTS else 6
@@ -364,6 +411,7 @@ def signup(code):
             stamp = db.now()
             tid = db.insert("teams", event_id=e["id"], join_code=new_code(), source="self", created_at=stamp,
                             updated_at=stamp, **values)
+            stages.sync_car_count(e["id"])
             join_team(db.one("SELECT * FROM teams WHERE id = ?", tid))
             return redirect(url_for("run.home", new=1))
     return render_template("play/signup.html", e=e, form=form, problem=problem), 400 if problem else 200
