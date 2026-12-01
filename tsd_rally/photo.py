@@ -262,7 +262,7 @@ def save_rules(eid):
     s["photo"] = rules
     db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
     flash("Scoring rules saved. Results are worked out again from the marks.")
-    return redirect(url_for("events.event", eid=eid) + "#live")
+    return redirect(url_for("events.event", eid=eid) + "#scoring")
 
 
 def rules_context(e):

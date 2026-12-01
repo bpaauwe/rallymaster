@@ -16,9 +16,9 @@
 
 <div class="cols">
  <div class="main stack">
-  <section class="card">
-   <h2>Event details</h2>
-   <form method="post" action="{{ url_for('events.details', eid=e.id) }}" class="stack" style="gap:14px">
+  <details class="card fold" id="details" open>
+   <summary><h2>Event details</h2><span class="peek">{{ pretty_date or 'No date yet' }} · {{ e.car_count }} car{{ 's' if e.car_count != 1 }}</span></summary>
+   <form method="post" action="{{ url_for('events.details', eid=e.id) }}" class="stack fold-body" style="gap:14px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="grid3">
      <label class="f"><span>Event title</span><input name="title" value="{{ e.title }}" required{{ ro }}></label>
@@ -41,13 +41,14 @@
     </div>
     {% if can_edit %}<div><button class="primary">Save event details</button></div>{% endif %}
    </form>
-  </section>
+  </details>
 
-  <section class="card stack" style="gap:12px">
-   <div class="row between"><h2 style="margin:0">Route</h2>
+  <details class="card fold" id="route">
+   <summary><h2>Route</h2><span class="peek">{{ route.name }} · version {{ route.version_number }}{% if latest.number > route.version_number %} · <strong>version {{ latest.number }} is available</strong>{% endif %}</span></summary>
+   <div class="stack fold-body" style="gap:12px">
+   <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span>
     <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id) }}">View route</a>
      <a href="{{ url_for('library.edit_route', rid=route.id) }}">Edit route</a></span></div>
-   <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span></div>
    {% if latest.number > route.version_number %}<div class="notice row between">
     <span><strong>Version {{ latest.number }} is available</strong>{% if latest.note %} · "{{ latest.note }}"{% endif %} · {{ latest.created_at[:10] }}</span>
     {% if can_edit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -58,13 +59,15 @@
     <label class="vh" for="other-route">Choose a different route</label>
     <select id="other-route" name="route_id">{% for r in other_routes %}<option value="{{ r.id }}"{% if r.id == route.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
     <button class="small" name="action" value="change">Use this route</button></form>{% endif %}
-  </section>
+   </div>
+  </details>
 
   {% if live %}{% include '_live.html' %}{% endif %}
 
-  <section class="card stack" id="print" style="gap:8px">
-   <div class="row between base"><h2 style="margin:0">Print for the event</h2>
-    <span class="small muted">Printed in this order, with this event's title, date, logo and start time</span></div>
+  <details class="card fold" id="print">
+   <summary><h2>Print for the event</h2><span class="peek">{{ docs|selectattr('include')|list|length }} of {{ docs|length }} items selected</span></summary>
+   <div class="stack fold-body" style="gap:8px">
+   <span class="small muted">Printed in this order, with this event's title, date, logo and start time.</span>
    <form method="post" action="{{ url_for('events.print_list', eid=e.id) }}" id="print-list">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for d in docs %}
@@ -116,7 +119,8 @@
    <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" id="up-cover-remove"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="cover"><input type="hidden" name="action" value="remove"></form>
    <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" enctype="multipart/form-data" id="up-gi"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="general_instructions"></form>
    {% endif %}
-  </section>
+   </div>
+  </details>
  </div>
 
  <aside class="side stack">
@@ -141,4 +145,18 @@
   </section>{% endif %}
  </aside>
 </div>
+<script>
+// The sections fold to their headings. The page opens with Event details only, or with the section a
+// link or a save points at (#print, #teams, ...), so you land back where you were working.
+(function () {
+  function show() {
+    const target = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!target || !target.matches('details.fold')) return;
+    document.querySelectorAll('details.fold').forEach(d => { d.open = d === target; });
+    target.scrollIntoView({ block: 'start' });
+  }
+  show();
+  window.addEventListener('hashchange', show);
+})();
+</script>
 {% endblock %}

@@ -68,7 +68,7 @@ def test_teams_add_edit_remove(app, client, live_event):
     add_team(bob, eid, "No Number")                                          # car numbers are optional
     add_team(bob, eid, "Also No Number")
     page = bob.get(f"/events/{eid}").data
-    assert b"Teams <span class=\"muted small\">(3)</span>" in page and code_of(app, "Gravel Travelers").encode() in page
+    assert b"<span class=\"peek\">3 teams</span>" in page and code_of(app, "Gravel Travelers").encode() in page
     tid = row(app, "SELECT id FROM teams WHERE name = 'Gravel Travelers'")["id"]
     bob.post(f"/events/{eid}/teams", {"action": "save", "team_id": tid, "name": "Gravel Travelers II", "car_no": "14"})
     assert dict(row(app, "SELECT name, car_no, driver FROM teams WHERE id = ?", tid)) == \
@@ -221,3 +221,12 @@ def test_qr_codes():
         assert all(m[oy][ox + i] and m[oy + 6][ox + i] for i in range(7))
     s = str(qr.svg("hello", label='a "label" <x>'))
     assert "&lt;x&gt;" in s and "<x>" not in s and 'viewBox="0 0 29 29"' in s
+
+
+def test_event_page_sections_fold(app, client, live_event):
+    bob, eid = live_event[:2]
+    page = bob.get(f"/events/{eid}").data.decode()
+    import re
+    folds = re.findall(r'<details class="card fold" id="(\w+)"( open)?>', page)
+    assert [f[0] for f in folds] == ["details", "route", "live", "scoring", "teams", "print"]
+    assert [f[0] for f in folds if f[1]] == ["details"]          # only Event details starts open

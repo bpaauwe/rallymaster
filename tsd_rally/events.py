@@ -356,7 +356,7 @@ def details(eid):
         if moved:
             note = f" Copies of {moved} print list item{'s' if moved != 1 else ''} changed to {values['car_count']}."
     flash("Event details saved." + note)
-    return redirect(url_for("events.event", eid=eid))
+    return redirect(url_for("events.event", eid=eid) + "#details")
 
 
 @bp.route("/events/<int:eid>/route", methods=["POST"])
@@ -376,11 +376,11 @@ def change_route(eid):
         new_kind, old_kind = route["kind"], route_for_version(e["route_version_id"])["kind"]
         if new_kind != old_kind:
             flash("Choose a route of the same type (TSD rally or group drive) as the event's current route.")
-            return redirect(url_for("events.event", eid=eid))
+            return redirect(url_for("events.event", eid=eid) + "#route")
         flash(f"The event now uses \"{route['name']}\".")
     db.update("events", "id = ?", [eid], route_version_id=vid, updated_at=db.now())
     bump_public_after(route["id"], e["event_date"])
-    return redirect(url_for("events.event", eid=eid))
+    return redirect(url_for("events.event", eid=eid) + "#route")
 
 
 def save_print_list(e):
