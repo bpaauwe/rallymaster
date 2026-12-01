@@ -14,7 +14,7 @@
   <h2 style="margin:0">Photo</h2>
   {% if row.photo %}<div id="photo-current-box"><img src="{{ row.photo }}" alt="Current photo" style="max-width:100%;max-height:320px;border-radius:8px">
    <label class="small"><input type="checkbox" name="remove_photo" value="1"> Remove this photo</label></div>{% endif %}
-  <img id="photo-preview" alt="New photo" hidden style="max-width:100%;max-height:320px;border-radius:8px">
+  <img id="photo-preview" alt="New photo" hidden style="align-self:flex-start;max-width:100%;max-height:320px;object-fit:contain;border-radius:8px">
   <div id="photo-buttons" class="row" style="gap:8px" hidden>
    <button type="button" id="photo-take" class="primary">Take photo</button>
    <button type="button" id="photo-choose">Choose a photo</button>
