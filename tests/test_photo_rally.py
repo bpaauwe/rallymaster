@@ -14,7 +14,7 @@ BODY = """[ROUTE]
 0.00 | Right onto Main St
 4.25 | Left on Carson Rd | C1
 [STOPS]
-P1 | photo | 38.7421,-120.7987 | | Red barn
+P1 | photo | 38.7421,-120.7987 | | Red barn | A red barn with a quilt block on the end wall, just past the creek
 P2 | photo | | | Quilt block
 P3 | photo | | | Never placed
 """
@@ -108,7 +108,7 @@ def photo_event(app, client, make_club, photo_route):
 def stop_tokens(phone):
     """{caption: token} from the team page."""
     page = phone.get("/team/").data.decode()
-    return dict((cap, tok) for tok, cap in re.findall(r'/team/stop/([0-9a-f]{16})">.*?<span>([^<]+)</span>', page, re.S))
+    return dict((cap, tok) for tok, cap in re.findall(r'/team/stop/([0-9a-f]{16})">.*?<span class="name">([^<]+)</span>', page, re.S))
 
 
 def mark(phone, token, lat, lon):
@@ -149,6 +149,11 @@ def test_scoring_results_and_pins(app, client, photo_event):
     assert re.search(r"<strong>1</strong>.*?Gravel Travelers.*?361 ft", page, re.S)
     assert re.search(r"<strong>2</strong>.*?Rally Rookies.*?886 ft", page, re.S)
     assert "P3 has no position yet" in page and "not final" in page
+    # each team's spots open in a pop-up, with the spot names
+    assert 'data-open-dialog="team-spots-1"' in page and '<dialog class="popup" id="team-spots-2"' in page
+    rookies = page[page.index('id="team-spots-2"'):]
+    assert re.search(r"Car 21 · Rally Rookies.*?<strong>P1</strong> <span class=\"muted\">Red barn</span>.*?not marked",
+                     rookies[:rookies.index("</dialog>")], re.S)
     csv_text = bob.get(f"/events/{eid}/results.csv").data.decode()
     assert "1,12,Gravel Travelers,110.0,0" in csv_text and "2,21,Rally Rookies,270.0,1" in csv_text
     # rules, entered in feet
@@ -196,3 +201,13 @@ def test_event_page_has_photo_scoring(app, photo_event):
     bob, rid, eid, phones = photo_event
     page = bob.get(f"/events/{eid}").data
     assert b"Save scoring rules" in page and b'value="656"' in page and b'value="820"' in page and b"/results" in page
+
+
+def test_editor_help_follows_the_route_type(app, client, photo_route):
+    bob, rid = photo_route
+    page = bob.get(f"/routes/{rid}/edit").data.decode()
+    assert 'data-type="photo"' in page and "<span data-type-label>Photo rally</span> sections" in page
+    assert "Photo spots ([STOPS])" in page and "Type: <span data-type-label>Photo rally</span>" in page
+    drive = make_route(bob, "Drive", "0.00 | Start", kind="drive")
+    page = bob.get(f"/routes/{drive}/edit").data.decode()
+    assert 'data-type="drive"' in page and "<span data-type-label>Group drive</span> sections" in page

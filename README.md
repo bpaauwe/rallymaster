@@ -111,7 +111,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 
 ## Running a photo rally
 
-1. **Route:** New route, choose **Photo rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per photo spot, its caption last: `P1 | photo | | | Red barn with a quilt block`.
+1. **Route:** New route, choose **Photo rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per photo spot, ending with a short name for the team's list and an optional description shown under the photo: `P1 | photo | | | Red barn | A red barn with a quilt block on the end wall`.
 2. **Photo spots:** on the route page, **Photo spots**. Open each spot on your phone at the place itself: take its photo and capture its position (about 30 seconds of GPS). Changes are drafts until you press **Save version**, so a session in the field makes one new version. A position typed on the stop's line (`P1 | photo | 38.7421,-120.7987`) is used until one is captured.
 3. **Event:** create an event from the route. On the event page, under **Live event**, set the scoring rules, add teams (or turn on self sign-up) and print the team cards.
 4. **On the day:** set the status to **Open for viewing** so teams can join and save the event for offline use, then **Running**. Teams stop at each spot and press **Mark**.

@@ -6,27 +6,35 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 <style>
  .play main{max-width:30rem;padding:20px 18px 32px}
- .play .brand{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:14px}
+ .play .brand{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:14px}
+ .play .brand .who{font-weight:400;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .play .eyebrow{font-size:12px;font-weight:600;letter-spacing:.04em;color:#047857;text-transform:uppercase}
  .play h1{font-size:26px;line-height:1.2;margin:4px 0 0}
  .play .big{width:100%;height:52px;font-size:16px}
+ .play .btn.tall{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;font-size:16px;font-weight:600}
  .play .code{font:700 20px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
  .play input.code{text-transform:uppercase}
  .play .qr svg{width:180px;height:180px;display:block;margin:6px auto}
  .play .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
  .play .chip{font-size:12px;padding:3px 9px;border-radius:999px;background:#eef0f2;color:#3f4650}
  .play .chip.ok{background:#dcfce7;color:#166534} .play .chip.warn{background:#fef3c7;color:#7c2d12}
- .play .stops{list-style:none;margin:0;padding:0}
- .play .stops li{border-top:1px solid var(--line)} .play .stops li:first-child{border-top:0}
- .play .stops a{display:flex;justify-content:space-between;gap:10px;padding:12px 2px;text-decoration:none;color:inherit}
- .play .state{font-size:13px;white-space:nowrap} .play .state .ok{color:#166534} .play .state .pending{color:#9a3412}
+ .play h2.list-head{font-size:18px;margin:22px 0 10px}
+ .play .stops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+ .play .stops a{display:flex;align-items:center;gap:12px;min-height:4.75rem;padding:10px;background:var(--card);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px #0f172a0d;text-decoration:none;color:var(--ink)}
+ .play .stops a:active{background:var(--bg)}
+ .play .stops .thumb{width:88px;height:66px;flex:none;object-fit:cover;border-radius:6px;background:var(--line)}
+ .play .stops .name{flex:1;min-width:0;font-size:17px;font-weight:600;line-height:1.3}
+ .play .state{font-size:13px;text-align:right;flex:none} .play .state .ok{color:#166534;font-weight:600} .play .state .pending{display:block;color:#9a3412}
+ .play .spot-photo{display:block;width:100%;max-height:26rem;object-fit:contain;background:var(--bg);border-radius:10px;margin-top:10px}
+ .play .spot-details{font-size:16px;line-height:1.5;margin:12px 0 0;white-space:pre-line}
  .play .note{font-size:12px;color:var(--muted);line-height:1.45}
  .play table.sheet{font-size:14px}
  .play button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head><body class="site play">
 <main>
-<div class="brand">Route Sheets · Live</div>
+<div class="brand"><span>Route Sheets · Live</span>{% if team is defined and team and e is defined %}<span class="who">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</span>{% endif %}</div>
 {% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
 {% block main %}{% endblock %}
 </main>

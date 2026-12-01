@@ -34,6 +34,17 @@ import sheet
 
 bp = Blueprint("run", __name__, url_prefix="/team")
 
+
+@bp.app_template_global()
+def spots_label(e):
+    """What the team's home page lists: "Photo spots" for a photo rally."""
+    return "Photo spots" if route_of(e)["kind"] == "photo" else "Stops"
+
+
+@bp.app_template_filter("long_date")
+def long_date(s):
+    return sheet.pretty_date(s) if s else ""
+
 MARK_KINDS = {"photo"}          # stops a team checks in to by stopping and pressing Mark
 UUID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
@@ -81,7 +92,7 @@ def team_stops(e, team):
     out = []
     for i, s in enumerate(mine, 1):
         p = pos.get(s.key.upper())
-        out.append({"token": stop_token(e["id"], s.key), "key": s.key.upper(), "n": i, "title": s.text or f"Spot {i}",
+        out.append({"token": stop_token(e["id"], s.key), "key": s.key.upper(), "n": i, "title": s.text or f"Spot {i}", "details": s.details,
                     "marks": marked.get(s.key.upper(), 0),
                     "photo": url_for("photo.get", name=p["photo"]) if p and p["photo"] else None})
     return out

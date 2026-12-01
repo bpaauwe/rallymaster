@@ -1,7 +1,9 @@
 {# The event page's Live event section: shown for route types that run from phones (live.py). #}
-<section class="card stack" id="live" style="gap:12px">
- <div class="row between"><h2 style="margin:0">Live event</h2>
-  <span class="badge {{ 'ok' if e.live_status == 'running' else 'plain' }}">{{ live.statuses[e.live_status] }}</span></div>
+<details class="card fold" id="live">
+ <summary><h2>Live event</h2>
+  <span class="badge {{ 'ok' if e.live_status == 'running' else 'plain' }}">{{ live.statuses[e.live_status] }}</span>
+  {% if live.code %}<span class="peek">event code {{ live.code }}</span>{% endif %}</summary>
+ <div class="stack fold-body" style="gap:12px">
  <p class="small muted" style="margin:0">Teams run this event from their phones. {{ live.status_help[e.live_status] }}</p>
  <form method="post" action="{{ url_for('live.save_settings', eid=e.id) }}" class="stack" style="gap:12px">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -15,12 +17,21 @@
   <span class="tiny muted">Phones record positions only between the live times on the event date. Each phone can switch its own distance units.</span>
   {% if can_edit %}<div><button class="primary">Save live settings</button></div>{% endif %}
  </form>
- {% if live.photo %}
- <div class="row" style="gap:8px"><a class="btn small" href="{{ url_for('photo.results', eid=e.id) }}">Results</a>
-  {% if live.can_edit_route %}<a class="btn small" href="{{ url_for('photo.spots', rid=route.id) }}">Photo spots</a>{% endif %}</div>
- <form method="post" action="{{ url_for('photo.save_rules', eid=e.id) }}" class="stack" style="gap:10px;border-top:1px solid var(--line);padding-top:12px">
+ {% if live.photo and live.can_edit_route %}<div><a class="btn small" href="{{ url_for('photo.spots', rid=route.id) }}">Photo spots</a></div>{% endif %}
+ {% if live.code %}<div class="notice row between">
+  <span>Event code <strong style="letter-spacing:.08em">{{ live.code }}</strong> · teams sign up at {{ live.join_url }}
+   {% if not live.signup_open %}<span class="muted">(sign-up isn't open at this status)</span>{% endif %}</span>
+  <a class="small" href="{{ url_for('live.cards', eid=e.id, show='event') }}">Print the sign-up QR code</a></div>{% endif %}
+ </div>
+</details>
+
+{% if live.photo %}
+<details class="card fold" id="scoring">
+ <summary><h2>Scoring</h2><span class="peek">most a spot scores {{ live.photo.cap }} {{ live.photo.unit }} · not marked {{ live.photo.missing }} {{ live.photo.unit }}</span></summary>
+ <div class="stack fold-body" style="gap:10px">
+ <div><a class="btn small" href="{{ url_for('photo.results', eid=e.id) }}">Results</a></div>
+ <form method="post" action="{{ url_for('photo.save_rules', eid=e.id) }}" class="stack" style="gap:10px">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <strong>Scoring</strong>
   <div class="grid4">
    <label class="f"><span>Most a spot can score ({{ live.photo.unit }})</span><input name="cap_m" inputmode="decimal" value="{{ live.photo.cap }}"{{ ro }}></label>
    <label class="f"><span>Spot not marked ({{ live.photo.unit }})</span><input name="missing_penalty_m" inputmode="decimal" value="{{ live.photo.missing }}"{{ ro }}></label>
@@ -30,16 +41,14 @@
   <span class="tiny muted">Each spot scores the distance between the team's mark and the pin, up to the most it can score. Lowest total wins; ties go to fewer missed spots, then the best single spot.</span>
   {% if can_edit %}<div><button>Save scoring rules</button></div>{% endif %}
  </form>
- {% endif %}
- {% if live.code %}<div class="notice row between">
-  <span>Event code <strong style="letter-spacing:.08em">{{ live.code }}</strong> · teams sign up at {{ live.join_url }}
-   {% if not live.signup_open %}<span class="muted">(sign-up isn't open at this status)</span>{% endif %}</span>
-  <a class="small" href="{{ url_for('live.cards', eid=e.id, show='event') }}">Print the sign-up QR code</a></div>{% endif %}
-</section>
+ </div>
+</details>
+{% endif %}
 
-<section class="card stack" id="teams" style="gap:10px">
- <div class="row between"><h2 style="margin:0">Teams <span class="muted small">({{ live.teams|length }})</span></h2>
-  {% if live.teams %}<a class="btn small" href="{{ url_for('live.cards', eid=e.id) }}">Print team cards</a>{% endif %}</div>
+<details class="card fold" id="teams">
+ <summary><h2>Teams</h2><span class="peek">{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}</span></summary>
+ <div class="stack fold-body" style="gap:10px">
+ {% if live.teams %}<div><a class="btn small" href="{{ url_for('live.cards', eid=e.id) }}">Print team cards</a></div>{% endif %}
  {% if live.teams %}<div class="scroll"><table class="list">
   <thead><tr><th>Car</th><th>Team</th><th>Driver · navigator</th><th>Code</th><th>Added by</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
   <tbody>{% for t in live.teams %}<tr>
@@ -70,4 +79,5 @@
   </div>
   <div><button name="action" value="add">Add team</button></div>
  </form>{% endif %}
-</section>
+ </div>
+</details>

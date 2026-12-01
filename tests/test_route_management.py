@@ -588,3 +588,27 @@ def test_dashboard_sorting_is_remembered(app, client, make_club):
     # nonsense is ignored
     assert bob.get("/dashboard?routes_sort=evil&routes_dir=up").status_code == 200
     assert order(bob.get("/dashboard").data, routes) == ["Alpha", "Charlie", "Bravo"]
+
+
+def test_car_count_updates_per_car_copies(app, event_setup):
+    bob, slug, rid, eid = event_setup
+    copies = lambda: {d["kind"]: d["copies"] for d in
+                      app_rows(app, "SELECT kind, copies FROM event_documents WHERE event_id = ?", eid)}
+    assert copies()["participant"] == 3 and copies()["cover"] == 3
+    import db
+    with app.app_context():
+        db.run("UPDATE event_documents SET copies = 5 WHERE event_id = ? AND kind = 'cover'", eid)
+    r = bob.post(f"/events/{eid}/details", {"title": "Practice Night", "event_date": "2030-12-06", "car_count": "12"})
+    assert r.status_code == 302
+    got = copies()
+    assert got["participant"] == 12 and got["general_instructions"] == 12
+    assert got["cover"] == 5 and got["master"] == 1          # set by hand, and once per event, stay as they were
+    assert "Copies of 2 print list items changed to 12." in bob.get(f"/events/{eid}").data.decode()
+    bob.post(f"/events/{eid}/details", {"title": "Practice Night", "event_date": "2030-12-06"})
+    assert copies()["participant"] == 12                     # no car_count field: nothing changes
+
+
+def app_rows(app, sql, *args):
+    import db
+    with app.app_context():
+        return db.all(sql, *args)

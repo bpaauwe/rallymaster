@@ -22,7 +22,7 @@
  <tbody>{% for r in rows %}<tr>
   <td><strong>{{ r.key }}</strong>{% if r.draft %}<br><span class="badge warn">Not saved</span>{% endif %}</td>
   <td>{% if r.photo %}<img src="{{ r.photo }}" alt="Photo for {{ r.key }}" style="width:88px;height:66px;object-fit:cover;border-radius:6px">{% else %}<span class="muted small">No photo</span>{% endif %}</td>
-  <td>{{ r.stop.text or '' }}</td>
+  <td>{{ r.stop.text or '' }}{% if r.stop.details %}<br><span class="tiny muted">{{ r.stop.details }}</span>{% endif %}</td>
   <td class="small">{% if r.ref %}{{ '%.5f, %.5f'|format(r.ref[0], r.ref[1]) }}
    {% if r.pos and r.pos.accuracy_m is not none %}<br><span class="muted">±{{ fmt(r.pos.accuracy_m) }}, {{ r.pos.samples or '?' }} readings</span>{% endif %}
    {% if r.pos and r.pos.adj_lat is not none %}<br><span class="muted">pin adjusted</span>{% endif %}

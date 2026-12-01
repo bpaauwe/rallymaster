@@ -18,17 +18,30 @@
   <td>{{ r.team.car_no or '' }}</td><td>{{ r.team.name }}</td>
   <td style="text-align:right">{{ fmt(r.result.total) }}</td><td style="text-align:right">{{ r.result.missing }}</td>
   <td style="text-align:right">{{ fmt(r.result.best) if r.result.best is not none else '—' }}</td>
-  <td><details class="menu"><summary class="btn small">Spots</summary><div style="min-width:300px">
-   <table class="list"><tbody>{% for o in r.result.objects %}<tr><td>{{ o.object_id }}</td>
-    <td style="text-align:right">{% if o.missing %}<span class="muted">not marked</span>{% else %}{{ fmt(o.raw_m) }}{% if o.capped %} <span class="muted small">(capped)</span>{% endif %}{% endif %}</td>
-    <td class="muted small">{{ o.n_marks }} mark{{ 's' if o.n_marks != 1 }}</td></tr>{% endfor %}</tbody></table>
-  </div></details></td>
+  <td><button type="button" class="small" data-open-dialog="team-spots-{{ loop.index }}">Spots</button></td>
  </tr>{% else %}<tr><td colspan="7" class="muted">No teams yet.</td></tr>{% endfor %}</tbody></table></div></section>
+
+{% set spot_names = {} %}{% for o in d.objects %}{% set _ = spot_names.update({o.id: o.name}) %}{% endfor %}
+{% for r in d.ranked %}
+<dialog class="popup" id="team-spots-{{ loop.index }}" aria-labelledby="team-spots-{{ loop.index }}-title">
+ <div class="row between" style="gap:12px;margin-bottom:10px">
+  <h2 id="team-spots-{{ loop.index }}-title" style="margin:0">{% if r.team.car_no %}Car {{ r.team.car_no }} · {% endif %}{{ r.team.name }}</h2>
+  <form method="dialog"><button class="small">Close</button></form>
+ </div>
+ <p class="small muted" style="margin:0 0 10px">Place {{ r.rank }}{% if r.tied %} (tie){% endif %} · total {{ fmt(r.result.total) }} · {{ r.result.missing }} missed</p>
+ <div class="popup-body"><table class="list">
+  <thead><tr><th>Spot</th><th style="text-align:right">Distance</th><th style="text-align:right">Marks</th></tr></thead>
+  <tbody>{% for o in r.result.objects %}<tr>
+   <td><strong>{{ o.object_id }}</strong>{% if spot_names[o.object_id] and spot_names[o.object_id] != o.object_id %} <span class="muted">{{ spot_names[o.object_id] }}</span>{% endif %}</td>
+   <td style="text-align:right;white-space:nowrap">{% if o.missing %}<span class="muted">not marked</span>{% else %}{{ fmt(o.raw_m) }}{% if o.capped %} <span class="muted small">(capped)</span>{% endif %}{% endif %}</td>
+   <td style="text-align:right">{{ o.n_marks }}</td></tr>{% endfor %}</tbody></table></div>
+</dialog>
+{% endfor %}
 
 <h2 id="spots" style="margin:24px 0 10px">Photo spots</h2>
 <p class="small muted" style="margin:0 0 10px">The pin check compares where teams marked each spot with its pin. When most teams sit off to one side, the pin itself is the likely culprit: correct it for this event, and every result is worked out again.</p>
 <section class="card" style="padding:0"><div class="scroll"><table class="list">
- <thead><tr><th>Spot</th><th>Caption</th><th style="text-align:right">Marked</th><th style="text-align:right">Typical miss</th><th>Pin check</th><th></th></tr></thead>
+ <thead><tr><th>Spot</th><th>Name</th><th style="text-align:right">Marked</th><th style="text-align:right">Typical miss</th><th>Pin check</th><th></th></tr></thead>
  <tbody>{% for o in d.objects %}{% set po = d.per_object[o.id] %}{% set b = po.bias %}<tr>
   <td><strong>{{ o.id }}</strong>{% if o.override %}<br><span class="badge warn">Pin corrected</span>{% endif %}</td>
   <td>{{ o.name }}</td>
@@ -44,4 +57,14 @@
     <button class="small" name="action" value="to_route">Copy into the route</button>{% endif %}
   </form>{% endif %}</td>
  </tr>{% endfor %}</tbody></table></div></section>
+<script>
+// "Spots" opens that team's spots in a pop-up; Close, Esc or a click outside it closes it.
+document.querySelectorAll('[data-open-dialog]').forEach(b => b.addEventListener('click', () => {
+  const d = document.getElementById(b.dataset.openDialog);
+  if (d && d.showModal) d.showModal();
+}));
+document.querySelectorAll('dialog.popup').forEach(d => d.addEventListener('click', ev => {
+  if (ev.target === d) d.close();          // the backdrop
+}));
+</script>
 {% endblock %}
