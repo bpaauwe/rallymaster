@@ -2,6 +2,7 @@
 {% block title %}Results - {{ e.title }} - Route Sheets{% endblock %}
 {% block main %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+{% set active = 'results' %}{% include '_live_tabs.html' %}
 <div class="row between top" style="margin:10px 0 16px">
  <div><h1>Results</h1>
   <p class="muted" style="margin:6px 0 0">{{ d.teams|length }} team{{ 's' if d.teams|length != 1 }} · {{ d.objects|length }} photo spot{{ 's' if d.objects|length != 1 }}

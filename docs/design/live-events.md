@@ -360,6 +360,16 @@ Every download and share path gets a test that hidden content stays out of the e
 | Location privacy | Positions recorded only between `live_from` and `live_until`, stated when joining, and deleted 30 days after the event (a setting). |
 | Hidden stops leak | The single viewer filter, tested on every output. |
 
+## Planned: a spot editor for each type
+
+Noted Dec 1, 2026. Today a route's stops are typed as `[STOPS]` lines in the route text, and only photo spots have a page of their own (**Photo spots**, for photos and positions). Each route type that uses stops needs a **spot editor**: a page to add, change, reorder and remove its stops as a form, with the fields that type needs, writing the `[STOPS]` lines for you.
+
+- **Photo rally:** name, description, photo and position (extending the Photo spots page).
+- **Q&A rally:** question, kind (text, number, multiple choice, photo), points, accepted answers or choices, tolerance, and the instruction it's near.
+- **Poker run and course markers:** position on a map, check-in radius, points and trap branch.
+
+The `[STOPS]` text stays the saved form, so routes still copy, export and convert as they do now.
+
 ## Open questions
 
 - [ ] **Poker deck:** shared shoe or a fresh deck per team as the default?

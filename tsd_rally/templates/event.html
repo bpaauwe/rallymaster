@@ -196,18 +196,38 @@
    <td>{{ t.reached }}</td>
    <td>{% if t.seen_min is none %}<span class="muted">never</span>{% elif t.seen_min < 1 %}just now{% else %}<span{% if t.seen_min >= 20 and stage.status == 'active' %} style="color:#9a3412"{% endif %}>{{ t.seen_min }} min ago</span>{% endif %}</td>
    {% endif %}
-   {% if tedit %}<td><details class="menu"><summary class="btn small">Edit</summary><div style="min-width:280px">
-    <form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" class="stack" style="gap:8px">
-     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="team_id" value="{{ t.id }}">
-     <label class="f"><span>Car number</span><input name="car_no" inputmode="numeric" value="{{ t.car_no or '' }}"></label>
-     <label class="f"><span>Team name</span><input name="name" value="{{ t.name }}" required></label>
-     <label class="f"><span>Driver</span><input name="driver" value="{{ t.driver }}"></label>
-     <label class="f"><span>Navigator</span><input name="navigator" value="{{ t.navigator }}"></label>
-     <div class="row" style="gap:8px"><button class="small primary" name="action" value="save">Save</button>
-      <a class="small" href="{{ url_for('live.cards', eid=e.id, team=t.id) }}">Print its card</a>
-      <button class="small danger" name="action" value="remove" data-msg="Remove {{ t.name }}? Its code stops working and its marks are deleted." onclick="return confirm(this.dataset.msg)">Remove</button></div>
-    </form></div></details></td>{% endif %}
+   {% if tedit %}<td><button type="button" class="small" data-open-dialog="team-edit-{{ t.id }}">Edit</button></td>{% endif %}
   </tr>{% endfor %}</tbody></table></div>
+ {% if tedit %}{% for t in live.teams %}
+ <dialog class="popup" id="team-edit-{{ t.id }}" aria-labelledby="team-edit-{{ t.id }}-title">
+  <div class="row between" style="gap:12px;margin-bottom:12px"><h2 id="team-edit-{{ t.id }}-title" style="margin:0">Edit {{ t.name }}</h2>
+   <form method="dialog"><button class="small">Close</button></form></div>
+  <form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" class="stack" style="gap:12px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+   <div class="add-grid">
+    <label class="f"><span>Car</span><input name="car_no" inputmode="numeric" value="{{ t.car_no if t.car_no is not none else '' }}"></label>
+    <label class="f"><span>Team name</span><input name="name" value="{{ t.name }}" required maxlength="80"></label>
+   </div>
+   <div class="add-grid even">
+    <label class="f"><span>Driver <span class="opt">(optional)</span></span><input name="driver" value="{{ t.driver }}" maxlength="80"></label>
+    <label class="f"><span>Navigator <span class="opt">(optional)</span></span><input name="navigator" value="{{ t.navigator }}" maxlength="80"></label>
+   </div>
+   <p class="small muted" style="margin:0">Team code <strong style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em">{{ t.join_code }}</strong> · <a href="{{ url_for('live.cards', eid=e.id, team=t.id) }}">Print its card</a></p>
+   <div class="row between" style="gap:8px">
+    <button class="small danger" name="action" value="remove" data-msg="Remove {{ t.name }}? Its code stops working and its results are deleted." onclick="return confirm(this.dataset.msg)">Remove team</button>
+    <button class="primary" name="action" value="save">Save</button></div>
+  </form>
+  {% if stage.status == 'open' and t.prerun %}
+  <form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" class="stack test-results" style="gap:8px"
+        onsubmit="return confirm(this.dataset.msg)" data-msg="Clear {{ t.name }}'s test results, so it can run again?">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+   <strong>Pre-run test results</strong>
+   {% if t.results %}<span class="small">{{ t.results }} {{ 'answer' if live.kind == 'hunt' else 'mark' }}{{ 's' if t.results != 1 }} saved from this team's testing. Clear them so it can run again.</span>
+    <div><button class="small" name="action" value="clear_tests">Clear test results</button></div>
+   {% else %}<span class="small muted">Nothing to clear: this team has no test results yet.</span>{% endif %}
+  </form>{% endif %}
+ </dialog>
+ {% endfor %}{% endif %}
  {% else %}<p class="muted" style="margin:0">No teams yet.{% if tedit %} Add them here and print a card for each, or turn on self sign-up under Live settings.{% endif %}</p>{% endif %}
  {% if tedit %}<form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" class="add-team" aria-labelledby="add-team-title">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -224,7 +244,9 @@
    {% if stage.status == 'open' %}<label class="small"><input type="checkbox" name="prerun" value="1"> May pre-run</label>{% endif %}
    <button class="primary" name="action" value="add">Add team</button></div>
  </form>{% endif %}
- {% if stage.status == 'open' %}<div class="note-box"><b>Pre-run teams</b> see the route and {{ 'photo spots' if live.photo else 'stops' }} now and can mark them; their marks show as Test on the live board and results. Other teams see only the name and date until the event is active.</div>{% endif %}
+ {% if stage.status == 'open' %}<div class="note-box"><b>Pre-run teams</b> see the route and {{ 'photo spots' if live.photo else 'questions' if live.kind == 'hunt' else 'stops' }} now and can {{ 'answer' if live.kind == 'hunt' else 'mark' }} them; their results show as Test on the live board and results. Other teams see only the name and date until the event is active. To run a team again, use <b>Edit</b> to clear its test results.
+  {% if tedit and live.test_marks %}<form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" style="margin-top:6px" onsubmit="return confirm('Clear every pre-run team\'s test results?')">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small" name="action" value="clear_all_tests">Clear all test results ({{ live.test_marks }})</button></form>{% endif %}</div>{% endif %}
  </div>
 </details>
 {% endmacro %}
@@ -243,7 +265,8 @@
 {% macro sec_links(test=false) %}
  <div class="big-links">
   <a href="{{ url_for('board.board', eid=e.id) }}"><b>Live board</b><span>{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if test %} · pre-run marks show as Test{% endif %}</span></a>
-  {% if live.photo %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
+  {% if live.results %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
+  {% if live.kind == 'hunt' and can_edit %}<a href="{{ url_for('qa.grading', eid=e.id) }}"><b>Grading</b><span>{% if live.qa_pending %}{{ live.qa_pending }} answer{{ 's' if live.qa_pending != 1 }} to grade{% else %}Nothing waiting to be graded{% endif %}</span></a>{% endif %}
  </div>
 {% endmacro %}
 
@@ -252,7 +275,7 @@
 <details class="card fold" id="results" open>
  <summary><h2>Results</h2><span class="badge ok">Final · teams can see them</span></summary>
  <div class="stack fold-body" style="gap:10px">
- {% if results %}<table class="list"><thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Total</th><th style="text-align:right">Missed</th></tr></thead><tbody>
+ {% if results %}<table class="list"><thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Total</th><th style="text-align:right">{{ 'Right' if live.kind == 'hunt' else 'Missed' }}</th></tr></thead><tbody>
   {% for r in results %}<tr><td><strong>{{ r.rank }}</strong>{% if r.tied %} <span class="muted small">tie</span>{% endif %}</td><td>{{ r.team.car_no or '' }}</td><td>{{ r.team.name }}</td>
    <td style="text-align:right">{{ r.total_text }}</td><td style="text-align:right">{{ r.missing }}</td></tr>{% endfor %}</tbody></table>
  {% else %}<p class="muted" style="margin:0">No teams took part.</p>{% endif %}
@@ -287,6 +310,7 @@
  .add-grid.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .add-grid input{width:100%} .add-team .opt{font-weight:400;color:var(--muted)}
  @media (max-width:560px){.add-grid.even{grid-template-columns:1fr}}
+ .test-results{margin-top:16px;padding:12px 14px;border:1px solid #fde68a;background:#fffbeb;border-radius:8px}
  .note-box{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:14px}
  .big-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
  .big-links a{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;text-decoration:none;color:var(--ink)}

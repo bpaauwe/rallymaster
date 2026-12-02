@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Grading - {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<style>
+ .qnav{display:flex;flex-direction:column;gap:4px}
+ .qnav a{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink);border:1px solid transparent}
+ .qnav a[aria-current]{background:var(--accent-bg);border-color:#bfdbfe;font-weight:600}
+ .qnav .n{font-size:13px;color:var(--muted);white-space:nowrap} .qnav .todo{color:#9a3412;font-weight:600;font-size:13px;white-space:nowrap}
+</style>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / grading</nav>
+{% set active = 'grading' %}{% include '_live_tabs.html' %}
+<div class="row between top" style="margin:10px 0 16px">
+ <div><h1>Grading</h1>
+  <p class="muted" style="margin:6px 0 0">{{ d.pending }} answer{{ 's' if d.pending != 1 }} to grade · {{ teams|length }} team{{ 's' if teams|length != 1 }}
+   {% if stage == 'active' and e.live_status == 'running' %}· running: grade as answers come in, or after{% elif not can_grade %}· the event is closed, so grading is read-only{% endif %}</p></div>
+</div>
+<div class="cols">
+ <aside class="side" style="order:-1"><nav class="card qnav" aria-label="Questions" style="padding:10px">
+  {% for s in d.questions %}<a href="{{ url_for('qa.grading', eid=e.id, q=s.key) }}"{% if s.key == stat.key %} aria-current="page"{% endif %}>
+   <span>{{ s.key }} · {{ s.q.text|truncate(26, true, '…') }}</span>
+   {% if s.pending %}<span class="todo">{{ s.pending }} to grade</span>{% else %}<span class="n">{{ s.right }} right</span>{% endif %}</a>{% endfor %}
+ </nav></aside>
+ <div class="main stack" style="gap:14px">
+  <section class="card">{% include '_qa_groups.html' %}</section>
+ </div>
+</div>
+{% endblock %}

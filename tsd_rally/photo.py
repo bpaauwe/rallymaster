@@ -280,6 +280,10 @@ def rules_context(e):
 @bp.route("/events/<int:eid>/results")
 @auth.login_required
 def results(eid):
+    e, route = live.organizer_event(eid, edit=False)
+    if route["kind"] == "hunt":                 # a Q&A rally's results live in qa_views
+        import qa_views
+        return qa_views.results(e, route)
     e, _ = photo_event(eid)
     d = compute(e)
     u = live.units_of(e)
@@ -331,6 +335,10 @@ def set_pin(eid):
 @bp.route("/events/<int:eid>/results.csv")
 @auth.login_required
 def results_csv(eid):
+    e, route = live.organizer_event(eid, edit=False)
+    if route["kind"] == "hunt":
+        import qa_views
+        return qa_views.results_csv(e, route)
     e, _ = photo_event(eid)
     d = compute(e)
     buf = io.StringIO()
@@ -352,8 +360,11 @@ def team_results():
     team, e = live.current_team()
     if team is None:
         return redirect(url_for("live.join"))
-    if not stages.results_public(e) or event_route(e)["kind"] != "photo":
+    if not stages.results_public(e) or event_route(e)["kind"] not in ("photo", "hunt"):
         return redirect(url_for("run.home"))
+    if event_route(e)["kind"] == "hunt":
+        import qa_views
+        return qa_views.team_results(team, e)
     d = compute(e)
     u = live.units_of(e)
     return render_template("play/results.html", team=team, e=e, d=d, mine=d["results"].get(team["id"]),

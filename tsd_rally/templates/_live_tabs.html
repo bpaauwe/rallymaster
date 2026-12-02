@@ -1,0 +1,8 @@
+{# Tabs across a live event's live board, results and grading pages. Set `active` before including. #}
+{% set tabs = live_tabs(e) %}
+<nav class="live-tabs" aria-label="Live event pages">
+ <a href="{{ tabs.board }}"{% if active == 'board' %} aria-current="page"{% endif %}>Live board</a>
+ {% if tabs.results %}<a href="{{ tabs.results }}"{% if active == 'results' %} aria-current="page"{% endif %}>Results</a>{% endif %}
+ {% if tabs.grading %}<a href="{{ tabs.grading }}"{% if active == 'grading' %} aria-current="page"{% endif %}>Grading{% if tabs.pending %} <span class="badge warn" data-pending-count>{{ tabs.pending }}</span>{% endif %}</a>{% endif %}
+ <a href="{{ url_for('events.event', eid=e.id) }}" class="to-event">Event page</a>
+</nav>

@@ -1,0 +1,25 @@
+{% extends 'play/base.html' %}
+{% block title %}Results - {{ e.title }}{% endblock %}
+{% block main %}
+<p><a href="{{ url_for('run.home') }}">&larr; Questions</a></p>
+<h1>Results</h1>
+{% if me %}<div class="card stack" style="gap:4px;margin-top:12px">
+ <span class="small muted">Your team</span>
+ <strong style="font-size:22px">Place {{ me.rank }}{% if me.tied %} (tie){% endif %} · {{ me.total }} point{{ 's' if me.total != 1 }}</strong>
+ <span class="small muted">{{ me.right }} of {{ questions|length }} right · {{ d.points }} points in play</span>
+</div>{% endif %}
+<div class="card" style="margin-top:12px;padding:0"><table class="list">
+ <thead><tr><th>Place</th><th>Team</th><th style="text-align:right">Points</th></tr></thead>
+ <tbody>{% for r in d.ranked %}<tr{% if r.team_id == team.id %} class="hl"{% endif %}><td>{{ r.rank }}</td>
+  <td>{% if r.team.car_no is not none %}{{ r.team.car_no }} · {% endif %}{{ r.team.name }}</td><td style="text-align:right">{{ r.total }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if me %}<h2 style="margin:18px 0 8px">Your answers</h2>
+<div class="card" style="padding:0"><table class="list"><tbody>{% for s in d.questions %}{% set c = cells[s.key] %}<tr>
+ <td><strong>{{ loop.index }}.</strong> {{ s.q.text }}
+  <br><span class="small">{% if c.text %}{{ c.text }}{% else %}<span class="muted">no answer</span>{% endif %}
+   {% if c.verdict == 'right' %}<span class="ok">✓</span>
+   {% elif c.verdict == 'pending' %}<span class="muted">· not graded</span>
+   {% else %}<span style="color:#991b1b">✗</span>{% if s.accepted and s.q.qtype != 'photo' %}
+   <span class="muted">· accepted: {{ accepted(s.q, s.accepted) }}</span>{% endif %}{% endif %}</span></td>
+ <td style="text-align:right;white-space:nowrap">{{ c.points }} / {{ s.q.points }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endblock %}

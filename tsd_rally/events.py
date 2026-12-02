@@ -345,6 +345,11 @@ def _uncancel_to(e):
 
 
 def _results_summary(e, route):
+    if route["kind"] == "hunt":
+        import qa_views
+        d = qa_views.scored(e)[2]
+        return [dict(r, total_text=f"{r['total']} point{'s' if r['total'] != 1 else ''}", missing=r["right"])
+                for r in d["ranked"][:10]]
     if route["kind"] != "photo":
         return None
     import photo

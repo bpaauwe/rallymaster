@@ -110,11 +110,26 @@ def real_marks(eid):
 
 
 def test_summary(eid):
-    """(pre-run teams, their marks)."""
+    """(pre-run teams, their marks and answers)."""
     teams = db.one("SELECT COUNT(*) AS n FROM teams WHERE event_id = ? AND prerun = 1", eid)["n"]
     marks = db.one("SELECT COUNT(*) AS n FROM checkins c JOIN teams t ON t.id = c.team_id "
                    "WHERE c.event_id = ? AND t.prerun = 1", eid)["n"]
-    return teams, marks
+    answers = db.one("SELECT COUNT(*) AS n FROM answers a JOIN teams t ON t.id = a.team_id "
+                     "WHERE a.event_id = ? AND t.prerun = 1", eid)["n"]
+    return teams, marks + answers
+
+
+def clear_results(team_ids):
+    """Delete these teams' marks and answers (a pre-run team starting another test run).
+    Returns how many were deleted."""
+    if not team_ids:
+        return 0
+    marks = ",".join("?" * len(team_ids))
+    n = db.one(f"SELECT COUNT(*) AS n FROM checkins WHERE team_id IN ({marks})", *team_ids)["n"]
+    n += db.one(f"SELECT COUNT(*) AS n FROM answers WHERE team_id IN ({marks})", *team_ids)["n"]
+    db.run(f"DELETE FROM checkins WHERE team_id IN ({marks})", *team_ids)
+    db.run(f"DELETE FROM answers WHERE team_id IN ({marks})", *team_ids)
+    return n
 
 
 def back_problem(e):
@@ -149,7 +164,7 @@ def clear_tests(eid, delete_teams):
     if delete_teams:
         db.run("DELETE FROM teams WHERE event_id = ? AND prerun = 1", eid)
     else:
-        db.run("DELETE FROM checkins WHERE team_id IN (SELECT id FROM teams WHERE event_id = ? AND prerun = 1)", eid)
+        clear_results([t["id"] for t in db.all("SELECT id FROM teams WHERE event_id = ? AND prerun = 1", eid)])
         db.run("UPDATE teams SET prerun = 0 WHERE event_id = ? AND prerun = 1", eid)
 
 

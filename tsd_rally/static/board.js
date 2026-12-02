@@ -23,12 +23,14 @@
     const c = data.counts, box = $('tiles');
     const tile = (label, value, extra, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') },
       el('span', { text: label }), el('strong', {}, String(value), extra ? el('small', { text: ' ' + extra }) : ''));
-    box.replaceChildren(
+    const qa = data.kind === 'hunt';
+    box.replaceChildren(...[
       tile('Teams', c.teams),
       tile('Phones joined', c.joined, 'of ' + c.teams),
-      tile(word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
+      tile(qa ? 'Answers in' : word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
+      qa ? tile('To grade', c.pending, '', c.pending > 0) : null,
       tile('Finished', c.finished, 'all ' + word + 's'),
-      tile('Not seen ' + data.stale_min + '+ min', c.stale, '', c.stale > 0));
+      tile('Not seen ' + data.stale_min + '+ min', c.stale, '', c.stale > 0)].filter(Boolean));
   }
 
   // ---------- feed ----------
@@ -44,7 +46,22 @@
   function feedItem(f) {
     const acts = el('span', { class: 'acts' });
     let what;
-    if (f.type === 'signup') {
+    if (f.type === 'answer') {
+      const mark = { right: el('span', { style: 'color:#166534;font-weight:600', text: ' \u2713' }),
+                     wrong: el('span', { style: 'color:#991b1b;font-weight:600', text: ' \u2717' }),
+                     pending: el('span', { class: 'badge warn', style: 'margin-left:6px', text: 'To grade' }),
+                     replaced: el('span', { class: 'muted', text: ' (replaced by a later answer)' }) }[f.verdict] || '';
+      what = el('span', {}, el('strong', { text: f.team }), f.test ? el('span', { class: 'badge warn', style: 'margin-left:6px', text: 'Test' }) : '',
+        ' ' + f.stop + ': ', f.plain ? el('em', { text: f.text }) : el('span', { text: '\u201c' + f.text + '\u201d' }), mark,
+        el('span', { class: 'muted', text: f.sent_late ? ' · sent ' + clock(f.sent_late) : '' }));
+      if (f.grade_url && f.verdict !== 'replaced') {
+        const b = linkBtn(f.verdict === 'pending' ? 'Grade' : 'Change', () => openGrade(f.grade_url, f.stop));
+        if (f.verdict === 'pending') b.className = 'grade';
+        acts.append(b);
+      }
+      return el('li', { class: f.type + (f.verdict === 'pending' ? ' to-grade' : f.verdict === 'replaced' ? ' replaced' : '') },
+                el('span', { class: 't', text: clock(f.time) }), what, acts);
+    } else if (f.type === 'signup') {
       what = el('span', {}, el('strong', { text: f.team }), ' signed up');
       if (data.can_edit) {
         acts.append(linkBtn('Rename', () => openRename(f.team_id)), linkBtn('Merge', () => openMerge(f.team_id)),
@@ -68,14 +85,124 @@
     return el('li', { class: f.type }, el('span', { class: 't', text: clock(f.time) }), what, acts);
   }
 
+  function toGrade() {
+    const box = $('to-grade');
+    if (!box) return;
+    const items = (data.to_grade || []).filter(q => q.url);
+    if (!items.length) { box.replaceChildren(); return; }
+    box.replaceChildren(el('div', { class: 'to-grade-row' }, el('strong', { text: 'To grade:' }),
+      ...items.map(q => {
+        const b = el('button', { type: 'button', title: q.text, text: q.key + ' \u00b7 ' + q.pending });
+        b.addEventListener('click', () => openGrade(q.url, q.key));
+        return b;
+      })));
+  }
+
+  // ---------- grading in a pop-up (Q&A rallies) ----------
+  let gradeUrl = null;
+  async function loadGrade() {
+    const body = $('grade-body');
+    try {
+      const r = await fetch(gradeUrl, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error(r.status);
+      body.innerHTML = await r.text();               // our own server's markup for this question
+    } catch (e) {
+      body.replaceChildren(el('p', { class: 'muted', text: "Couldn't load this question. Check the connection and try again." }));
+      return;
+    }
+    body.querySelectorAll('form[data-rule-form]').forEach(f => f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const fd = new FormData(f);
+      if (ev.submitter && ev.submitter.name) fd.set(ev.submitter.name, ev.submitter.value);
+      f.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try {
+        const r = await fetch(f.action, { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (!r.ok) throw new Error(r.status);
+      } catch (e) { alert("That wasn't saved. Check the connection and try again."); }
+      loadGrade();
+    }));
+  }
+  function openGrade(url, key) {
+    const d = $('grade-dialog');
+    if (!d) return;
+    gradeUrl = url;
+    $('grade-title').textContent = 'Grade ' + key;
+    const link = $('grade-page-link');
+    if (link && data.grading_url) link.href = data.grading_url + '?q=' + encodeURIComponent(key);
+    $('grade-body').replaceChildren(el('p', { class: 'muted', text: 'Loading\u2026' }));
+    d.showModal();
+    loadGrade();
+  }
+  const gd = $('grade-dialog');
+  if (gd) gd.addEventListener('close', () => { gradeUrl = null; refresh(); });
+
+  // ---------- Q&A rallies: one row per team, opened to show its answers ----------
+  const openTeams = new Set();
+  function teamList() {
+    const n = data.questions;
+    const rows = data.teams.map(t => {
+      const open = openTeams.has(t.id);
+      const arrow = el('button', { type: 'button', class: 'expander', 'aria-expanded': String(open),
+                                   'aria-label': (open ? 'Hide' : 'Show') + ' answers from ' + t.label });
+      const head = el('div', { class: 'team-head' }, arrow,
+        el('strong', { class: 'who', text: t.label }),
+        t.test ? el('span', { class: 'badge warn', text: 'Test' }) : '',
+        t.source === 'self' ? el('span', { class: 'badge plain', text: 'self sign-up' }) : '',
+        el('span', { class: 'count', title: 'answers received of ' + n, text: t.reached + '/' + n }),
+        t.pending ? el('span', { class: 'badge warn', text: t.pending + ' to grade' }) : '',
+        t.stale ? el('span', { class: 'stale', text: 'not seen ' + t.idle_min + ' min' }) : '',
+        el('span', { class: 'pts', text: t.points + ' pt' + (t.points === 1 ? '' : 's') }));
+      const toggle = () => { if (openTeams.has(t.id)) openTeams.delete(t.id); else openTeams.add(t.id); feed(); };
+      arrow.addEventListener('click', toggle);
+      head.querySelector('.who').addEventListener('click', toggle);
+      const li = el('li', { class: 'team-row' + (t.pending ? ' to-grade' : '') }, head);
+      if (open) {
+        const body = el('div', { class: 'team-answers' });
+        if (!t.answers.length) body.append(el('p', { class: 'muted', text: 'No answers yet.' }));
+        t.answers.forEach(a => {
+          const mark = { right: el('span', { class: 'v right', text: '\u2713' }), wrong: el('span', { class: 'v wrong', text: '\u2717' }),
+                         pending: el('span', { class: 'badge warn', text: 'To grade' }) }[a.verdict] || '';
+          const act = a.grade_url ? linkBtn(a.verdict === 'pending' ? 'Grade' : 'Change', () => openGrade(a.grade_url, a.key)) : '';
+          if (act && a.verdict === 'pending') act.className = 'grade';
+          body.append(el('div', { class: 'ans' + (a.verdict === 'pending' ? ' to-grade' : '') },
+            el('span', { class: 'k', text: a.key }),
+            el('span', { class: 'q' }, el('span', { class: 'muted', text: a.question }), el('br'),
+              a.plain ? el('em', { text: a.text }) : el('span', { text: '\u201c' + a.text + '\u201d' }), ' ', mark),
+            el('span', { class: 't', text: clock(a.time) }), el('span', { class: 'acts' }, act)));
+        });
+        if (data.can_edit && t.test && data.event.status === 'open' && t.answers.length) {
+          body.append(el('div', { class: 'acts', style: 'padding:8px 0 0' },
+            linkBtn('Clear test answers', () => post(cfg.teamUrl, { action: 'clear_tests', team_id: t.id },
+              'Clear ' + t.label + '\'s test answers, so it can run again?'))));
+        }
+        if (data.can_edit && t.source === 'self') {
+          body.append(el('div', { class: 'acts', style: 'padding:8px 0 0' },
+            linkBtn('Rename', () => openRename(t.id)), linkBtn('Merge', () => openMerge(t.id)),
+            linkBtn('Remove', () => post(cfg.teamUrl, { action: 'remove', team_id: t.id },
+              'Remove ' + t.label + '? Its code stops working and its answers are deleted.'))));
+        }
+        li.append(body);
+      }
+      return li;
+    });
+    return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
+  }
+
   function feed() {
+    toGrade();
     const list = $('feed');
+    if (data.kind === 'hunt') {
+      list.className = 'teams-list';
+      list.replaceChildren(...teamList());
+      $('alerts').replaceChildren();
+      return;
+    }
     list.replaceChildren(...(data.feed.length ? data.feed.map(feedItem)
       : [el('li', { class: 'empty', text: 'No check-ins yet.' })]));
     const alerts = $('alerts');
     alerts.replaceChildren(...data.stale.map(t => {
       const box = el('div', { class: 'alert' }, el('strong', { text: t.label + ' not seen for ' + t.idle_min + ' min.' }),
-        t.last_stop ? ' Last check-in ' + clock(t.last_time) + ' at ' + t.last_stop + '.' : ' No check-ins yet.');
+        data.kind === 'hunt' ? '' : t.last_stop ? ' Last check-in ' + clock(t.last_time) + ' at ' + t.last_stop + '.' : ' No check-ins yet.');
       if (data.can_check_in) {
         const b = el('button', { type: 'button', class: 'small', text: 'Check in by hand' });
         b.addEventListener('click', () => openCheckin(t.id));
@@ -118,6 +245,7 @@
 
   // ---------- map ----------
   function drawMap() {
+    if (data.map === false) return;
     if (typeof L === 'undefined') {
       $('map').replaceChildren(el('p', { class: 'muted', style: 'padding:16px', text: "The map couldn't load. The counts and check-ins still update." }));
       return;

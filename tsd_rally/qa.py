@@ -84,3 +84,128 @@ def save_answer(e, team, q, text, client_uuid, client_ts):
         return db.one("SELECT 1 FROM answers WHERE client_uuid = ? AND team_id = ? AND question_key = ?",
                       client_uuid, team["id"], q.key.upper()) is not None
     return True
+
+
+# ---------------------------------------------------------------- scoring
+
+RIGHT, WRONG, PENDING, NONE = "right", "wrong", "pending", "none"
+
+
+def answer_key(q, text):
+    """What identical answers share, for grouping and rulings."""
+    if not text:
+        return ""
+    if q.qtype == "number":
+        try:
+            v = float(text)
+            return str(int(v)) if v == int(v) else repr(v)
+        except ValueError:
+            return normalize(text)
+    return normalize(text)
+
+
+def auto_verdict(q, text):
+    """right, wrong or pending (for an organizer to grade); none for no answer."""
+    if not text:
+        return NONE
+    if q.qtype == "choice":
+        return RIGHT if q.answers and text.lower() == q.answers[0].lower() else WRONG
+    if q.qtype == "number":
+        if not q.answers:
+            return PENDING
+        try:
+            v = float(text)
+        except ValueError:
+            return PENDING
+        tol = (q.within or 0) + 1e-9
+        return RIGHT if any(abs(v - float(a)) <= tol for a in q.answers) else WRONG
+    if q.qtype == "text" and any(normalize(text) == normalize(a) for a in q.answers):
+        return RIGHT
+    return PENDING                     # text without a match, and photos: graded by hand
+
+
+def rulings(event_id):
+    """{(question key, answer key): ruling row}"""
+    return {(r["question_key"], r["answer_key"]): r for r in db.all(
+        "SELECT q.*, u.name AS by_name FROM qa_rulings q LEFT JOIN users u ON u.id = q.ruled_by WHERE q.event_id = ?",
+        event_id)}
+
+
+def rule(event_id, question_key, key, verdict, user_id):
+    """Set (right or wrong) or clear (auto) an organizer's verdict on one answer."""
+    if verdict == "auto":
+        db.run("DELETE FROM qa_rulings WHERE event_id = ? AND question_key = ? AND answer_key = ?",
+               event_id, question_key, key)
+        return
+    db.run("INSERT OR REPLACE INTO qa_rulings (event_id, question_key, answer_key, verdict, ruled_by, ruled_at) "
+           "VALUES (?, ?, ?, ?, ?, ?)", event_id, question_key, key, verdict, user_id, db.now())
+
+
+def compute(e, questions_list, teams):
+    """Scores and ranks for a Q&A rally. Highest total wins; nothing is deducted; ties share a place.
+
+    Returns {"questions": [...], "cells": {team id: {question key: cell}}, "ranked": [...],
+    "pending": answers waiting to be graded, "points": points in play}. A cell has the team's
+    answer, its verdict (right, wrong, pending or none), whether an organizer ruled it, and the
+    points it scores."""
+    rules = rulings(e["id"])
+    latest = {}
+    for a in db.all("SELECT * FROM answers WHERE event_id = ? ORDER BY answered_at, id", e["id"]):
+        latest[(a["team_id"], a["question_key"])] = a
+    cells, pending = {}, 0
+    qstats = []
+    for q in questions_list:
+        qk = q.key.upper()
+        right = 0
+        accepted = list(q.answers)
+        for (rq, ak), r in rules.items():
+            if rq == qk and r["verdict"] == RIGHT and ak and not any(answer_key(q, a) == ak for a in accepted):
+                accepted.append(ak)
+        for t in teams:
+            a = latest.get((t["id"], qk))
+            text = a["text"] if a else ""
+            key = answer_key(q, text)
+            ruling = rules.get((qk, key)) if key else None
+            verdict = ruling["verdict"] if ruling else auto_verdict(q, text)
+            pts = q.points if verdict == RIGHT else 0
+            cells.setdefault(t["id"], {})[qk] = {"text": text, "key": key, "verdict": verdict, "ruled": ruling is not None,
+                                                 "points": pts, "answer_id": a["id"] if a else None}
+            right += verdict == RIGHT
+            pending += verdict == PENDING
+        qstats.append({"q": q, "key": qk, "right": right, "accepted": accepted,
+                       "pending": sum(1 for t in teams if cells[t["id"]][qk]["verdict"] == PENDING)})
+    rows = []
+    for t in teams:
+        mine = cells.get(t["id"], {})
+        rows.append({"team": t, "team_id": t["id"], "total": sum(c["points"] for c in mine.values()),
+                     "right": sum(1 for c in mine.values() if c["verdict"] == RIGHT),
+                     "pending": sum(1 for c in mine.values() if c["verdict"] == PENDING)})
+    rows.sort(key=lambda r: (-r["total"], r["team"]["car_no"] if r["team"]["car_no"] is not None else 10 ** 9, r["team"]["name"]))
+    place, prev = 0, None
+    for i, r in enumerate(rows, 1):
+        if r["total"] != prev:
+            place, prev = i, r["total"]
+        r["rank"] = place
+    for r in rows:
+        r["tied"] = sum(1 for x in rows if x["rank"] == r["rank"]) > 1
+    return {"questions": qstats, "cells": cells, "ranked": rows, "pending": pending,
+            "points": sum(q.points for q in questions_list)}
+
+
+def groups(q, teams, cells):
+    """One question's answers grouped for grading: identical answers together, the most common first,
+    then (no answer). Each group: key, text (as most teams wrote it), teams, verdict, ruled."""
+    qk = q.key.upper()
+    by = {}
+    for t in teams:
+        c = cells[t["id"]][qk]
+        g = by.setdefault(c["key"], {"key": c["key"], "texts": {}, "teams": [], "verdict": c["verdict"], "ruled": c["ruled"]})
+        g["teams"].append(t)
+        g["texts"][c["text"]] = g["texts"].get(c["text"], 0) + 1
+    out = []
+    for g in by.values():
+        g["text"] = max(g["texts"].items(), key=lambda kv: kv[1])[0] if g["key"] else ""
+        out.append(g)
+    order = {PENDING: 0, RIGHT: 1, WRONG: 2, NONE: 3}
+    out.sort(key=lambda g: (g["key"] == "", order.get(g["verdict"], 4), -len(g["teams"]), g["text"].lower()))
+    return out

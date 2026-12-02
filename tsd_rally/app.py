@@ -119,6 +119,7 @@ def create_app(config=None):
     import library
     import live
     import board
+    import qa_views
     import photo
     import run
     app.register_blueprint(auth.bp)
@@ -128,6 +129,7 @@ def create_app(config=None):
     app.register_blueprint(run.bp)
     app.register_blueprint(photo.bp)
     app.register_blueprint(board.bp)
+    app.register_blueprint(qa_views.bp)
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(bulk.bp)

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Results - {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+{% set active = 'results' %}{% include '_live_tabs.html' %}
+<div class="row between top" style="margin:10px 0 16px">
+ <div><h1>Results</h1>
+  <p class="muted" style="margin:6px 0 0">{{ d.ranked|length }} team{{ 's' if d.ranked|length != 1 }} · {{ questions|length }} question{{ 's' if questions|length != 1 }}
+   · {{ d.points }} point{{ 's' if d.points != 1 }} in play · highest total wins
+   {% if stage == 'open' %}· <strong>test results</strong> from pre-run teams{% elif stage != 'closed' %}· <strong>not final</strong>: teams see results when you close the event{% endif %}</p></div>
+ <div class="row" style="gap:8px">
+  <a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a></div>
+</div>
+{% if d.pending %}<p class="notice warn">{{ d.pending }} answer{{ 's are' if d.pending != 1 else ' is' }} still to be graded, so these totals may change.</p>{% endif %}
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Points</th><th style="text-align:right">Right</th><th></th></tr></thead>
+ <tbody>{% for r in d.ranked %}<tr>
+  <td><strong>{{ r.rank }}</strong>{% if r.tied %} <span class="muted small">tie</span>{% endif %}</td>
+  <td>{{ r.team.car_no if r.team.car_no is not none else '' }}</td>
+  <td>{{ r.team.name }}{% if r.team.prerun %} <span class="badge warn">Test</span>{% endif %}{% if r.pending %} <span class="badge warn">{{ r.pending }} to grade</span>{% endif %}</td>
+  <td style="text-align:right"><strong>{{ r.total }}</strong></td><td style="text-align:right">{{ r.right }} of {{ questions|length }}</td>
+  <td><button type="button" class="small" data-open-dialog="team-answers-{{ loop.index }}">Answers</button></td>
+ </tr>{% else %}<tr><td colspan="6" class="muted">No teams yet.</td></tr>{% endfor %}</tbody></table></div></section>
+
+<h2 style="margin:24px 0 10px">Questions</h2>
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th>Question</th><th></th><th style="text-align:right">Points</th><th>Accepted answers</th><th style="text-align:right">Right</th></tr></thead>
+ <tbody>{% for s in d.questions %}<tr>
+  <td><strong>{% if can_grade %}<a href="{{ url_for('qa.grading', eid=e.id, q=s.key) }}">{{ s.key }}</a>{% else %}{{ s.key }}{% endif %}</strong></td>
+  <td>{{ s.q.text }}</td><td style="text-align:right">{{ s.q.points }}</td><td class="small">{{ accepted(s.q, s.accepted) }}</td>
+  <td style="text-align:right">{{ s.right }} of {{ d.ranked|length }}{% if s.pending %} <span class="badge warn">{{ s.pending }} to grade</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
+
+{% for r in d.ranked %}
+<dialog class="popup" id="team-answers-{{ loop.index }}" aria-labelledby="team-answers-{{ loop.index }}-title">
+ <div class="row between" style="gap:12px;margin-bottom:10px">
+  <h2 id="team-answers-{{ loop.index }}-title" style="margin:0">{% if r.team.car_no is not none %}Car {{ r.team.car_no }} · {% endif %}{{ r.team.name }}</h2>
+  <form method="dialog"><button class="small">Close</button></form></div>
+ <p class="small muted" style="margin:0 0 10px">Place {{ r.rank }}{% if r.tied %} (tie){% endif %} · {{ r.total }} point{{ 's' if r.total != 1 }} · {{ r.right }} right</p>
+ <div class="popup-body"><table class="list">
+  <thead><tr><th>Question</th><th>Answer</th><th style="text-align:right">Points</th></tr></thead>
+  <tbody>{% for s in d.questions %}{% set c = d.cells[r.team_id][s.key] %}<tr>
+   <td><strong>{{ s.key }}</strong></td>
+   <td>{% if c.text %}{{ c.text }}{% else %}<span class="muted">no answer</span>{% endif %}
+    {% if c.verdict == 'right' %} <span class="verdict" style="color:#166534">✓</span>{% elif c.verdict == 'wrong' %} <span style="color:#991b1b">✗</span>{% elif c.verdict == 'pending' %} <span class="badge warn">to grade</span>{% endif %}</td>
+   <td style="text-align:right">{{ c.points }}</td></tr>{% endfor %}</tbody></table></div>
+</dialog>
+{% endfor %}
+<script>
+document.querySelectorAll('[data-open-dialog]').forEach(b => b.addEventListener('click', () => {
+  const d = document.getElementById(b.dataset.openDialog);
+  if (d && d.showModal) d.showModal();
+}));
+document.querySelectorAll('dialog.popup').forEach(d => d.addEventListener('click', ev => { if (ev.target === d) d.close(); }));
+</script>
+{% endblock %}

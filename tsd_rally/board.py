@@ -34,6 +34,20 @@ LATE_S = 120            # a mark sent this long after it was made was queued off
 MAX_MANUAL_OFFSET_M = 2000
 
 
+@bp.app_template_global()
+def live_tabs(e):
+    """The tabs across a live event's board, results and grading pages (_live_tabs.html)."""
+    route = live.event_and_route(e["id"])[1]
+    tabs = {"board": url_for("board.board", eid=e["id"]), "results": None, "grading": None, "pending": 0}
+    if route["kind"] in ("photo", "hunt"):
+        tabs["results"] = url_for("photo.results", eid=e["id"])
+    if route["kind"] == "hunt" and perms.can_edit_event(e, g.user):
+        import qa_views
+        tabs["grading"] = url_for("qa.grading", eid=e["id"])
+        tabs["pending"] = qa_views.scored(e)[2]["pending"]
+    return tabs
+
+
 def board_event(eid, edit=False):
     """(event, route) for the event's organizers (edit), or its helpers once it is active."""
     return live.organizer_event(eid, edit=edit)
@@ -135,9 +149,22 @@ def board_data(e, route):
     for t in teams:
         if t["source"] == "self":
             feed.append({"type": "signup", "time": _iso(t["created_at"]), "team_id": t["id"], "team": _team_label(t)})
+    qa_part = _qa_board(e, teams, team_by_id, can_edit) if route["kind"] == "hunt" else None
+    if qa_part:
+        feed += qa_part["feed"]
+        for r in team_rows:
+            r["reached"] = qa_part["answered"].get(r["id"], 0)
+            r.update(qa_part["per_team"].get(r["id"], {"answers": [], "pending": 0, "points": 0}))
     feed.sort(key=lambda f: f["time"] or "", reverse=True)
 
     finished = sum(1 for r in team_rows if placed and r["reached"] >= len(placed))
+    counts = {"teams": len(teams), "joined": sum(1 for r in team_rows if r["joined"]),
+              "reached": sum(r["reached"] for r in team_rows), "possible": len(teams) * len(placed),
+              "finished": finished, "stale": len(stale)}
+    if qa_part:
+        n_q = qa_part["questions"]
+        counts.update(possible=len(teams) * n_q, pending=qa_part["pending"],
+                      finished=sum(1 for r in team_rows if n_q and r["reached"] >= n_q))
     return {
         "event": {"id": e["id"], "title": e["title"], "status": stages.status(e),
                   "status_label": stages.label(e) + (" · " + stages.PHASES[stages.phase(e)] if stages.status(e) == "active" else ""),
@@ -145,13 +172,58 @@ def board_data(e, route):
         "now": _iso(now), "poll_s": POLL_S, "stale_min": STALE_MIN, "units": u,
         "unit_label": "m" if u == "metric" else "ft",
         "can_edit": can_edit and stages.teams_open(e),
-        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring"),
-        "stop_word": "spot" if route["kind"] == "photo" else "stop",
-        "counts": {"teams": len(teams), "joined": sum(1 for r in team_rows if r["joined"]),
-                   "reached": sum(r["reached"] for r in team_rows), "possible": len(teams) * len(placed),
-                   "finished": finished, "stale": len(stale)},
+        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] != "hunt",
+        "stop_word": {"photo": "spot", "hunt": "question"}.get(route["kind"], "stop"),
+        "kind": route["kind"], "map": route["kind"] != "hunt",       # a Q&A rally places nothing
+        "questions": qa_part["questions"] if qa_part else 0,
+        "grading_url": url_for("qa.grading", eid=e["id"]) if qa_part and can_edit else "",
+        "to_grade": qa_part["to_grade"] if qa_part else [],
+        "counts": counts,
         "stops": stops, "teams": team_rows, "stale": stale, "feed": feed,
     }
+
+
+def _qa_board(e, teams, team_by_id, can_edit):
+    """A Q&A rally's part of the board: every answer as it came in, how many questions each team has
+    answered, and how many answers wait to be graded."""
+    import qa
+    import qa_views
+    questions, _, d = qa_views.scored(e)
+    by_key = {q.key.upper(): q for q in questions}
+    current = {c["answer_id"]: c for cells in d["cells"].values() for c in cells.values() if c["answer_id"]}
+    feed = []
+    for a in db.all("SELECT * FROM answers WHERE event_id = ? ORDER BY server_ts DESC, id DESC LIMIT ?", e["id"], FEED_LIMIT):
+        t, q = team_by_id.get(a["team_id"]), by_key.get(a["question_key"])
+        if t is None or q is None:
+            continue
+        late = (db.parse_ts(a["server_ts"]) - db.parse_ts(a["answered_at"])).total_seconds() >= LATE_S
+        feed.append({"type": "answer", "id": a["id"], "time": _iso(a["answered_at"]), "team_id": t["id"],
+                     "team": _team_label(t), "test": bool(t["prerun"]), "stop": q.key.upper(), "stop_name": q.text,
+                     "text": "sent a photo" if a["photo"] else (a["text"] or "cleared the answer"),
+                     "verdict": current[a["id"]]["verdict"] if a["id"] in current else "replaced",
+                     "photo": bool(a["photo"]), "plain": bool(a["photo"]) or not a["text"], "sent_late": _iso(a["server_ts"]) if late else None,
+                     "grade_url": url_for("qa.panel", eid=e["id"], q=q.key.upper()) if can_edit else ""})
+    answered = {t["id"]: sum(1 for c in d["cells"].get(t["id"], {}).values() if c["text"]) for t in teams}
+    when = {a["id"]: dict(a) for a in db.all("SELECT id, answered_at, photo FROM answers WHERE event_id = ?", e["id"])}
+    per_team = {}
+    for t in teams:
+        rows = []
+        for s in d["questions"]:
+            c = d["cells"].get(t["id"], {}).get(s["key"])
+            if not c or not c["text"]:
+                continue
+            a = when.get(c["answer_id"]) or {}
+            rows.append({"key": s["key"], "question": s["q"].text, "text": "a photo" if a.get("photo") else c["text"],
+                         "plain": bool(a.get("photo")), "verdict": c["verdict"], "points": c["points"],
+                         "time": _iso(a.get("answered_at")),
+                         "grade_url": url_for("qa.panel", eid=e["id"], q=s["key"]) if can_edit else ""})
+        per_team[t["id"]] = {"answers": rows, "pending": sum(1 for r in rows if r["verdict"] == "pending"),
+                             "points": sum(r["points"] for r in rows)}
+    to_grade = [{"key": s["key"], "text": s["q"].text, "pending": s["pending"],
+                 "url": url_for("qa.panel", eid=e["id"], q=s["key"]) if can_edit else ""}
+                for s in d["questions"] if s["pending"]]
+    return {"feed": feed, "answered": answered, "pending": d["pending"], "questions": len(questions), "to_grade": to_grade,
+            "per_team": per_team}
 
 
 @bp.route("/events/<int:eid>/board")
@@ -160,7 +232,7 @@ def board(eid):
     e, route = board_event(eid)
     data = board_data(e, route)
     return render_template("board.html", e=e, route=route, data=data,
-                           results_url=url_for("photo.results", eid=eid) if route["kind"] == "photo" else None)
+                           results_url=url_for("photo.results", eid=eid) if route["kind"] in ("photo", "hunt") else None)
 
 
 @bp.route("/events/<int:eid>/board.json")
