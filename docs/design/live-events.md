@@ -53,6 +53,15 @@ As built (photo rally, Phase 1):
 - [14. Event page, closed](live-events/14.%20Event%20page%2C%20closed.png)
 - [15. Phone, before the event is active](live-events/15.%20Phone%2C%20before%20the%20event%20is%20active.png)
 
+As built (Q&A rally, Phase 2):
+
+- [16b. Phone, Q&A questions](live-events/16b.%20Phone%2C%20Q%26A%20questions%20%28as%20built%29.png)
+- [17c. Phone, answering a question](live-events/17c.%20Phone%2C%20answering%20a%20question%20%28as%20built%29.png)
+- [17d. Phone, photo proof](live-events/17d.%20Phone%2C%20photo%20proof%20%28as%20built%29.png)
+- [8c. Live board, Q&A](live-events/8c.%20Live%20board%2C%20Q%26A%20%28as%20built%29.png)
+- [18b. Q&A grading queue](live-events/18b.%20Q%26A%20grading%20queue%20%28as%20built%29.png)
+- [19b. Q&A results](live-events/19b.%20Q%26A%20results%20%28as%20built%29.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -218,7 +227,7 @@ As built (step 4):
 2. The Q&A route type: question lines (kinds, points, choices), editor help, an example route, and the phone's questions and answers, with the offline queue. Built.
 3. Automatic scoring, the grading queue, results, and the live board's answer feed. Built.
 4. Photo proof: the camera on the phone, uploads, grading photos, and the privacy and retention rules. Built.
-5. The tutorial's Q&A guide and its screenshots.
+5. The tutorial's Q&A guide and its screenshots. Built; the Q&A rally is no longer behind `RALLY_PREVIEW_TYPES`.
 
 ### Poker run (Phase 3)
 

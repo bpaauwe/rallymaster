@@ -1,7 +1,7 @@
 """Real screenshots of the app for the tutorial and the design docs.
 
-Builds a demo photo rally in a throwaway database (an organizer, a club, a route with four photo
-spots, teams on phones), walks the event through every stage, and photographs each page with
+Builds a demo photo rally and a demo Q&A rally in a throwaway database (an organizer, a club,
+routes, teams on phones), walks each event through its stages, and photographs each page with
 headless Chrome (Playwright). Run it again whenever those pages change:
 
     pip install playwright pillow && python -m playwright install chromium
@@ -90,13 +90,18 @@ def spot_photo(kind, size=(1200, 900)):
         d.ellipse([w * .3, h * .3, w * .62, h * .48], fill=(240, 150, 40))
         d.polygon([(w * .6, h * .39), (w * .72, h * .29), (w * .72, h * .49)], fill=(240, 150, 40))
         d.ellipse([w * .35, h * .35, w * .38, h * .38], fill=(20, 20, 20))
-    elif kind == "bridge":
+    elif kind in ("bridge", "selfie"):
         d.rectangle([0, h * .66, w, h], fill=(70, 120, 150))  # creek
         d.rectangle([w * .1, h * .42, w * .9, h * .52], fill=(150, 140, 125))
         for i in range(3):
             x = w * (.14 + i * .25)
             d.rectangle([x, h * .52, x + w * .22, h * .72], fill=(150, 140, 125))
             d.ellipse([x + w * .03, h * .56, x + w * .19, h * .86], fill=(70, 120, 150))
+        if kind == "selfie":                                  # a team in front of the bridge (shapes, not people)
+            for i, col in enumerate([(46, 82, 130), (150, 52, 80), (60, 115, 70)]):
+                x = w * (.2 + i * .2)
+                d.rounded_rectangle([x, h * .6, x + w * .17, h + 40], radius=90, fill=col)
+                d.ellipse([x + w * .03, h * .36, x + w * .14, h * .6], fill=(226, 186, 156))
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=82)
     return buf.getvalue()
@@ -112,7 +117,7 @@ def build(tmp):
     app = app_module.create_app({"TESTING": True, "DATABASE": str(tmp / "demo.sqlite3"), "SECRET_KEY": "screenshots",
                                  "ADMIN_EMAIL": "master@example.com", "ADMIN_PASSWORD": "masterpass1",
                                  "ADMIN_NAME": "Site admin", "PUBLIC_URL": "https://rally.example.org",
-                                 "PHOTO_DIR": str(tmp / "photos")})
+                                 "PHOTO_DIR": str(tmp / "photos"), "PROOF_DIR": str(tmp / "proof")})
     import db
     master = Client(app)
     master.post("/login", {"email": "master@example.com", "password": "masterpass1"})
@@ -185,18 +190,37 @@ class Camera:
         self.static = (APP / "static").as_uri()
         with app.app_context():
             import positions
+            import qa
             self.photos = pathlib.Path(positions.photo_dir()).as_uri()
+            pathlib.Path(qa.proof_dir()).mkdir(parents=True, exist_ok=True)
+            self.proof = pathlib.Path(qa.proof_dir()).as_uri()
 
     def html(self, client, url):
         html = client.get(url).data.decode()
-        html = html.replace('"/static/', f'"{self.static}/').replace('"/photos/', f'"{self.photos}/')
+        html = (html.replace('"/static/', f'"{self.static}/').replace('"/photos/', f'"{self.photos}/')
+                .replace('"/proof/', f'"{self.proof}/'))
         return re.sub(r'<p class="flash"[^>]*>.*?</p>', "", html, flags=re.S)
 
-    def shoot(self, client, url, outs, width=1280, height=900, full=True, before=None, clip=None, wait=400):
-        page_file = self.tmp / f"page-{uuid.uuid4().hex}.html"
-        page_file.write_text(self.html(client, url))
+    def shoot(self, client, url, outs, width=1280, height=900, full=True, before=None, clip=None, wait=400, served=False):
+        """served=True loads the page from the app itself (through `client`, at http://app.test), so
+        its scripts can fetch, e.g. the board's grading pop-up; otherwise it's a saved copy."""
         phone = width < 500
         pg = self.browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=2 if phone else 1)
+        if served:
+            def answer(route):
+                req = route.request
+                path = req.url.split("http://app.test", 1)[1]
+                r = client.c.open(path, method=req.method, data=req.post_data_buffer,
+                                  headers={k: v for k, v in req.headers.items() if k.lower() in ("accept", "content-type")})
+                body = r.data
+                if r.mimetype == "text/html":
+                    body = re.sub(r'<p class="flash"[^>]*>.*?</p>', "", body.decode(), flags=re.S).encode()
+                route.fulfill(status=r.status_code, body=body,
+                              headers={"Content-Type": r.headers.get("Content-Type", "text/html")})
+            pg.route("http://app.test/**", answer)
+        else:
+            page_file = self.tmp / f"page-{uuid.uuid4().hex}.html"
+            page_file.write_text(self.html(client, url))
         if self.args.leaflet:
             d = pathlib.Path(self.args.leaflet)
             pg.route("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
@@ -209,8 +233,12 @@ class Camera:
             Image.new("RGB", (256, 256), (233, 236, 228)).save(buf, "PNG")
             tile = buf.getvalue()
             pg.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=tile, content_type="image/png"))
-        pg.goto(page_file.as_uri())
+        pg.goto("http://app.test" + url if served else page_file.as_uri())
         pg.wait_for_timeout(wait)
+        if phone:          # a saved copy can't register the service worker; show what a phone on https shows
+            pg.evaluate("""() => document.querySelectorAll('p, span, div').forEach(el => {
+                if (el.children.length === 0 && /^Offline use (isn't available|needs a secure)/.test(el.textContent))
+                    el.textContent = 'Saved for offline use \u2713'; })""")
         if before:
             before(pg)
             pg.wait_for_timeout(250)
@@ -318,7 +346,105 @@ def main():
     print("A printed-only event (route management design)")
     bob.post(f"/events/{tsd_eid}/stage", {"action": "forward"})
     cam.shoot(bob, f"/events/{tsd_eid}", [ROUTE_DOCS / "5. Event page.png", T / "event-tsd.png"])
+    qa_rally(app, bob, cam)
     cam.close()
+
+
+# ---------------------------------------------------------------- the Q&A rally
+
+def question_tokens(phone):
+    page = phone.get("/team/").data.decode()
+    return list(dict.fromkeys(re.findall(r'/team/q/([0-9a-f]{16})', page)))
+
+
+def answer(phone, n, text=None, photo=None):
+    import base64
+    body = {"question": question_tokens(phone)[n - 1], "client_uuid": str(uuid.uuid4())}
+    if photo:
+        body["photo"] = "data:image/jpeg;base64," + base64.b64encode(photo).decode()
+    else:
+        body["text"] = text
+    r = phone.c.post("/team/answer", data=json.dumps(body), content_type="application/json")
+    assert r.status_code == 200, r.data
+
+
+def qa_rally(app, bob, cam):
+    import db
+    from examples import QA
+    T, L = TUTORIAL, LIVE_DOCS
+    print("Q&A rally")
+    r = bob.post("/routes/new", {"title": "Gold Country Q&A Rally", "data": QA, "kind": "hunt", "visibility": "private",
+                                 "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Gold Country Q&A Rally", "event_date": "2027-05-16"})
+    with app.app_context():
+        eid = db.one("SELECT id FROM events WHERE title = 'Gold Country Q&A Rally'")["id"]
+
+    def ev(url=""):
+        return f"/events/{eid}{url}"
+
+    cam.shoot(bob, "/editor?example=qa", [T / "qa-editor.png"], height=820, full=False)
+    bob.post(ev("/stage"), {"action": "forward"})
+    teams = (("Course Crew", "1", {"prerun": "1"}), ("Gravel Travelers", "12", {"driver": "Dana", "navigator": "Sam"}),
+             ("Rally Rookies", "21", {}), ("Dust Devils", "5", {}), ("Map Readers", "7", {}))
+    for name, car, extra in teams:
+        bob.post(ev("/teams"), dict(action="add", name=name, car_no=car, **extra))
+    with app.app_context():
+        codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
+    phones = {name: join(app, codes[name]) for name, _, _ in teams}
+    crew = phones["Course Crew"]
+    answer(crew, 1, "red")
+    answer(crew, 2, "1887")
+    answer(crew, 3, "Blue")
+    with app.app_context():
+        crew_id = db.one("SELECT id FROM teams WHERE name = 'Course Crew' AND event_id = ?", eid)["id"]
+    cam.shoot(bob, ev(), [T / "qa-team-edit.png"], full=False,
+              before=lambda pg: pg.click(f'[data-open-dialog="team-edit-{crew_id}"]'))
+
+    bob.post(ev("/stage"), {"action": "forward", "tests": "delete"})
+    bob.post(ev("/phase"), {"phase": "running"})
+    gt, rr, dd, mr = (phones[n] for n in ("Gravel Travelers", "Rally Rookies", "Dust Devils", "Map Readers"))
+    answer(gt, 1, "Maroon")
+    answer(gt, 2, "1887")
+    answer(gt, 3, "Blue")
+    answer(gt, 4, photo=spot_photo("selfie"))
+    answer(gt, 5, "A tiger")
+    answer(rr, 1, "red")
+    answer(rr, 2, "1889")
+    answer(rr, 3, "Red")
+    answer(rr, 4, photo=spot_photo("bridge"))
+    answer(dd, 1, "brick red")
+    answer(dd, 2, "1888")
+    answer(dd, 5, "Go Tigers")
+    answer(mr, 1, "Red")
+    answer(mr, 3, "Blue")
+    answer(mr, 5, "tiger")
+
+    tok = question_tokens(gt)
+    cam.shoot(gt, "/team/", [T / "qa-phone-list.png", L / "16b. Phone, Q&A questions (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(gt, f"/team/q/{tok[0]}", [T / "qa-phone-text.png", L / "17c. Phone, answering a question (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(gt, f"/team/q/{tok[2]}", [T / "qa-phone-choice.png"], width=390, height=844, full=False)
+    cam.shoot(gt, f"/team/q/{tok[3]}", [T / "qa-phone-photo.png", L / "17d. Phone, photo proof (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, ev("/board"), [T / "qa-board.png", L / "8c. Live board, Q&A (as built).png"], full=False, wait=900,
+              served=True, before=lambda pg: pg.locator("button.expander").nth(0).click())
+    cam.shoot(bob, ev("/board"), [T / "qa-grade-popup.png"], full=False, wait=900, served=True,
+              before=lambda pg: (pg.locator("#to-grade button", has_text="Q1").first.click(), pg.wait_for_timeout(600)))
+    cam.shoot(bob, ev("/grading?q=Q1"), [T / "qa-grading.png", L / "18b. Q&A grading queue (as built).png"])
+    cam.shoot(bob, ev("/grading?q=Q4"), [T / "qa-grading-photo.png"], height=760, full=False)
+
+    bob.post(ev("/phase"), {"phase": "scoring"})
+    with app.app_context():
+        photos = [r["photo"] for r in db.all("SELECT photo FROM answers WHERE photo IS NOT NULL ORDER BY id")]
+    for q, key, verdict in (("Q1", "brick red", "right"), ("Q5", "a tiger", "right"), ("Q5", "go tigers", "right"),
+                            ("Q5", "tiger", "right"), ("Q4", "photo:" + photos[0], "right"),
+                            ("Q4", "photo:" + photos[1], "wrong")):
+        bob.post(ev("/grading/rule"), {"q": q, "key": key, "verdict": verdict})
+    cam.shoot(bob, ev("/results"), [T / "qa-results.png", L / "19b. Q&A results (as built).png"], height=900, full=False)
+    bob.post(ev("/stage"), {"action": "forward"})
+    cam.shoot(gt, "/team/results", [T / "qa-phone-results.png"], width=390, height=844, full=False)
 
 
 if __name__ == "__main__":

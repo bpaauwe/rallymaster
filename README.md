@@ -7,7 +7,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 ## Why
 
 - **Easier route maintenance.** Clubs often keep routes in spreadsheets where the time formulas depend on the mileage difference between rows, so adding or deleting a row means fixing formulas. Here a route is just lines of text: add, move or delete a line and everything recalculates.
-- **Easier for first-time rally masters.** Built-in tutorials walk through a TSD rally (from a simple route to a full set of sheets), a group drive, a photo rally (from photo spots to results), and running an event from draft to closed.
+- **Easier for first-time rally masters.** Built-in tutorials walk through a TSD rally (from a simple route to a full set of sheets), a group drive, a photo rally (from photo spots to results), a Q&A rally (from questions to results), and running an event from draft to closed.
 
 ## Features
 
@@ -22,7 +22,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 - Custom section headings (`[TRANSIT: Lunch stop]`) and `<LABEL>` references that print another instruction's number
 - An optional club **logo** beside the title on every sheet (PNG or JPEG; not saved with the route)
 - **Group drives**: a second event type for untimed drives, with a Before box, a numbered route (mileage optional) and an After box, as a driver sheet or measure sheet
-- In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally and events
+- In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally, Q&A rally and events
 - **Route library and accounts**: sign up, save routes to a searchable library with versions, share them publicly or with your club, and copy other clubs' public routes (with the original author credited)
 - **Clubs and events**: club members and roles, and events that run one version of a route with their own title, date, logo, organizers and print list (cover page, general instructions, route sheets), printed one by one or as one PDF
 
@@ -77,7 +77,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | File | Purpose |
 |---|---|
 | `app.py` | Creates the app, settings, the editor without an account, and the sheet, PDF and spreadsheet pages |
-| `examples.py` | Example routes used by the tutorials and the editor (including a photo rally) |
+| `examples.py` | Example routes used by the tutorials and the editor (including a photo rally and a Q&A rally) |
 | `db.py` | The SQLite database: tables and query helpers |
 | `auth.py` | Accounts: sign up, sign in, email confirmation, password reset, form protection |
 | `perms.py` | Who can see and change routes, clubs and events |
@@ -96,6 +96,8 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `photo.py` | Photo rallies: photo spots, capture on the phone, scoring rules, results and pin corrections (from photo-rally) |
 | `positions.py` | Stop positions and photos kept beside the route text, drafts, and who may see a photo |
 | `photo_scoring.py` | Photo rally scoring and the pin check, pure functions (from photo-rally) |
+| `qa.py` | Q&A rallies: questions, answers, automatic scoring, organizers' rulings, results, and proof photos (who may see them, deleting them after the event) |
+| `qa_views.py` | Q&A rally pages: grading (the page and the live board's pop-up), results and the CSV, the team's results, and proof photos |
 | `run.py` | The team's run page: stops in the team's own order, route instructions, the Mark API, offline use (from photo-rally) |
 | `static/run.js`, `static/gps.js`, `static/run-sw.js`, `static/photo-spot.js` | The run page's mark queue and GPS sampling, its service worker, and photo spot capture (from photo-rally) |
 | `qr.py` | QR codes as SVG, pure Python (from photo-rally) |
@@ -109,7 +111,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `templates/` | Editor, printable output, the tutorials (`templates/tutorial/`), and the library, route, event, club and account pages |
 | `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops, route conversion, live events and the run page; `tests/js/sw_test.js` tests the service worker with Node (run by pytest when Node is installed) |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
-| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from a demo photo rally: `python tsd_rally/tools/screenshots.py`. It needs Playwright and Pillow. |
+| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from a demo photo rally and Q&A rally: `python tsd_rally/tools/screenshots.py`. It needs Playwright and Pillow. |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 
 ## Running a photo rally
@@ -122,6 +124,15 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 6. **Closed:** the **Results** page ranks the teams and checks each pin against where teams marked it; correct a pin if most teams sit off to one side. Press **Close the event** to publish the results to teams. **Reopen for scoring** goes back to fix a result, and **Copy to a new event** starts next year's as a new draft.
 
 Each stage can go back one step while nothing would be lost: open to draft until a phone has joined, active to open until a team has marked. Every move is logged.
+
+## Running a Q&A rally
+
+Teams answer questions about the route on their phones; the app scores what it can, organizers grade the rest, and the highest total wins. The tutorial's Q&A guide walks through it with screenshots.
+
+1. **Route:** New route, choose **Q&A rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per question: `Q1 | question | @CH | pts=2 ans=red; maroon | What color is the barn at the corner?`. Options are `pts=`, `type=number` (with `within=`) or `type=photo`, and `ans=` last; add choices after the question for multiple choice.
+2. **Draft, Open, Active, Closed:** as for a photo rally. A pre-run team tries the questions; its **Edit** pop-up clears its test answers so it can run again.
+3. **Grading:** answers that match `ans=` score by themselves. The rest (and every photo) wait on the live board's **To grade** row and the **Grading** page, where identical answers are grouped so one ruling decides every team's. Grade as answers come in or after.
+4. **Photos:** only the team and the event's organizers see a photo answer, and photos are deleted a set number of days after the event closes (Live settings, 30 by default).
 
 ## Design notes
 

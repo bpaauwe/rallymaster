@@ -18,7 +18,7 @@
 {% else %}
 <div class="card stack" style="gap:8px;margin-top:14px">
  <p class="small muted" style="margin:0">
-  {% if stage == 'open' %}Your team is pre-running the event: your marks are a test, and are cleared before the event starts.
+  {% if stage == 'open' %}Your team is pre-running the event: your {{ 'answers' if questions else 'marks' }} are a test, and are cleared before the event starts.
   {% elif stage == 'closed' %}The event is over. Here are the final results.
   {% elif can_mark and questions %}Answer the questions as you drive. You can change an answer until the event moves to scoring.
   {% elif can_mark %}At each stop, park somewhere safe, open it, and press Mark.
