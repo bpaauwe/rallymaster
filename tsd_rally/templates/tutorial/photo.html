@@ -1,0 +1,101 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Photo rally tutorial{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Photo rally: from photo spots to results</h1>
+<p>In a photo rally, teams drive a route and look for the places in a set of photos. At each one they stop where the photo was taken and press <b>Mark</b> on a phone, which records where they are. Each mark scores the distance from the spot's pin, and the lowest total wins. Nobody types a mileage, and nothing is handed in at the finish.</p>
+<p>This tutorial follows the <b>Foothills Photo Rally</b> example, with four photo spots, from the route to the published results. Every picture on this page is the app itself.</p>
+
+<nav class="toc"><b>Steps</b><ol>
+ <li><a href="#p1">What you need</a></li>
+ <li><a href="#p2">Write the route and its photo spots</a></li>
+ <li><a href="#p3">Take the photos and capture the spots</a></li>
+ <li><a href="#p4">Create the event (draft)</a></li>
+ <li><a href="#p5">Open the event: teams and cards</a></li>
+ <li><a href="#p6">Prove the course with a pre-run team</a></li>
+ <li><a href="#p7">On the day: make it active and run it</a></li>
+ <li><a href="#p8">The live board</a></li>
+ <li><a href="#p9">Check the results and close the event</a></li>
+ <li><a href="#p10">What the teams see</a></li>
+</ol></nav>
+
+<h2 id="p1">1. What you need</h2>
+<ul>
+ <li>An account in a club, as an organizer or admin. Ask your club's admin, or the site's administrator, to add you.</li>
+ <li>A phone with GPS for the drive where you take the photos. The capture page works in the phone's browser; nothing to install.</li>
+ <li>For the teams: one phone per car. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
+</ul>
+
+<h2 id="p2">2. Write the route and its photo spots</h2>
+<p>Choose <b>New route</b>, then <b>Photo rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections, plus a <code>[STOPS]</code> section with one line per photo spot:</p>
+<pre class="code">{{ ex.photo }}</pre>
+<table class="ref">
+ <tr><th>Field</th><th>What it holds</th></tr>
+ <tr><td><code>P1</code></td><td>The spot's key: a letter, then letters or digits. Teams never see it.</td></tr>
+ <tr><td><code>photo</code></td><td>The kind of stop.</td></tr>
+ <tr><td>where</td><td>Blank, a position typed in (<code>38.9312,-121.0587</code>), or a place along the route: <code>@CV +1.20</code> is 1.20 miles after the line labeled <code>CV</code>. A position captured on the phone (step 3) replaces it.</td></tr>
+ <tr><td>options</td><td>Usually blank.</td></tr>
+ <tr><td><code>Red barn</code></td><td>The spot's name: short, for the team's list of spots.</td></tr>
+ <tr><td>description</td><td>Optional, shown under the photo when a team opens the spot.</td></tr>
+</table>
+<p>The <code>[STOPS]</code> section is never printed and never shown to anyone who can't edit the route, so the sheets and the library are safe to share.</p>
+<p><a class="btn" href="{{ url_for('editor', example='photo') }}" target="_blank">Open this photo rally in the app</a></p>
+
+<h2 id="p3">3. Take the photos and capture the spots</h2>
+<p>Save the route, then open <b>Photo spots</b> on its page. Drive the route with your phone and open each spot at the place itself. Take its photo, and press <b>Capture position here</b>: the phone collects about 30 seconds of GPS readings and keeps the best. You can drag the pin if the GPS was off.</p>
+<div class="phones">
+ {{ phone('photo-capture.png', "Capturing a spot on the organizer's phone") }}
+</div>
+{{ shot('photo-spots.png', 'The Photo spots page: each spot with its photo, name, description and captured position') }}
+<p>Captures are drafts until you press <b>Save version</b>, so a morning in the field makes one new version of the route. Photos and positions carry on to later versions when you edit the text.</p>
+
+<h2 id="p4">4. Create the event <span class="stage">Draft</span></h2>
+<p>On <b>My routes &amp; events</b>, choose <b>+ New event</b>, pick the club and the route. A new event is a <b>draft</b>: only its organizers see it. Set the date and whether distances show in feet or meters, check the <b>Scoring rules</b> (how far a spot can score, the penalty for a missed spot, and which mark counts), and choose what to print.</p>
+{{ shot('event-draft.png', 'A draft photo rally event') }}
+<p>When the setup is done, press <b>Open the event</b>.</p>
+
+<h2 id="p5">5. Open the event: teams and cards <span class="stage">Open</span></h2>
+<p>An open event leads with its teams. Add each team with its car number, and print a card per team with <b>Print team cards</b>: each card has the team's code and a QR code that joins it. Or turn on <b>Self sign-up</b> under Live settings and print the event's sign-up QR code; teams then enter their own car number and name.</p>
+{{ shot('event-teams.png', 'Teams on an open event, with the Add a team form') }}
+<p>Phones can join now, but they see only the event's name and date. The route and the photo spots stay hidden until the event is active, so nobody gets a head start. Helpers see the teams too, but not the route.</p>
+
+<h2 id="p6">6. Prove the course with a pre-run team</h2>
+<p>To check the spots before the day, switch on <b>Pre-run</b> for a team of your own. That team sees the route and the photo spots now and can mark them. Its marks show as <b>Test</b> on the live board and results, so you can see whether every spot scores as you expect.</p>
+<div class="note"><p>Found a spot that needs fixing? Change it on the Photo spots page and switch the event to the new version under <b>Route</b>. Test marks made on the old route are cleared.</p></div>
+
+<h2 id="p7">7. On the day: make it active and run it <span class="stage">Active</span></h2>
+<p>Press <b>Make active…</b>, which asks what to do with the test teams: delete them and their marks (usual), or keep the teams and delete only their marks.</p>
+{{ shot('event-make-active.png', 'Making the event active') }}
+<p>Every team now sees the route and photo spots. Event details, the route and the print list are locked; teams, live settings and scoring stay open. The <b>Live phase</b> switch at the top runs the day:</p>
+<ul>
+ <li><b>Viewing</b>: teams join and look over the route. Nothing is recorded.</li>
+ <li><b>Running</b>: teams mark spots.</li>
+ <li><b>Scoring</b>: marking is off while you check the results.</li>
+</ul>
+{{ shot('event-active.png', 'An active event while it runs') }}
+<p>Late arrivals can still sign up or be added. A live event's number of cars follows its teams, so the print copies keep up.</p>
+
+<h2 id="p8">8. The live board</h2>
+<p>The <b>Live board</b> refreshes every 15 seconds: how many teams have joined and marked, a map of the spots and where each team last marked, and every check-in as it arrives, with its accuracy and how far it landed from the pin. A team not seen for 20 minutes is flagged.</p>
+{{ shot('board.png', 'The live board while the event runs') }}
+<p>Helpers can use the board too. If a team's phone fails, <b>Check in by hand</b> records the team at a spot (at the pin, or a distance from it) with a note; it counts like a mark, and the board shows who made it. Organizers can also rename, merge or remove self sign-ups there, for example two phones in one car that each signed up.</p>
+{{ shot('board-checkin.png', 'Checking a team in by hand') }}
+
+<h2 id="p9">9. Check the results and close the event <span class="stage">Closed</span></h2>
+<p>Switch the live phase to <b>Scoring</b> when the last car is in, and open <b>Results</b>. Teams are ranked by their total; <b>Spots</b> shows any team's spot by spot. The <b>pin check</b> compares where teams marked each spot with its pin: when most teams sit off to one side, the pin is the likely culprit. Correct it for this event, and every result is worked out again.</p>
+{{ shot('results.png', 'Results and the pin check') }}
+<p>When the results are right, press <b>Close the event</b>. Teams now see the final results on their phones, and the event is read-only. <b>Reopen for scoring</b> goes back to fix a result; <b>Copy to a new event</b> starts next year's rally as a new draft.</p>
+{{ shot('event-closed.png', 'A closed event') }}
+
+<h2 id="p10">10. What the teams see</h2>
+<p>A team joins by scanning its card, typing its code at the join page, or signing up with the event's code. Before the event is active the phone shows only the name and date. Once it runs, the team sees its spots in its own order; it opens a spot, stops where the photo was taken, and presses <b>Mark</b>. Marks made without signal are kept on the phone and sent when it reconnects.</p>
+<div class="phones">
+ {{ phone('phone-join.png', 'Joining with a code') }}
+ {{ phone('phone-signup.png', 'Self sign-up') }}
+ {{ phone('phone-not-active.png', 'Signed up, before the event is active') }}
+ {{ phone('phone-list.png', 'The photo spots while the event runs') }}
+ {{ phone('phone-spot.png', 'A spot: name, photo, description, Mark') }}
+ {{ phone('phone-results.png', 'Final results, once the event is closed') }}
+</div>
+{% endblock %}

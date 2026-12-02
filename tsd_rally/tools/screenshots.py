@@ -1,0 +1,325 @@
+"""Real screenshots of the app for the tutorial and the design docs.
+
+Builds a demo photo rally in a throwaway database (an organizer, a club, a route with four photo
+spots, teams on phones), walks the event through every stage, and photographs each page with
+headless Chrome (Playwright). Run it again whenever those pages change:
+
+    pip install playwright pillow && python -m playwright install chromium
+    python tsd_rally/tools/screenshots.py [--chrome /usr/bin/google-chrome] [--leaflet DIR] [--flat-tiles]
+
+--leaflet DIR   serve Leaflet from DIR (leaflet.js, leaflet.css) instead of unpkg.com
+--flat-tiles    plain grey map tiles instead of OpenStreetMap's (for machines without network access)
+
+Writes tsd_rally/static/tutorial/*.png and the "as built" images in docs/design/.
+"""
+import argparse
+import io
+import json
+import os
+import pathlib
+import re
+import sys
+import tempfile
+import uuid
+
+HERE = pathlib.Path(__file__).resolve().parent
+APP = HERE.parent
+REPO = APP.parent
+sys.path.insert(0, str(APP))
+TUTORIAL = APP / "static" / "tutorial"
+LIVE_DOCS = REPO / "docs" / "design" / "live-events"
+ROUTE_DOCS = REPO / "docs" / "design"
+
+
+# ---------------------------------------------------------------- a small test client
+
+class Client:
+    def __init__(self, app):
+        self.app, self.c = app, app.test_client()
+
+    def token(self):
+        with self.c.session_transaction() as s:
+            s.setdefault("csrf", "tok-" + os.urandom(6).hex())
+            return s["csrf"]
+
+    def get(self, url):
+        return self.c.get(url)
+
+    def post(self, url, data=None, **kw):
+        data = dict(data or {})
+        data.setdefault("csrf_token", self.token())
+        return self.c.post(url, data=data, **kw)
+
+    def signup(self, name, email):
+        self.post("/signup", {"name": name, "email": email, "password": "password123", "terms": "1"})
+        body = self.app.extensions["outbox"][-1]["body"]          # confirm the address, as the email asks
+        self.get(re.search(r"http://localhost(/verify/\S+)", body).group(1))
+        return self
+
+
+# ---------------------------------------------------------------- spot photos (drawn, not real places)
+
+def spot_photo(kind, size=(1200, 900)):
+    from PIL import Image, ImageDraw
+    w, h = size
+    im = Image.new("RGB", size)
+    d = ImageDraw.Draw(im)
+    for y in range(h):                                        # sky to haze
+        t = y / h
+        d.line([(0, y), (w, y)], fill=(int(120 + 90 * t), int(170 + 60 * t), int(225 + 20 * t)))
+    d.rectangle([0, int(h * .62), w, h], fill=(96, 138, 74))  # field
+    d.polygon([(0, int(h * .62)), (w * .35, int(h * .5)), (w * .7, int(h * .6)), (w, int(h * .52)), (w, int(h * .62))],
+              fill=(110, 140, 105))                          # hills
+    if kind == "barn":
+        x0, y0, x1, y1 = w * .28, h * .38, w * .72, h * .72
+        d.rectangle([x0, y0, x1, y1], fill=(170, 40, 35))
+        d.polygon([(x0 - 20, y0), ((x0 + x1) / 2, h * .2), (x1 + 20, y0)], fill=(90, 30, 28))
+        d.rectangle([w * .44, h * .52, w * .56, y1], fill=(120, 25, 22))
+        q = w * .06                                           # quilt block
+        cx, cy = (x0 + x1) / 2, h * .31
+        d.rectangle([cx - q, cy - q, cx + q, cy + q], fill=(245, 230, 200))
+        d.polygon([(cx, cy - q), (cx + q, cy), (cx, cy + q), (cx - q, cy)], fill=(40, 90, 160))
+    elif kind == "tower":
+        d.rectangle([w * .47, h * .3, w * .53, h * .66], fill=(120, 110, 100))
+        d.ellipse([w * .36, h * .14, w * .64, h * .36], fill=(150, 150, 155))
+        d.rectangle([w * .36, h * .2, w * .64, h * .3], fill=(150, 150, 155))
+        for x in (w * .4, w * .6):
+            d.line([(x, h * .3), (w * .5 + (x - w * .5) * 1.6, h * .66)], fill=(110, 100, 90), width=8)
+    elif kind == "mailbox":
+        d.rectangle([w * .49, h * .45, w * .51, h * .8], fill=(90, 70, 50))
+        d.ellipse([w * .3, h * .3, w * .62, h * .48], fill=(240, 150, 40))
+        d.polygon([(w * .6, h * .39), (w * .72, h * .29), (w * .72, h * .49)], fill=(240, 150, 40))
+        d.ellipse([w * .35, h * .35, w * .38, h * .38], fill=(20, 20, 20))
+    elif kind == "bridge":
+        d.rectangle([0, h * .66, w, h], fill=(70, 120, 150))  # creek
+        d.rectangle([w * .1, h * .42, w * .9, h * .52], fill=(150, 140, 125))
+        for i in range(3):
+            x = w * (.14 + i * .25)
+            d.rectangle([x, h * .52, x + w * .22, h * .72], fill=(150, 140, 125))
+            d.ellipse([x + w * .03, h * .56, x + w * .19, h * .86], fill=(70, 120, 150))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=82)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- build the demo
+
+def build(tmp):
+    os.environ["RALLY_DATABASE"] = str(tmp / "module.sqlite3")
+    os.environ.setdefault("SECRET_KEY", "screenshots")
+    import app as app_module
+    from examples import PHOTO
+    app = app_module.create_app({"TESTING": True, "DATABASE": str(tmp / "demo.sqlite3"), "SECRET_KEY": "screenshots",
+                                 "ADMIN_EMAIL": "master@example.com", "ADMIN_PASSWORD": "masterpass1",
+                                 "ADMIN_NAME": "Site admin", "PUBLIC_URL": "https://rally.example.org",
+                                 "PHOTO_DIR": str(tmp / "photos")})
+    import db
+    master = Client(app)
+    master.post("/login", {"email": "master@example.com", "password": "masterpass1"})
+    bob = Client(app).signup("Bob Paauwe", "bob@example.com")
+    master.post("/admin/clubs/new", {"name": "Foothills Sports Car Club", "region": "Auburn, CA", "admin_email": "bob@example.com"})
+    r = bob.post("/routes/new", {"title": "Foothills Photo Rally", "data": PHOTO, "kind": "photo", "visibility": "private",
+                                 "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    spots = {"P1": ("barn", 38.93124, -121.05871), "P2": ("tower", 38.94047, -121.03518),
+             "P3": ("mailbox", 38.9461, -121.0209), "P4": ("bridge", 38.95882, -121.00188)}
+    for key, (kind, lat, lon) in spots.items():
+        bob.post(f"/routes/{rid}/photo-spots/{key}",
+                 {"lat": str(lat), "lon": str(lon), "accuracy_m": "4.2", "spread_m": "1.8", "samples": "24", "note": "",
+                  "then": "list", "photo": (io.BytesIO(spot_photo(kind)), f"{kind}.jpg")},
+                 content_type="multipart/form-data")
+    bob.post(f"/routes/{rid}/photo-spots/save", {"action": "save"})
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Foothills Photo Rally", "event_date": "2027-03-14"})
+    with app.app_context():
+        eid = db.one("SELECT id FROM events")["id"]
+    ann = Client(app).signup("Ann Lee", "ann@example.com")
+    bob.post(f"/events/{eid}/organizers", {"email": "ann@example.com", "role": "organizer"})
+    Client(app).signup("Sue Park", "sue@example.com")
+    bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
+    # a printed-only event for the route library design (a TSD rally)
+    from examples import SAMPLE
+    r = bob.post("/routes/new", {"title": "Autumn Classic", "data": SAMPLE, "kind": "tsd", "visibility": "club", "action": "save"})
+    tsd_rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    bob.post("/events/new", {"club_id": 1, "route_id": tsd_rid, "title": "Autumn Classic TSD", "event_date": "2027-10-17",
+                             "car_count": "24"})
+    with app.app_context():
+        tsd_eid = db.one("SELECT id FROM events WHERE title = 'Autumn Classic TSD'")["id"]
+    return app, bob, ann, rid, eid, tsd_eid
+
+
+def join(app, code):
+    phone = Client(app)
+    phone.post(f"/join/{code}")
+    return phone
+
+
+def code_of(app, name):
+    import db
+    with app.app_context():
+        return db.one("SELECT join_code FROM teams WHERE name = ?", name)["join_code"]
+
+
+def tokens(phone):
+    page = phone.get("/team/").data.decode()
+    return dict((name, tok) for tok, name in re.findall(r'/team/stop/([0-9a-f]{16})">.*?<span class="name">([^<]+)</span>', page, re.S))
+
+
+def mark(phone, name, lat, lon, acc=5.0, late=False):
+    body = {"spot": tokens(phone)[name], "lat": lat, "lon": lon, "accuracy_m": acc, "n_samples": 18,
+            "client_uuid": str(uuid.uuid4())}
+    if late:                                                      # queued offline, sent 6 minutes later
+        from datetime import datetime, timedelta, timezone
+        body["client_ts"] = (datetime.now(timezone.utc) - timedelta(minutes=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    phone.c.post("/team/mark", data=json.dumps(body), content_type="application/json")
+
+
+# ---------------------------------------------------------------- photographing pages
+
+class Camera:
+    def __init__(self, app, args, tmp):
+        from playwright.sync_api import sync_playwright
+        self.app, self.args, self.tmp = app, args, tmp
+        self.pw = sync_playwright().start()
+        kw = {"executable_path": args.chrome} if args.chrome else {}
+        self.browser = self.pw.chromium.launch(**kw)
+        self.static = (APP / "static").as_uri()
+        with app.app_context():
+            import positions
+            self.photos = pathlib.Path(positions.photo_dir()).as_uri()
+
+    def html(self, client, url):
+        html = client.get(url).data.decode()
+        html = html.replace('"/static/', f'"{self.static}/').replace('"/photos/', f'"{self.photos}/')
+        return re.sub(r'<p class="flash"[^>]*>.*?</p>', "", html, flags=re.S)
+
+    def shoot(self, client, url, outs, width=1280, height=900, full=True, before=None, clip=None, wait=400):
+        page_file = self.tmp / f"page-{uuid.uuid4().hex}.html"
+        page_file.write_text(self.html(client, url))
+        phone = width < 500
+        pg = self.browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=2 if phone else 1)
+        if self.args.leaflet:
+            d = pathlib.Path(self.args.leaflet)
+            pg.route("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+                     lambda r: r.fulfill(path=str(d / "leaflet.js"), content_type="text/javascript"))
+            pg.route("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
+                     lambda r: r.fulfill(path=str(d / "leaflet.css"), content_type="text/css"))
+        if self.args.flat_tiles:
+            from PIL import Image
+            buf = io.BytesIO()
+            Image.new("RGB", (256, 256), (233, 236, 228)).save(buf, "PNG")
+            tile = buf.getvalue()
+            pg.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=tile, content_type="image/png"))
+        pg.goto(page_file.as_uri())
+        pg.wait_for_timeout(wait)
+        if before:
+            before(pg)
+            pg.wait_for_timeout(250)
+        for out in outs:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if clip:
+                pg.locator(clip).screenshot(path=str(out))
+            else:
+                pg.screenshot(path=str(out), full_page=full)
+        pg.close()
+        print("  ", ", ".join(str(o.relative_to(REPO)) for o in outs))
+
+    def close(self):
+        self.browser.close()
+        self.pw.stop()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
+    ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
+    ap.add_argument("--flat-tiles", action="store_true")
+    args = ap.parse_args()
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    app, bob, ann, rid, eid, tsd_eid = build(tmp)
+    cam = Camera(app, args, tmp)
+    T, L = TUTORIAL, LIVE_DOCS
+    import db
+
+    def ev(url=""):
+        return f"/events/{eid}{url}"
+
+    def set_teams_seen(name, minutes):
+        with app.app_context():
+            db.run("UPDATE teams SET last_seen_at = datetime('now', ?) WHERE name = ?", f"-{minutes} minutes", name)
+
+    print("Route and photo spots")
+    cam.shoot(bob, f"/routes/{rid}/photo-spots", [T / "photo-spots.png", L / "2c. Photo spots page (as built).png"], height=760, full=False)
+    cam.shoot(bob, f"/routes/{rid}/photo-spots/P1", [T / "photo-capture.png", L / "2b. Organizer phone, capture a photo spot.png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, "/editor?example=photo", [T / "photo-editor.png"], height=820, full=False)
+    cam.shoot(Client(app), "/editor?example=sample", [T / "card-tsd.png"], width=760, height=440, full=False)
+    cam.shoot(Client(app), "/editor?example=drive", [T / "card-drive.png"], width=760, height=440, full=False)
+
+    print("Draft")
+    cam.shoot(bob, ev(), [T / "event-draft.png", L / "11. Event page, draft.png"])
+
+    print("Open")
+    bob.post(ev("/stage"), {"action": "forward"})
+    bob.post(ev("/live"), {"self_signup": "until_live", "live_from": "09:30", "live_until": "14:00"})
+    for name, car, extra in (("Course Crew", "1", {"prerun": "1"}), ("Gravel Travelers", "12", {"driver": "Dana", "navigator": "Sam"}),
+                             ("Rally Rookies", "21", {}), ("Dust Devils", "5", {}), ("Map Readers", "7", {})):
+        bob.post(ev("/teams"), dict(action="add", name=name, car_no=car, **extra))
+    phones = {n: join(app, code_of(app, n)) for n in ("Course Crew", "Gravel Travelers", "Rally Rookies", "Dust Devils", "Map Readers")}
+    mark(phones["Course Crew"], "Red barn", 38.93131, -121.05866)
+    mark(phones["Course Crew"], "Water tower", 38.94055, -121.03530)
+    with app.app_context():
+        code = db.one("SELECT join_code FROM events WHERE id = ?", eid)["join_code"]
+    newcomer = Client(app)
+    cam.shoot(newcomer, "/join", [T / "phone-join.png", L / "3. Phone, join with a team code.png"], width=390, height=844, full=False)
+    cam.shoot(newcomer, f"/join/{code_of(app, 'Map Readers')}", [T / "phone-join-confirm.png"], width=390, height=700, full=False)
+    cam.shoot(newcomer, f"/signup/{code}", [T / "phone-signup.png", L / "3b. Phone, self sign-up.png"], width=390, height=844, full=False)
+    newcomer.post(f"/signup/{code}", {"car_no": "23", "name": "Mapless", "driver": "Kim"})
+    cam.shoot(newcomer, "/team/?new=1", [T / "phone-signed-up.png", L / "3c. Phone, signed up.png"], width=390, height=844, full=False)
+    cam.shoot(phones["Gravel Travelers"], "/team/", [T / "phone-not-active.png", L / "15. Phone, before the event is active.png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, ev(), [T / "event-open.png", L / "12. Event page, open.png"])
+    cam.shoot(bob, ev(), [L / "12b. Make the event active.png", T / "event-make-active.png"], full=False,
+              before=lambda pg: pg.click("[data-open-dialog=make-active]"))
+    cam.shoot(bob, ev(), [T / "event-teams.png"], clip="#teams")
+    cam.shoot(bob, ev(), [T / "card-events.png"], width=760, height=440, full=False)
+
+    print("Active")
+    bob.post(ev("/stage"), {"action": "forward", "tests": "delete"})
+    bob.post(ev("/phase"), {"phase": "running"})
+    phones["Mapless"] = newcomer
+    gt, rr, dd, mr = (phones[n] for n in ("Gravel Travelers", "Rally Rookies", "Dust Devils", "Map Readers"))
+    mark(gt, "Red barn", 38.93130, -121.05878)
+    mark(gt, "Water tower", 38.94040, -121.03522)
+    mark(gt, "Fish mailbox", 38.94622, -121.02097, late=True)
+    mark(rr, "Red barn", 38.93160, -121.05860, acc=12)
+    mark(rr, "Water tower", 38.94070, -121.03490)
+    mark(dd, "Red barn", 38.93118, -121.05880)
+    mark(newcomer, "Red barn", 38.93200, -121.05800, acc=30)
+    with app.app_context():
+        mr_id = db.one("SELECT id FROM teams WHERE name = 'Map Readers'")["id"]
+    bob.post(ev("/board/checkin"), {"team_id": mr_id, "stop": "P1", "distance": "40", "note": "Phone battery died"})
+    set_teams_seen("Dust Devils", 26)
+    cam.shoot(bob, ev(), [T / "event-active.png", L / "13. Event page, active.png"])
+    cam.shoot(bob, ev("/board"), [T / "board.png", L / "8b. Live board, photo rally (as built).png"], full=False, wait=900)
+    cam.shoot(bob, ev("/board"), [T / "board-checkin.png"], full=False, wait=900,
+              before=lambda pg: pg.click("#open-checkin"))
+    cam.shoot(gt, "/team/", [T / "phone-list.png", L / "6. Phone, photo rally.png"], width=390, height=844, full=False)
+    cam.shoot(gt, f"/team/stop/{tokens(gt)['Fish mailbox']}", [T / "phone-spot.png"], width=390, height=844, full=False)
+
+    print("Scoring and closed")
+    bob.post(ev("/phase"), {"phase": "scoring"})
+    cam.shoot(bob, ev("/results"), [T / "results.png", L / "9b. Results, photo rally (as built).png"], height=900, full=False)
+    cam.shoot(bob, ev("/results"), [T / "results-team.png"], full=False,
+              before=lambda pg: pg.click('[data-open-dialog="team-spots-1"]'))
+    bob.post(ev("/stage"), {"action": "forward"})
+    cam.shoot(bob, ev(), [T / "event-closed.png", L / "14. Event page, closed.png"])
+    cam.shoot(gt, "/team/results", [T / "phone-results.png"], width=390, height=844, full=False)
+
+    print("A printed-only event (route management design)")
+    bob.post(f"/events/{tsd_eid}/stage", {"action": "forward"})
+    cam.shoot(bob, f"/events/{tsd_eid}", [ROUTE_DOCS / "5. Event page.png", T / "event-tsd.png"])
+    cam.close()
+
+
+if __name__ == "__main__":
+    main()

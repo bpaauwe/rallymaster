@@ -266,3 +266,18 @@ def test_old_statuses_are_migrated(app):
         got = [tuple(r) for r in con.execute("SELECT status, live_status FROM events WHERE id >= 100 ORDER BY id")]
     assert got == [("draft", "viewing"), ("open", "viewing"), ("active", "viewing"), ("active", "running"),
                    ("active", "scoring"), ("closed", "scoring"), ("closed", "viewing"), ("cancelled", "viewing")]
+
+
+def test_tutorials(app, client):
+    c = client()
+    hub = c.get("/tutorial").data.decode()
+    for guide in ("tsd", "drive", "photo", "events"):
+        assert f'href="/tutorial/{guide}"' in hub
+        page = c.get(f"/tutorial/{guide}")
+        assert page.status_code == 200, guide
+        for img in __import__("re").findall(r'src="/static/(tutorial/[^"]+)"', page.data.decode() + hub):
+            assert c.get(f"/static/{img}").status_code == 200, img           # every screenshot is there
+    assert "location.replace" in hub                                          # old /tutorial#s7 links
+    assert b"P1 | photo | 38.9312,-121.0587 | | Red barn" in c.get("/tutorial/photo").data
+    assert b"checkpoint" in c.get("/tutorial/tsd").data and b"[BEFORE]" in c.get("/tutorial/drive").data
+    assert c.get("/tutorial/nope").status_code == 404

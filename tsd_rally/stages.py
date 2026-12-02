@@ -20,6 +20,10 @@ BLURBS = {"draft": "Set up. Only organizers see it.",
           "open": "Teams added. Phones see the name and date.",
           "active": "The event runs. Setup is locked.",
           "closed": "Results. Read-only."}
+BLURBS_PRINTED = {"draft": "Set up. Only organizers see it.",          # TSD rallies and group drives
+                  "open": "Helpers see it; share or print the sheets.",
+                  "active": "Event day. Setup is locked.",
+                  "closed": "Over. Read-only."}
 BADGES = {"draft": "warn", "open": "tsd", "active": "ok", "closed": "plain", "cancelled": "plain"}
 
 PHASES = {"viewing": "Viewing", "running": "Running", "scoring": "Scoring"}

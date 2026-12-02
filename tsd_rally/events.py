@@ -320,8 +320,9 @@ def event(eid):
     can_edit = perms.can_edit_event(e, g.user)
     lv = live.event_context(e, route)
     n_teams = len(lv["teams"]) if lv else 0
+    blurbs = stages.BLURBS if lv else stages.BLURBS_PRINTED
     stage = {"status": st, "label": stages.LABELS[st], "badge": stages.BADGES[st], "steps": [
-                 (k, stages.LABELS[k], stages.BLURBS[k]) for k in stages.STAGES],
+                 (k, stages.LABELS[k], blurbs[k]) for k in stages.STAGES],
              "index": stages.STAGES.index(st) if st in stages.STAGES else -1,
              "next": stages.FORWARD.get(st), "back": stages.BACK.get(st), "back_problem": stages.back_problem(e),
              "locked": stages.setup_locked(e), "content": perms.can_see_event_content(e, g.user),

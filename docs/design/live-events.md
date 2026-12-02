@@ -15,21 +15,29 @@ Build one shared **live event engine** first, then add the four types to it as p
 
 ## Mockup
 
-The mockup is a design canvas: [Live event types mock-ups](https://claude.ai/artifact/1W1wRyMPrLtTY2iU9tQPiA). It is private to its owner until shared. Screenshots:
+Two kinds of pictures. **Concepts** come from the design canvas, [Live event types mock-ups](https://claude.ai/artifact/1W1wRyMPrLtTY2iU9tQPiA) (private to its owner until shared), and show event types not built yet. **As built** are screenshots of the app itself, made by `tsd_rally/tools/screenshots.py` from a demo photo rally; run it again after changing those pages, and it refreshes these images and the tutorial's.
+
+Concepts:
 
 - [1. New event, pick a type](live-events/1.%20New%20event%2C%20pick%20a%20type.png)
-- [2. Stop editor](live-events/2.%20Stop%20editor.png)
+- [2. Stop editor](live-events/2.%20Stop%20editor.png) (a map-based editor for poker runs and course markers)
+- [4. Phone, poker run](live-events/4.%20Phone%2C%20poker%20run.png)
+- [5. Phone, course marker found](live-events/5.%20Phone%2C%20course%20marker%20found.png)
+- [7. Phone, scavenger hunt and Q&A](live-events/7.%20Phone%2C%20scavenger%20hunt%20and%20Q%26A.png)
+- [8. Live board](live-events/8.%20Live%20board.png) (poker run)
+- [9. Results](live-events/9.%20Results.png) (poker run)
+- [10. Q&A grading queue](live-events/10.%20Q%26A%20grading%20queue.png)
+
+As built (photo rally, Phase 1):
+
 - [2b. Organizer phone, capture a photo spot](live-events/2b.%20Organizer%20phone%2C%20capture%20a%20photo%20spot.png)
+- [2c. Photo spots page](live-events/2c.%20Photo%20spots%20page%20%28as%20built%29.png)
 - [3. Phone, join with a team code](live-events/3.%20Phone%2C%20join%20with%20a%20team%20code.png)
 - [3b. Phone, self sign-up](live-events/3b.%20Phone%2C%20self%20sign-up.png)
 - [3c. Phone, signed up](live-events/3c.%20Phone%2C%20signed%20up.png)
-- [4. Phone, poker run](live-events/4.%20Phone%2C%20poker%20run.png)
-- [5. Phone, course marker found](live-events/5.%20Phone%2C%20course%20marker%20found.png)
 - [6. Phone, photo rally](live-events/6.%20Phone%2C%20photo%20rally.png)
-- [7. Phone, scavenger hunt and Q&A](live-events/7.%20Phone%2C%20scavenger%20hunt%20and%20Q%26A.png)
-- [8. Live board](live-events/8.%20Live%20board.png)
-- [9. Results](live-events/9.%20Results.png)
-- [10. Q&A grading queue](live-events/10.%20Q%26A%20grading%20queue.png)
+- [8b. Live board, photo rally](live-events/8b.%20Live%20board%2C%20photo%20rally%20%28as%20built%29.png)
+- [9b. Results, photo rally](live-events/9b.%20Results%2C%20photo%20rally%20%28as%20built%29.png)
 - [11. Event page, draft](live-events/11.%20Event%20page%2C%20draft.png)
 - [12. Event page, open](live-events/12.%20Event%20page%2C%20open.png)
 - [12b. Make the event active](live-events/12b.%20Make%20the%20event%20active.png)
@@ -37,7 +45,7 @@ The mockup is a design canvas: [Live event types mock-ups](https://claude.ai/art
 - [14. Event page, closed](live-events/14.%20Event%20page%2C%20closed.png)
 - [15. Phone, before the event is active](live-events/15.%20Phone%2C%20before%20the%20event%20is%20active.png)
 
-Names, places and numbers on the screens are placeholders.
+Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
 
@@ -77,20 +85,30 @@ A phone's position goes to Check-ins, which hands each accepted check-in to the 
 
 ## Data model and plug-in interface
 
-The new tables hang off the existing `events` and route versions. Nothing in TSD or group drive printing changes. All SQL stays in `db.py`.
+The new tables hang off the existing `events` and route versions. Nothing in TSD or group drive printing changes. All SQL stays in `db.py`, and new columns are added at start-up (`ADDED_COLUMNS`).
+
+As built for Phase 1 (photo rally):
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `events` (new columns) | `kind`, `live_status`, `live_from`, `live_until`, `join_code`, `self_signup`, `settings_json` | `kind` = tsd, drive, poker, markers, photo, hunt. Settings hold per-type options (scoring rules, decks, marker points, units). |
-| `stops` | `route_version_id`, `key`, `kind`, `title`, `radius_m`, `mileage`, `trigger`, `hidden`, `branch`, `points`, `payload_json` | One row per card stop, marker, photo spot or question, parsed from the route's `[STOPS]` section. |
-| `stop_positions` | `route_id`, `stop_key`, `lat`, `lon`, `accuracy_m`, `samples`, `spread_m`, `photo_hash` | Captured positions and photos, tied to the route and copied forward to each new version. |
-| `event_stop_overrides` | `event_id`, `stop_key`, `lat`, `lon` | Pin corrections after an event. |
-| `teams` | `event_id`, `car_no`, `name`, `driver`, `navigator`, `join_code`, `status` | Made by the organizer with a code and QR card (default), or by self sign-up. No accounts; the phone keeps the team in its session. |
-| `checkins` | `team_id`, `stop_id`, `at`, `lat`, `lon`, `accuracy_m`, `n_samples`, `source`, `status`, `client_uuid` | `source` = mark, gps, qr, code, staff, manual. `client_uuid` makes resends safe. Photo rally keeps every mark; the event's policy picks first, last or best. |
+| `events` (new columns) | `status`, `live_status`, `live_from`, `live_until`, `join_code`, `self_signup`, `settings_json` | `status` is the stage: draft, open, active, closed, cancelled. `live_status` is an active event's phase: viewing, running, scoring. The route type comes from the event's route. Settings hold units and each type's rules. |
+| stops | none | Parsed from the route's `[STOPS]` section when needed (`stops.py`), so they are versioned with the text. |
+| `stop_positions` | `route_version_id`, `stop_key`, `lat`, `lon`, `accuracy_m`, `samples`, `spread_m`, `adj_lat`, `adj_lon`, `photo`, `note` | Captured positions and photos, copied forward to each new version. An adjusted pin wins for scoring. |
+| `stop_drafts` | `route_id`, `stop_key`, same fields | Captures not yet saved as a version. **Save version** turns a field session into one new version. |
+| `event_stop_overrides` | `event_id`, `stop_key`, `lat`, `lon` | Pin corrections from the results page. |
+| `teams` | `event_id`, `car_no`, `name`, `driver`, `navigator`, `join_code`, `source`, `prerun`, `joined_at`, `last_seen_at` | `source` = organizer or self (sign-up). `prerun` lets a team run an open event early. No accounts; the phone keeps the team in its session. |
+| `checkins` | `event_id`, `team_id`, `stop_key`, `lat`, `lon`, `accuracy_m`, `n_samples`, `source`, `client_ts`, `server_ts`, `client_uuid`, `recorded_by`, `note` | `source` = mark (the team's phone) or staff (by hand on the live board, with who and why). `client_uuid` makes resends safe. Every mark is kept; the event's policy picks first, last or best. |
+| `team_merges` | `old_team_id`, `new_team_id` | A duplicate team merged on the live board; its phones follow to the team that was kept. |
+| `event_stage_log` | `event_id`, `from_status`, `to_status`, `user_id`, `at` | Every move between stages. |
+| `login_failures` | `email`, `ip`, `ts` | From photo-rally's throttle. |
+
+Planned for later types:
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
 | `awards` | `checkin_id`, `value_json`, `points` | The type's result: a card dealt, marker points, an answer. |
-| `answers` | `team_id`, `stop_id`, `text`, `photo_hash`, `auto_score`, `final_score`, `graded_by` | Q&A and photo proof; the grading queue works from this table. |
+| `answers` | `team_id`, `stop_key`, `text`, `photo_hash`, `auto_score`, `final_score`, `graded_by` | Q&A and photo proof; the grading queue works from this table. |
 | `positions` (optional) | `team_id`, `at`, `lat`, `lon`, `accuracy_m` | Breadcrumbs for automatic check-ins, the live map and disputes. Deleted after a set number of days. |
-| `login_failures` | `username`, `ip`, `ts` | From photo-rally's throttle. |
 
 Each event type is a Python module with the same small interface:
 
@@ -179,7 +197,7 @@ Hands are scored at lunch at the Grange.
 
 - **Where:** coordinates, a mileage, an offset from a labeled route line (`@C1 +0.40`, which survives edits the way `<TZ1>` references do), `qr`, or `code`. Captured positions live in `stop_positions`, not the text.
 - **Options:** `shown` or `hidden`, `r=` radius (`r=200ft` or `r=60m`; a bare number is feet), `pts=` points, `branch=` trap name, `unlock=` for questions.
-- **Text:** the marker message, question text, or photo caption. Accepted answers go in `ans=red; maroon`.
+- **Text:** the marker message, the question, or a photo spot's name (short, for the team's list). A photo spot can add a description after another `|`, shown under the photo. Accepted answers go in `ans=red; maroon`.
 
 ### Common fields and type fields
 
@@ -278,6 +296,7 @@ Every download and share path gets a test that hidden content stays out of the e
 4. Phone run page: offline pages, the mark queue and GPS sampling, ported from photo-rally.
 5. Photo rally plug-in: stop editor, organizer capture on the phone, scoring and results, with photo-rally's tests ported.
 6. Live board, then a test photo rally with a few cars. The board places teams where they last marked; continuous positions come with automatic check-ins (Phase 3).
+7. Event stages and access (added Dec 1, 2026): draft, open, active and closed, pre-run teams, the route hold-back, and the tutorial's photo rally and events guides.
 
 ## Hosting, privacy and risks
 

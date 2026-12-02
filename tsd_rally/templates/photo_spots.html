@@ -18,7 +18,7 @@
 {% if not rows %}<section class="card"><p style="margin:0">This route has no photo spots yet. Add lines like
  <code>P1 | photo | | | Red barn with a quilt block</code> under <code>[STOPS]</code> in the route text.</p></section>
 {% else %}<section class="card" style="padding:0"><div class="scroll"><table class="list">
- <thead><tr><th>Spot</th><th>Photo</th><th>Caption</th><th>Position</th><th></th></tr></thead>
+ <thead><tr><th>Spot</th><th>Photo</th><th>Name and description</th><th>Position</th><th></th></tr></thead>
  <tbody>{% for r in rows %}<tr>
   <td><strong>{{ r.key }}</strong>{% if r.draft %}<br><span class="badge warn">Not saved</span>{% endif %}</td>
   <td>{% if r.photo %}<img src="{{ r.photo }}" alt="Photo for {{ r.key }}" style="width:88px;height:66px;object-fit:cover;border-radius:6px">{% else %}<span class="muted small">No photo</span>{% endif %}</td>
@@ -30,5 +30,5 @@
   <td><a class="btn small" href="{{ url_for('photo.spot', rid=route.id, key=r.key) }}">{{ 'Edit' if r.ref or r.photo else 'Capture' }}</a></td>
  </tr>{% endfor %}</tbody></table></div></section>{% endif %}
 {% if orphans %}<p class="small muted">Unsaved changes for spots no longer in the route text: {{ orphans|join(', ') }}. They are kept if you save, but not used.</p>{% endif %}
-<p class="small muted">Teams see each spot's photo and caption, in their own order. Positions and notes are for organizers only.</p>
+<p class="small muted">Teams see each spot's photo and name in their own order, and the description when they open it. Positions and notes are for organizers only.</p>
 {% endblock %}

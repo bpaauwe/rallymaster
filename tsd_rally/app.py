@@ -33,7 +33,7 @@ import re
 import secrets
 from datetime import date, timedelta
 
-from flask import (Flask, Response, jsonify, redirect, render_template, request, send_from_directory,
+from flask import (Flask, Response, abort, jsonify, redirect, render_template, request, send_from_directory,
                    url_for)
 from markupsafe import Markup, escape
 
@@ -205,14 +205,14 @@ def pdf_response(model, name=None, inline=False):
 def editor_context(name="", kind=None):
     """What templates/index.html needs for the editor without an account (/editor)."""
     layout = kinds.layout(kind) if kind else "tsd"
-    name = name if name in EXAMPLES else ("drive" if layout == "drive" else "sample")
+    name = name if name in EXAMPLES else ("photo" if kind == "photo" else "drive" if layout == "drive" else "sample")
     ex = EXAMPLES[name]
     ex_kind = ex.get("kind", "tsd")
     # a live type (photo rally...) starts from the group drive example, as it uses that layout
     kind = kind if kind in kinds.KINDS and kinds.layout(kind) == kinds.layout(ex_kind) else ex_kind
     # The starting route for each event type, used when the event type is switched
     samples = {k: {"text": EXAMPLES[n]["text"], "title": EXAMPLES[n]["title"], "subtitle": EXAMPLES[n]["subtitle"]}
-               for k, n in (("tsd", "sample"), ("drive", "drive"))}
+               for k, n in (("tsd", "sample"), ("drive", "drive"), ("photo", "photo")) if k in kinds.KINDS}
     samples[kind] = {"text": ex["text"], "title": ex["title"], "subtitle": ex["subtitle"]}
     import routeinfo
     type_options = [{"key": k, "label": l, "layout": kinds.layout(k)} for k, l in routeinfo.KIND_LABELS.items()]
@@ -227,8 +227,7 @@ def register_sheet_routes(app):
         return render_template("index.html", fixed=bool(example or kind), mode_ctx="scratch",
                                **editor_context(example, kind))
 
-    @app.route("/tutorial")
-    def tutorial():
+    def tutorial_previews():
         def preview(name, mode):
             e = EXAMPLES[name]
             return render_output({"data": e["text"], "mode": mode, "title": e["title"], "subtitle": e["subtitle"],
@@ -246,7 +245,21 @@ def register_sheet_routes(app):
             "measure_sheet": preview("measure", "measure"),
             "drive_sheet": preview("drive", "participant"), "drive_measure": preview("drive", "measure"),
         }
-        return render_template("tutorial.html", ex={k: v["text"] for k, v in EXAMPLES.items()},
+        return previews, facts
+
+    TUTORIALS = ("tsd", "drive", "photo", "events")
+
+    @app.route("/tutorial")
+    def tutorial():
+        """The tutorials: TSD rally, group drive, photo rally and events (templates/tutorial/)."""
+        return render_template("tutorial/index.html", guide=None, previews={})
+
+    @app.route("/tutorial/<guide>")
+    def tutorial_guide(guide):
+        if guide not in TUTORIALS:
+            abort(404)
+        previews, facts = tutorial_previews() if guide in ("tsd", "drive") else ({}, {})
+        return render_template(f"tutorial/{guide}.html", guide=guide, ex={k: v["text"] for k, v in EXAMPLES.items()},
                                previews=previews, facts=facts)
 
     @app.route("/favicon.ico")

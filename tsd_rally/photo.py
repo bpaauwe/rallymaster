@@ -13,7 +13,7 @@ from the spot's pin, capped; a spot not marked scores a penalty; the lowest tota
   /photos/<name>                    a photo, for those allowed to see it
 
 The spots themselves are photo stops in the route's [STOPS] section (P1 | photo | | | Red barn);
-their text is the caption teams see.
+their text is the name teams see, then an optional description.
 """
 import csv
 import io
