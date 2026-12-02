@@ -45,6 +45,10 @@
  .play .choice[aria-pressed=true]{border-color:var(--accent);background:var(--accent-bg);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
  .play .answer-row{display:flex;gap:8px} .play .answer-row input{flex:1 1 auto;min-width:0;font-size:18px;padding:12px}
  .play .answer-row button{height:48px;flex:none}
+ .play .proof img{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:12px;background:#e2e8f0}
+ .play .proof-empty{display:grid;place-items:center;aspect-ratio:4/3;border:2px dashed var(--line2);border-radius:12px;color:var(--muted);font-size:15px}
+ .play .proof-take{display:flex;justify-content:center;text-align:center;cursor:pointer} .play .proof-choose{text-align:center;cursor:pointer;color:var(--accent);text-decoration:underline}
+ .play .proof-take:focus-within,.play .proof-choose:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head><body class="site play">
 <main>

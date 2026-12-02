@@ -1,19 +1,20 @@
 {# One question's answers, grouped for grading: the grading page and the live board's pop-up.
-   Needs e, q, stat, groups, rules, can_grade, kind_label, accepted; popup=true posts by script. #}
+   Needs e, q, stat, groups, rules, can_grade, kind_label, accepted, photos_gone; popup=true posts by
+   script. A photo question shows each team's photo on its own row, graded one team at a time. #}
 <div class="qa-grade stack" style="gap:12px" data-q="{{ q.key|upper }}">
    <div class="row between" style="gap:10px"><h2 style="margin:0">{{ q.key|upper }} · {{ q.text }}</h2>
     <span class="badge plain">{{ q.points }} point{{ 's' if q.points != 1 }} · {{ kind_label|lower }}</span></div>
    <p class="small muted" style="margin:0">Accepted: {{ accepted(q, stat.accepted) }}.
-    {% if q.qtype == 'photo' %}Photo answers are graded in the next version.{% else %}Identical answers are grouped, ignoring case, spacing and punctuation. Marking a group decides it for every team that gave it, and wins over the automatic verdict.{% endif %}</p>
+    {% if q.qtype == 'photo' %}Each team's photo is graded on its own; open one to see it full size. A team that sends a new photo needs grading again.{% if photos_gone %} The photos were deleted after the event, as the event's settings say; the verdicts stay.{% endif %}{% else %}Identical answers are grouped, ignoring case, spacing and punctuation. Marking a group decides it for every team that gave it, and wins over the automatic verdict.{% endif %}</p>
    {% for gr in groups %}{% set r = rules.get((q.key|upper, gr.key)) %}
    <div class="group {{ gr.verdict if gr.verdict in ('right', 'wrong') else '' }}" id="g-{{ loop.index }}">
-    <span class="a">{% if gr.key %}{{ gr.text }}{% else %}<span class="muted">(no answer)</span>{% endif %}</span>
+    <span class="a">{% if gr.photo and not photos_gone %}<a href="{{ url_for('qa.proof', name=gr.photo) }}" target="_blank" rel="noopener" class="proof-thumb" title="Open full size"><img src="{{ url_for('qa.proof', name=gr.photo) }}" alt="Photo from car {{ gr.teams[0].car_no if gr.teams[0].car_no is not none else gr.teams[0].name }}" loading="lazy"></a>{% elif gr.photo %}<span class="muted">a photo (deleted)</span>{% elif gr.key %}{{ gr.text }}{% else %}<span class="muted">(no answer)</span>{% endif %}</span>
     <span class="teams">{{ gr.teams|length }} team{{ 's' if gr.teams|length != 1 }}: {% for t in gr.teams %}{{ t.car_no if t.car_no is not none else t.name }}{{ ', ' if not loop.last }}{% endfor %}
      {% if gr.key %} · <span class="verdict {{ gr.verdict }}">{{ {'right': 'Correct', 'wrong': 'Wrong', 'pending': 'To grade'}[gr.verdict] }}</span>
       {% if r %}({{ r.by_name or 'an organizer' }}){% elif gr.verdict != 'pending' %}(automatic){% endif %}{% endif %}</span>
     <span class="acts">
      {% if not gr.key %}<span class="small muted">scores 0</span>
-     {% elif can_grade and q.qtype != 'photo' %}
+     {% elif can_grade %}
       <form method="post" action="{{ url_for('qa.rule', eid=e.id) }}" class="row" style="gap:8px" data-rule-form>
        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="q" value="{{ q.key|upper }}">
        <input type="hidden" name="key" value="{{ gr.key }}"><input type="hidden" name="anchor" value="{{ loop.index }}">

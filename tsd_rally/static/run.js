@@ -1,6 +1,7 @@
 // The team's run pages (run.py), from the photo-rally app: the offline-tolerant queue (marks, and a Q&A
-// rally's answers), saving the event for offline use, distance units, the Mark button on stop pages
-// and the answer controls on question pages.
+// rally's answers and proof photos), saving the event for offline use, distance units, the Mark button
+// on stop pages and the answer controls on question pages. A queued photo waits in IndexedDB (too big
+// for localStorage); the queue item only says it has one.
 (function () {
   'use strict';
   const cfg = document.getElementById('play-config');
@@ -33,6 +34,28 @@
   });
   paintUnits();
 
+  // ---------- Proof photos waiting to send: IndexedDB, keyed by the answer's client_uuid ----------
+  function idb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error('no IndexedDB')); return; }
+      const r = indexedDB.open('run-photos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('p');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  async function photoOp(mode, fn) {
+    const d = await idb();
+    return new Promise((resolve, reject) => {
+      const t = d.transaction('p', mode), req = fn(t.objectStore('p'));
+      t.oncomplete = () => resolve(req && req.result);
+      t.onerror = () => reject(t.error);
+    });
+  }
+  const putPhoto = (k, v) => photoOp('readwrite', s => s.put(v, k));
+  const getPhoto = k => photoOp('readonly', s => s.get(k)).catch(() => undefined);
+  const dropPhoto = k => photoOp('readwrite', s => s.delete(k)).catch(() => {});
+
   const banner = $('queue-banner');
   let flushing = false, notice = '';
 
@@ -41,7 +64,8 @@
     document.querySelectorAll('[data-pending-for]').forEach(el => { el.hidden = !pend.has(el.dataset.pendingFor); });
     q.filter(x => x.question).forEach(x => {          // an answer still on the phone shows as given
       document.querySelectorAll('[data-answer-for="' + x.question + '"]').forEach(el => {
-        if (x.text) { el.hidden = false; el.querySelector('b').textContent = x.text; } else el.hidden = true;
+        const said = x.photo ? 'a photo' : x.text;
+        if (said) { el.hidden = false; el.querySelector('b').textContent = said; } else el.hidden = true;
       });
     });
     const mine = readMarked();          // a saved page may predate a mark made on this phone
@@ -69,10 +93,20 @@
     try {
       for (let q = readQ(); q.length; q = readQ()) {
         const item = q[0];
+        let body = item;
+        if (item.photo === true) {                          // the photo itself waits in IndexedDB
+          const data = await getPhoto(item.client_uuid);
+          if (!data) {
+            notice = 'A photo was lost from this phone before it could send. Take it again.';
+            writeQ(readQ().filter(x => x.client_uuid !== item.client_uuid));
+            continue;
+          }
+          body = Object.assign({}, item, { photo: data });
+        }
         let res;
         try {
           res = await fetch(item.question ? ANSWER_URL : MARK_URL, { method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         } catch (e) { break; }                              // no signal: try again later
         if (res.status === 401 || res.status >= 500) break; // not signed in / server trouble: keep it
         if (!res.ok && res.status !== 409) {
@@ -80,14 +114,22 @@
           try { why = (await res.json()).error || ''; } catch (e) { /* not JSON */ }
           notice = (item.question ? 'An answer' : 'A mark') + ' was not accepted' + (why ? ': ' + why : ' (is the event still running?)');
         }
+        if (res.ok && item.photo) {
+          let r = {};
+          try { r = await res.clone().json(); } catch (e) { /* ignore */ }
+          document.dispatchEvent(new CustomEvent('run-photo-sent', { detail: { question: item.question, url: r.photo_url } }));
+        }
+        if (item.photo === true) dropPhoto(item.client_uuid);
         writeQ(readQ().filter(x => x.client_uuid !== item.client_uuid));
       }
     } finally { flushing = false; paint(); }
   }
 
   function enqueue(item) {
-    // a newer answer to the same question replaces one still waiting; marks all go
-    writeQ(readQ().filter(x => !(item.question && x.question === item.question)).concat([item]));
+    // a newer answer to the same question replaces one still waiting (and its photo); marks all go
+    const old = readQ();
+    old.filter(x => item.question && x.question === item.question && x.photo === true).forEach(x => dropPhoto(x.client_uuid));
+    writeQ(old.filter(x => !(item.question && x.question === item.question)).concat([item]));
     if (!item.question) rememberMarked(item.spot || item.object_id);
     paint();
     return flush();
@@ -161,7 +203,76 @@
 
   // ---------- Answers (Q&A rally question pages) ----------
   const apanel = $('answer-panel');
-  if (apanel && !apanel.dataset.closed) {
+  const clock = iso => {
+    const d = new Date(String(iso).replace(' ', 'T') + (/[Zz+]/.test(String(iso).slice(10)) ? '' : 'Z'));
+    return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  };
+  document.querySelectorAll('[data-utc]').forEach(el => { if (el.dataset.utc) el.textContent = clock(el.dataset.utc); });
+
+  if (apanel && apanel.dataset.photo && !apanel.dataset.closed) {
+    const QTOKEN = apanel.dataset.question, status = $('answer-status');
+    const img = $('proof-img'), empty = $('proof-empty'), takeLabel = $('proof-take-label');
+    const MAX_SIDE = 1600;
+    let shownUrl = null;
+    const show = src => {
+      if (shownUrl) { URL.revokeObjectURL(shownUrl); shownUrl = null; }
+      img.src = src; img.hidden = false; empty.hidden = true;
+      if (takeLabel) takeLabel.textContent = 'Retake photo';
+    };
+    const say = (okText, rest) => {
+      status.innerHTML = '';
+      if (okText) { const s = document.createElement('span'); s.className = 'ok'; s.textContent = okText; status.append(s, ' '); }
+      if (rest) { const m = document.createElement('span'); m.className = 'muted'; m.textContent = rest; status.append(m); }
+    };
+    // a photo taken here but not sent yet is shown, not the one the server has
+    const waiting = readQ().find(x => x.question === QTOKEN && x.photo);
+    if (waiting) {
+      (waiting.photo === true ? getPhoto(waiting.client_uuid) : Promise.resolve(waiting.photo)).then(d => { if (d) show(d); });
+      say('', 'Saved on this phone. It sends when you have signal.');
+    }
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        const im = new Image(), url = URL.createObjectURL(file);
+        im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
+        im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+        im.src = url;
+      });
+    }
+    // Drawn onto a canvas: smaller to send, and the copy carries no EXIF (no GPS, no camera details).
+    async function shrink(file) {
+      const im = await loadImage(file);
+      const s = Math.min(1, MAX_SIDE / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * s));
+      c.height = Math.max(1, Math.round(im.naturalHeight * s));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.85);
+      if (!data.startsWith('data:image/jpeg')) throw new Error('encode failed');
+      return data;
+    }
+    async function take(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      say('', 'Preparing the photo...');
+      let data;
+      try { data = await shrink(file); } catch (e) {
+        say('', 'That photo could not be read. Try taking it again.');
+        return;
+      }
+      show(data);
+      const item = { question: QTOKEN, photo: true, client_ts: new Date().toISOString(), client_uuid: uuid() };
+      try { await putPhoto(item.client_uuid, data); } catch (e) { item.photo = data; }   // no IndexedDB: keep it in the item
+      say('', 'Sending...');
+      await enqueue(item);
+      if (readQ().some(x => x.client_uuid === item.client_uuid)) say('', 'Saved on this phone. It sends when you have signal.');
+    }
+    document.addEventListener('run-photo-sent', ev => {
+      if (ev.detail.question !== QTOKEN) return;
+      say('Photo sent \u2713', clock(new Date().toISOString()));
+    });
+    ['proof-camera', 'proof-file'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => take(el)); });
+  } else if (apanel && !apanel.dataset.closed) {
     const QTOKEN = apanel.dataset.question, status = $('answer-status');
     const waiting = readQ().find(x => x.question === QTOKEN);       // an answer not sent yet wins
     const choices = apanel.querySelectorAll('[data-choice]'), form = $('answer-form'), input = $('answer-text');
