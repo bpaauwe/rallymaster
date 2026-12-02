@@ -1,11 +1,13 @@
-// The team's run pages (run.py), from the photo-rally app: the offline-tolerant mark queue, saving the
-// event for offline use, distance units, and the Mark button on stop pages.
+// The team's run pages (run.py), from the photo-rally app: the offline-tolerant queue (marks, and a Q&A
+// rally's answers), saving the event for offline use, distance units, the Mark button on stop pages
+// and the answer controls on question pages.
 (function () {
   'use strict';
   const cfg = document.getElementById('play-config');
   if (!cfg) return;
   const $ = id => document.getElementById(id);
-  const MARK_URL = cfg.dataset.markUrl, QKEY = 'run-queue-' + cfg.dataset.team;
+  const MARK_URL = cfg.dataset.markUrl, ANSWER_URL = cfg.dataset.answerUrl, QKEY = 'run-queue-' + cfg.dataset.team;
+  const target = x => String(x.spot || x.object_id || x.question);
 
   // ---------- Queue: marks are kept on the phone until the server confirms them ----------
   const readQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; } };
@@ -35,14 +37,21 @@
   let flushing = false, notice = '';
 
   function paint() {
-    const q = readQ(), pend = new Set(q.map(x => String(x.spot || x.object_id)));
+    const q = readQ(), pend = new Set(q.map(target));
     document.querySelectorAll('[data-pending-for]').forEach(el => { el.hidden = !pend.has(el.dataset.pendingFor); });
+    q.filter(x => x.question).forEach(x => {          // an answer still on the phone shows as given
+      document.querySelectorAll('[data-answer-for="' + x.question + '"]').forEach(el => {
+        if (x.text) { el.hidden = false; el.querySelector('b').textContent = x.text; } else el.hidden = true;
+      });
+    });
     const mine = readMarked();          // a saved page may predate a mark made on this phone
     document.querySelectorAll('[data-marked-for]').forEach(el => { if (mine.has(el.dataset.markedFor)) el.hidden = false; });
     document.querySelectorAll('[data-unmarked-for]').forEach(el => { if (mine.has(el.dataset.unmarkedFor)) el.hidden = true; });
     const parts = [];
-    if (q.length) parts.push(q.length + (q.length === 1 ? ' mark is' : ' marks are') +
-                             ' saved on this phone and waiting to send.');
+    if (q.length) {
+      const what = q.every(x => x.question) ? ['answer', 'answers'] : q.some(x => x.question) ? ['item', 'items'] : ['mark', 'marks'];
+      parts.push(q.length + ' ' + (q.length === 1 ? what[0] + ' is' : what[1] + ' are') + ' saved on this phone and waiting to send.');
+    }
     if (notice) parts.push(notice);
     banner.hidden = parts.length === 0;
     banner.textContent = parts.join(' ');
@@ -62,22 +71,29 @@
         const item = q[0];
         let res;
         try {
-          res = await fetch(MARK_URL, { method: 'POST', credentials: 'same-origin',
+          res = await fetch(item.question ? ANSWER_URL : MARK_URL, { method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
         } catch (e) { break; }                              // no signal: try again later
         if (res.status === 401 || res.status >= 500) break; // not signed in / server trouble: keep it
-        if (!res.ok && res.status !== 409) notice = 'A mark was rejected by the server (is the event still running?).';
+        if (!res.ok && res.status !== 409) {
+          let why = '';
+          try { why = (await res.json()).error || ''; } catch (e) { /* not JSON */ }
+          notice = (item.question ? 'An answer' : 'A mark') + ' was not accepted' + (why ? ': ' + why : ' (is the event still running?)');
+        }
         writeQ(readQ().filter(x => x.client_uuid !== item.client_uuid));
       }
     } finally { flushing = false; paint(); }
   }
 
   function enqueue(item) {
-    writeQ(readQ().concat([item]));
-    rememberMarked(item.spot || item.object_id);
+    // a newer answer to the same question replaces one still waiting; marks all go
+    writeQ(readQ().filter(x => !(item.question && x.question === item.question)).concat([item]));
+    if (!item.question) rememberMarked(item.spot || item.object_id);
     paint();
     return flush();
   }
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+    : 'm' + Date.now().toString(16) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2));
 
   const switchForm = $('switch-form');
   if (switchForm) switchForm.addEventListener('submit', e => {
@@ -143,6 +159,36 @@
   }
   setupOffline();
 
+  // ---------- Answers (Q&A rally question pages) ----------
+  const apanel = $('answer-panel');
+  if (apanel && !apanel.dataset.closed) {
+    const QTOKEN = apanel.dataset.question, status = $('answer-status');
+    const waiting = readQ().find(x => x.question === QTOKEN);       // an answer not sent yet wins
+    const choices = apanel.querySelectorAll('[data-choice]'), form = $('answer-form'), input = $('answer-text');
+    const showChoice = v => choices.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.choice === v)));
+    if (waiting) { if (input) input.value = waiting.text; showChoice(waiting.text); }
+    function give(text) {
+      const item = { question: QTOKEN, text: text, client_ts: new Date().toISOString(), client_uuid: uuid() };
+      status.innerHTML = '';
+      const ok = document.createElement('span');
+      ok.className = 'ok'; ok.textContent = text ? 'Saved \u2713' : 'Answer cleared';
+      status.append(ok, ' ');
+      const note = document.createElement('span');
+      note.className = 'muted'; note.textContent = 'You can change it until scoring.';
+      status.append(note);
+      enqueue(item);
+    }
+    choices.forEach(b => b.addEventListener('click', () => {
+      const v = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.choice;   // tap again to clear
+      showChoice(v);
+      give(v);
+    }));
+    if (form) form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      give(input.value.trim());
+    });
+  }
+
   // ---------- Mark button (photo spot pages) ----------
   const btn = $('mark-btn');
   if (!btn) return;
@@ -154,8 +200,6 @@
   let marked = parseInt(panel.dataset.marks, 10) > 0;
 
   const say = (html, cls) => { result.className = cls || ''; result.textContent = html; };
-  const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
-    : 'm' + Date.now().toString(16) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2));
 
   async function keepAwake() {
     try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen');

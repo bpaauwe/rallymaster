@@ -23,10 +23,18 @@ Concepts:
 - [2. Stop editor](live-events/2.%20Stop%20editor.png) (a map-based editor for poker runs and course markers)
 - [4. Phone, poker run](live-events/4.%20Phone%2C%20poker%20run.png)
 - [5. Phone, course marker found](live-events/5.%20Phone%2C%20course%20marker%20found.png)
-- [7. Phone, scavenger hunt and Q&A](live-events/7.%20Phone%2C%20scavenger%20hunt%20and%20Q%26A.png)
+- [7. Phone, scavenger hunt and Q&A](live-events/7.%20Phone%2C%20scavenger%20hunt%20and%20Q%26A.png) (first concept; superseded by 16 to 19)
 - [8. Live board](live-events/8.%20Live%20board.png) (poker run)
 - [9. Results](live-events/9.%20Results.png) (poker run)
-- [10. Q&A grading queue](live-events/10.%20Q%26A%20grading%20queue.png)
+- [10. Q&A grading queue](live-events/10.%20Q%26A%20grading%20queue.png) (first concept; superseded by 18)
+
+Q&A rally (Phase 2 design, Dec 1, 2026; drawn with the app's own styles by `live-events/sources/qa_mockups.py`):
+
+- [16. Phone, Q&A questions](live-events/16.%20Phone%2C%20Q%26A%20questions.png)
+- [17. Phone, answering a question](live-events/17.%20Phone%2C%20answering%20a%20question.png)
+- [17b. Phone, photo proof](live-events/17b.%20Phone%2C%20photo%20proof.png)
+- [18. Q&A grading queue](live-events/18.%20Q%26A%20grading%20queue.png)
+- [19. Q&A results](live-events/19.%20Q%26A%20results.png)
 
 As built (photo rally, Phase 1):
 
@@ -156,10 +164,52 @@ The server decides every check-in. Hidden coordinates never reach the phone, and
 
 ### Scavenger hunt and Q&A (Phase 2)
 
-- **Question kinds:** short text, a number, multiple choice, and a photo as proof. A question can be open from the start or unlocked when the team reaches a stop.
-- **Auto-scoring:** multiple choice and numbers score at once. Text matches a list of accepted answers, ignoring case, spacing and punctuation. Anything else goes to the grading queue.
-- **Grading queue:** one question at a time, every team's answer side by side, grouped when identical. Accepting an answer once accepts it for every team that gave it.
-- **Paper events still work:** print the question sheet as today, then type each team's paper answers into the same screen.
+Designed Dec 1, 2026. A **Q&A rally** is its own route type (key `hunt`), not mixed with photo spots or other stops; mixing types may come later. It needs no GPS, so it can run at real events while the GPS types wait. Teams answer on their phones; typing in paper answers is a low priority and comes last, if at all.
+
+**Questions** are lines in the route's `[STOPS]` section:
+
+```
+[STOPS]
+# key | question | where | options | question | choices (multiple choice only)
+Q1 | question | @CH | pts=2 ans=red; maroon | What color is the barn at the corner?
+Q2 | question | @MILL | pts=3 type=number within=1 ans=1887 | What year is on the mill's sign?
+Q3 | question | | pts=1 ans=Blue | What color is the church door? | Red; Blue; Green; White
+Q4 | question | @BRIDGE | pts=5 type=photo | Selfie of your whole team with the giant chicken
+Q5 | question | | pts=4 | Bonus: what is painted on the water tower?
+```
+
+- **Where:** blank, or `@LABEL` (or a mileage) to place the question along the route. The phone lists questions in route order and shows "Near instruction 12", so teams know when to look. Nothing checks where a team is.
+- **Points:** `pts=` on each question, 1 if left out. A bonus question is simply one worth more.
+- **Kinds:**
+  - **Text** (the default): `ans=` lists accepted answers, separated by `;`. A match ignores case, spacing and punctuation.
+  - **Number:** `type=number` with `ans=1887`, and optionally `within=1` to accept 1886 to 1888.
+  - **Multiple choice:** a sixth field lists the choices. `ans=` must be one of them, and the phone shows them as buttons.
+  - **Photo proof:** `type=photo`. The team takes a picture with the phone's camera, and an organizer grades it.
+  - **Text without `ans=`:** every answer goes to the grading queue.
+- **Options must come before `ans=`**, which takes the rest of the field, as today.
+
+**Answering.** While the event is running, each team sees its questions and answers them in any order. An answer is saved as soon as it's entered, and it's queued on the phone when there's no signal, like a mark. A team can change an answer until marking closes (the **Scoring** phase); the last one counts. Every phone in the car shares the team's answers.
+
+**Scoring.** Highest total wins. Nothing is deducted for a wrong or missing answer. A correct answer scores the question's points. Teams with the same total share a place.
+
+- **Automatic:** multiple choice, numbers, and text that matches an accepted answer are scored as they arrive.
+- **Grading queue:** organizers work through one question at a time, with every team's answer side by side and identical answers grouped. **Correct** or **Wrong** on a group decides it for every team that gave it. A ruling can also overturn an automatic one, for example accepting "crimson" for a red barn. Rulings are stored on the event, so results are worked out again at once, as pin corrections are for photo rallies.
+- **Photo answers** are graded one team at a time, from thumbnails that open full size.
+- **When to grade:** the grading queue is open from the moment the first answer arrives, so organizers can grade photos (and text) as they come in while the event runs, or all at once after it. A team's own phone never shows whether an answer was ruled right or wrong until the event is closed.
+
+**What teams see.** The same stages as a photo rally: nothing but the name and date until the event is active (pre-run teams excepted), questions while it's active, answers locked from **Scoring**, and once the event is closed their score, place, and each question marked right or wrong with the accepted answer.
+
+**Photo privacy.** Proof photos are often selfies, so they're more private than spot photos. Only the team that took one and the event's organizers can see it; helpers, other teams, share links and results never show it. Proof photos are deleted a set number of days after the event closes (30 by default, an event setting), like the location data.
+
+**Live board.** Counts (teams answering, answers in, waiting to grade), and a feed of answers as they arrive. A photo answer appears as "Car 12 sent a photo for Q4" with a **Grade** link for organizers; the photo itself isn't shown on the board, which helpers can also see. There's no map, since nothing is placed.
+
+**Build order:**
+
+1. This design and the mock-ups.
+2. The Q&A route type: question lines (kinds, points, choices), editor help, an example route, and the phone's questions and answers, with the offline queue.
+3. Automatic scoring, the grading queue, results, and the live board's answer feed.
+4. Photo proof: the camera on the phone, uploads, grading photos, and the privacy and retention rules.
+5. The tutorial's Q&A guide and its screenshots.
 
 ### Poker run (Phase 3)
 

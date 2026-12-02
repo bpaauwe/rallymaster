@@ -214,6 +214,22 @@ CREATE TABLE IF NOT EXISTS checkins (
 CREATE INDEX IF NOT EXISTS ix_checkins_team ON checkins(team_id, stop_key);
 CREATE INDEX IF NOT EXISTS ix_checkins_event ON checkins(event_id);
 
+-- A team's answers to a Q&A rally's questions (qa.py). Every answer is kept; the latest by when
+-- it was given (answered_at) counts. Idempotent on client_uuid, as marks are.
+CREATE TABLE IF NOT EXISTS answers (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    question_key TEXT NOT NULL,
+    text TEXT NOT NULL DEFAULT '',
+    photo TEXT,                                   -- photo proof (later)
+    answered_at TEXT NOT NULL,                    -- on the phone, in UTC; the server's time if not given
+    server_ts TEXT NOT NULL,
+    client_uuid TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS ix_answers_team ON answers(team_id, question_key);
+CREATE INDEX IF NOT EXISTS ix_answers_event ON answers(event_id);
+
 -- Each move between event stages (stages.py): draft, open, active, closed, cancelled.
 CREATE TABLE IF NOT EXISTS event_stage_log (
     id INTEGER PRIMARY KEY,

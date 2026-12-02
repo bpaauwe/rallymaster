@@ -31,6 +31,20 @@
  .play .note{font-size:12px;color:var(--muted);line-height:1.45}
  .play table.sheet{font-size:14px}
  .play button:disabled{opacity:.5;cursor:not-allowed}
+ .play .ok{color:#166534;font-weight:600}
+ .play .progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden} .play .progress i{display:block;height:100%;background:#16a34a}
+ .play .qs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+ .play .qs a{display:flex;gap:12px;align-items:flex-start;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;
+  text-decoration:none;color:var(--ink);box-shadow:0 1px 2px #0f172a0d}
+ .play .qs .num{flex:none;width:34px;height:34px;border-radius:8px;background:var(--accent-bg);color:var(--accent-ink);font-weight:700;display:flex;align-items:center;justify-content:center}
+ .play .qs a.done .num{background:#dcfce7;color:#166534}
+ .play .qs .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px} .play .qs .q{font-size:16px;font-weight:600;line-height:1.3}
+ .play .qs .meta{font-size:13px;color:var(--muted)} .play .qs .ans{font-size:14px;color:#166534} .play .qs .pending{font-size:13px;color:#9a3412}
+ .play .qs .pts{flex:none;font-size:13px;color:var(--muted);text-align:right}
+ .play .choice{display:block;width:100%;text-align:left;padding:14px 16px;margin:0 0 10px;border:1px solid var(--line2);border-radius:10px;background:#fff;font:inherit;font-size:17px;color:var(--ink)}
+ .play .choice[aria-pressed=true]{border-color:var(--accent);background:var(--accent-bg);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+ .play .answer-row{display:flex;gap:8px} .play .answer-row input{flex:1 1 auto;min-width:0;font-size:18px;padding:12px}
+ .play .answer-row button{height:48px;flex:none}
 </style>
 </head><body class="site play">
 <main>

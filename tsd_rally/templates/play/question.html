@@ -1,0 +1,32 @@
+{% extends 'play/base.html' %}
+{% from 'play/_run.html' import top, bottom %}
+{% block title %}Question {{ q.n }} - {{ e.title }}{% endblock %}
+{% block main %}
+{{ top(cfg) }}
+<p><a href="{{ url_for('run.home') }}">&larr; Questions</a></p>
+<div class="eyebrow">Question {{ q.n }} of {{ total }} · {{ q.points }} point{{ 's' if q.points != 1 }}{% if q.qtype == 'photo' %} · photo{% endif %}</div>
+<h1 style="font-size:24px">{{ q.text }}</h1>
+<p class="small muted" style="margin:6px 0 16px">{% if q.near %}Near instruction {{ q.near }}.{% else %}Anywhere on the route.{% endif %}
+ {% if q.qtype == 'choice' %}Pick one.{% elif q.qtype == 'number' %}A number.{% endif %}</p>
+
+<section id="answer-panel" data-question="{{ q.token }}" data-answer="{{ q.answer or '' }}"{% if not can_answer %} data-closed="1"{% endif %}>
+{% if q.qtype == 'photo' %}
+ <div class="card"><p style="margin:0">Photo answers open in a later version of the app. For now, show this one to the organizers at the finish.</p></div>
+{% elif q.qtype == 'choice' %}
+ {% for c in q.choices %}<button type="button" class="choice" data-choice="{{ c }}" aria-pressed="{{ 'true' if q.answer == c else 'false' }}"{% if not can_answer %} disabled{% endif %}>{{ c }}</button>{% endfor %}
+{% else %}
+ <form class="answer-row" id="answer-form">
+  <label class="vh" for="answer-text">Your answer</label>
+  <input id="answer-text" name="text" value="{{ q.answer or '' }}" autocomplete="off" maxlength="500"
+   {% if q.qtype == 'number' %}inputmode="decimal"{% else %}autocapitalize="sentences"{% endif %}{% if not can_answer %} disabled{% endif %}>
+  <button class="primary"{% if not can_answer %} disabled{% endif %}>Save</button>
+ </form>
+{% endif %}
+ <p class="small" id="answer-status" role="status" style="margin:10px 0 0">
+  {% if not can_answer %}<span class="muted">{% if e.live_status == 'viewing' %}Answering opens when the event starts.{% else %}Answers are closed.{% endif %}</span>
+  {% elif q.answer %}<span class="ok">Saved &#10003;</span> <span class="muted">You can change it until scoring.</span>{% endif %}</p>
+ <span class="pending small" data-pending-for="{{ q.token }}" hidden>Waiting to send</span>
+</section>
+{% if next_q %}<p style="margin-top:22px"><a class="btn tall" href="{{ url_for('run.question', token=next_q.token) }}">Next question &rarr;</a></p>{% endif %}
+{{ bottom(cfg) }}
+{% endblock %}

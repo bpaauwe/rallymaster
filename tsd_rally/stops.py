@@ -18,12 +18,19 @@ One stop per line:
            pts=5 or pts=-3: points (markers and questions)
            branch=NAME: the trap a marker belongs to
            unlock=KEY: a question opens when the team reaches that stop
+           type=text | number | photo: a question's kind (text if left out; multiple choice when
+                  it has choices)
+           within=1: a number question also accepts answers this far either side
            ans=red; maroon: accepted answers (questions). It must come last: it takes the rest
                   of the field.
   text     the marker message, the question, or a photo spot's name: short, for the
            team's list of spots
-  details  photo spots only, optional: a longer description, shown under the photo when a
-           team opens the spot. (For other kinds a | in the text is kept as part of it.)
+  details  photo spots: an optional description, shown under the photo when a team opens the
+           spot. Questions: the choices of a multiple-choice question, separated by ;
+           (For other kinds a | in the text is kept as part of it.)
+
+A question placed @LABEL is shown to teams as "Near instruction N" (no mileage needed); a
+question's points default to 1.
 
 The whole section is organizer-only. strip() removes it for everyone else (see routeinfo and
 library): entrants never see stop positions or answers, wherever the route is shown or
@@ -49,7 +56,7 @@ KIND_OPTIONS = {
     "photo": set(),
     "card": set(),
     "marker": {"pts", "branch"},
-    "question": {"pts", "unlock", "ans"},
+    "question": {"pts", "unlock", "ans", "type", "within"},
 }
 
 
@@ -73,6 +80,10 @@ class Stop:
     answers: list = field(default_factory=list)
     text: str = ""
     details: str = ""             # photo spots: the description under the photo
+    qtype: str = ""               # questions: text | number | choice | photo
+    within: float | None = None   # number questions: the tolerance either side
+    choices: list = field(default_factory=list)   # multiple-choice questions
+    near: int | None = None       # @LABEL: the instruction number of the labeled line
 
 
 def parse_distance(text):
@@ -147,6 +158,17 @@ def _options(stop, text, errors):
                 stop.branch = value
             elif name == "unlock":
                 stop.unlock = value.upper()
+            elif name == "type":
+                if value.lower() not in ("text", "number", "photo"):
+                    raise ValueError(f"type must be text, number or photo, not '{value}'")
+                stop.qtype = value.lower()
+            elif name == "within":
+                try:
+                    stop.within = float(value)
+                except ValueError:
+                    raise ValueError(f"within must be a number, not '{value}'") from None
+                if stop.within < 0:
+                    raise ValueError("within can't be negative")
             else:
                 raise ValueError(f"unknown option '{tok}'")
             given.add(name)
@@ -154,6 +176,44 @@ def _options(stop, text, errors):
             errors.append(f"Line {stop.line_no}: {e}")
     for name in sorted(given - {"r"} - KIND_OPTIONS.get(stop.kind, set())):
         errors.append(f"Line {stop.line_no}: {name}= isn't used by {stop.kind} stops")
+
+
+def _question(stop, errors):
+    """A question's kind, choices and answers, checked against each other."""
+    n = stop.line_no
+    if not stop.text:
+        errors.append(f"Line {n}: question {stop.key} has no question text")
+    if stop.details:
+        stop.choices = [c.strip() for c in stop.details.split(";") if c.strip()]
+        stop.details = ""
+        if stop.qtype in ("number", "photo"):
+            errors.append(f"Line {n}: a {stop.qtype} question can't have choices")
+        elif len(stop.choices) < 2:
+            errors.append(f"Line {n}: a multiple-choice question needs at least two choices, separated by ;")
+        else:
+            stop.qtype = "choice"
+            low = [c.lower() for c in stop.choices]
+            if len(set(low)) != len(low):
+                errors.append(f"Line {n}: the same choice is listed twice")
+            if len(stop.answers) != 1:
+                errors.append(f"Line {n}: give the right choice with ans= (one of: {'; '.join(stop.choices)})")
+            elif stop.answers[0].lower() not in low:
+                errors.append(f"Line {n}: ans={stop.answers[0]} isn't one of the choices ({'; '.join(stop.choices)})")
+    stop.qtype = stop.qtype or "text"
+    if stop.qtype == "number":
+        for a in stop.answers:
+            try:
+                float(a)
+            except ValueError:
+                errors.append(f"Line {n}: a number question's answer must be a number, not '{a}'")
+    elif stop.within is not None:
+        errors.append(f"Line {n}: within= is only for number questions (add type=number)")
+    if stop.qtype == "photo" and stop.answers:
+        errors.append(f"Line {n}: a photo question is graded by hand, so it takes no ans=")
+    if stop.points is not None and stop.points < 0:
+        errors.append(f"Line {n}: a question's points can't be negative (nothing is deducted in a Q&A rally)")
+    if stop.points is None:
+        stop.points = 1
 
 
 def parse(lines, stop_kinds, route_rows=()):
@@ -171,8 +231,8 @@ def parse(lines, stop_kinds, route_rows=()):
         parts += [""] * (5 - len(parts))
         key, kind = parts[0], parts[1].lower()
         details = ""
-        if kind == "photo" and len(parts) > 5:
-            details, parts = " | ".join(parts[5:]), parts[:5]   # name | description
+        if kind in ("photo", "question") and len(parts) > 5:
+            details, parts = " | ".join(parts[5:]), parts[:5]   # name | description, or the choices
         elif len(parts) > 5:
             parts = parts[:4] + [" | ".join(parts[4:])]         # a | in the text is kept
         if not KEY_RE.match(key):
@@ -190,8 +250,15 @@ def parse(lines, stop_kinds, route_rows=()):
         stop = Stop(n, key, kind, text=parts[4], details=details)
         _where(stop, parts[2], errors)
         _options(stop, parts[3], errors)
+        if kind == "question":
+            _question(stop, errors)
         stops.append(stop)
 
+    numbers, n_ = {}, 0                       # instruction numbers, as the sheets number them
+    for r in route_rows:
+        if not r.is_note:
+            n_ += 1
+            numbers[id(r)] = n_
     for s in stops:
         if s.unlock and s.unlock not in seen:
             errors.append(f"Line {s.line_no}: unlock={s.unlock} names no stop")
@@ -204,10 +271,12 @@ def parse(lines, stop_kinds, route_rows=()):
             elif len(hits) > 1:
                 errors.append(f"Line {s.line_no}: @{s.ref} is ambiguous - {s.ref} is on lines "
                               + ", ".join(str(r.line_no) for r in hits))
-            elif hits[0].mileage is None:
-                errors.append(f"Line {s.line_no}: @{s.ref}'s line has no mileage yet, so the stop can't be placed")
             else:
-                s.mileage = round(hits[0].mileage + s.offset, 2)
+                s.near = numbers.get(id(hits[0]))
+                if hits[0].mileage is not None:
+                    s.mileage = round(hits[0].mileage + s.offset, 2)
+                elif s.kind != "question":       # a question only needs to know which instruction
+                    errors.append(f"Line {s.line_no}: @{s.ref}'s line has no mileage yet, so the stop can't be placed")
     return stops, errors
 
 
