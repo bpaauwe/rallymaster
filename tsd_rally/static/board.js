@@ -23,12 +23,14 @@
     const c = data.counts, box = $('tiles');
     const tile = (label, value, extra, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') },
       el('span', { text: label }), el('strong', {}, String(value), extra ? el('small', { text: ' ' + extra }) : ''));
-    box.replaceChildren(
+    const qa = data.kind === 'hunt';
+    box.replaceChildren(...[
       tile('Teams', c.teams),
       tile('Phones joined', c.joined, 'of ' + c.teams),
-      tile(word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
+      tile(qa ? 'Answers in' : word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
+      qa ? tile('To grade', c.pending, '', c.pending > 0) : null,
       tile('Finished', c.finished, 'all ' + word + 's'),
-      tile('Not seen ' + data.stale_min + '+ min', c.stale, '', c.stale > 0));
+      tile('Not seen ' + data.stale_min + '+ min', c.stale, '', c.stale > 0)].filter(Boolean));
   }
 
   // ---------- feed ----------
@@ -44,7 +46,12 @@
   function feedItem(f) {
     const acts = el('span', { class: 'acts' });
     let what;
-    if (f.type === 'signup') {
+    if (f.type === 'answer') {
+      what = el('span', {}, el('strong', { text: f.team }), f.test ? el('span', { class: 'badge warn', style: 'margin-left:6px', text: 'Test' }) : '',
+        ' ' + f.stop + ': ', f.plain ? el('em', { text: f.text }) : el('span', { text: '\u201c' + f.text + '\u201d' }),
+        el('span', { class: 'muted', text: f.sent_late ? ' · sent ' + clock(f.sent_late) : '' }));
+      if (f.grade_url) { const a = el('a', { href: f.grade_url, text: 'Grade' }); acts.append(a); }
+    } else if (f.type === 'signup') {
       what = el('span', {}, el('strong', { text: f.team }), ' signed up');
       if (data.can_edit) {
         acts.append(linkBtn('Rename', () => openRename(f.team_id)), linkBtn('Merge', () => openMerge(f.team_id)),
@@ -75,7 +82,7 @@
     const alerts = $('alerts');
     alerts.replaceChildren(...data.stale.map(t => {
       const box = el('div', { class: 'alert' }, el('strong', { text: t.label + ' not seen for ' + t.idle_min + ' min.' }),
-        t.last_stop ? ' Last check-in ' + clock(t.last_time) + ' at ' + t.last_stop + '.' : ' No check-ins yet.');
+        data.kind === 'hunt' ? '' : t.last_stop ? ' Last check-in ' + clock(t.last_time) + ' at ' + t.last_stop + '.' : ' No check-ins yet.');
       if (data.can_check_in) {
         const b = el('button', { type: 'button', class: 'small', text: 'Check in by hand' });
         b.addEventListener('click', () => openCheckin(t.id));
@@ -118,6 +125,7 @@
 
   // ---------- map ----------
   function drawMap() {
+    if (data.map === false) return;
     if (typeof L === 'undefined') {
       $('map').replaceChildren(el('p', { class: 'muted', style: 'padding:16px', text: "The map couldn't load. The counts and check-ins still update." }));
       return;

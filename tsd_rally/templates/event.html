@@ -243,7 +243,8 @@
 {% macro sec_links(test=false) %}
  <div class="big-links">
   <a href="{{ url_for('board.board', eid=e.id) }}"><b>Live board</b><span>{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if test %} · pre-run marks show as Test{% endif %}</span></a>
-  {% if live.photo %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
+  {% if live.results %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
+  {% if live.kind == 'hunt' and can_edit %}<a href="{{ url_for('qa.grading', eid=e.id) }}"><b>Grading</b><span>{% if live.qa_pending %}{{ live.qa_pending }} answer{{ 's' if live.qa_pending != 1 }} to grade{% else %}Nothing waiting to be graded{% endif %}</span></a>{% endif %}
  </div>
 {% endmacro %}
 
@@ -252,7 +253,7 @@
 <details class="card fold" id="results" open>
  <summary><h2>Results</h2><span class="badge ok">Final · teams can see them</span></summary>
  <div class="stack fold-body" style="gap:10px">
- {% if results %}<table class="list"><thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Total</th><th style="text-align:right">Missed</th></tr></thead><tbody>
+ {% if results %}<table class="list"><thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Total</th><th style="text-align:right">{{ 'Right' if live.kind == 'hunt' else 'Missed' }}</th></tr></thead><tbody>
   {% for r in results %}<tr><td><strong>{{ r.rank }}</strong>{% if r.tied %} <span class="muted small">tie</span>{% endif %}</td><td>{{ r.team.car_no or '' }}</td><td>{{ r.team.name }}</td>
    <td style="text-align:right">{{ r.total_text }}</td><td style="text-align:right">{{ r.missing }}</td></tr>{% endfor %}</tbody></table>
  {% else %}<p class="muted" style="margin:0">No teams took part.</p>{% endif %}

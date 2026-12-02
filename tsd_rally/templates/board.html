@@ -41,19 +41,20 @@
  <span class="grow small muted">{{ e.title }}{% if e.live_until %} · live until {{ e.live_until }}{% endif %}</span>
  <span class="small muted" id="refreshed" role="status">Refreshed just now</span>
  <button type="button" id="open-checkin"{% if not data.can_check_in %} hidden{% endif %}>Check in by hand</button>
+ {% if data.grading_url %}<a class="btn" href="{{ data.grading_url }}">Grading</a>{% endif %}
  {% if results_url %}<a class="btn primary" href="{{ results_url }}">Results</a>{% endif %}
 </div>
 
 <div class="tiles" id="tiles"></div>
 
 <div class="board-grid">
- <div>
+ {% if data.map %}<div>
   <div class="legend"><span><i style="background:#1d4ed8"></i>Team</span><span><i style="background:#c2410c"></i>Not seen {{ data.stale_min }}+ min</span><span><i style="background:#111827"></i>{{ data.stop_word|capitalize }}</span></div>
   <div id="map" role="img" aria-label="Map of the {{ data.stop_word }}s and where each team last checked in"></div>
   <p class="map-note">Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.</p>
- </div>
- <section class="card feed" aria-labelledby="feed-title">
-  <h2 id="feed-title">Check-ins</h2>
+ </div>{% endif %}
+ <section class="card feed" aria-labelledby="feed-title"{% if not data.map %} style="grid-column:1/-1"{% endif %}>
+  <h2 id="feed-title">{{ 'Answers' if data.kind == 'hunt' else 'Check-ins' }}</h2>
   <div id="alerts"></div>
   <ol id="feed"></ol>
  </section>

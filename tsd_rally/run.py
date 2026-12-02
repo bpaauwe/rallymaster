@@ -156,7 +156,7 @@ def home():
     kind = route_of(e)["kind"]
     stops = team_stops(e, team) if sees and kind != "hunt" else []
     questions = team_questions(e, team) if sees and kind == "hunt" else []
-    results_url = url_for("photo.team_results") if stages.results_public(e) and kind == "photo" else None
+    results_url = url_for("photo.team_results") if stages.results_public(e) and kind in ("photo", "hunt") else None
     return render_template("play/team.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
                            svg=svg, new=new, stops=stops, questions=questions, sees_route=sees,
                            can_mark=can_mark(e, team), cfg=page_config(e, team), results_url=results_url,
@@ -233,7 +233,7 @@ def offline_manifest():
         else:
             pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
             media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
-    if stages.results_public(e) and route_of(e)["kind"] == "photo":
+    if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt"):
         pages.append(url_for("photo.team_results"))
     assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "apple-touch-icon.png")]
     resp = jsonify(ok=True, pages=pages, media=media, assets=assets)

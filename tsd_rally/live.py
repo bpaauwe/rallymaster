@@ -151,7 +151,12 @@ def event_context(e, route):
         t["reached"] = reached.get(t["id"], 0)
         t["seen_min"] = int(db.seconds_between(t["last_seen_at"], now) // 60) if t["last_seen_at"] else None
     n_tests, test_marks = stages.test_summary(e["id"])
+    qa_pending = None
+    if route["kind"] == "hunt":
+        import qa_views
+        qa_pending = qa_views.scored(e)[2]["pending"]
     return {"photo": photo.rules_context(e) if route["kind"] == "photo" else None,
+            "kind": route["kind"], "results": route["kind"] in ("photo", "hunt"), "qa_pending": qa_pending,
             "can_edit_route": perms.can_edit_route(route, g.user),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.PHASE_HELP,
             "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,

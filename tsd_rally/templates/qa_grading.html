@@ -1,0 +1,56 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Grading - {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<style>
+ .qnav{display:flex;flex-direction:column;gap:4px}
+ .qnav a{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink);border:1px solid transparent}
+ .qnav a[aria-current]{background:var(--accent-bg);border-color:#bfdbfe;font-weight:600}
+ .qnav .n{font-size:13px;color:var(--muted);white-space:nowrap} .qnav .todo{color:#9a3412;font-weight:600;font-size:13px;white-space:nowrap}
+ .group{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+ .group .a{font-size:18px;font-weight:600;overflow-wrap:anywhere} .group .teams{font-size:13px;color:var(--muted);grid-column:1}
+ .group .acts{grid-row:1/3;grid-column:2;display:flex;gap:8px;align-items:center}
+ .group.right{border-color:#86efac;background:#f0fdf4} .group.wrong{border-color:#fecaca;background:#fef2f2}
+ .verdict{font-size:13px;font-weight:600} .verdict.right{color:#166534} .verdict.wrong{color:#991b1b} .verdict.pending{color:#9a3412}
+ @media (max-width:700px){.group{grid-template-columns:1fr}.group .acts{grid-row:auto;grid-column:1}}
+</style>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / grading</nav>
+<div class="row between top" style="margin:10px 0 16px">
+ <div><h1>Grading</h1>
+  <p class="muted" style="margin:6px 0 0">{{ d.pending }} answer{{ 's' if d.pending != 1 }} to grade · {{ teams|length }} team{{ 's' if teams|length != 1 }}
+   {% if stage == 'active' and e.live_status == 'running' %}· running: grade as answers come in, or after{% elif not can_grade %}· the event is closed, so grading is read-only{% endif %}</p></div>
+ <a class="btn" href="{{ url_for('photo.results', eid=e.id) }}">Results</a>
+</div>
+<div class="cols">
+ <aside class="side" style="order:-1"><nav class="card qnav" aria-label="Questions" style="padding:10px">
+  {% for s in d.questions %}<a href="{{ url_for('qa.grading', eid=e.id, q=s.key) }}"{% if s.key == stat.key %} aria-current="page"{% endif %}>
+   <span>{{ s.key }} · {{ s.q.text|truncate(26, true, '…') }}</span>
+   {% if s.pending %}<span class="todo">{{ s.pending }} to grade</span>{% else %}<span class="n">{{ s.right }} right</span>{% endif %}</a>{% endfor %}
+ </nav></aside>
+ <div class="main stack" style="gap:14px">
+  <section class="card stack" style="gap:12px">
+   <div class="row between" style="gap:10px"><h2 style="margin:0">{{ q.key|upper }} · {{ q.text }}</h2>
+    <span class="badge plain">{{ q.points }} point{{ 's' if q.points != 1 }} · {{ kind_label|lower }}</span></div>
+   <p class="small muted" style="margin:0">Accepted: {{ accepted(q, stat.accepted) }}.
+    {% if q.qtype == 'photo' %}Photo answers are graded in the next version.{% else %}Identical answers are grouped, ignoring case, spacing and punctuation. Marking a group decides it for every team that gave it, and wins over the automatic verdict.{% endif %}</p>
+   {% for gr in groups %}{% set r = rules.get((q.key|upper, gr.key)) %}
+   <div class="group {{ gr.verdict if gr.verdict in ('right', 'wrong') else '' }}" id="g-{{ loop.index }}">
+    <span class="a">{% if gr.key %}{{ gr.text }}{% else %}<span class="muted">(no answer)</span>{% endif %}</span>
+    <span class="teams">{{ gr.teams|length }} team{{ 's' if gr.teams|length != 1 }}: {% for t in gr.teams %}{{ t.car_no if t.car_no is not none else t.name }}{{ ', ' if not loop.last }}{% endfor %}
+     {% if gr.key %} · <span class="verdict {{ gr.verdict }}">{{ {'right': 'Correct', 'wrong': 'Wrong', 'pending': 'To grade'}[gr.verdict] }}</span>
+      {% if r %}({{ r.by_name or 'an organizer' }}){% elif gr.verdict != 'pending' %}(automatic){% endif %}{% endif %}</span>
+    <span class="acts">
+     {% if not gr.key %}<span class="small muted">scores 0</span>
+     {% elif can_grade and q.qtype != 'photo' %}
+      <form method="post" action="{{ url_for('qa.rule', eid=e.id) }}" class="row" style="gap:8px">
+       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="q" value="{{ q.key|upper }}">
+       <input type="hidden" name="key" value="{{ gr.key }}"><input type="hidden" name="anchor" value="{{ loop.index }}">
+       {% if gr.verdict != 'right' %}<button class="{{ 'primary' if gr.verdict == 'pending' }}" name="verdict" value="right">Correct</button>{% endif %}
+       {% if gr.verdict != 'wrong' %}<button name="verdict" value="wrong">Wrong</button>{% endif %}
+       {% if r %}<button class="link small" name="verdict" value="auto" title="Back to the automatic verdict">Undo</button>{% endif %}
+      </form>{% endif %}
+    </span>
+   </div>{% endfor %}
+  </section>
+ </div>
+</div>
+{% endblock %}

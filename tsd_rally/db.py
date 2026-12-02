@@ -230,6 +230,19 @@ CREATE TABLE IF NOT EXISTS answers (
 CREATE INDEX IF NOT EXISTS ix_answers_team ON answers(team_id, question_key);
 CREATE INDEX IF NOT EXISTS ix_answers_event ON answers(event_id);
 
+-- A Q&A rally's grading (qa.py): an organizer's verdict on one answer to one question, shared by
+-- every team that gave it (answer_key is the answer as matched: case, spacing and punctuation
+-- dropped). It wins over the automatic verdict.
+CREATE TABLE IF NOT EXISTS qa_rulings (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    question_key TEXT NOT NULL,
+    answer_key TEXT NOT NULL,
+    verdict TEXT NOT NULL,                        -- right | wrong
+    ruled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    ruled_at TEXT NOT NULL,
+    PRIMARY KEY (event_id, question_key, answer_key)
+);
+
 -- Each move between event stages (stages.py): draft, open, active, closed, cancelled.
 CREATE TABLE IF NOT EXISTS event_stage_log (
     id INTEGER PRIMARY KEY,
