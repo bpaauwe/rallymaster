@@ -296,3 +296,40 @@ def test_grading_from_the_board(app, client, answered):
     assert sue.get(f"/events/{eid}/grading/Q5/panel").status_code == 403
     assert sue.get(f"/events/{eid}/board.json").get_json()["to_grade"][0]["url"] == ""
     assert bob.get(f"/events/{eid}/grading/Q9/panel").status_code == 404
+
+
+def test_clearing_a_pre_run_teams_answers(app, client, qa_event):
+    bob, eid, gt = qa_event
+    rr = add_team(app, client, bob, eid, "Rally Rookies", "21")
+    set_stage(bob, eid, "open")
+    import db
+    with app.app_context():
+        db.run("UPDATE teams SET prerun = 1")
+    for phone in (gt, rr):
+        for tok, a in zip(tokens(phone), ["red", "1887", "Blue"]):
+            assert send(phone, tok, a).status_code == 200
+    gid = row(app, "SELECT id FROM teams WHERE name = 'Gravel Travelers'")["id"]
+    first = tokens(gt)[0]
+    page = bob.get(f"/events/{eid}").data.decode()
+    assert "Clear test results" in page and "Clear all test results (6)" in page
+    r = bob.post(f"/events/{eid}/teams", {"action": "clear_tests", "team_id": gid}, follow_redirects=True)
+    assert "Cleared Gravel Travelers&#39;s test results (3)" in r.data.decode()
+    assert row(app, "SELECT COUNT(*) n FROM answers WHERE team_id = ?", gid)["n"] == 0
+    assert row(app, "SELECT COUNT(*) n FROM answers")["n"] == 3
+    assert "0 of 5 answered" in gt.get("/team/").data.decode()                 # ready for another run
+    bob.post(f"/events/{eid}/teams", {"action": "clear_all_tests"})
+    assert row(app, "SELECT COUNT(*) n FROM answers")["n"] == 0
+    # only pre-run teams, and only while the event is open
+    with app.app_context():
+        db.run("UPDATE teams SET prerun = 0 WHERE id = ?", gid)
+    set_stage(bob, eid, "active", "running")
+    send(gt, first, "red")
+    set_stage(bob, eid, "open")
+    bob.post(f"/events/{eid}/teams", {"action": "clear_tests", "team_id": gid})
+    assert row(app, "SELECT COUNT(*) n FROM answers")["n"] == 1
+    set_stage(bob, eid, "active", "running")
+    assert bob.post(f"/events/{eid}/teams", {"action": "clear_all_tests"}).status_code == 403
+    sue = client().signup("Sue", "sue@example.com")
+    bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
+    set_stage(bob, eid, "open")
+    assert sue.post(f"/events/{eid}/teams", {"action": "clear_all_tests"}).status_code == 403

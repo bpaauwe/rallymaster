@@ -170,6 +170,11 @@
               a.plain ? el('em', { text: a.text }) : el('span', { text: '\u201c' + a.text + '\u201d' }), ' ', mark),
             el('span', { class: 't', text: clock(a.time) }), el('span', { class: 'acts' }, act)));
         });
+        if (data.can_edit && t.test && data.event.status === 'open' && t.answers.length) {
+          body.append(el('div', { class: 'acts', style: 'padding:8px 0 0' },
+            linkBtn('Clear test answers', () => post(cfg.teamUrl, { action: 'clear_tests', team_id: t.id },
+              'Clear ' + t.label + '\'s test answers, so it can run again?'))));
+        }
         if (data.can_edit && t.source === 'self') {
           body.append(el('div', { class: 'acts', style: 'padding:8px 0 0' },
             linkBtn('Rename', () => openRename(t.id)), linkBtn('Merge', () => openMerge(t.id)),

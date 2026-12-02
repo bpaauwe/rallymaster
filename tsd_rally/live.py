@@ -147,8 +147,11 @@ def event_context(e, route):
     reached = {r["team_id"]: r["n"] for r in db.all(
         "SELECT team_id, COUNT(DISTINCT stop_key) AS n FROM checkins WHERE event_id = ? GROUP BY team_id", e["id"])}
     now = db.now()
+    answered = {r["team_id"]: r["n"] for r in db.all(
+        "SELECT team_id, COUNT(*) AS n FROM answers WHERE event_id = ? GROUP BY team_id", e["id"])}
     for t in teams:
         t["reached"] = reached.get(t["id"], 0)
+        t["results"] = reached.get(t["id"], 0) + answered.get(t["id"], 0)        # anything a test run left
         t["seen_min"] = int(db.seconds_between(t["last_seen_at"], now) // 60) if t["last_seen_at"] else None
     n_tests, test_marks = stages.test_summary(e["id"])
     qa_pending = None
@@ -247,7 +250,15 @@ def save_team(eid):
         flash("Teams can be added once the event is open, and changed until it closes.")
         return back
     team = None
-    if action in ("save", "remove", "prerun"):
+    if action == "clear_all_tests":
+        if stages.status(e) != "open":
+            abort(403)
+        tests = db.all("SELECT id FROM teams WHERE event_id = ? AND prerun = 1", eid)
+        n = stages.clear_results([t["id"] for t in tests])
+        flash(f"Cleared {n} test mark{'s' if n != 1 else ''} and answer{'s' if n != 1 else ''} from "
+              f"{len(tests)} pre-run team{'s' if len(tests) != 1 else ''}.")
+        return back
+    if action in ("save", "remove", "prerun", "clear_tests"):
         team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", f.get("team_id", type=int), eid)
         if team is None:
             abort(404)
@@ -255,6 +266,13 @@ def save_team(eid):
         db.run("DELETE FROM teams WHERE id = ?", team["id"])
         stages.sync_car_count(eid)
         flash(f"Removed {team['name']}. Its code no longer works.")
+        return back
+    if action == "clear_tests":
+        if stages.status(e) != "open" or not team["prerun"]:
+            flash("Only a pre-run team's results can be cleared, while the event is open.")
+            return back
+        n = stages.clear_results([team["id"]])
+        flash(f"Cleared {team['name']}'s test results ({n}), ready for another run.")
         return back
     if action == "prerun":
         on = _prerun(e, f, team)

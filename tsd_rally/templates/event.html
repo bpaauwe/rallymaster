@@ -191,6 +191,10 @@
      <input type="hidden" name="team_id" value="{{ t.id }}"><input type="hidden" name="action" value="prerun"><input type="hidden" name="prerun_set" value="1">
      {% if not t.prerun %}<input type="hidden" name="prerun" value="1">{% endif %}
      <button class="switch{{ ' on' if t.prerun }}" role="switch" aria-checked="{{ 'true' if t.prerun else 'false' }}" aria-label="{{ t.name }} may pre-run"></button></form>
+    {% if t.prerun and t.results %}<form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" style="margin-top:4px"
+      onsubmit="return confirm(this.dataset.msg)" data-msg="Clear {{ t.name }}'s test results, so it can run again?">
+     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+     <button class="link tiny" name="action" value="clear_tests">Clear test results</button></form>{% endif %}
     {% else %}{{ 'Yes' if t.prerun else 'No' }}{% endif %}</td>
    {% else %}
    <td>{{ t.reached }}</td>
@@ -224,7 +228,9 @@
    {% if stage.status == 'open' %}<label class="small"><input type="checkbox" name="prerun" value="1"> May pre-run</label>{% endif %}
    <button class="primary" name="action" value="add">Add team</button></div>
  </form>{% endif %}
- {% if stage.status == 'open' %}<div class="note-box"><b>Pre-run teams</b> see the route and {{ 'photo spots' if live.photo else 'stops' }} now and can mark them; their marks show as Test on the live board and results. Other teams see only the name and date until the event is active.</div>{% endif %}
+ {% if stage.status == 'open' %}<div class="note-box"><b>Pre-run teams</b> see the route and {{ 'photo spots' if live.photo else 'questions' if live.kind == 'hunt' else 'stops' }} now and can {{ 'answer' if live.kind == 'hunt' else 'mark' }} them; their results show as Test on the live board and results. Other teams see only the name and date until the event is active. <b>Clear test results</b> lets a team run again.
+  {% if tedit and live.test_marks %}<form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" style="margin-top:6px" onsubmit="return confirm('Clear every pre-run team\'s test results?')">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small" name="action" value="clear_all_tests">Clear all test results ({{ live.test_marks }})</button></form>{% endif %}</div>{% endif %}
  </div>
 </details>
 {% endmacro %}
