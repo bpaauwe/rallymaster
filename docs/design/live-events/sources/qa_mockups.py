@@ -86,7 +86,7 @@ body.site{{font-family:Inter,'Liberation Sans',Arial,sans-serif}}
  <div class="sn-user"><span>Bob Paauwe</span><form><button type="button">Sign out</button></form></div></header><main>"""
 
 grading = SITE + """<nav class="small muted"><a href="#">My events</a> / <a href="#">Gold Country Q&amp;A Rally</a> / grading</nav>
-<div class="row between" style="margin:10px 0 16px"><div><h1>Grading</h1><p class="muted" style="margin:6px 0 0">7 answers to grade · 18 teams · Scoring</p></div>
+<div class="row between" style="margin:10px 0 16px"><div><h1>Grading</h1><p class="muted" style="margin:6px 0 0">7 answers to grade · 18 teams · Running: grade as answers come in, or after</p></div>
  <a class="btn" href="#">Results</a></div>
 <div class="cols"><aside class="side" style="max-width:300px;flex:0 1 280px"><div class="card" style="padding:12px"><div class="qnav">
  <a href="#"><span>Q1 · barn color</span><span class="n">auto</span></a>

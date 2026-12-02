@@ -195,12 +195,13 @@ Q5 | question | | pts=4 | Bonus: what is painted on the water tower?
 - **Automatic:** multiple choice, numbers, and text that matches an accepted answer are scored as they arrive.
 - **Grading queue:** organizers work through one question at a time, with every team's answer side by side and identical answers grouped. **Correct** or **Wrong** on a group decides it for every team that gave it. A ruling can also overturn an automatic one, for example accepting "crimson" for a red barn. Rulings are stored on the event, so results are worked out again at once, as pin corrections are for photo rallies.
 - **Photo answers** are graded one team at a time, from thumbnails that open full size.
+- **When to grade:** the grading queue is open from the moment the first answer arrives, so organizers can grade photos (and text) as they come in while the event runs, or all at once after it. A team's own phone never shows whether an answer was ruled right or wrong until the event is closed.
 
 **What teams see.** The same stages as a photo rally: nothing but the name and date until the event is active (pre-run teams excepted), questions while it's active, answers locked from **Scoring**, and once the event is closed their score, place, and each question marked right or wrong with the accepted answer.
 
 **Photo privacy.** Proof photos are often selfies, so they're more private than spot photos. Only the team that took one and the event's organizers can see it; helpers, other teams, share links and results never show it. Proof photos are deleted a set number of days after the event closes (30 by default, an event setting), like the location data.
 
-**Live board.** Counts (teams answering, answers in, waiting to grade), and a feed of answers as they arrive, with **Grade** links. There's no map, since nothing is placed.
+**Live board.** Counts (teams answering, answers in, waiting to grade), and a feed of answers as they arrive. A photo answer appears as "Car 12 sent a photo for Q4" with a **Grade** link for organizers; the photo itself isn't shown on the board, which helpers can also see. There's no map, since nothing is placed.
 
 **Build order:**
 
