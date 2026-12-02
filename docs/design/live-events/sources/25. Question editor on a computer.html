@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="file:///home/claude/rallymaster/tsd_rally/static/site.css"><style>
+body.site{font-family:Inter,'Liberation Sans',Arial,sans-serif}
+
+ .pane main{max-width:30rem;padding:20px 18px 32px}
+ .pane .brand{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:14px}
+ .pane .brand .who{font-weight:400;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .pane .eyebrow{font-size:12px;font-weight:600;letter-spacing:.04em;color:#047857;text-transform:uppercase}
+ .pane h1{font-size:26px;line-height:1.2;margin:4px 0 0}
+ .pane .big{width:100%;height:52px;font-size:16px}
+ .pane .btn.tall{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;font-size:16px;font-weight:600}
+ .pane .code{font:700 20px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
+ .pane input.code{text-transform:uppercase}
+ .pane .qr svg{width:180px;height:180px;display:block;margin:6px auto}
+ .pane .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+ .pane .chip{font-size:12px;padding:3px 9px;border-radius:999px;background:#eef0f2;color:#3f4650}
+ .pane .chip.ok{background:#dcfce7;color:#166534} .pane .chip.warn{background:#fef3c7;color:#7c2d12}
+ .pane h2.list-head{font-size:18px;margin:22px 0 10px}
+ .pane .stops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+ .pane .stops a{display:flex;align-items:center;gap:12px;min-height:4.75rem;padding:10px;background:var(--card);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px #0f172a0d;text-decoration:none;color:var(--ink)}
+ .pane .stops a:active{background:var(--bg)}
+ .pane .stops .thumb{width:88px;height:66px;flex:none;object-fit:cover;border-radius:6px;background:var(--line)}
+ .pane .stops .name{flex:1;min-width:0;font-size:17px;font-weight:600;line-height:1.3}
+ .pane .state{font-size:13px;text-align:right;flex:none} .pane .state .ok{color:#166534;font-weight:600} .pane .state .pending{display:block;color:#9a3412}
+ .pane .spot-photo{display:block;width:100%;max-height:26rem;object-fit:contain;background:var(--bg);border-radius:10px;margin-top:10px}
+ .pane .spot-details{font-size:16px;line-height:1.5;margin:12px 0 0;white-space:pre-line}
+ .pane .note{font-size:12px;color:var(--muted);line-height:1.45}
+ .pane table.sheet{font-size:14px}
+ .pane button:disabled{opacity:.5;cursor:not-allowed}
+ .pane .ok{color:#166534;font-weight:600}
+ .pane .progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden} .pane .progress i{display:block;height:100%;background:#16a34a}
+ .pane .qs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+ .pane .qs a{display:flex;gap:12px;align-items:flex-start;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;
+  text-decoration:none;color:var(--ink);box-shadow:0 1px 2px #0f172a0d}
+ .pane .qs .num{flex:none;width:34px;height:34px;border-radius:8px;background:var(--accent-bg);color:var(--accent-ink);font-weight:700;display:flex;align-items:center;justify-content:center}
+ .pane .qs a.done .num{background:#dcfce7;color:#166534}
+ .pane .qs .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px} .pane .qs .q{font-size:16px;font-weight:600;line-height:1.3}
+ .pane .qs .meta{font-size:13px;color:var(--muted)} .pane .qs .ans{font-size:14px;color:#166534} .pane .qs .pending{font-size:13px;color:#9a3412}
+ .pane .qs .pts{flex:none;font-size:13px;color:var(--muted);text-align:right}
+ .pane .choice{display:block;width:100%;text-align:left;padding:14px 16px;margin:0 0 10px;border:1px solid var(--line2);border-radius:10px;background:#fff;font:inherit;font-size:17px;color:var(--ink)}
+ .pane .choice[aria-pressed=true]{border-color:var(--accent);background:var(--accent-bg);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
+ .pane .answer-row{display:flex;gap:8px} .pane .answer-row input{flex:1 1 auto;min-width:0;font-size:18px;padding:12px}
+ .pane .answer-row button{height:48px;flex:none}
+ .pane .proof img{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:12px;background:#e2e8f0}
+ .pane .proof-empty{display:grid;place-items:center;aspect-ratio:4/3;border:2px dashed var(--line2);border-radius:12px;color:var(--muted);font-size:15px}
+ .pane .proof-take{display:flex;justify-content:center;text-align:center;cursor:pointer} .pane .proof-choose{text-align:center;cursor:pointer;color:var(--accent);text-decoration:underline}
+ .pane .proof-take:focus-within,.pane .proof-choose:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+
+
+ .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-4px 0 12px;font-size:14px}
+ .bar a{text-decoration:none} .keyc{font:600 12px/1 ui-monospace,monospace;color:var(--muted);background:#eef0f2;border-radius:5px;padding:3px 5px}
+ .ed-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ .ed-list li{display:flex;gap:10px;align-items:flex-start;padding:12px 10px 12px 6px;background:#fff;border:1px solid var(--line);border-radius:10px}
+ .ed-list li.changed{border-color:#fcd34d;background:#fffbeb}
+ .grip{flex:none;width:22px;color:#94a3b8;font-size:18px;line-height:34px;text-align:center;letter-spacing:-2px;cursor:grab}
+ .num{flex:none;width:34px;height:34px;border-radius:8px;background:var(--accent-bg);color:var(--accent-ink);font-weight:700;display:flex;align-items:center;justify-content:center}
+ .ed-list .body{flex:1;min-width:0} .ed-list .q{font-weight:600;line-height:1.3}
+ .ed-list .meta{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.4}
+ .ed-list .thumb{flex:none;width:52px;height:52px;border-radius:8px;object-fit:cover;background:#cbd5e1}
+ .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 7px;margin-left:4px;vertical-align:1px}
+ .tag.new{background:#dcfce7;color:#166534} .tag.chg{background:#fef3c7;color:#92400e}
+ .savebar{position:sticky;bottom:0;margin:16px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#0f172a;color:#fff;
+   display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+ .savebar button{background:#fff;color:#0f172a;border:0;font-weight:700;padding:10px 16px;border-radius:8px}
+ .add{display:block;width:100%;margin:12px 0 0;padding:14px;border:2px dashed var(--line2);border-radius:10px;background:transparent;font:inherit;font-weight:600;color:var(--accent)}
+ .seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#fff}
+ .seg span{padding:11px 4px;text-align:center;font-size:14px;font-weight:600;color:var(--muted);border-left:1px solid var(--line2)}
+ .seg span:first-child{border-left:0} .seg span.on{background:var(--accent);color:#fff}
+ .fld{display:flex;flex-direction:column;gap:6px;margin:14px 0 0} .fld>b{font-size:14px} .fld .hint{font-size:12px;color:var(--muted)}
+ .fld textarea,.fld input{font:inherit;font-size:17px;padding:12px;border:1px solid var(--line2);border-radius:10px;width:100%;box-sizing:border-box;background:#fff}
+ .chipin{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border:1px solid var(--line2);border-radius:10px;background:#fff}
+ .chipin .c{background:var(--accent-bg);color:var(--accent-ink);border-radius:99px;padding:6px 10px;font-size:15px;font-weight:600}
+ .chipin .c i{font-style:normal;color:#64748b;margin-left:6px} .chipin .ph{color:#94a3b8;padding:6px 4px;font-size:15px}
+ .stepper{display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#fff}
+ .stepper span{min-width:48px;height:46px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600}
+ .stepper span.v{border-left:1px solid var(--line2);border-right:1px solid var(--line2);font-size:18px}
+ .pick{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;border:1px solid var(--line2);border-radius:10px;background:#fff}
+ .pick .n{font-weight:700} .pick .chev{color:#94a3b8;font-size:20px}
+ .here{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:12px;margin-top:16px}
+ .here h3{margin:0 0 8px;font-size:14px;color:#166534;text-transform:uppercase;letter-spacing:.04em}
+ .here .row2{display:flex;gap:10px;align-items:center}
+ .ref{width:76px;height:76px;border-radius:8px;flex:none;background:linear-gradient(160deg,#7a5c3c,#a47b4f 40%,#e7dcc2 41%,#e7dcc2 70%,#7a5c3c 71%);position:relative;overflow:hidden}
+ .ref.b{background:linear-gradient(180deg,#9cc6ea 0 45%,#8c8577 45% 62%,#4f7fa0 62%)} .ref.b:after{content:"";}
+ .ref:not(.b):after{content:"1887";position:absolute;left:12px;top:30px;font:700 18px Georgia,serif;color:#3b2a1a}
+ .foot{display:flex;gap:10px;margin-top:20px} .foot button{flex:1;height:50px;font-size:16px}
+ .danger{color:#b91c1c}
+ .sheet-dim{position:absolute;inset:0;background:#0f172a80}
+ .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;padding:10px 16px 24px;max-height:82%;overflow:hidden;box-shadow:0 -8px 24px #0003}
+ .sheet .handle{width:40px;height:5px;border-radius:9px;background:#cbd5e1;margin:0 auto 12px}
+ .ins{list-style:none;margin:8px 0 0;padding:0} .ins li{display:flex;gap:12px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--line);font-size:15px}
+ .ins .n{flex:none;width:26px;font-weight:700;text-align:right} .ins .mi{flex:none;width:44px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+ .ins .t{flex:1} .ins .lb{font:600 11px ui-monospace,monospace;color:#047857;background:#ecfdf5;border-radius:4px;padding:2px 5px}
+ .ins li.on{background:var(--accent-bg);border-radius:8px;border-bottom-color:transparent} .ins li.on .t{font-weight:600} .ins .ck{color:var(--accent);font-weight:700}
+ .spotphoto{width:100%;aspect-ratio:4/3;border-radius:10px;background:linear-gradient(170deg,#8fc1ea,#d5e8f6 50%,#7fa35f 51%);position:relative;overflow:hidden}
+ .spotphoto .barn{position:absolute;left:22%;top:26%;width:46%;height:42%;background:#9f2a24;clip-path:polygon(0 30%,50% 0,100% 30%,100% 100%,0 100%)}
+ .spotphoto .quilt{position:absolute;left:39%;top:44%;width:12%;height:16%;background:conic-gradient(#fff 0 25%,#f2c94c 0 50%,#fff 0 75%,#2f6db3 0);transform:rotate(45deg)}
+ .minimap{height:150px;border-radius:10px;background:#e8efe3;position:relative;overflow:hidden;border:1px solid var(--line)}
+ .minimap .rd{position:absolute;background:#fff} .minimap .pin{position:absolute;left:58%;top:40%;width:16px;height:16px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 18px #1d4ed826}
+ .gps{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;font-size:14px}
+
+ .two{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:20px;align-items:start}
+ .savebar{position:static;margin:0 0 16px;border-radius:10px}
+ .formcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+ .phoneqr{display:flex;gap:12px;align-items:center;font-size:13px;color:var(--muted)} .phoneqr svg{width:84px;height:84px;flex:none}
+</style></head><body class="site"><main>
+<nav class="small muted"><a href="#">My routes</a> / <a href="#">Gold Country Q&amp;A Rally</a> / questions</nav>
+<div class="row between top" style="margin:10px 0 16px"><div><h1>Questions</h1>
+ <p class="muted" style="margin:6px 0 0">Version 3 · 6 questions · 17 points · teams see them in this order</p></div>
+ <div class="phoneqr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="QR code to open this page on a phone"><rect width="41" height="41" fill="#fff"/><path d="M4 4h7v1h-7zM13 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM23 4h5v1h-5zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM14 5h2v1h-2zM19 5h2v1h-2zM22 5h1v1h-1zM24 5h3v1h-3zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM18 6h1v1h-1zM20 6h1v1h-1zM24 6h3v1h-3zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h2v1h-2zM16 7h1v1h-1zM22 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM15 8h1v1h-1zM18 8h4v1h-4zM24 8h4v1h-4zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM17 9h1v1h-1zM22 9h2v1h-2zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h1v1h-1zM14 11h2v1h-2zM20 11h1v1h-1zM22 11h5v1h-5zM4 12h1v1h-1zM6 12h5v1h-5zM15 12h4v1h-4zM21 12h1v1h-1zM23 12h1v1h-1zM26 12h1v1h-1zM28 12h1v1h-1zM30 12h5v1h-5zM4 13h2v1h-2zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM14 13h1v1h-1zM17 13h1v1h-1zM20 13h6v1h-6zM27 13h1v1h-1zM30 13h2v1h-2zM33 13h2v1h-2zM36 13h1v1h-1zM4 14h1v1h-1zM7 14h6v1h-6zM17 14h3v1h-3zM21 14h1v1h-1zM28 14h3v1h-3zM32 14h1v1h-1zM34 14h2v1h-2zM4 15h2v1h-2zM8 15h1v1h-1zM11 15h1v1h-1zM14 15h1v1h-1zM17 15h1v1h-1zM20 15h7v1h-7zM29 15h2v1h-2zM32 15h3v1h-3zM36 15h1v1h-1zM4 16h5v1h-5zM10 16h7v1h-7zM18 16h1v1h-1zM20 16h1v1h-1zM23 16h1v1h-1zM26 16h1v1h-1zM31 16h3v1h-3zM4 17h5v1h-5zM11 17h2v1h-2zM17 17h1v1h-1zM19 17h1v1h-1zM22 17h1v1h-1zM26 17h2v1h-2zM29 17h3v1h-3zM33 17h1v1h-1zM35 17h2v1h-2zM4 18h1v1h-1zM7 18h2v1h-2zM10 18h2v1h-2zM13 18h3v1h-3zM17 18h1v1h-1zM19 18h2v1h-2zM22 18h1v1h-1zM24 18h2v1h-2zM29 18h2v1h-2zM32 18h2v1h-2zM35 18h1v1h-1zM4 19h1v1h-1zM6 19h1v1h-1zM9 19h1v1h-1zM13 19h1v1h-1zM17 19h3v1h-3zM23 19h1v1h-1zM25 19h1v1h-1zM28 19h4v1h-4zM33 19h2v1h-2zM4 20h3v1h-3zM10 20h4v1h-4zM19 20h1v1h-1zM21 20h1v1h-1zM26 20h1v1h-1zM29 20h1v1h-1zM31 20h3v1h-3zM36 20h1v1h-1zM4 21h1v1h-1zM7 21h2v1h-2zM11 21h3v1h-3zM15 21h3v1h-3zM22 21h2v1h-2zM25 21h1v1h-1zM27 21h1v1h-1zM29 21h3v1h-3zM33 21h4v1h-4zM4 22h1v1h-1zM6 22h1v1h-1zM10 22h6v1h-6zM17 22h4v1h-4zM22 22h1v1h-1zM24 22h3v1h-3zM29 22h1v1h-1zM31 22h2v1h-2zM34 22h2v1h-2zM4 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM11 23h1v1h-1zM15 23h3v1h-3zM19 23h2v1h-2zM23 23h1v1h-1zM25 23h1v1h-1zM31 23h6v1h-6zM4 24h1v1h-1zM7 24h4v1h-4zM12 24h2v1h-2zM19 24h1v1h-1zM22 24h1v1h-1zM24 24h1v1h-1zM26 24h1v1h-1zM32 24h2v1h-2zM35 24h2v1h-2zM4 25h1v1h-1zM8 25h1v1h-1zM13 25h4v1h-4zM18 25h4v1h-4zM23 25h3v1h-3zM27 25h1v1h-1zM29 25h2v1h-2zM33 25h2v1h-2zM36 25h1v1h-1zM4 26h1v1h-1zM7 26h7v1h-7zM25 26h2v1h-2zM33 26h3v1h-3zM4 27h1v1h-1zM7 27h3v1h-3zM11 27h4v1h-4zM17 27h2v1h-2zM20 27h1v1h-1zM23 27h5v1h-5zM30 27h1v1h-1zM33 27h4v1h-4zM4 28h1v1h-1zM8 28h4v1h-4zM14 28h1v1h-1zM16 28h1v1h-1zM21 28h1v1h-1zM23 28h2v1h-2zM26 28h8v1h-8zM12 29h1v1h-1zM14 29h1v1h-1zM20 29h2v1h-2zM23 29h2v1h-2zM27 29h2v1h-2zM32 29h1v1h-1zM34 29h1v1h-1zM36 29h1v1h-1zM4 30h7v1h-7zM14 30h1v1h-1zM19 30h1v1h-1zM21 30h1v1h-1zM25 30h1v1h-1zM27 30h2v1h-2zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM17 31h6v1h-6zM24 31h5v1h-5zM32 31h5v1h-5zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h2v1h-2zM15 32h3v1h-3zM20 32h1v1h-1zM26 32h1v1h-1zM28 32h6v1h-6zM35 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h2v1h-2zM15 33h1v1h-1zM17 33h1v1h-1zM19 33h1v1h-1zM22 33h4v1h-4zM27 33h1v1h-1zM29 33h1v1h-1zM32 33h5v1h-5zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM14 34h1v1h-1zM16 34h1v1h-1zM19 34h2v1h-2zM22 34h1v1h-1zM24 34h4v1h-4zM30 34h2v1h-2zM34 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM14 35h2v1h-2zM18 35h2v1h-2zM22 35h5v1h-5zM32 35h3v1h-3zM4 36h7v1h-7zM12 36h3v1h-3zM17 36h3v1h-3zM21 36h1v1h-1zM23 36h2v1h-2zM26 36h1v1h-1zM28 36h1v1h-1zM30 36h2v1h-2zM35 36h1v1h-1z" fill="#000"/></svg><span>Open this page<br>on your phone<br>at the route</span></div></div>
+<div class="savebar"><span><b>2 changes</b> not saved · made on a phone at 10:42 AM and here</span><span class="row" style="gap:8px"><button style="background:transparent;color:#fff;border:1px solid #fff6">Discard</button><button>Save version</button></span></div>
+<div class="two"><div><ul class="ed-list"><li class=""><span class="grip" aria-label="Drag to reorder">⋮⋮</span><span class="num">1</span><span class="body"><span class="q">What color is the barn at the corner?</span><span class="meta" style="display:block"><span class="keyc">Q1</span> Near 2 · text · 2 pts · red, maroon</span></span></li><li class="changed"><span class="grip" aria-label="Drag to reorder">⋮⋮</span><span class="num">2</span><span class="body"><span class="q">What year is on the mill's sign?</span><span class="tag chg">Changed</span><span class="meta" style="display:block"><span class="keyc">Q2</span> Near 4 · number ±1 · 3 pts · 1887</span></span><span class="ref " style="width:52px;height:52px"></span></li><li class=""><span class="grip" aria-label="Drag to reorder">⋮⋮</span><span class="num">3</span><span class="body"><span class="q">What color is the church door?</span><span class="meta" style="display:block"><span class="keyc">Q3</span> Near 5 · choice · 1 pt · Blue</span></span></li><li class=""><span class="grip" aria-label="Drag to reorder">⋮⋮</span><span class="num">4</span><span class="body"><span class="q">Selfie of your whole team on the stone bridge</span><span class="meta" style="display:block"><span class="keyc">Q4</span> Near 6 · photo · 5 pts</span></span></li><li class="changed"><span class="grip" aria-label="Drag to reorder">⋮⋮</span><span class="num">5</span><span class="body"><span class="q">How many arches does the old bridge have?</span><span class="tag new">New</span><span class="meta" style="display:block"><span class="keyc">Q6</span> Near 6 · number · 2 pts · 3</span></span><span class="ref b" style="width:52px;height:52px"></span></li><li class=""><span class="grip" aria-label="Drag to reorder">⋮⋮</span><span class="num">6</span><span class="body"><span class="q">Bonus: what is painted on the water tower?</span><span class="meta" style="display:block"><span class="keyc">Q5</span> Anywhere · text · 4 pts · graded by hand</span></span></li></ul><button class="add">+ Add a question</button>
+ <p class="small muted">Import or export the questions as <code>[STOPS]</code> text from the route's Export menu.</p></div>
+ <div class="formcard">
+ <div class="eyebrow" style="color:#047857;font-weight:600;font-size:12px;letter-spacing:.04em">QUESTION 2 OF 6 · <span class="keyc">Q2</span></div>
+ 
+<div class="fld"><b>Question</b><textarea rows="2">What year is on the mill's sign?</textarea></div>
+<div class="fld"><b>Kind of answer</b><div class="seg"><span>Text</span><span class="on">Number</span><span>Choice</span><span>Photo</span></div></div>
+<div class="fld"><b>Right answer</b><div class="row" style="gap:10px;flex-wrap:nowrap"><input value="1887" inputmode="decimal" style="flex:1">
+ <span class="small muted" style="flex:none">give or take</span><input value="1" inputmode="decimal" style="width:64px;flex:none"></div>
+ <span class="hint">1886 to 1888 score by themselves. Anything else is graded by hand.</span></div>
+<div class="row between" style="margin-top:14px;align-items:center"><b class="small">Points</b><span class="stepper"><span>−</span><span class="v">3</span><span>+</span></span></div>
+<div class="fld"><b>Near</b><div class="pick"><span><span class="n">4</span> · Right onto Mill Rd <span class="small muted">(4.6 mi)</span></span><span class="chev">›</span></div></div>
+<div class="here"><h3>At the location</h3>
+ <div class="row2"><span class="ref"></span><div class="small"><b>Reference photo</b><br><span class="muted">For grading and disputes. Only organizers see it.</span><br><a href="#">Retake</a> · <a href="#">Remove</a></div></div>
+ <div class="row2" style="margin-top:12px"><span style="font-size:22px">📍</span><div class="small"><b>Spot saved</b> · ±6 m<br><span class="muted">Optional: later types can open a question when a team gets here.</span></div></div></div>
+<div class="foot"><button class="primary">Save</button><button>Save &amp; add next</button></div>
+<p class="small" style="text-align:center;margin:14px 0 0"><a href="#" class="danger">Delete this question</a></p>
+</div></div>
+</main></body></html>
