@@ -276,7 +276,7 @@ Fairness matters: helpers and club organizers may also enter the event, so nobod
 
 **The event holds its route back.** While an event is open or active, its route's instructions, photos and stops are shown only to the route's editors and the event's organizers, whatever the route's visibility says. Once the event closes, the route's own visibility applies again, as *Public after the event* does today. This stops a "club" route showing its instructions to every member, and a helper reading the participant sheet early. An event's organizers can always read the route their event uses, even when they aren't its editors.
 
-**Club organizers.** Today they can edit every route the club owns, which shows them every event's stops and photos. Whether to keep that automatic access is an open question below; the hold-back above covers event routes either way for anyone who isn't a route editor or one of the event's organizers.
+**Club organizers.** They keep their automatic edit access to every route the club owns, and with it every event's stops and photos (decided Dec 1, 2026). Club organizers are trusted more than club members and helpers. The hold-back above covers everyone else.
 
 ## Sharing and packages
 
@@ -312,7 +312,6 @@ Every download and share path gets a test that hidden content stays out of the e
 
 ## Open questions
 
-- [ ] **Club organizers and routes:** keep their automatic edit access to every club route, or only routes they own or are listed on as an editor? (Asked Dec 1, 2026.)
 - [ ] **Poker deck:** shared shoe or a fresh deck per team as the default?
 - [ ] **Course marker rules:** count once per team, cancel off-course on return, order required?
 - [ ] **Hosting for automatic check-ins:** stay on GoDaddy, or move live events to a small VPS where WebSockets and background jobs work?
