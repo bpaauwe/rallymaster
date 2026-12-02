@@ -172,7 +172,7 @@ Designed Dec 1, 2026. A **Q&A rally** is its own route type (key `hunt`), not mi
 [STOPS]
 # key | question | where | options | question | choices (multiple choice only)
 Q1 | question | @CH | pts=2 ans=red; maroon | What color is the barn at the corner?
-Q2 | question | @MILL | pts=3 type=number ans=1887 within=1 | What year is on the mill's sign?
+Q2 | question | @MILL | pts=3 type=number within=1 ans=1887 | What year is on the mill's sign?
 Q3 | question | | pts=1 ans=Blue | What color is the church door? | Red; Blue; Green; White
 Q4 | question | @BRIDGE | pts=5 type=photo | Selfie of your whole team with the giant chicken
 Q5 | question | | pts=4 | Bonus: what is painted on the water tower?

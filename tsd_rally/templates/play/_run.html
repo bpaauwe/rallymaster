@@ -2,8 +2,8 @@
 {% macro top(cfg) %}<div id="queue-banner" class="flash" role="status" hidden></div>{% endmacro %}
 {% macro bottom(cfg) %}
 <p id="offline-status" class="note" role="status"></p>
-<p class="note">Distances: <button type="button" class="link small" id="units-toggle" data-default="{{ cfg.units }}"></button></p>
-<span id="play-config" hidden data-mark-url="{{ cfg.mark_url }}" data-team="{{ cfg.team }}" data-sw-url="{{ cfg.sw_url }}"
+{% if cfg.distances %}<p class="note">Distances: <button type="button" class="link small" id="units-toggle" data-default="{{ cfg.units }}"></button></p>{% endif %}
+<span id="play-config" hidden data-mark-url="{{ cfg.mark_url }}" data-answer-url="{{ cfg.answer_url }}" data-team="{{ cfg.team }}" data-sw-url="{{ cfg.sw_url }}"
       data-scope="{{ cfg.scope }}" data-manifest-url="{{ cfg.manifest_url }}" data-units="{{ cfg.units }}"></span>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>
 <script src="{{ url_for('static', filename='run.js') }}"></script>

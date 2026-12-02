@@ -66,8 +66,8 @@
  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  body[data-kind=drive] .tsd-only,body[data-kind=tsd] .drive-only{display:none!important}
  /* help for one route type only (a photo rally uses the group drive layout, plus its own [STOPS] help) */
- [data-for-type]{display:none} body[data-type=photo] [data-for-type~=photo]{display:revert}
- body[data-type=photo] [data-not-type~=photo]{display:none}
+ [data-for-type]{display:none} body[data-type=photo] [data-for-type~=photo],body[data-type=hunt] [data-for-type~=hunt]{display:revert}
+ body[data-type=photo] [data-not-type~=photo],body[data-type=hunt] [data-not-type~=hunt]{display:none}
  /* Route mode: the route's own details and Save buttons */
  .flash{margin:0 0 .8rem;padding:.6rem .8rem;border-radius:6px;background:#1d4ed81a;border:1px solid #1d4ed855}
  .savebar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.6rem 1rem;border:1px solid #8886;
@@ -191,14 +191,15 @@
  <div class="drive-only">
  <details class="acc sub"><summary><span data-type-label>{{ kind_label if layout == 'drive' else 'Group drive' }}</span> sections</summary>
   <p>A <span data-type-label="lower">{{ (kind_label if layout == 'drive' else 'Group drive')|lower }}</span> has no odometer check, transit zones, checkpoints, speeds or pauses.
-   <span data-not-type="photo">The route can have up to three sections, written in this order:</span>
-   <span data-for-type="photo">The route can have up to four sections, written in this order:</span></p>
+   <span data-not-type="photo hunt">The route can have up to three sections, written in this order:</span>
+   <span data-for-type="photo hunt">The route can have up to four sections, written in this order:</span></p>
   <table class="ref">
    <tr><th>Section</th><th>What it holds</th></tr>
    <tr><td><code>[BEFORE]</code> &nbsp;(optional)</td><td>Free text printed in a box above the route: start location, meeting time, a description of the event, contacts.</td></tr>
    <tr><td><code>[ROUTE]</code></td><td>The instructions, one per line (see <b>Route lines</b>). Lines before any section header are route lines too.</td></tr>
    <tr><td><code>[AFTER]</code> &nbsp;(optional)</td><td>Free text printed in a box after the route: finish location, lunch, directions home.</td></tr>
    <tr data-for-type="photo"><td><code>[STOPS]</code></td><td>The photo spots, one per line (see <b>Photo spots</b>). Never printed, and never shown to anyone who can't edit the route.</td></tr>
+   <tr data-for-type="hunt"><td><code>[STOPS]</code></td><td>The questions, one per line (see <b>Questions</b>). Never printed, and never shown to anyone who can't edit the route.</td></tr>
   </table>
   <p>The boxes are titled <b>Before you go</b> and <b>At the finish</b>, and the route <b>Route</b>. To use your own title, put it after a colon: <code>[BEFORE: Meeting point]</code>.</p>
  </details>
@@ -213,6 +214,20 @@
    <tr><td>Comment</td><td>A line starting with <code>#</code> is ignored, in any section.</td></tr>
   </table>
   <p>Mileages are optional; enter them to 1/1000 mile if you like (the sheet shows 1/100 mile). <code>**bold**</code>, <code>*italic*</code> and <code>\n</code> (new line) work as they do for TSD routes.</p>
+ </details>
+
+ <details class="acc sub" data-for-type="hunt"><summary>Questions ([STOPS])</summary>
+  <p>Each question is one line in the <code>[STOPS]</code> section: <code>key | question | where | options | question text | choices</code>. Teams see the questions in route order and answer them on their phones; they never see the answers.</p>
+  <table class="ref">
+   <tr><th>Line</th><th>What it does</th></tr>
+   <tr><td><code>Q1 | question | @CH | pts=2 ans=red; maroon | What color is the barn?</code></td><td>A text question worth 2 points, shown as "Near instruction N" for the line labeled <code>CH</code>. Accepted answers are separated by <code>;</code>, and case, spacing and punctuation don't count.</td></tr>
+   <tr><td><code>Q2 | question | | pts=3 type=number within=1 ans=1887 | What year is on the sign?</code></td><td>A number question: 1886 to 1888 are right. <code>within=</code> is optional.</td></tr>
+   <tr><td><code>Q3 | question | | ans=Blue | What color is the door? | Red; Blue; Green</code></td><td>Multiple choice: the choices go after the question, and <code>ans=</code> is one of them. Points are 1 when <code>pts=</code> is left out.</td></tr>
+   <tr><td><code>Q4 | question | | pts=4 | Bonus: what is on the water tower?</code></td><td>No <code>ans=</code>: every answer is graded by hand. A bonus question is simply worth more.</td></tr>
+   <tr><td><code>Q5 | question | | pts=5 type=photo | Selfie with the giant chicken</code></td><td>Photo proof, graded by hand.</td></tr>
+   <tr><td>Options</td><td><code>pts=</code>, <code>type=</code> and <code>within=</code> go before <code>ans=</code>, which takes the rest of the field.</td></tr>
+  </table>
+  <p>Highest total wins; nothing is taken off for a wrong or missing answer.</p>
  </details>
 
  <details class="acc sub" data-for-type="photo"><summary>Photo spots ([STOPS])</summary>
@@ -239,7 +254,7 @@
    <tr><td>Measure</td><td>The route only, with wide mileage cells to write in on a test drive.</td></tr>
   </table>
   <p><b>Download PDF</b> saves the same sheet as a PDF on US Letter paper. A <b>Logo</b> works the same way as for TSD sheets. <b>Export</b> as a text file adds a <code>Type: <span data-type-label>{{ kind_label if layout == 'drive' else 'Group drive' }}</span></code> line, so loading the file later switches the page to that type. A file with <code>[BEFORE]</code>, <code>[ROUTE]</code> or <code>[AFTER]</code> sections switches it too.</p>
-  <p data-for-type="photo">The sheets never show the <code>[STOPS]</code> section. Text and CSV files keep it, for the route's editors.</p>
+  <p data-for-type="photo hunt">The sheets never show the <code>[STOPS]</code> section. Text and CSV files keep it, for the route's editors.</p>
   <p>Text files are the safest way to keep a <span data-type-label="lower">{{ (kind_label if layout == 'drive' else 'Group drive')|lower }}</span>: a spreadsheet program can misread a CSV cell that starts with <code>-</code> (a bullet).</p>
  </details>
  </div>

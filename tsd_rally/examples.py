@@ -126,9 +126,36 @@ P3 | photo | @CV +1.20 | | Fish mailbox | A mailbox shaped like a fish, on the l
 P4 | photo | 38.9588,-121.0019 | | Stone bridge | The stone bridge over the creek
 """
 
+QA = r"""[BEFORE]
+**Start:** Bel Air Market parking lot, Auburn. First car out at 10:00.
+
+Answer the questions on your phone as you drive. Highest score wins; nothing is taken off for a wrong answer.
+
+[ROUTE]
+0.00 | RIGHT out of the parking lot onto Grass Valley Hwy
+0.45 | LEFT at signal onto Bell Rd | CH
+3.20 | RIGHT onto Christian Valley Rd
+5.10 | Pass the old mill on the right | MILL
+7.85 | LEFT at STOP onto Sugar Pine Rd | CHURCH
+9.60 | Cross the stone bridge | BRIDGE
+11.40 | RIGHT into the Grange hall parking lot
+
+[AFTER]
+Lunch at the Grange from 12:30. Results are on your phone once every car is in.
+
+[STOPS]
+# key | question | where | options | question | choices (multiple choice)
+Q1 | question | @CH | pts=2 ans=red; maroon | What color is the barn at the corner?
+Q2 | question | @MILL | pts=3 type=number within=1 ans=1887 | What year is on the mill's sign?
+Q3 | question | @CHURCH | ans=Blue | What color is the church door? | Red; Blue; Green; White
+Q4 | question | @BRIDGE | pts=5 type=photo | Selfie of your whole team on the stone bridge
+Q5 | question | | pts=4 | Bonus: what is painted on the water tower?
+"""
+
 EXAMPLES = {
     "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
               "kind": "drive"},
+    "qa": {"text": QA, "title": "Gold Country Q&A Rally", "subtitle": "", "start_time": "10:00:00", "kind": "hunt"},
     "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",
               "kind": "photo"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},

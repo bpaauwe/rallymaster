@@ -205,14 +205,14 @@ def pdf_response(model, name=None, inline=False):
 def editor_context(name="", kind=None):
     """What templates/index.html needs for the editor without an account (/editor)."""
     layout = kinds.layout(kind) if kind else "tsd"
-    name = name if name in EXAMPLES else ("photo" if kind == "photo" else "drive" if layout == "drive" else "sample")
+    name = name if name in EXAMPLES else {"photo": "photo", "hunt": "qa"}.get(kind) or ("drive" if layout == "drive" else "sample")
     ex = EXAMPLES[name]
     ex_kind = ex.get("kind", "tsd")
     # a live type (photo rally...) starts from the group drive example, as it uses that layout
     kind = kind if kind in kinds.KINDS and kinds.layout(kind) == kinds.layout(ex_kind) else ex_kind
     # The starting route for each event type, used when the event type is switched
     samples = {k: {"text": EXAMPLES[n]["text"], "title": EXAMPLES[n]["title"], "subtitle": EXAMPLES[n]["subtitle"]}
-               for k, n in (("tsd", "sample"), ("drive", "drive"), ("photo", "photo")) if k in kinds.KINDS}
+               for k, n in (("tsd", "sample"), ("drive", "drive"), ("photo", "photo"), ("hunt", "qa")) if k in kinds.KINDS}
     samples[kind] = {"text": ex["text"], "title": ex["title"], "subtitle": ex["subtitle"]}
     import routeinfo
     type_options = [{"key": k, "label": l, "layout": kinds.layout(k)} for k, l in routeinfo.KIND_LABELS.items()]

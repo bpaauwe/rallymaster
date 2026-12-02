@@ -33,7 +33,7 @@ RESET_MAX_AGE = 2 * 3600
 # post to them (including ones without an account) carry no token.
 # run.mark takes JSON from a phone's offline queue, possibly long after the page was loaded; it
 # accepts only an application/json body, which a form on another site can't send (run.py).
-CSRF_EXEMPT = {"generate", "pdf", "export_csv", "run.mark"}
+CSRF_EXEMPT = {"generate", "pdf", "export_csv", "run.mark", "run.answer"}
 
 
 # ---------------------------------------------------------------- every request

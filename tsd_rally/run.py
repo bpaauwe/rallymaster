@@ -4,6 +4,8 @@
   /team/route          the route instructions, as entrants see them (no [STOPS] section)
   /team/stop/<token>   one stop, with the Mark button while the event is running
   /team/mark           POST: one mark, idempotent on client_uuid so the phone can resend it
+  /team/q/<token>      a Q&A rally's question, with the answer field while the team may answer
+  /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts
   /team/sw.js          the service worker (scope /team/): pages, photos and app files work offline
   /team/offline-manifest   what the phone saves for offline use (no positions in it)
 
@@ -28,6 +30,7 @@ import db
 import drive
 import live
 import positions
+import qa
 import qr
 import routeinfo
 import sheet
@@ -38,8 +41,8 @@ bp = Blueprint("run", __name__, url_prefix="/team")
 
 @bp.app_template_global()
 def spots_label(e):
-    """What the team's home page lists: "Photo spots" for a photo rally."""
-    return "Photo spots" if route_of(e)["kind"] == "photo" else "Stops"
+    """What the team's home page lists: "Photo spots" for a photo rally, "Questions" for a Q&A rally."""
+    return {"photo": "Photo spots", "hunt": "Questions"}.get(route_of(e)["kind"], "Stops")
 
 
 @bp.app_template_filter("long_date")
@@ -99,6 +102,22 @@ def team_stops(e, team):
     return out
 
 
+def team_questions(e, team):
+    """A Q&A rally's questions for a team, in route order, with the answer that counts for each."""
+    mine = qa.latest_answers(team["id"])
+    out = []
+    for i, q in enumerate(qa.questions(event_stops(e)), 1):
+        a = mine.get(q.key.upper())
+        out.append({"token": stop_token(e["id"], q.key), "key": q.key.upper(), "n": i, "text": q.text,
+                    "qtype": q.qtype, "kind_label": qa.KIND_LABELS[q.qtype], "choices": q.choices,
+                    "points": q.points, "near": q.near, "answer": a["text"] if a and a["text"] else None, "q": q})
+    return out
+
+
+def find_question(e, team, token):
+    return next((q for q in team_questions(e, team) if hmac.compare_digest(q["token"], token or "")), None)
+
+
 def find_stop(e, team, token):
     return next((s for s in team_stops(e, team) if hmac.compare_digest(s["token"], token or "")), None)
 
@@ -117,8 +136,10 @@ def joined():
 
 
 def page_config(e, team):
-    return {"mark_url": url_for("run.mark"), "team": team["id"], "sw_url": url_for("run.service_worker"),
-            "scope": url_for("run.home"), "manifest_url": url_for("run.offline_manifest"), "units": live.units_of(e)}
+    return {"mark_url": url_for("run.mark"), "answer_url": url_for("run.answer"), "team": team["id"],
+            "sw_url": url_for("run.service_worker"),
+            "scope": url_for("run.home"), "manifest_url": url_for("run.offline_manifest"), "units": live.units_of(e),
+            "distances": route_of(e)["kind"] != "hunt"}          # a Q&A rally shows none
 
 
 # ---------------------------------------------------------------- pages
@@ -132,11 +153,15 @@ def home():
     svg = qr.svg(live.public_base() + url_for("live.join_link", code=team["join_code"]),
                  f"QR code to join {team['name']}") if new else None
     sees = stages.team_sees_route(e, team)
-    stops = team_stops(e, team) if sees else []
-    results_url = url_for("photo.team_results") if stages.results_public(e) and route_of(e)["kind"] == "photo" else None
+    kind = route_of(e)["kind"]
+    stops = team_stops(e, team) if sees and kind != "hunt" else []
+    questions = team_questions(e, team) if sees and kind == "hunt" else []
+    results_url = url_for("photo.team_results") if stages.results_public(e) and kind == "photo" else None
     return render_template("play/team.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
-                           svg=svg, new=new, stops=stops, sees_route=sees, can_mark=can_mark(e, team),
-                           cfg=page_config(e, team), results_url=results_url)
+                           svg=svg, new=new, stops=stops, questions=questions, sees_route=sees,
+                           can_mark=can_mark(e, team), cfg=page_config(e, team), results_url=results_url,
+                           points=sum(q["points"] for q in questions),
+                           answered=sum(1 for q in questions if q["answer"]))
 
 
 @bp.route("/route")
@@ -150,6 +175,20 @@ def route():
         text = routeinfo.body(routeinfo.for_viewer(r["text"], False))
         model = sheet.build_sheet({"data": text, "kind": r["kind"], "mode": "participant", "title": e["title"]})
     return render_template("play/route.html", team=team, e=e, model=model, cfg=page_config(e, team))
+
+
+@bp.route("/q/<token>")
+def question(token):
+    team, e, resp = joined()
+    if resp:
+        return resp
+    qs = team_questions(e, team) if stages.team_sees_route(e, team) and route_of(e)["kind"] == "hunt" else []
+    q = next((x for x in qs if hmac.compare_digest(x["token"], token or "")), None)
+    if q is None:
+        abort(404)
+    nxt = next((x for x in qs if x["n"] == q["n"] + 1), None)
+    return render_template("play/question.html", team=team, e=e, q=q, total=len(qs), next_q=nxt,
+                           can_answer=can_mark(e, team), cfg=page_config(e, team))
 
 
 @bp.route("/stop/<token>")
@@ -189,8 +228,11 @@ def offline_manifest():
     pages, media = [url_for("run.home")], []
     if stages.team_sees_route(e, team):
         pages.append(url_for("run.route"))
-        pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
-        media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
+        if route_of(e)["kind"] == "hunt":
+            pages += [url_for("run.question", token=q["token"]) for q in team_questions(e, team)]
+        else:
+            pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
+            media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
     if stages.results_public(e) and route_of(e)["kind"] == "photo":
         pages.append(url_for("photo.team_results"))
     assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "apple-touch-icon.png")]
@@ -258,3 +300,33 @@ def mark():
     live.seen(team)
     n = db.one("SELECT COUNT(*) AS n FROM checkins WHERE team_id = ? AND stop_key = ?", team["id"], s["key"])["n"]
     return jsonify(ok=True, marks=n)
+
+
+@bp.route("/answer", methods=["POST"])
+def answer():
+    """Store one answer to a Q&A rally question. Idempotent on client_uuid; the latest given counts."""
+    team, e = live.current_team()
+    if team is None:
+        return _fail("Join your team first.", 401)
+    if not can_mark(e, team):
+        return _fail("Answers are closed for this event.", 403)
+    if not request.is_json:          # also what keeps other sites from posting here (no CSRF token)
+        return _fail("Bad request.")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _fail("Bad request.")
+    uuid = data.get("client_uuid")
+    if not isinstance(uuid, str) or not UUID_RE.match(uuid):
+        return _fail("Invalid client_uuid.")
+    found = find_question(e, team, data.get("question") if isinstance(data.get("question"), str) else "")
+    if found is None:
+        return _fail("Unknown question.")
+    try:
+        text = qa.clean_answer(found["q"], data.get("text"))
+    except ValueError as err:
+        return _fail(str(err))
+    if not qa.save_answer(e, team, found["q"], text, uuid, data.get("client_ts")):
+        return _fail("Duplicate id.", 409)
+    live.seen(team)
+    now = qa.latest_answers(team["id"]).get(found["key"])
+    return jsonify(ok=True, answer=now["text"] if now else "")

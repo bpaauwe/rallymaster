@@ -65,7 +65,7 @@ def test_stop_line_problems(line, message):
 def test_question_and_marker_options():
     text = "[ROUTE]\n1.00 | Left at the church | CH\n[STOPS]\n" \
            "Q1 | question | | pts=2 unlock=Q2 ans=red; Maroon ; dark red | What color is the barn?\n" \
-           "Q2 | question | @CH -0.1\n"
+           "Q2 | question | @CH -0.1 | | Which way is the steeple facing?\n"
     _, found, errors = drive.parse_route(text, "hunt")
     assert errors == []
     q1, q2 = found
@@ -73,7 +73,7 @@ def test_question_and_marker_options():
     assert q1.text == "What color is the barn?" and q2.mileage == 0.9
     _, found, errors = drive.parse_route("[STOPS]\nM1 | marker | | pts=-3 branch=Trap1 hidden | Turn around\n", "markers")
     assert errors == [] and found[0].points == -3 and found[0].branch == "Trap1" and not found[0].shown
-    _, errors = drive.parse_input("[STOPS]\nQ1 | question | | unlock=Q7\n", "hunt")
+    _, errors = drive.parse_input("[STOPS]\nQ1 | question | | unlock=Q7 | Where?\n", "hunt")
     assert errors == ["Line 2: unlock=Q7 names no stop"]
 
 

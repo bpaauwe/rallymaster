@@ -20,14 +20,30 @@
  <p class="small muted" style="margin:0">
   {% if stage == 'open' %}Your team is pre-running the event: your marks are a test, and are cleared before the event starts.
   {% elif stage == 'closed' %}The event is over. Here are the final results.
+  {% elif can_mark and questions %}Answer the questions as you drive. You can change an answer until the event moves to scoring.
   {% elif can_mark %}At each stop, park somewhere safe, open it, and press Mark.
-  {% elif e.live_status == 'scoring' %}Marking is closed while the organizers check the results.
-  {% else %}You can look over the route and the stops now. Marking opens when the event starts.{% endif %}</p>
+  {% elif e.live_status == 'scoring' %}{{ 'Answers are' if questions else 'Marking is' }} closed while the organizers check the results.
+  {% else %}You can look over the route and the {{ 'questions' if questions else 'stops' }} now. {{ 'Answering' if questions else 'Marking' }} opens when the event starts.{% endif %}</p>
  <div class="row" style="gap:10px;margin-top:4px">
   {% if results_url %}<a class="btn primary tall" href="{{ results_url }}">See results</a>{% endif %}
   {% if sees_route %}<a class="btn primary tall" href="{{ url_for('run.route') }}">Route instructions</a>{% endif %}
  </div>
 </div>
+{% if questions %}
+<div class="card stack" style="gap:6px;margin-top:14px">
+ <div class="progress" aria-hidden="true"><i style="width:{{ (100 * answered / questions|length)|round|int }}%"></i></div>
+ <span class="small">{{ answered }} of {{ questions|length }} answered · {{ points }} point{{ 's' if points != 1 }} in play</span>
+</div>
+<h2 class="list-head">Questions</h2>
+<ul class="qs">{% for q in questions %}<li><a href="{{ url_for('run.question', token=q.token) }}"{% if q.answer %} class="done"{% endif %}>
+  <span class="num">{{ q.n }}</span>
+  <span class="body"><span class="q">{{ q.text }}</span>
+   <span class="meta">{% if q.near %}Near instruction {{ q.near }}{% else %}Anywhere on the route{% endif %}{% if q.qtype != 'text' %} · {{ q.kind_label|lower }}{% endif %}</span>
+   <span class="ans" data-answer-for="{{ q.token }}"{% if not q.answer %} hidden{% endif %}>Your answer: <b>{{ q.answer or '' }}</b></span>
+   <span class="pending" data-pending-for="{{ q.token }}" hidden>Waiting to send</span></span>
+  <span class="pts">{{ q.points }} pt{{ 's' if q.points != 1 }}</span>
+ </a></li>{% endfor %}</ul>
+{% endif %}
 {% if stops %}<h2 class="list-head">{{ spots_label(e) }}</h2>
  <ul class="stops">{% for s in stops %}<li><a href="{{ url_for('run.stop', token=s.token) }}">
   {% if s.photo %}<img class="thumb" src="{{ s.photo }}" alt="">{% else %}<span class="thumb"></span>{% endif %}
