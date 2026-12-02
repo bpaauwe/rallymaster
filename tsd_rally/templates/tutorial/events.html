@@ -1,0 +1,57 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Events tutorial{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Events: a route on a date</h1>
+<p>A route in the library can be run many times. An <b>event</b> is one running of it: its own title, date, logo and print list, its own organizers and helpers, and, for a photo rally, its own teams and results. The route stays as it is, and the event keeps the version it was made with until you switch it.</p>
+
+<nav class="toc"><b>Contents</b><ol>
+ <li><a href="#e1">Before you start</a></li>
+ <li><a href="#e2">Create an event</a></li>
+ <li><a href="#e3">The four stages</a></li>
+ <li><a href="#e4">The print list</a></li>
+ <li><a href="#e5">Organizers, helpers and who sees what</a></li>
+ <li><a href="#e6">Sharing</a></li>
+ <li><a href="#e7">After the event</a></li>
+</ol></nav>
+
+<h2 id="e1">1. Before you start</h2>
+<ul>
+ <li><b>An account in a club.</b> Events belong to a club. Its organizers and admins can create events; ask your club's admin to add you.</li>
+ <li><b>A saved route.</b> Write it in the editor and press <b>Save to the library</b>, or pick one from the <b>Route library</b> that you're allowed to use.</li>
+</ul>
+
+<h2 id="e2">2. Create an event</h2>
+<p>On <b>My routes &amp; events</b>, choose <b>+ New event</b>: the club, the route, a title and the date. For a TSD rally, also the first car's start time and the number of cars. The event page opens as a <b>draft</b>.</p>
+<p>The page is built from sections that fold to their headings, each with a one-line summary, so you can see the whole event at a glance and open only what you're working on.</p>
+
+<h2 id="e3">3. The four stages</h2>
+<p>Every event moves through four stages, shown in a bar across the top of its page. A <b>Next</b> box beside the sections moves it on.</p>
+<table class="ref">
+ <tr><th>Stage</th><th>What it's for</th><th>Who sees it</th></tr>
+ <tr><td><b>Draft</b></td><td>Setting up: details, route, scoring rules, print list. The route can still be changing.</td><td>The event's organizers and the club's admins</td></tr>
+ <tr><td><b>Open</b></td><td>Helpers can see it, and the sheets can be shared. For a photo rally, teams are added and phones can join, but see only the name and date; pre-run teams can prove the course.</td><td>Also helpers (name, date and teams)</td></tr>
+ <tr><td><b>Active</b></td><td>Event day. Details, route and print list are locked, so nothing changes under you. A photo rally runs here: viewing, running, scoring.</td><td>Helpers get everything they need</td></tr>
+ <tr><td><b>Closed</b></td><td>Over. Results are published to the teams, and the event is read-only.</td><td>Organizers and helpers; teams see results</td></tr>
+</table>
+{{ shot('event-tsd.png', 'A TSD rally event that is open') }}
+<p><b>Going back.</b> An event can step back one stage when nothing would be lost: open to draft until a phone has joined a team, active to open until a team has marked a spot, and closed back to active to fix a result. Every move is logged. <b>Cancel the event</b> is in the Next box too, and a cancelled event can be restored to where it was.</p>
+
+<h2 id="e4">4. The print list</h2>
+<p><b>Print for the event</b> lists everything to print, in order: a cover page (written here, or a PDF), the club's general instructions, the participant sheets, the rally master sheet (TSD), the measure sheet and the route's additional information. Tick what to include and set the copies; <b>Save and download selected as one PDF</b> makes a single file to send to the printer, each document repeated for its number of copies.</p>
+<p>Copies of the per-car items (cover, general instructions, participant sheets) follow the number of cars. For a photo rally the number of cars is the number of teams, so the copies keep up as teams sign up.</p>
+
+<h2 id="e5">5. Organizers, helpers and who sees what</h2>
+<p>Add people by the email of their account. <b>Organizers</b> can change everything; the club's admins always can too. <b>Helpers</b> can't change the event, but once it's active they can print it, use the live board and check teams in by hand.</p>
+<div class="note">
+ <p><b>Fair to everyone.</b> Helpers and club members may also enter the event, so nobody gets the route early by holding a role:</p>
+ <p>Helpers don't see a draft. While the event is open they see only its name, date and teams. While it's open or active, its route is hidden from everyone except the route's editors and the event's own organizers, whatever the route's visibility says. Once the event closes, the route's own visibility applies again.</p>
+</div>
+
+<h2 id="e6">6. Sharing</h2>
+<p><b>Share</b> on the event page emails a link, or makes one to copy, that opens the event's documents without an account: the cover page and general instructions, what entrants need, or everything in the print list. Each email gets its own link, and you can turn any link off.</p>
+
+<h2 id="e7">7. After the event</h2>
+<p>A closed event stays as a record: its results, the sheets as printed, and its teams. To run it again, <b>Copy to a new event</b> makes a new draft with the same route, rules and print list, and no teams. A route set to <b>Public after the event</b> becomes public the day after its last event.</p>
+<p>For running a photo rally from the teams' phones, see the <a href="{{ url_for('tutorial_guide', guide='photo') }}">Photo rally tutorial</a>.</p>
+{% endblock %}

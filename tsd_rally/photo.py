@@ -13,7 +13,7 @@ from the spot's pin, capped; a spot not marked scores a penalty; the lowest tota
   /photos/<name>                    a photo, for those allowed to see it
 
 The spots themselves are photo stops in the route's [STOPS] section (P1 | photo | | | Red barn);
-their text is the caption teams see.
+their text is the name teams see, then an optional description.
 """
 import csv
 import io
@@ -33,6 +33,7 @@ import perms
 import photo_scoring as scoring
 import positions
 import routeinfo
+import stages
 import units
 
 bp = Blueprint("photo", __name__)
@@ -59,7 +60,7 @@ def get(name):
     if not PHOTO_NAME.match(name):
         abort(404)
     team, e = live.current_team()
-    if not positions.can_view_photo(name, g.user, e):
+    if not positions.can_view_photo(name, g.user, team, e):
         abort(404)
     resp = send_from_directory(positions.photo_dir(), name)
     resp.headers["Cache-Control"] = "private, max-age=86400"     # the name changes when the photo does
@@ -246,6 +247,8 @@ def photo_event(eid, edit=False):
 @auth.login_required
 def save_rules(eid):
     e, _ = photo_event(eid, edit=True)
+    if not stages.scoring_editable(e):
+        abort(403)
     f = request.form
     per_unit = units.FT if live.units_of(e) == "imperial" else 1.0
     s = live.settings(e)
@@ -281,7 +284,8 @@ def results(eid):
     d = compute(e)
     u = live.units_of(e)
     return render_template("photo_results.html", e=e, d=d, fmt=lambda m: units.fmt_distance(m, u), compass=compass,
-                           can_edit=perms.can_edit_event(e, g.user), policy=POLICIES[d["rules"]["mark_policy"]])
+                           can_edit=perms.can_edit_event(e, g.user) and stages.scoring_editable(e),
+                           policy=POLICIES[d["rules"]["mark_policy"]], stage=stages.status(e))
 
 
 @bp.route("/events/<int:eid>/results/pin", methods=["POST"])
@@ -290,6 +294,8 @@ def set_pin(eid):
     """Correct a spot's pin for this event (results re-score at once), clear it, or copy it into the
     route as a new version."""
     e, route = photo_event(eid, edit=True)
+    if not stages.scoring_editable(e):
+        abort(403)
     f = request.form
     key = (f.get("key") or "").upper()
     action = f.get("action")
@@ -346,7 +352,7 @@ def team_results():
     team, e = live.current_team()
     if team is None:
         return redirect(url_for("live.join"))
-    if e["live_status"] != "final" or event_route(e)["kind"] != "photo":
+    if not stages.results_public(e) or event_route(e)["kind"] != "photo":
         return redirect(url_for("run.home"))
     d = compute(e)
     u = live.units_of(e)

@@ -7,7 +7,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 ## Why
 
 - **Easier route maintenance.** Clubs often keep routes in spreadsheets where the time formulas depend on the mileage difference between rows, so adding or deleting a row means fixing formulas. Here a route is just lines of text: add, move or delete a line and everything recalculates.
-- **Easier for first-time rally masters.** A built-in tutorial walks through a simple route (start, turn-by-turn instructions, finish) to a full set of sheets.
+- **Easier for first-time rally masters.** Built-in tutorials walk through a TSD rally (from a simple route to a full set of sheets), a group drive, a photo rally (from photo spots to results), and running an event from draft to closed.
 
 ## Features
 
@@ -22,7 +22,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 - Custom section headings (`[TRANSIT: Lunch stop]`) and `<LABEL>` references that print another instruction's number
 - An optional club **logo** beside the title on every sheet (PNG or JPEG; not saved with the route)
 - **Group drives**: a second event type for untimed drives, with a Before box, a numbered route (mileage optional) and an After box, as a driver sheet or measure sheet
-- In-app help and tutorial (`/tutorial`)
+- In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally and events
 - **Route library and accounts**: sign up, save routes to a searchable library with versions, share them publicly or with your club, and copy other clubs' public routes (with the original author credited)
 - **Clubs and events**: club members and roles, and events that run one version of a route with their own title, date, logo, organizers and print list (cover page, general instructions, route sheets), printed one by one or as one PDF
 
@@ -77,7 +77,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | File | Purpose |
 |---|---|
 | `app.py` | Creates the app, settings, the editor without an account, and the sheet, PDF and spreadsheet pages |
-| `examples.py` | Example routes used by the tutorial and the editor |
+| `examples.py` | Example routes used by the tutorials and the editor (including a photo rally) |
 | `db.py` | The SQLite database: tables and query helpers |
 | `auth.py` | Accounts: sign up, sign in, email confirmation, password reset, form protection |
 | `perms.py` | Who can see and change routes, clubs and events |
@@ -91,6 +91,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
 | `live.py` | Live events: live settings, teams, team cards, and phones joining or signing a team up |
+| `stages.py` | Event stages (draft, open, active, closed, cancelled), the live phase, what each allows, and moving between them |
 | `board.py` | The live board: counts, map and check-in feed for organizers and helpers, check-ins by hand, merging duplicate teams |
 | `photo.py` | Photo rallies: photo spots, capture on the phone, scoring rules, results and pin corrections (from photo-rally) |
 | `positions.py` | Stop positions and photos kept beside the route text, drafts, and who may see a photo |
@@ -105,19 +106,22 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `sheet.py` | Builds the printable sheet as a data model (shared by HTML and PDF) |
 | `pdf_output.py` | PDF output (reportlab) |
 | `export.py` | Spreadsheet CSV with formulas |
-| `templates/` | Editor, printable output, tutorial, and the library, route, event, club and account pages |
+| `templates/` | Editor, printable output, the tutorials (`templates/tutorial/`), and the library, route, event, club and account pages |
 | `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops, route conversion, live events and the run page; `tests/js/sw_test.js` tests the service worker with Node (run by pytest when Node is installed) |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
+| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from a demo photo rally: `python tsd_rally/tools/screenshots.py`. It needs Playwright and Pillow. |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 
 ## Running a photo rally
 
 1. **Route:** New route, choose **Photo rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per photo spot, ending with a short name for the team's list and an optional description shown under the photo: `P1 | photo | | | Red barn | A red barn with a quilt block on the end wall`.
 2. **Photo spots:** on the route page, **Photo spots**. Open each spot on your phone at the place itself: take its photo and capture its position (about 30 seconds of GPS). Changes are drafts until you press **Save version**, so a session in the field makes one new version. A position typed on the stop's line (`P1 | photo | 38.7421,-120.7987`) is used until one is captured.
-3. **Event:** create an event from the route. On the event page, under **Live event**, set the scoring rules, add teams (or turn on self sign-up) and print the team cards.
-4. **On the day:** set the status to **Open for viewing** so teams can join and save the event for offline use, then **Running**. Teams stop at each spot and press **Mark**.
-   Watch the **Live board** (on the event page, under **Live event**): counts, a map of the spots and where each team last marked, and the check-ins as they arrive, refreshed every 15 seconds. A team not seen for 20 minutes is flagged. Helpers can see it and **Check in by hand** for a team whose phone failed; organizers can also rename, merge or remove self sign-ups there.
-5. **Results:** the event's **Results** page ranks the teams and checks each pin against where teams marked it. Correct a pin for the event if most teams sit off to one side. Set the status to **Final** to show teams the results.
+3. **Draft:** create an event from the route. Set its details (including feet or meters), the scoring rules and the print list. Only the event's organizers see a draft.
+4. **Open:** press **Open the event**. Add teams and print their cards, or turn on self sign-up. Phones that join see only the event's name and date. Switch on **Pre-run** for a team that should prove the course: it sees the route and photo spots and can mark them, shown as Test. Helpers now see the event's name, date and teams. While the event is open or active, its route is hidden from everyone but its editors and the event's organizers.
+5. **Active:** on the day, press **Make active…** (it offers to delete the test teams and their marks). Every team sees the route and photo spots; details, route and print list lock. Use the **Live phase** switch: **Viewing**, then **Running** while teams mark, then **Scoring**. Watch the **Live board**: counts, a map of the spots and where each team last marked, and the check-ins as they arrive. Helpers can use it and **Check in by hand** for a team whose phone failed; organizers can also rename, merge or remove self sign-ups there. A live event's number of cars follows its teams.
+6. **Closed:** the **Results** page ranks the teams and checks each pin against where teams marked it; correct a pin if most teams sit off to one side. Press **Close the event** to publish the results to teams. **Reopen for scoring** goes back to fix a result, and **Copy to a new event** starts next year's as a new draft.
+
+Each stage can go back one step while nothing would be lost: open to draft until a phone has joined, active to open until a team has marked. Every move is logged.
 
 ## Design notes
 

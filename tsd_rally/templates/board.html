@@ -37,7 +37,7 @@
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / live board</nav>
 <div class="board-top">
  <h1>Live board</h1>
- <span class="badge {{ 'ok' if e.live_status == 'running' else 'plain' }}" id="status-badge">{{ data.event.status_label }}</span>
+ <span class="badge {{ 'ok' if data.event.running else 'plain' }}" id="status-badge">{{ data.event.status_label }}</span>
  <span class="grow small muted">{{ e.title }}{% if e.live_until %} · live until {{ e.live_until }}{% endif %}</span>
  <span class="small muted" id="refreshed" role="status">Refreshed just now</span>
  <button type="button" id="open-checkin"{% if not data.can_check_in %} hidden{% endif %}>Check in by hand</button>

@@ -20,6 +20,7 @@ body.site{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-u
 .site input:not([type=checkbox]):not([type=radio]):not([type=file]),.site select,.site textarea{padding:9px 10px;font:inherit;
  font-size:15px;border:1px solid var(--line2);border-radius:8px;background:#fff;color:var(--ink);box-sizing:border-box;max-width:100%}
 .site textarea{width:100%}
+.site input:disabled:not([type=checkbox]):not([type=radio]),.site select:disabled,.site textarea:disabled{background:#f8fafc;color:#64748b}
 .btn,.site button{display:inline-block;padding:9px 16px;font:inherit;font-size:15px;border-radius:8px;border:1px solid var(--line2);
  background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;line-height:1.3}
 .btn.primary,.site button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}

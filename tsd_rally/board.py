@@ -22,6 +22,7 @@ import perms
 import photo_scoring as geo
 import positions
 import run
+import stages
 import units
 
 bp = Blueprint("board", __name__)
@@ -34,8 +35,16 @@ MAX_MANUAL_OFFSET_M = 2000
 
 
 def board_event(eid, edit=False):
-    """(event, route) for the event's organizers (edit) or anyone who can see it, such as helpers."""
+    """(event, route) for the event's organizers (edit), or its helpers once it is active."""
     return live.organizer_event(eid, edit=edit)
+
+
+def editable_board_event(eid):
+    """Changing teams and check-ins by hand: organizers, while teams can change."""
+    e, route = board_event(eid, edit=True)
+    if not stages.teams_open(e):
+        abort(403)
+    return e, route
 
 
 def _stops(e):
@@ -81,7 +90,7 @@ def board_data(e, route):
     checks = db.all("SELECT c.*, u.name AS by_name FROM checkins c LEFT JOIN users u ON u.id = c.recorded_by "
                     "WHERE c.event_id = ? ORDER BY c.server_ts DESC, c.id DESC", e["id"])
     now = db.now()
-    running = e["live_status"] == "running"
+    running = stages.status(e) == "active" and stages.phase(e) == "running"
 
     reached, last = {}, {}
     for c in checks:
@@ -94,6 +103,7 @@ def board_data(e, route):
         is_stale = running and t["joined_at"] is not None and idle is not None and idle >= STALE_MIN
         lc = last.get(t["id"])
         row = {"id": t["id"], "car": t["car_no"], "name": t["name"], "label": _team_label(t), "source": t["source"],
+               "test": bool(t["prerun"]),
                "driver": t["driver"], "navigator": t["navigator"],
                "joined": t["joined_at"] is not None, "last_seen": _iso(seen),
                "idle_min": None if idle is None else int(idle), "stale": is_stale,
@@ -116,7 +126,7 @@ def board_data(e, route):
             sent_late = _iso(c["server_ts"])
         when = made.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if made else _iso(c["server_ts"])
         feed.append({"type": "checkin", "id": c["id"], "time": when,
-                     "team_id": c["team_id"], "team": _team_label(t) if t else "?",
+                     "team_id": c["team_id"], "team": _team_label(t) if t else "?", "test": bool(t and t["prerun"]),
                      "stop": c["stop_key"], "stop_name": s["name"] if s else c["stop_key"],
                      "source": c["source"], "accuracy": fmt(c["accuracy_m"]) if c["accuracy_m"] is not None else "",
                      "distance": fmt(dist) if dist is not None else "", "sent_late": sent_late,
@@ -129,11 +139,13 @@ def board_data(e, route):
 
     finished = sum(1 for r in team_rows if placed and r["reached"] >= len(placed))
     return {
-        "event": {"id": e["id"], "title": e["title"], "status": e["live_status"],
-                  "status_label": live.STATUSES[e["live_status"]], "live_until": e["live_until"] or ""},
+        "event": {"id": e["id"], "title": e["title"], "status": stages.status(e),
+                  "status_label": stages.label(e) + (" · " + stages.PHASES[stages.phase(e)] if stages.status(e) == "active" else ""),
+                  "running": running, "live_until": e["live_until"] or ""},
         "now": _iso(now), "poll_s": POLL_S, "stale_min": STALE_MIN, "units": u,
         "unit_label": "m" if u == "metric" else "ft",
-        "can_edit": can_edit, "can_check_in": e["live_status"] in ("running", "scoring"),
+        "can_edit": can_edit and stages.teams_open(e),
+        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring"),
         "stop_word": "spot" if route["kind"] == "photo" else "stop",
         "counts": {"teams": len(teams), "joined": sum(1 for r in team_rows if r["joined"]),
                    "reached": sum(r["reached"] for r in team_rows), "possible": len(teams) * len(placed),
@@ -171,7 +183,7 @@ def manual_checkin(eid):
     what the team's phone showed). Logged with who made it, and counted like a mark."""
     e, route = board_event(eid)
     f = request.form
-    if e["live_status"] not in ("running", "scoring"):
+    if not (stages.status(e) == "active" and stages.phase(e) in ("running", "scoring")):
         flash("Check-ins by hand are for while the event runs, or while you check results.")
         return _back(eid)
     team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", f.get("team_id", type=int), eid)
@@ -209,7 +221,7 @@ def manual_checkin(eid):
 @bp.route("/events/<int:eid>/board/checkin/<int:cid>/remove", methods=["POST"])
 @auth.login_required
 def remove_checkin(eid, cid):
-    board_event(eid, edit=True)
+    editable_board_event(eid)
     c = db.one("SELECT * FROM checkins WHERE id = ? AND event_id = ?", cid, eid)
     if c is None:
         abort(404)
@@ -244,5 +256,6 @@ def merge(eid):
                 (joined, seen, stamp, new["id"]))
     con.execute("DELETE FROM teams WHERE id = ?", (old["id"],))
     con.commit()
+    stages.sync_car_count(eid)
     flash(f"Merged {_team_label(old)} into {_team_label(new)}. Its phones are now on {new['name']}.")
     return _back(eid)

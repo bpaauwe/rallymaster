@@ -18,7 +18,7 @@
 </section>
 {% else %}
 <div class="card" style="margin-top:14px"><p style="margin:0">
- {% if e.live_status == 'open' %}Marking opens when the event starts.{% else %}Marking is closed.{% endif %}
+ {% if e.live_status == 'viewing' %}Marking opens when the event starts.{% else %}Marking is closed.{% endif %}
  {% if s.marks %}<br><span class="ok">Marked &#10003;</span>{% endif %}</p></div>
 {% endif %}
 {{ bottom(cfg) }}

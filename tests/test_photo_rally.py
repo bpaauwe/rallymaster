@@ -7,6 +7,8 @@ import uuid
 
 import pytest
 
+from conftest import live_state, set_stage  # noqa: F401
+
 from test_route_management import make_route, row  # noqa: F401
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"not a real image, but it has the PNG signature"
@@ -95,7 +97,7 @@ def photo_event(app, client, make_club, photo_route):
     make_club("Example SCC", "bob@example.com")
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Photo Day"})
     eid = row(app, "SELECT id FROM events")["id"]
-    bob.post(f"/events/{eid}/live", {"live_status": "running", "units": "imperial", "self_signup": "off"})
+    live_state(bob, eid, "running", self_signup="off")
     phones = {}
     for name, car in (("Gravel Travelers", "12"), ("Rally Rookies", "21")):
         bob.post(f"/events/{eid}/teams", {"action": "add", "name": name, "car_no": car})
@@ -131,7 +133,7 @@ def test_run_page_photos(app, client, photo_event):
     assert p.get(f"/photos/{photo}").data == PNG and bob.get(f"/photos/{photo}").status_code == 200
     assert client().get(f"/photos/{photo}").status_code == 404
     assert client().signup("Sue", "sue@example.com").get(f"/photos/{photo}").status_code == 404
-    bob.post(f"/events/{eid}/live", {"live_status": "closed", "units": "imperial", "self_signup": "off"})
+    live_state(bob, eid, "closed", self_signup="off")
     assert p.get(f"/photos/{photo}").status_code == 404
     assert bob.get("/photos/../app.py").status_code == 404 and bob.get("/photos/nothere.png").status_code == 404
 
@@ -178,7 +180,7 @@ def test_scoring_results_and_pins(app, client, photo_event):
     assert row(app, "SELECT COUNT(*) n FROM event_stop_overrides")["n"] == 0
     # teams see results only once the event is final
     assert rr.get("/team/results").status_code == 302
-    bob.post(f"/events/{eid}/live", {"live_status": "final", "units": "imperial", "self_signup": "off"})
+    live_state(bob, eid, "final", self_signup="off")
     page = rr.get("/team/results").data.decode()
     assert "Place 2" in page and "Gravel Travelers" in page and "not marked" in page
     assert b"See results" in rr.get("/team/").data

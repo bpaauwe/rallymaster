@@ -1,36 +1,7 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Tutorial - TSD Route Sheets</title>
-<link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
-<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
-<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
-<link rel="manifest" href="{{ url_for('webmanifest') }}">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
- :root{color-scheme:light dark}
- body{font-family:system-ui,sans-serif;max-width:920px;margin:2rem auto;padding:0 1rem;line-height:1.5}
- h1{font-size:1.6rem;margin:.4rem 0} h2{font-size:1.25rem;margin:2.2rem 0 .4rem;border-bottom:2px solid #8886;padding-bottom:.2rem}
- h3{font-size:1.05rem;margin:1.2rem 0 .3rem}
- code{font-family:ui-monospace,monospace;background:#8882;padding:0 .25em;border-radius:3px}
- pre.code{background:#8881;border:1px solid #8886;border-radius:6px;padding:.7rem .9rem;overflow-x:auto;font-size:13.5px;line-height:1.4}
- table.ref{border-collapse:collapse;width:100%;margin:.6rem 0;font-size:14px}
- table.ref th,table.ref td{border:1px solid #8886;padding:4px 8px;text-align:left;vertical-align:top}
- .btn{display:inline-block;padding:.35rem .8rem;border:1px solid #8886;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px}
- .toc{background:#8881;border:1px solid #8886;border-radius:6px;padding:.4rem 1.2rem;margin:1rem 0} .toc ol{margin:.3rem 0;padding-left:1.2rem}
- .richta{border-left:5px solid #c2410c;background:#c2410c1a;padding:.6rem .9rem;margin:1rem 0;border-radius:0 6px 6px 0}
- .richta .tag{display:inline-block;background:#c2410c;color:#fff;font-weight:700;font-size:12px;letter-spacing:.04em;padding:0 .5em;border-radius:3px;margin-right:.4rem}
- .richta p{margin:.4rem 0} .richta ul{margin:.3rem 0;padding-left:1.3rem}
- figure.preview{margin:1rem 0} figure.preview figcaption{font-size:13px;opacity:.75;margin-bottom:.2rem}
- figure.preview iframe{width:100%;border:1px solid #8886;border-radius:6px;background:#fff}
- .tip{opacity:.8;font-size:14px}
-</style></head><body>
-{% macro preview(key, caption, h=330) %}
-<figure class="preview"><figcaption>{{ caption }}</figcaption>
- <iframe srcdoc="{{ previews[key] }}" style="height:{{ h }}px" title="{{ caption }}"></iframe></figure>
-{% endmacro %}
-
-<p><a href="/editor">&larr; Back to the app</a></p>
-<h1>Tutorial: from a route to participant and rally master instructions</h1>
+{% extends 'tutorial/_base.html' %}
+{% block title %}TSD rally tutorial{% endblock %}
+{% block body %}
+<h1>TSD rally: from a route to participant and rally master instructions</h1>
 <p>This walks you through taking a simple route &mdash; a start, turn-by-turn instructions and a finish &mdash; typing it into the app, and producing a printable set of participant instructions and rally master instructions. It then adds speeds, pauses, checkpoints, out points and transit zones using the sample route. The sheets shown on this page are produced by the app itself from the routes printed here. Wherever you see an orange <span class="richta" style="padding:0 .4em;border-left-width:3px"><span class="tag" style="margin:0">Richta</span></span> box, it explains what to take from the rally master sheet for a Richta event.</p>
 
 <nav class="toc"><b>Steps</b><ol>
@@ -44,7 +15,6 @@
  <li><a href="#s8">Odometer check, out points and transit zones</a></li>
  <li><a href="#s9">Measuring: the measure sheet</a></li>
  <li><a href="#s10">Save your work</a></li>
- <li><a href="#s11">Group drives</a></li>
 </ol></nav>
 
 <h2 id="s1">1. What you need</h2>
@@ -202,19 +172,7 @@
  <li>Save the route (and the spreadsheet if you want a backup).</li>
 </ol>
 
-<h2 id="s11">11. Group drives</h2>
-<p>A group drive needs turn-by-turn instructions too, but no odometer check, transit zones, checkpoints, speeds or pauses. Choose <b>Group drive</b> at the top of the page. The route then has up to three sections:</p>
-<ul>
- <li><code>[BEFORE]</code> (optional): free text printed in a box above the route, such as the start location, meeting time, a description of the drive and contacts.</li>
- <li><code>[ROUTE]</code>: one instruction per line, <code>mileage | instruction</code>. The mileage is optional (<code>| Stay in the right lane</code>), and <code>NOTE | text</code> adds an unnumbered line such as a regroup stop. Instructions are numbered for you.</li>
- <li><code>[AFTER]</code> (optional): free text printed in a box after the route, such as the finish location, lunch and directions home.</li>
-</ul>
-<p>In the Before and After text, each line prints as typed, a blank line starts a new paragraph, and a line starting with <code>- </code> is a bullet. A label in the third field of a route line (<code>VISTA</code> below) lets you refer to that instruction's number anywhere with <code>&lt;VISTA&gt;</code>.</p>
-<pre class="code">{{ ex.drive }}</pre>
-{{ preview('drive_sheet','Driver sheet for the group drive', 620) }}
-<p>The <b>Measure</b> output prints the route only, with wide mileage cells to fill in on a test drive:</p>
-{{ preview('drive_measure','Measure sheet for the group drive', 420) }}
-<p><a class="btn" href="/editor?example=drive" target="_blank">Open this group drive in the app</a></p>
 
-<p><a href="/editor">&larr; Back to the app</a></p>
-</body></html>
+<h2 id="next">Next</h2>
+<p>With an account you can save the route to the library and put it on a date as an event, with its own title, logo, print list and helpers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events tutorial</a>.</p>
+{% endblock %}

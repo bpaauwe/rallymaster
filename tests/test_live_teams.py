@@ -3,6 +3,8 @@ import re
 
 import pytest
 
+from conftest import OLD_LIVE, set_stage
+
 from test_hidden_stops import make_live_route
 from test_route_management import make_route, row  # noqa: F401
 
@@ -14,13 +16,21 @@ def live_event(app, client, make_club):
     make_club("Example SCC", "bob@example.com")
     rid = make_live_route(app, bob, visibility="private")
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Photo Day", "event_date": "2030-12-06"})
-    return bob, row(app, "SELECT id FROM events")["id"]
+    eid = row(app, "SELECT id FROM events")["id"]
+    set_stage(bob, eid, "open")                                  # teams are added once the event is open
+    return bob, eid
 
 
-def settings(bob, eid, **values):
-    data = {"live_status": "closed", "live_from": "", "live_until": "", "units": "imperial", "self_signup": "off"}
+def settings(bob, eid, live_status=None, units=None, **values):
+    """Live settings, then (optionally) the stage matching an old live status (conftest.OLD_LIVE)."""
+    if units:
+        bob.post(f"/events/{eid}/details", {"title": "Photo Day", "event_date": "2030-12-06", "units": units})
+    data = {"live_from": "", "live_until": "", "self_signup": "off"}
     data.update(values)
-    return bob.post(f"/events/{eid}/live", data, follow_redirects=True)
+    r = bob.post(f"/events/{eid}/live", data, follow_redirects=True)
+    if live_status:
+        set_stage(bob, eid, *OLD_LIVE[live_status])
+    return r
 
 
 def add_team(bob, eid, name, car="", **extra):
@@ -34,20 +44,21 @@ def code_of(app, name):
 def test_live_section_only_for_live_events(app, client, live_event, make_club):
     bob, eid = live_event
     page = bob.get(f"/events/{eid}").data
-    assert b"Live event" in page and b"No teams yet" in page and b"Self sign-up" in page
+    assert b"Live settings" in page and b"No teams yet" in page and b"Self sign-up" in page
     tsd = make_route(bob, "Timed", kind="tsd")
     bob.post("/events/new", {"club_id": 1, "route_id": tsd, "title": "TSD night"})
     tid = row(app, "SELECT id FROM events WHERE title = 'TSD night'")["id"]
-    assert b"Live event" not in bob.get(f"/events/{tid}").data
+    set_stage(bob, tid, "open")
+    assert b"Live settings" not in bob.get(f"/events/{tid}").data
     assert bob.post(f"/events/{tid}/teams", {"action": "add", "name": "X"}).status_code == 404
 
 
 def test_settings(app, live_event):
     bob, eid = live_event
-    r = settings(bob, eid, live_status="open", live_from="8:30", live_until="14:00", units="metric", self_signup="until_live")
-    assert b"Live event settings saved" in r.data
+    r = settings(bob, eid, live_from="8:30", live_until="14:00", units="metric", self_signup="until_live")
+    assert b"Live settings saved" in r.data
     e = row(app, "SELECT * FROM events WHERE id = ?", eid)
-    assert (e["live_status"], e["live_from"], e["live_until"], e["self_signup"]) == ("open", "08:30", "14:00", "until_live")
+    assert (e["live_from"], e["live_until"], e["self_signup"]) == ("08:30", "14:00", "until_live")
     assert '"units": "metric"' in e["settings_json"] and re.fullmatch(r"[A-Z2-9]{6}", e["join_code"])
     assert e["join_code"].encode() in r.data and b"Print the sign-up QR code" in r.data
     r = settings(bob, eid, live_status="open", live_from="15:00", live_until="09:00", self_signup="until_live")
@@ -68,7 +79,8 @@ def test_teams_add_edit_remove(app, client, live_event):
     add_team(bob, eid, "No Number")                                          # car numbers are optional
     add_team(bob, eid, "Also No Number")
     page = bob.get(f"/events/{eid}").data
-    assert b"<span class=\"peek\">3 teams</span>" in page and code_of(app, "Gravel Travelers").encode() in page
+    assert b"3 teams" in page and code_of(app, "Gravel Travelers").encode() in page
+    assert row(app, "SELECT car_count FROM events")["car_count"] == 3                # cars follow the teams
     tid = row(app, "SELECT id FROM teams WHERE name = 'Gravel Travelers'")["id"]
     bob.post(f"/events/{eid}/teams", {"action": "save", "team_id": tid, "name": "Gravel Travelers II", "car_no": "14"})
     assert dict(row(app, "SELECT name, car_no, driver FROM teams WHERE id = ?", tid)) == \
@@ -76,6 +88,7 @@ def test_teams_add_edit_remove(app, client, live_event):
     r = bob.post(f"/events/{eid}/teams", {"action": "remove", "team_id": tid}, follow_redirects=True)
     assert b"Removed Gravel Travelers II" in r.data
     assert row(app, "SELECT COUNT(*) n FROM teams")["n"] == 2
+    assert row(app, "SELECT car_count FROM events")["car_count"] == 2
     bob.post(f"/events/{eid}/delete")
     assert row(app, "SELECT COUNT(*) n FROM teams")["n"] == 0                # teams go with their event
 
@@ -88,7 +101,7 @@ def test_who_can_change_teams(app, client, live_event):
     assert sue.get(f"/events/{eid}/cards").status_code == 404
     bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
     assert sue.post(f"/events/{eid}/teams", {"action": "add", "name": "X"}).status_code == 403
-    assert sue.post(f"/events/{eid}/live", {"live_status": "running"}).status_code == 403
+    assert sue.post(f"/events/{eid}/live", {"self_signup": "open"}).status_code == 403
     page = sue.get(f"/events/{eid}").data
     assert b"Team A" in page and b"Add team" not in page
     assert b"Team A" in sue.get(f"/events/{eid}/cards").data                 # helpers can print cards
@@ -121,9 +134,10 @@ def test_join_with_a_team_code(app, client, live_event):
     add_team(bob, eid, "Gravel Travelers", "12", driver="Dana")
     code = code_of(app, "Gravel Travelers")
     phone = client()
+    set_stage(bob, eid, "draft")
     r = phone.post("/join", {"code": code.lower()[:3] + " " + code[3:]}, follow_redirects=True)
-    assert b"isn&#39;t open to teams yet" in r.data                         # closed
-    settings(bob, eid, live_status="open")
+    assert b"isn&#39;t open to teams yet" in r.data                         # a draft
+    set_stage(bob, eid, "open")
     r = phone.post("/join", {"code": code.lower()})
     assert r.status_code == 302 and r.headers["Location"].endswith(f"/join/{code}")
     page = phone.get(f"/join/{code}").data
@@ -132,7 +146,8 @@ def test_join_with_a_team_code(app, client, live_event):
     r = phone.post(f"/join/{code}")
     assert r.headers["Location"].endswith("/team/")
     page = phone.get("/team/").data
-    assert b"Gravel Travelers" in page and code.encode() in page and b"Open for viewing" in page
+    assert b"Gravel Travelers" in page and code.encode() in page and b"Not active yet" in page
+    assert b"Route instructions" not in page                                  # not before the event is active
     assert b"This phone is in" in phone.get("/join").data
     assert phone.post("/join", {"code": "ZZZZZZ"}).status_code == 404
     phone.post("/team/leave")
@@ -146,7 +161,7 @@ def test_join_with_a_team_code(app, client, live_event):
 
 def test_self_signup(app, client, live_event):
     bob, eid = live_event
-    settings(bob, eid, live_status="open", self_signup="until_live")
+    settings(bob, eid, self_signup="until_live")
     add_team(bob, eid, "Organizer's team", "7")
     code = row(app, "SELECT join_code FROM events WHERE id = ?", eid)["join_code"]
     phone = client()
@@ -163,15 +178,15 @@ def test_self_signup(app, client, live_event):
     t = row(app, "SELECT * FROM teams WHERE name = 'Rally Rookies'")
     assert t["source"] == "self" and t["car_no"] == 21 and t["navigator"] == "Lee"
     assert b"You're signed up" in page and t["join_code"].encode() in page and b"<svg" in page
-    assert b"Self sign-up" in bob.get(f"/events/{eid}").data
-    # until_live: closes when the event runs; open: stays open while it runs
+    assert b"self sign-up" in bob.get(f"/events/{eid}").data
+    # until_live: closes when the event is active; open: stays open while it's active
     settings(bob, eid, live_status="running", self_signup="until_live")
     r = client().get(f"/signup/{code}", follow_redirects=True)
     assert b"Sign-up for this event is closed" in r.data
     assert b"sign-up isn" in client().post("/join", {"code": code}).data
     settings(bob, eid, live_status="running", self_signup="open")
     assert client().get(f"/signup/{code}").status_code == 200
-    settings(bob, eid, live_status="final", self_signup="open")
+    set_stage(bob, eid, "closed")
     assert client().get(f"/signup/{code}").status_code == 302
 
 
@@ -228,5 +243,8 @@ def test_event_page_sections_fold(app, client, live_event):
     page = bob.get(f"/events/{eid}").data.decode()
     import re
     folds = re.findall(r'<details class="card fold" id="(\w+)"( open)?>', page)
-    assert [f[0] for f in folds] == ["details", "route", "live", "scoring", "teams", "print"]
-    assert [f[0] for f in folds if f[1]] == ["details"]          # only Event details starts open
+    assert [f[0] for f in folds] == ["teams", "live", "details", "route", "scoring", "print"]   # open: teams first
+    assert [f[0] for f in folds if f[1]] == ["teams", "live"]
+    set_stage(bob, eid, "draft")
+    folds = re.findall(r'<details class="card fold" id="(\w+)"( open)?>', bob.get(f"/events/{eid}").data.decode())
+    assert [f[0] for f in folds] == ["details", "route", "scoring", "print"] and folds[0][1]

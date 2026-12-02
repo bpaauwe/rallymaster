@@ -9,6 +9,7 @@ import uuid
 
 import pytest
 
+from conftest import live_state, set_stage  # noqa: F401
 from test_hidden_stops import make_live_route
 from test_route_management import make_route, row  # noqa: F401
 
@@ -24,7 +25,7 @@ def running(app, client, make_club):
     place(app, rid, "P2", 38.7425, -120.7990)                     # P1's position is typed on its line
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Photo Day"})
     eid = row(app, "SELECT id FROM events")["id"]
-    bob.post(f"/events/{eid}/live", {"live_status": "open", "units": "imperial", "self_signup": "off"})
+    live_state(bob, eid, "open", self_signup="off")
     bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Gravel Travelers", "car_no": "12"})
     phone = client()
     phone.post(f"/join/{row(app, 'SELECT join_code FROM teams')['join_code']}")
@@ -41,7 +42,7 @@ def place(app, rid, key, lat, lon, photo=None):
 
 
 def status(bob, eid, s):
-    bob.post(f"/events/{eid}/live", {"live_status": s, "units": "imperial", "self_signup": "off"})
+    live_state(bob, eid, s, self_signup="off")
 
 
 def tokens(page):
@@ -118,7 +119,7 @@ def test_closed_event(app, running):
     t1 = tokens(phone.get("/team/").data)[0].decode()
     status(bob, eid, "closed")
     page = phone.get("/team/").data
-    assert b"isn't open yet" in page and not tokens(page)
+    assert b"appear here when the event starts" in page and not tokens(page)
     assert phone.get(f"/team/stop/{t1}").status_code == 404
     assert b"isn't open yet" in phone.get("/team/route").data
     assert json.loads(phone.get("/team/offline-manifest").data)["pages"] == ["/team/"]

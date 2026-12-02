@@ -1,0 +1,22 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Group drive tutorial{% endblock %}
+{% block body %}
+<h1>Group drive: turn-by-turn instructions for a drive</h1>
+
+<p>A group drive needs turn-by-turn instructions too, but no odometer check, transit zones, checkpoints, speeds or pauses. Choose <b>Group drive</b> at the top of the page. The route then has up to three sections:</p>
+<ul>
+ <li><code>[BEFORE]</code> (optional): free text printed in a box above the route, such as the start location, meeting time, a description of the drive and contacts.</li>
+ <li><code>[ROUTE]</code>: one instruction per line, <code>mileage | instruction</code>. The mileage is optional (<code>| Stay in the right lane</code>), and <code>NOTE | text</code> adds an unnumbered line such as a regroup stop. Instructions are numbered for you.</li>
+ <li><code>[AFTER]</code> (optional): free text printed in a box after the route, such as the finish location, lunch and directions home.</li>
+</ul>
+<p>In the Before and After text, each line prints as typed, a blank line starts a new paragraph, and a line starting with <code>- </code> is a bullet. A label in the third field of a route line (<code>VISTA</code> below) lets you refer to that instruction's number anywhere with <code>&lt;VISTA&gt;</code>.</p>
+<pre class="code">{{ ex.drive }}</pre>
+{{ preview('drive_sheet','Driver sheet for the group drive', 620) }}
+<p>The <b>Measure</b> output prints the route only, with wide mileage cells to fill in on a test drive:</p>
+{{ preview('drive_measure','Measure sheet for the group drive', 420) }}
+<p><a class="btn" href="/editor?example=drive" target="_blank">Open this group drive in the app</a></p>
+
+
+<h2 id="next">Next</h2>
+<p>A group drive is also the starting point for a photo rally: the same route, plus a <code>[STOPS]</code> section with the photo spots. See the <a href="{{ url_for('tutorial_guide', guide='photo') }}">Photo rally tutorial</a>. To put the drive on a date with a print list, see <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a>.</p>
+{% endblock %}

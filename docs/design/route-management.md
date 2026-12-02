@@ -20,7 +20,7 @@ The clickable mockup is a design canvas: [Route Library and Accounts mockup](htt
 2. **Route page:** details, downloads, printing, version history.
 3. **Route editor:** route details, route text, import and export, printing.
 4. **My routes and events:** the signed-in home page.
-5. **Event page:** event details, the route version it uses, and the event's print list.
+5. **Event page:** event details, the route version it uses, and the event's print list. Since Dec 1, 2026 the page follows the event's stage (draft, open, active, closed); see [Event stages and access](live-events.md#event-stages-and-access).
 6. **Club page:** members, roles, join requests, and general instruction versions.
 7. **Sign in and create account.**
 8. **Data model.**
@@ -35,7 +35,7 @@ Screenshots of the mockup:
 - [2. Route page (viewer)](2.%20Route%20page%20%28viewer%29.png)
 - [3. Route editor](3.%20Route%20editor.png)
 - [4. My routes, events and clubs](4.%20My%20routes%2C%20events%20and%20clubs.png)
-- [5. Event page](5.%20Event%20page.png)
+- [5. Event page](5.%20Event%20page.png) (as built: a TSD event that is open; made by `tsd_rally/tools/screenshots.py`)
 - [6. Club members, roles and general instructions](6.%20Club%20members%2C%20roles%20and%20general%20instructions.png)
 - [7. Sign in create account](7.%20Sign%20in%20create%20account.png)
 - [8. Proposed data model](8.%20Proposed%20data%20model.png)
@@ -313,7 +313,7 @@ erDiagram
         int car_count
         text time_resolution
         blob logo
-        text status "draft, scheduled, done, cancelled"
+        text status "draft, open, active, closed, cancelled"
     }
     event_organizers {
         int event_id FK

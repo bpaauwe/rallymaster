@@ -6,7 +6,7 @@
  <div><h1>Results</h1>
   <p class="muted" style="margin:6px 0 0">{{ d.teams|length }} team{{ 's' if d.teams|length != 1 }} · {{ d.objects|length }} photo spot{{ 's' if d.objects|length != 1 }}
    · each spot scores up to {{ fmt(d.rules.cap_m) }}, a missed one {{ fmt(d.rules.missing_penalty_m) }} · {{ policy|lower }} counts
-   {% if e.live_status != 'final' %}· <strong>not final</strong>: teams see results when you set the status to Final{% endif %}</p></div>
+   {% if stage == 'open' %}· <strong>test results</strong> from pre-run teams{% elif stage != 'closed' %}· <strong>not final</strong>: teams see results when you close the event{% endif %}</p></div>
  <a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a>
 </div>
 {% if d.unplaced %}<p class="notice warn">{{ d.unplaced|map(attribute='id')|join(', ') }} {{ 'has' if d.unplaced|length == 1 else 'have' }} no position yet, so {{ 'it isn\'t' if d.unplaced|length == 1 else 'they aren\'t' }} scored.</p>{% endif %}
@@ -15,7 +15,7 @@
  <thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Total</th><th style="text-align:right">Missed</th><th style="text-align:right">Best spot</th><th></th></tr></thead>
  <tbody>{% for r in d.ranked %}<tr>
   <td><strong>{{ r.rank }}</strong>{% if r.tied %} <span class="muted small">tie</span>{% endif %}</td>
-  <td>{{ r.team.car_no or '' }}</td><td>{{ r.team.name }}</td>
+  <td>{{ r.team.car_no or '' }}</td><td>{{ r.team.name }}{% if r.team.prerun %} <span class="badge warn">Test</span>{% endif %}</td>
   <td style="text-align:right">{{ fmt(r.result.total) }}</td><td style="text-align:right">{{ r.result.missing }}</td>
   <td style="text-align:right">{{ fmt(r.result.best) if r.result.best is not none else '—' }}</td>
   <td><button type="button" class="small" data-open-dialog="team-spots-{{ loop.index }}">Spots</button></td>

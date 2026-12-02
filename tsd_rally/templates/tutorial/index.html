@@ -1,0 +1,26 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Tutorials{% endblock %}
+{% block body %}
+<h1>Tutorials</h1>
+<p>Route Sheets turns a route you type into printable sheets, and runs live events from the teams' phones. Pick the tutorial for what you're making. Each one uses a real example you can open in the app.</p>
+<div class="cards">
+ <a href="{{ url_for('tutorial_guide', guide='tsd') }}"><img src="{{ url_for('static', filename='tutorial/card-tsd.png') }}" alt=""><b>TSD rally</b>
+  <span>A time-speed-distance route: participant instructions, the rally master sheet with perfect times and checkpoint times, out points, transit zones and the measure sheet. Ten steps.</span></a>
+ <a href="{{ url_for('tutorial_guide', guide='drive') }}"><img src="{{ url_for('static', filename='tutorial/card-drive.png') }}" alt=""><b>Group drive</b>
+  <span>Turn-by-turn instructions with no timing: a driver sheet with Before and After boxes, regroup notes and a measure sheet.</span></a>
+ <a href="{{ url_for('tutorial_guide', guide='photo') }}"><img src="{{ url_for('static', filename='tutorial/phone-list.png') }}" alt="" style="object-position:center 35%"><b>Photo rally</b>
+  <span>Teams find places from photos and mark them on their phones; the closest marks win. Write the route, capture the spots, run the event and publish the results.</span></a>
+ <a href="{{ url_for('tutorial_guide', guide='events') }}"><img src="{{ url_for('static', filename='tutorial/card-events.png') }}" alt=""><b>Events</b>
+  <span>Put a saved route on a date: the print list, organizers and helpers, sharing, and the stages every event moves through, from draft to closed.</span></a>
+</div>
+<div class="note"><p>Using the editor without an account? The TSD rally and group drive tutorials need nothing else. Saving routes, events and photo rallies need an account and a club.</p></div>
+<script>
+// Links to the old single-page tutorial (/tutorial#s7) go to the same step in its new place.
+(function () {
+  const m = location.hash.match(/^#s(\d+)$/);
+  if (!m) return;
+  const n = +m[1];
+  location.replace(n === 11 ? "{{ url_for('tutorial_guide', guide='drive') }}" : "{{ url_for('tutorial_guide', guide='tsd') }}" + location.hash);
+})();
+</script>
+{% endblock %}

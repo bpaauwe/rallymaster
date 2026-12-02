@@ -1,78 +1,80 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
 {% block title %}{{ e.title }} - Route Sheets{% endblock %}
 {% set ro = '' if can_edit else ' disabled' %}
-{% block main %}
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / {{ e.title }}</nav>
-<div class="row between top" style="margin:10px 0 20px">
- <div class="stack" style="gap:6px">
-  <div class="row" style="gap:10px"><h1>{{ e.title }}</h1>
-   <span class="badge {{ 'warn' if e.status == 'draft' else ('tsd' if e.status == 'scheduled' else 'plain') }}">{{ e.status|capitalize }}</span></div>
-  <span class="muted">{{ pretty_date or 'No date yet' }} · <a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> · you are {{ {'admin': 'a club admin', 'organizer': 'an organizer', 'helper': 'a helper'}[role] }}</span>
- </div>
- {% if can_edit %}<div class="row" style="gap:8px"><a class="btn" href="{{ url_for('share.share_page', kind='event', tid=e.id) }}">Share</a>
- <form method="post" action="{{ url_for('events.delete', eid=e.id) }}" onsubmit="return confirm('Delete this event? The route is not affected.')">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Delete event</button></form></div>{% endif %}
-</div>
+{% set dedit = can_edit and not stage.locked %}{% set dro = '' if dedit else ' disabled' %}
+{% set redit = dedit %}
+{% set pedit = dedit %}{% set pro = '' if pedit else ' disabled' %}
+{% set tedit = can_edit and stage.teams_open %}
+{% set sedit = can_edit and stage.scoring_editable %}
+{% set lock_word = 'read-only' if stage.status in ('closed', 'cancelled') else 'locked' %}
 
-<div class="cols">
- <div class="main stack">
-  <details class="card fold" id="details" open>
-   <summary><h2>Event details</h2><span class="peek">{{ pretty_date or 'No date yet' }} · {{ e.car_count }} car{{ 's' if e.car_count != 1 }}</span></summary>
-   <form method="post" action="{{ url_for('events.details', eid=e.id) }}" class="stack fold-body" style="gap:14px">
+{% macro lock(show=true) %}{% if show and stage.locked %}<span class="lock">{{ lock_word }}</span>{% endif %}{% endmacro %}
+
+{% macro sec_details(open=false) %}
+  <details class="card fold" id="details"{% if open %} open{% endif %}>
+   <summary><h2>Event details</h2>{{ lock() }}<span class="peek">{{ pretty_date or 'No date yet' }}{% if live %} · {{ units_label[unit]|lower }}{% endif %} · {{ n_teams if live else e.car_count }} car{{ 's' if (n_teams if live else e.car_count) != 1 }}</span></summary>
+   <div class="fold-body">
+   <form method="post" action="{{ url_for('events.details', eid=e.id) }}" class="stack" style="gap:14px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="grid3">
-     <label class="f"><span>Event title</span><input name="title" value="{{ e.title }}" required{{ ro }}></label>
-     <label class="f"><span>Subtitle</span><input name="subtitle" value="{{ e.subtitle }}" placeholder="(optional)"{{ ro }}></label>
-     <label class="f"><span>Status</span><select name="status"{{ ro }}>{% for s in STATUSES %}<option value="{{ s }}"{% if s == e.status %} selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}</select></label>
-     <label class="f"><span>Event date</span><input type="date" name="event_date" value="{{ e.event_date or '' }}"{{ ro }}></label>
-     {% if route.kind == 'tsd' %}<label class="f"><span>First car out (start time)</span><input type="time" step="1" name="start_time" value="{{ e.start_time }}"{{ ro }}></label>{% endif %}
-     <label class="f"><span>Number of cars</span><input type="number" min="1" name="car_count" value="{{ e.car_count }}"{{ ro }}></label>
-     {% if route.kind == 'tsd' %}<label class="f"><span>Time resolution</span><select name="time_resolution"{{ ro }}><option value="second">Seconds</option><option value="decimal"{% if e.time_resolution == 'decimal' %} selected{% endif %}>Decimal minutes</option></select></label>{% endif %}
+     <label class="f"><span>Event title</span><input name="title" value="{{ e.title }}" required{{ dro }}></label>
+     <label class="f"><span>Subtitle</span><input name="subtitle" value="{{ e.subtitle }}" placeholder="(optional)"{{ dro }}></label>
+     <label class="f"><span>Event date</span><input type="date" name="event_date" value="{{ e.event_date or '' }}"{{ dro }}></label>
+     {% if route.kind == 'tsd' %}<label class="f"><span>First car out (start time)</span><input type="time" step="1" name="start_time" value="{{ e.start_time }}"{{ dro }}></label>{% endif %}
+     {% if live %}<label class="f"><span>Distances shown in</span><select name="units"{{ dro }}>{% for k, l in units_label.items() %}<option value="{{ k }}"{% if k == unit %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+     <label class="f"><span>Number of cars</span><input value="Follows the teams ({{ n_teams }})" disabled aria-describedby="cars-note"></label>
+     {% else %}<label class="f"><span>Number of cars</span><input type="number" min="1" name="car_count" value="{{ e.car_count }}"{{ dro }}></label>{% endif %}
+     {% if route.kind == 'tsd' %}<label class="f"><span>Time resolution</span><select name="time_resolution"{{ dro }}><option value="second">Seconds</option><option value="decimal"{% if e.time_resolution == 'decimal' %} selected{% endif %}>Decimal minutes</option></select></label>{% endif %}
      <fieldset class="span2" style="border:1px solid var(--line);border-radius:8px;margin:0;padding:10px 14px" data-logo-picker>
       <legend style="font-weight:600;padding:0 4px">Logo</legend>
       <div class="row">
-       <label><input type="radio" name="logo_source" value="club"{% if e.logo_source == 'club' %} checked{% endif %}{% if not club.logo %} disabled{% endif %}{{ ro }}> Club logo{% if not club.logo %} <span class="small muted">(the club has none)</span>{% endif %}</label>
-       <label><input type="radio" name="logo_source" value="own"{% if e.logo_source == 'own' %} checked{% endif %}{{ ro }}> This event's own</label>
-       <label><input type="radio" name="logo_source" value="none"{% if e.logo_source == 'none' %} checked{% endif %}{{ ro }}> None</label>
+       <label><input type="radio" name="logo_source" value="club"{% if e.logo_source == 'club' %} checked{% endif %}{% if not club.logo %} disabled{% endif %}{{ dro }}> Club logo{% if not club.logo %} <span class="small muted">(the club has none)</span>{% endif %}</label>
+       <label><input type="radio" name="logo_source" value="own"{% if e.logo_source == 'own' %} checked{% endif %}{{ dro }}> This event's own</label>
+       <label><input type="radio" name="logo_source" value="none"{% if e.logo_source == 'none' %} checked{% endif %}{{ dro }}> None</label>
       </div>
-      {% if can_edit %}<div class="row" style="margin-top:8px"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Event logo image"><span data-name class="small muted"></span><input type="hidden" name="logo"></div>{% endif %}
+      {% if dedit %}<div class="row" style="margin-top:8px"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Event logo image"><span data-name class="small muted"></span><input type="hidden" name="logo"></div>{% endif %}
       {% if logo %}<img src="{{ logo }}" alt="Current logo" style="max-height:60px;max-width:200px;margin-top:8px">{% endif %}
      </fieldset>
     </div>
-    {% if can_edit %}<div><button class="primary">Save event details</button></div>{% endif %}
+    {% if dedit %}<div><button class="primary">Save event details</button></div>{% endif %}
    </form>
+   {% if live %}<p class="tiny muted" id="cars-note" style="margin:10px 0 0">A live event's number of cars is its number of teams, so the print copies follow as teams are added.</p>{% endif %}
+   </div>
   </details>
+{% endmacro %}
 
-  <details class="card fold" id="route">
-   <summary><h2>Route</h2><span class="peek">{{ route.name }} · version {{ route.version_number }}{% if latest.number > route.version_number %} · <strong>version {{ latest.number }} is available</strong>{% endif %}</span></summary>
+{% macro sec_route(open=false) %}
+  <details class="card fold" id="route"{% if open %} open{% endif %}>
+   <summary><h2>Route</h2>{{ lock() }}<span class="peek">{{ route.name }} · version {{ route.version_number }}{% if latest.number > route.version_number and not stage.locked %} · <strong>version {{ latest.number }} is available</strong>{% endif %}{% if live and live.n_tests %} · changing it clears test marks{% endif %}</span></summary>
    <div class="stack fold-body" style="gap:12px">
    <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span>
     <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id) }}">View route</a>
      <a href="{{ url_for('library.edit_route', rid=route.id) }}">Edit route</a></span></div>
    {% if latest.number > route.version_number %}<div class="notice row between">
     <span><strong>Version {{ latest.number }} is available</strong>{% if latest.note %} · "{{ latest.note }}"{% endif %} · {{ latest.created_at[:10] }}</span>
-    {% if can_edit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if redit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
      <button class="small primary" name="action" value="latest">Use version {{ latest.number }}</button></form>{% endif %}</div>{% endif %}
    <span class="tiny muted">The event stays on the version it uses until you switch, so route edits never surprise you on the day.</span>
-   {% if can_edit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}" class="row" style="gap:8px">
+   {% if redit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}" class="row" style="gap:8px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="vh" for="other-route">Choose a different route</label>
     <select id="other-route" name="route_id">{% for r in other_routes %}<option value="{{ r.id }}"{% if r.id == route.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
     <button class="small" name="action" value="change">Use this route</button></form>{% endif %}
+   
    </div>
   </details>
+{% endmacro %}
 
-  {% if live %}{% include '_live.html' %}{% endif %}
-
-  <details class="card fold" id="print">
-   <summary><h2>Print for the event</h2><span class="peek">{{ docs|selectattr('include')|list|length }} of {{ docs|length }} items selected</span></summary>
+{% macro sec_print(open=false) %}
+  <details class="card fold" id="print"{% if open %} open{% endif %}>
+   <summary><h2>Print for the event</h2>{{ lock() }}<span class="peek">{{ docs|selectattr('include')|list|length }} of {{ docs|length }} items selected{% if live %} · copies follow the teams{% endif %}</span></summary>
    <div class="stack fold-body" style="gap:8px">
    <span class="small muted">Printed in this order, with this event's title, date, logo and start time.</span>
    <form method="post" action="{{ url_for('events.print_list', eid=e.id) }}" id="print-list">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for d in docs %}
     <div class="docrow">
-     <input type="checkbox" name="include_{{ d.kind }}" value="1"{% if d.include %} checked{% endif %} aria-label="Include {{ label(d.kind) }}"{{ ro }}>
+     <input type="checkbox" name="include_{{ d.kind }}" value="1"{% if d.include %} checked{% endif %} aria-label="Include {{ label(d.kind) }}"{{ pro }}>
      <div class="what"><strong>{{ label(d.kind) }}</strong><br><span class="tiny muted">
       {% if d.kind == 'cover' %}{% if d.document_id %}Attached PDF: {{ d.doc_name }}{% else %}Written below: welcome, schedule, contacts and supplemental instructions{% endif %}
       {% elif d.kind == 'general_instructions' %}Definitions and rules entrants read before the start
@@ -81,49 +83,256 @@
       {% elif d.kind == 'info' %}{% if route.version_extra.strip() %}The route's additional information: question answers and the like{% else %}This route has no additional information{% endif %}
       {% else %}Blank mileage cells for a check run{% endif %}</span></div>
      <div class="how">
-      {% if d.kind == 'cover' and can_edit %}
+      {% if d.kind == 'cover' and pedit %}
        {% if d.document_id %}<button class="small" form="up-cover-remove">Remove the PDF, use the written one</button>
        {% else %}<input type="file" name="file" accept="application/pdf" form="up-cover" aria-label="Cover page PDF"><button class="small" form="up-cover">Attach a PDF instead</button>{% endif %}
       {% elif d.kind == 'general_instructions' %}
        <label class="vh" for="gi-doc">General instructions version</label>
-       <select id="gi-doc" name="gi_doc"{{ ro }}><option value="">None</option>
+       <select id="gi-doc" name="gi_doc"{{ pro }}><option value="">None</option>
         {% for c in choices %}<option value="{{ c.id }}"{% if c.id == d.document_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
-       {% if can_edit %}<a class="small" href="{{ url_for('clubs.club', slug=club.slug) }}#gi">Club versions</a>
+       {% if pedit %}<a class="small" href="{{ url_for('clubs.club', slug=club.slug) }}#gi">Club versions</a>
        <input type="file" name="file" accept="application/pdf" form="up-gi" aria-label="General instructions PDF for this event"><button class="small" form="up-gi">Upload for this event only</button>{% endif %}
       {% elif d.kind == 'master' %}
-       <label class="small">Times for car <input type="number" name="master_car" min="0" value="{{ e.master_car }}" style="width:4.5em"{{ ro }}></label>
+       <label class="small">Times for car <input type="number" name="master_car" min="0" value="{{ e.master_car }}" style="width:4.5em"{{ pro }}></label>
       {% endif %}
      </div>
-     <label class="small" style="width:120px">Copies <input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}" style="width:5em"{{ ro }}></label>
+     <label class="small" style="width:120px">Copies <input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}" style="width:5em"{{ pro }}></label>
      <span class="small" style="white-space:nowrap">{% if d.kind in ('participant', 'master', 'measure', 'info') or (d.kind == 'cover' and not d.document_id) %}<a href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">Print</a> · {% endif %}<a href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">PDF</a></span>
     </div>
     {% if d.kind == 'cover' and not d.document_id %}
-    <details class="stack" style="padding:12px 0;border-bottom:1px solid #f1f5f9"{% if can_edit and not d.cover_text %} open{% endif %}>
-     <summary style="cursor:pointer;font-weight:600">{{ 'Write the cover page' if can_edit else 'Cover page text' }}</summary>
+    <details class="stack" style="padding:12px 0;border-bottom:1px solid #f1f5f9"{% if pedit and not d.cover_text %} open{% endif %}>
+     <summary style="cursor:pointer;font-weight:600">{{ 'Write the cover page' if pedit else 'Cover page text' }}</summary>
      <div class="stack" style="gap:12px;margin-top:10px">
       <span class="small muted">The title, subtitle, date and logo come from the event details. A blank line starts a paragraph, "- " starts a bullet, and **bold** and *italic* work.</span>
-      <label class="f"><span>Welcome, schedule and contacts</span><textarea name="cover_text" rows="7" placeholder="Registration 6:00 pm. Drivers' meeting 6:30. First car out 7:01.&#10;&#10;Rallymaster: name, phone"{{ ro }}>{{ d.cover_text }}</textarea></label>
-      <label class="f"><span>Supplemental instructions <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="supplemental_text" rows="4" placeholder="Additions or changes to the general instructions for this event only"{{ ro }}>{{ d.supplemental_text }}</textarea></label>
+      <label class="f"><span>Welcome, schedule and contacts</span><textarea name="cover_text" rows="7" placeholder="Registration 6:00 pm. Drivers' meeting 6:30. First car out 7:01.&#10;&#10;Rallymaster: name, phone"{{ pro }}>{{ d.cover_text }}</textarea></label>
+      <label class="f"><span>Supplemental instructions <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="supplemental_text" rows="4" placeholder="Additions or changes to the general instructions for this event only"{{ pro }}>{{ d.supplemental_text }}</textarea></label>
      </div>
     </details>{% endif %}
     {% endfor %}
     <div class="row" style="margin-top:14px">
-     {% if can_edit %}<button class="primary" name="action" value="save">Save print list</button>
+     {% if pedit %}<button class="primary" name="action" value="save">Save print list</button>
      <button class="dark" name="action" value="packet" formtarget="_blank">Save and download selected as one PDF</button>
      {% else %}<a class="btn dark" href="{{ url_for('events.packet', eid=e.id) }}" target="_blank">Download selected as one PDF</a>{% endif %}
      <span class="small muted">Each document starts on a new page, repeated for its number of copies.</span>
     </div>
    </form>
-   {% if can_edit %}
+   {% if pedit %}
    <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" enctype="multipart/form-data" id="up-cover"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="cover"></form>
    <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" id="up-cover-remove"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="cover"><input type="hidden" name="action" value="remove"></form>
    <form method="post" action="{{ url_for('events.upload', eid=e.id) }}" enctype="multipart/form-data" id="up-gi"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="target" value="general_instructions"></form>
    {% endif %}
    </div>
   </details>
+{% endmacro %}
+
+{% macro sec_live(open=false) %}
+<details class="card fold" id="live"{% if open %} open{% endif %}>
+ <summary><h2>Live settings</h2><span class="peek">self sign-up {{ 'off' if e.self_signup == 'off' else 'on' }}{% if e.live_from and e.live_until %} · live {{ e.live_from }} to {{ e.live_until }}{% endif %}{% if live.code %} · code {{ live.code }}{% endif %}</span></summary>
+ <div class="stack fold-body" style="gap:12px">
+ <form method="post" action="{{ url_for('live.save_settings', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% set lro = '' if can_edit and stage.status not in ('closed', 'cancelled') else ' disabled' %}
+  <div class="grid3">
+   <label class="f"><span>Self sign-up</span><select name="self_signup"{{ lro }}>{% for k, l in live.signup.items() %}<option value="{{ k }}"{% if k == e.self_signup %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+   <label class="f"><span>Live from</span><input type="time" name="live_from" value="{{ e.live_from or '' }}"{{ lro }}></label>
+   <label class="f"><span>Live until</span><input type="time" name="live_until" value="{{ e.live_until or '' }}"{{ lro }}></label>
+  </div>
+  <span class="tiny muted">Phones record positions only between the live times on the event date.</span>
+  {% if not lro %}<div><button class="primary">Save live settings</button></div>{% endif %}
+ </form>
+ {% if live.code %}<div class="notice row between">
+  <span>Event code <strong style="letter-spacing:.08em">{{ live.code }}</strong> · teams sign up at {{ live.join_url }}
+   {% if not live.signup_open %}<span class="muted">(sign-up isn't open now)</span>{% endif %}</span>
+  <a class="small" href="{{ url_for('live.cards', eid=e.id, show='event') }}">Print the sign-up QR code</a></div>{% endif %}
+ {% if live.photo and live.can_edit_route %}<div><a class="btn small" href="{{ url_for('photo.spots', rid=route.id) }}">Photo spots</a></div>{% endif %}
+ </div>
+</details>
+{% endmacro %}
+
+{% macro sec_scoring(open=false) %}
+{% if live and live.photo %}
+<details class="card fold" id="scoring"{% if open %} open{% endif %}>
+ <summary><h2>Scoring rules</h2>{% if not stage.scoring_editable %}<span class="lock">{{ lock_word }}</span>{% endif %}<span class="peek">most a spot scores {{ live.photo.cap }} {{ live.photo.unit }} · not marked {{ live.photo.missing }} {{ live.photo.unit }} · {{ live.photo.policies[live.photo.policy]|lower }} counts</span></summary>
+ <div class="stack fold-body" style="gap:10px">
+ {% set sro = '' if sedit else ' disabled' %}
+ <form method="post" action="{{ url_for('photo.save_rules', eid=e.id) }}" class="stack" style="gap:10px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="grid4">
+   <label class="f"><span>Most a spot can score ({{ live.photo.unit }})</span><input name="cap_m" inputmode="decimal" value="{{ live.photo.cap }}"{{ sro }}></label>
+   <label class="f"><span>Spot not marked ({{ live.photo.unit }})</span><input name="missing_penalty_m" inputmode="decimal" value="{{ live.photo.missing }}"{{ sro }}></label>
+   <label class="f"><span>Round to ({{ live.photo.unit }})</span><input name="round_to_m" inputmode="decimal" value="{{ live.photo.round }}"{{ sro }}></label>
+   <label class="f"><span>Which mark counts</span><select name="mark_policy"{{ sro }}>{% for k, l in live.photo.policies.items() %}<option value="{{ k }}"{% if k == live.photo.policy %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  </div>
+  <span class="tiny muted">Each spot scores the distance between the team's mark and the pin, up to the most it can score. Lowest total wins; ties go to fewer missed spots, then the best single spot.{% if stage.status == 'active' %} You can still change these while scoring; results are worked out again.{% endif %}</span>
+  {% if sedit %}<div><button>Save scoring rules</button></div>{% endif %}
+ </form>
+ </div>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro sec_teams(open=false) %}
+<details class="card fold" id="teams"{% if open %} open{% endif %}>
+ <summary><h2>Teams</h2>{% if not stage.teams_open and stage.status != 'draft' %}<span class="lock">{{ lock_word }}</span>{% endif %}<span class="muted small">{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if stage.status == 'open' and live.n_tests %} · {{ live.n_tests }} pre-run{% endif %}{% if live.signup_open %} · self sign-up on{% endif %}</span>
+  {% if live.teams %}<a class="btn small summary-action" href="{{ url_for('live.cards', eid=e.id) }}">Print team cards</a>{% endif %}</summary>
+ <div class="stack fold-body" style="gap:10px">
+ {% if live.teams %}<div class="scroll"><table class="list">
+  <thead><tr><th>Car</th><th>Team</th><th>Code</th>
+   {% if stage.status == 'open' %}<th>Phones</th><th>Pre-run</th>{% else %}<th>Stops marked</th><th>Last seen</th>{% endif %}
+   {% if tedit %}<th></th>{% endif %}</tr></thead>
+  <tbody>{% for t in live.teams %}<tr>
+   <td>{{ t.car_no or '—' }}</td>
+   <td><strong>{{ t.name }}</strong>{% if t.prerun %} <span class="badge warn">Test</span>{% endif %}{% if t.source == 'self' %} <span class="badge plain">self sign-up</span>{% endif %}
+    {% if t.driver or t.navigator %}<br><span class="tiny muted">{{ [t.driver, t.navigator]|select|join(' · ') }}</span>{% endif %}</td>
+   <td style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em">{{ t.join_code }}</td>
+   {% if stage.status == 'open' %}
+   <td>{% if t.joined_at %}joined{% else %}<span class="muted">not yet</span>{% endif %}</td>
+   <td>{% if tedit %}<form method="post" action="{{ url_for('live.save_team', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <input type="hidden" name="team_id" value="{{ t.id }}"><input type="hidden" name="action" value="prerun"><input type="hidden" name="prerun_set" value="1">
+     {% if not t.prerun %}<input type="hidden" name="prerun" value="1">{% endif %}
+     <button class="switch{{ ' on' if t.prerun }}" role="switch" aria-checked="{{ 'true' if t.prerun else 'false' }}" aria-label="{{ t.name }} may pre-run"></button></form>
+    {% else %}{{ 'Yes' if t.prerun else 'No' }}{% endif %}</td>
+   {% else %}
+   <td>{{ t.reached }}</td>
+   <td>{% if t.seen_min is none %}<span class="muted">never</span>{% elif t.seen_min < 1 %}just now{% else %}<span{% if t.seen_min >= 20 and stage.status == 'active' %} style="color:#9a3412"{% endif %}>{{ t.seen_min }} min ago</span>{% endif %}</td>
+   {% endif %}
+   {% if tedit %}<td><details class="menu"><summary class="btn small">Edit</summary><div style="min-width:280px">
+    <form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" class="stack" style="gap:8px">
+     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="team_id" value="{{ t.id }}">
+     <label class="f"><span>Car number</span><input name="car_no" inputmode="numeric" value="{{ t.car_no or '' }}"></label>
+     <label class="f"><span>Team name</span><input name="name" value="{{ t.name }}" required></label>
+     <label class="f"><span>Driver</span><input name="driver" value="{{ t.driver }}"></label>
+     <label class="f"><span>Navigator</span><input name="navigator" value="{{ t.navigator }}"></label>
+     <div class="row" style="gap:8px"><button class="small primary" name="action" value="save">Save</button>
+      <a class="small" href="{{ url_for('live.cards', eid=e.id, team=t.id) }}">Print its card</a>
+      <button class="small danger" name="action" value="remove" data-msg="Remove {{ t.name }}? Its code stops working and its marks are deleted." onclick="return confirm(this.dataset.msg)">Remove</button></div>
+    </form></div></details></td>{% endif %}
+  </tr>{% endfor %}</tbody></table></div>
+ {% else %}<p class="muted" style="margin:0">No teams yet.{% if tedit %} Add them here and print a card for each, or turn on self sign-up under Live settings.{% endif %}</p>{% endif %}
+ {% if tedit %}<form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" class="add-team" aria-labelledby="add-team-title">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h3 id="add-team-title">Add a team</h3>
+  <div class="add-grid">
+   <label class="f"><span>Car</span><input name="car_no" inputmode="numeric"></label>
+   <label class="f"><span>Team name</span><input name="name" required></label>
+  </div>
+  <div class="add-grid even">
+   <label class="f"><span>Driver <span class="opt">(optional)</span></span><input name="driver"></label>
+   <label class="f"><span>Navigator <span class="opt">(optional)</span></span><input name="navigator"></label>
+  </div>
+  <div class="row" style="justify-content:flex-end;gap:14px">
+   {% if stage.status == 'open' %}<label class="small"><input type="checkbox" name="prerun" value="1"> May pre-run</label>{% endif %}
+   <button class="primary" name="action" value="add">Add team</button></div>
+ </form>{% endif %}
+ {% if stage.status == 'open' %}<div class="note-box"><b>Pre-run teams</b> see the route and {{ 'photo spots' if live.photo else 'stops' }} now and can mark them; their marks show as Test on the live board and results. Other teams see only the name and date until the event is active.</div>{% endif %}
+ </div>
+</details>
+{% endmacro %}
+
+{% macro sec_phase() %}
+<section class="card stack" id="phase" style="gap:12px"><div class="row between"><h2 style="margin:0">Live phase</h2>{% if e.live_from and e.live_until %}<span class="small muted">live {{ e.live_from }} to {{ e.live_until }}</span>{% endif %}</div>
+ <div class="row" style="gap:14px">
+  {% if can_edit %}<form method="post" action="{{ url_for('live.set_phase', eid=e.id) }}" class="seg" role="group" aria-label="Live phase">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   {% for k, l in live.phases.items() %}<button name="phase" value="{{ k }}"{% if k == live.phase %} class="on" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ l }}</button>{% endfor %}
+  </form>{% else %}<span class="badge ok">{{ live.phases[live.phase] }}</span>{% endif %}
+  <span class="small muted">{{ live.phase_help[live.phase] }}</span></div>
+</section>
+{% endmacro %}
+
+{% macro sec_links(test=false) %}
+ <div class="big-links">
+  <a href="{{ url_for('board.board', eid=e.id) }}"><b>Live board</b><span>{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if test %} · pre-run marks show as Test{% endif %}</span></a>
+  {% if live.photo %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
+ </div>
+{% endmacro %}
+
+{% macro sec_results() %}
+{% if results is not none %}
+<details class="card fold" id="results" open>
+ <summary><h2>Results</h2><span class="badge ok">Final · teams can see them</span></summary>
+ <div class="stack fold-body" style="gap:10px">
+ {% if results %}<table class="list"><thead><tr><th>Place</th><th>Car</th><th>Team</th><th style="text-align:right">Total</th><th style="text-align:right">Missed</th></tr></thead><tbody>
+  {% for r in results %}<tr><td><strong>{{ r.rank }}</strong>{% if r.tied %} <span class="muted small">tie</span>{% endif %}</td><td>{{ r.team.car_no or '' }}</td><td>{{ r.team.name }}</td>
+   <td style="text-align:right">{{ r.total_text }}</td><td style="text-align:right">{{ r.missing }}</td></tr>{% endfor %}</tbody></table>
+ {% else %}<p class="muted" style="margin:0">No teams took part.</p>{% endif %}
+ <div class="row" style="gap:8px"><a class="btn primary" href="{{ url_for('photo.results', eid=e.id) }}">Full results</a><a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a></div>
+ </div>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% block main %}
+<style>
+ .stages{display:flex;margin:0 0 18px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+ .stage{flex:1;padding:10px 16px;font-size:14px;color:var(--muted);border-right:1px solid var(--line)}
+ .stage:last-child{border-right:0} .stage b{display:block;font-size:15px;color:var(--ink)}
+ .stage.done b::before{content:"\2713  ";color:#16a34a}
+ .stage.now{background:var(--accent-bg);box-shadow:inset 0 -3px 0 var(--accent)} .stage.now b{color:var(--accent-ink)}
+ .stage.later b{color:var(--muted)}
+ @media (max-width:700px){.stage{padding:8px 10px;font-size:12px}.stage span{display:none}}
+ .stages.cancelled{opacity:.55}
+ .seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+ .site .seg button{border:0;border-right:1px solid var(--line2);border-radius:0;padding:9px 18px;background:#fff}
+ .site .seg button:last-of-type{border-right:0} .site .seg button.on{background:var(--accent);color:#fff;font-weight:600}
+ .next{border-color:#bfdbfe;background:#f8fbff}
+ .lock{font-size:13px;color:var(--muted)} .lock::before{content:"\1F512  "}
+ .site button.switch{width:38px;height:22px;padding:0;border-radius:999px;background:#cbd5e1;border:0;position:relative}
+ .site button.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+ .site button.switch.on{background:#16a34a} .site button.switch.on::after{left:19px}
+ details.fold>summary .summary-action{margin-left:auto}
+ .add-team{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+ .add-team h3{margin:0;font-size:16px}
+ .add-grid{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:12px}
+ .add-grid.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .add-grid input{width:100%} .add-team .opt{font-weight:400;color:var(--muted)}
+ @media (max-width:560px){.add-grid.even{grid-template-columns:1fr}}
+ .note-box{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:14px}
+ .big-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+ .big-links a{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;text-decoration:none;color:var(--ink)}
+ .big-links a:hover{border-color:var(--accent)} .big-links a b{display:block;font-size:17px;color:var(--accent)} .big-links a span{font-size:14px;color:var(--muted)}
+</style>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / {{ e.title }}</nav>
+<div class="row between top" style="margin:10px 0 16px">
+ <div class="stack" style="gap:6px">
+  <div class="row" style="gap:10px"><h1>{{ e.title }}</h1>
+   <span class="badge {{ stage.badge }}">{{ stage.label }}{% if stage.status == 'active' and live %} · {{ live.phases[live.phase] }}{% endif %}</span></div>
+  <span class="muted">{{ pretty_date or 'No date yet' }} · <a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> · {{ kind_label }} · you are {{ {'admin': 'a club admin', 'organizer': 'an organizer', 'helper': 'a helper'}[role] }}</span>
+ </div>
+ {% if can_edit %}<div class="row" style="gap:8px"><a class="btn" href="{{ url_for('share.share_page', kind='event', tid=e.id) }}">Share</a>
+ <form method="post" action="{{ url_for('events.copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Copy to a new event</button></form>
+ <form method="post" action="{{ url_for('events.delete', eid=e.id) }}" onsubmit="return confirm('Delete this event? The route is not affected.')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Delete event</button></form></div>{% endif %}
+</div>
+
+<div class="stages{{ ' cancelled' if stage.status == 'cancelled' }}" role="list" aria-label="Event stage">
+ {% for k, l, blurb in stage.steps %}<div class="stage {{ 'done' if loop.index0 < stage.index else ('now' if loop.index0 == stage.index else 'later') }}" role="listitem"{% if loop.index0 == stage.index %} aria-current="step"{% endif %}><b>{{ l }}</b><span>{{ blurb }}</span></div>{% endfor %}
+</div>
+
+<div class="cols">
+ <div class="main stack" style="gap:14px">
+ {% set st = stage.status %}
+ {% if not stage.content %}
+  {# a helper before the event is active: the name, date and teams only #}
+  <div class="notice">You're a helper for this event. Its route, photos, live board and print list open to you when the event is active.</div>
+  {% if live %}{{ sec_teams(true) }}{% endif %}
+ {% elif st == 'draft' %}
+  {{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+ {% elif st == 'open' %}
+  {% if live %}{{ sec_teams(true) }}{{ sec_live(true) }}{{ sec_links(test=true) }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+  {% else %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
+ {% elif st == 'active' %}
+  {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}
+  {% else %}{{ sec_print(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+ {% else %}
+  {% if live %}{{ sec_results() }}{% if results is none %}{{ sec_links() }}{% endif %}{{ sec_print() }}{{ sec_details() }}{{ sec_teams() }}{{ sec_route() }}
+  {% else %}{{ sec_print(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+ {% endif %}
  </div>
 
  <aside class="side stack">
+  {% if can_edit %}{% include '_event_next.html' %}{% endif %}
+
   <section class="card stack" style="gap:10px">
    <h2 style="margin:0">Organizers</h2>
    {% for o in organizers %}<div class="row between"><span>{{ o.name }}</span><span class="row small muted" style="gap:8px">{{ o.role|capitalize }}
@@ -133,20 +342,20 @@
     <label class="vh" for="org-email">Email</label><input id="org-email" type="email" name="email" placeholder="Email of an account" required>
     <div class="row" style="gap:8px"><select name="role" aria-label="Role"><option value="organizer">Organizer</option><option value="helper">Helper</option></select><button class="small">Add</button></div>
    </form>{% endif %}
-   <span class="tiny muted">Organizers edit the event. Helpers see and print it, including the rally master sheet. The club's admins can always see and edit it.</span>
+   <span class="tiny muted">Organizers edit the event; the club's admins can too. Helpers see it once it's open: the name, date and teams, and the route, board and print list once it's active.</span>
   </section>
   <section class="card stack" style="gap:8px">
    <h2 style="margin:0">Who sees this event</h2>
-   <span>Only its organizers and helpers, and the club's admins. Events are never public.</span>
+   <span>Only its organizers and helpers, and the club's admins. Events are never public.{% if stage.status in ('open', 'active') %} While it's {{ stage.label|lower }}, the route is hidden from everyone but its editors and this event's organizers.{% endif %}</span>
   </section>
   {% if route.visibility == 'public_after' %}<section class="card stack" style="gap:8px">
    <h2 style="margin:0">After the event</h2>
    <span>The route is set to <strong>Public after the event</strong>{% if route.public_after %} and becomes public on {{ route.public_after }}{% endif %}. The date moves later if a later event uses it.</span>
   </section>{% endif %}
- </aside>
+  </aside>
 </div>
 <script>
-// The sections fold to their headings. The page opens with Event details only, or with the section a
+// The sections fold to their headings. The page opens with its stage's first section, or with the section a
 // link or a save points at (#print, #teams, ...), so you land back where you were working.
 (function () {
   function show() {
@@ -157,6 +366,11 @@
   }
   show();
   window.addEventListener('hashchange', show);
+  document.querySelectorAll('[data-open-dialog]').forEach(b => b.addEventListener('click', () => {
+    const d = document.getElementById(b.dataset.openDialog);
+    if (d && d.showModal) d.showModal();
+  }));
+  document.querySelectorAll('dialog.popup').forEach(d => d.addEventListener('click', ev => { if (ev.target === d) d.close(); }));
 })();
 </script>
 {% endblock %}

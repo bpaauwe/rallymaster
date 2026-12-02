@@ -102,9 +102,35 @@ NOTE | **REGROUP** here. Restrooms at the far end of the lot.
 - To Grass Valley: from Auburn take Hwy 49 north.
 """
 
+PHOTO = r"""[BEFORE]
+**Start:** Bel Air Market parking lot, Auburn. Drivers' meeting at 9:30; first car out at 10:00.
+
+Find each photo spot along the route, stop somewhere safe where the photo was taken, and press **Mark** on your phone. The closer your mark, the lower your score. Lowest total wins.
+
+[ROUTE]
+0.00 | RIGHT out of the parking lot onto Grass Valley Hwy
+0.45 | LEFT at signal onto Bell Rd
+3.20 | RIGHT onto Christian Valley Rd | CV
+7.85 | LEFT at STOP onto Sugar Pine Rd
+11.40 | RIGHT into the Grange hall parking lot
+NOTE | **Finish.** Hand in nothing: your marks are already in.
+
+[AFTER]
+Lunch at the Grange from 12:30. Results are posted on your phone once every car is in.
+
+[STOPS]
+# key | photo | where | options | name (for the list) | description (under the photo)
+P1 | photo | 38.9312,-121.0587 | | Red barn | A red barn with a quilt block on the end wall
+P2 | photo | 38.9405,-121.0352 | | Water tower | The old water tower, seen from the road
+P3 | photo | @CV +1.20 | | Fish mailbox | A mailbox shaped like a fish, on the left
+P4 | photo | 38.9588,-121.0019 | | Stone bridge | The stone bridge over the creek
+"""
+
 EXAMPLES = {
     "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
               "kind": "drive"},
+    "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",
+              "kind": "photo"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},
     "simple": {"text": SIMPLE, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
     "extras": {"text": EXTRAS, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},

@@ -36,7 +36,7 @@
    <thead><tr>{{ sort_head(event_headers) }}</tr></thead><tbody>
    {% for e in events %}<tr><td><a href="{{ url_for('events.event', eid=e.id) }}"><strong>{{ e.title }}</strong></a></td><td>{{ e.event_date or '—' }}</td><td>{{ e.club_name }}</td>
     <td><a href="{{ url_for('library.route_page', rid=e.route_id) }}">{{ e.route_name }}</a> v{{ e.version_number }}</td><td>{{ {'admin': 'Club admin', 'organizer': 'Organizer', 'helper': 'Helper'}[e.role] }}</td>
-    <td><span class="badge {{ 'warn' if e.status == 'draft' else ('tsd' if e.status == 'scheduled' else 'plain') }}">{{ e.status|capitalize }}</span></td>
+    <td><span class="badge {{ e.stage_badge }}">{{ e.stage_label }}</span></td>
     <td><a href="{{ url_for('events.event', eid=e.id) }}">Open</a> · <a href="{{ url_for('events.event', eid=e.id) }}#print">Print</a>{% if e.role in ('admin', 'organizer') %} · <a href="{{ url_for('share.share_page', kind='event', tid=e.id) }}">Share</a>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
   {% else %}<p class="muted" style="margin:0">No events yet.{% if org_clubs %} Use <b>New event</b> above.{% else %} Club organizers and admins create events.{% endif %}</p>{% endif %}
