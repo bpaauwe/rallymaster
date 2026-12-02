@@ -161,6 +161,7 @@ def board_data(e, route):
         "stop_word": {"photo": "spot", "hunt": "question"}.get(route["kind"], "stop"),
         "kind": route["kind"], "map": route["kind"] != "hunt",       # a Q&A rally places nothing
         "grading_url": url_for("qa.grading", eid=e["id"]) if qa_part and can_edit else "",
+        "to_grade": qa_part["to_grade"] if qa_part else [],
         "counts": counts,
         "stops": stops, "teams": team_rows, "stale": stale, "feed": feed,
     }
@@ -173,6 +174,7 @@ def _qa_board(e, teams, team_by_id, can_edit):
     import qa_views
     questions, _, d = qa_views.scored(e)
     by_key = {q.key.upper(): q for q in questions}
+    current = {c["answer_id"]: c for cells in d["cells"].values() for c in cells.values() if c["answer_id"]}
     feed = []
     for a in db.all("SELECT * FROM answers WHERE event_id = ? ORDER BY server_ts DESC, id DESC LIMIT ?", e["id"], FEED_LIMIT):
         t, q = team_by_id.get(a["team_id"]), by_key.get(a["question_key"])
@@ -182,10 +184,14 @@ def _qa_board(e, teams, team_by_id, can_edit):
         feed.append({"type": "answer", "id": a["id"], "time": _iso(a["answered_at"]), "team_id": t["id"],
                      "team": _team_label(t), "test": bool(t["prerun"]), "stop": q.key.upper(), "stop_name": q.text,
                      "text": "sent a photo" if a["photo"] else (a["text"] or "cleared the answer"),
+                     "verdict": current[a["id"]]["verdict"] if a["id"] in current else "replaced",
                      "photo": bool(a["photo"]), "plain": bool(a["photo"]) or not a["text"], "sent_late": _iso(a["server_ts"]) if late else None,
-                     "grade_url": url_for("qa.grading", eid=e["id"], q=q.key.upper()) if can_edit else ""})
+                     "grade_url": url_for("qa.panel", eid=e["id"], q=q.key.upper()) if can_edit else ""})
     answered = {t["id"]: sum(1 for c in d["cells"].get(t["id"], {}).values() if c["text"]) for t in teams}
-    return {"feed": feed, "answered": answered, "pending": d["pending"], "questions": len(questions)}
+    to_grade = [{"key": s["key"], "text": s["q"].text, "pending": s["pending"],
+                 "url": url_for("qa.panel", eid=e["id"], q=s["key"]) if can_edit else ""}
+                for s in d["questions"] if s["pending"]]
+    return {"feed": feed, "answered": answered, "pending": d["pending"], "questions": len(questions), "to_grade": to_grade}
 
 
 @bp.route("/events/<int:eid>/board")

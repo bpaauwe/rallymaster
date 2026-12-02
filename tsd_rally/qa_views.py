@@ -1,6 +1,7 @@
 """A Q&A rally's grading queue and results (scoring is in qa.py).
 
   /events/<eid>/grading         the grading queue, one question at a time (organizers)
+  /events/<eid>/grading/<q>/panel   one question's grading form, for the live board's pop-up
   /events/<eid>/grading/rule    POST: right, wrong, or back to the automatic verdict
   /events/<eid>/results         results (photo.results hands a Q&A rally's to results() here)
   /events/<eid>/results.csv     the same, for a spreadsheet
@@ -12,7 +13,7 @@ come in or all at once afterwards. Teams never see a verdict before the results 
 import csv
 import io
 
-from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 import auth
 import live
@@ -58,12 +59,26 @@ def grading(eid):
     want = (request.args.get("q") or "").upper()
     if want not in keys:                       # the first question with answers to grade, else the first
         want = next((s["key"] for s in d["questions"] if s["pending"]), keys[0])
+    return render_template("qa_grading.html", **_grading_context(e, questions, teams, d, want))
+
+
+def _grading_context(e, questions, teams, d, want):
     q = next(x for x in questions if x.key.upper() == want)
-    rules = qa.rulings(e["id"])
-    return render_template("qa_grading.html", e=e, d=d, q=q, stat=next(s for s in d["questions"] if s["key"] == want),
-                           groups=qa.groups(q, teams, d["cells"]), rules=rules, teams=teams,
-                           can_grade=stages.scoring_editable(e), stage=stages.status(e),
-                           kind_label=qa.KIND_LABELS[q.qtype], accepted=accepted_text)
+    return dict(e=e, d=d, q=q, stat=next(s for s in d["questions"] if s["key"] == want),
+                groups=qa.groups(q, teams, d["cells"]), rules=qa.rulings(e["id"]), teams=teams,
+                can_grade=stages.scoring_editable(e), stage=stages.status(e),
+                kind_label=qa.KIND_LABELS[q.qtype], accepted=accepted_text)
+
+
+@bp.route("/events/<int:eid>/grading/<q>/panel")
+@auth.login_required
+def panel(eid, q):
+    """One question's grading form, for the pop-up on the live board."""
+    e, route = qa_event(eid, edit=True)
+    questions, teams, d = scored(e)
+    if q.upper() not in {x.key.upper() for x in questions}:
+        abort(404)
+    return render_template("_qa_groups.html", popup=True, **_grading_context(e, questions, teams, d, q.upper()))
 
 
 @bp.route("/events/<int:eid>/grading/rule", methods=["POST"])
@@ -79,6 +94,8 @@ def rule(eid):
     if qk not in questions or verdict not in ("right", "wrong", "auto") or not f.get("key"):
         abort(400)
     qa.rule(eid, qk, f.get("key"), verdict, g.user["id"])
+    if request.accept_mimetypes.best == "application/json":      # the live board's pop-up
+        return jsonify(ok=True)
     return redirect(url_for("qa.grading", eid=eid, q=qk) + "#g-" + f.get("anchor", ""))
 
 

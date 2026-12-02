@@ -19,7 +19,13 @@
  .feed li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:4px 10px;padding:10px 16px;border-bottom:1px solid #f1f5f9;font-size:14px}
  .feed li .t{color:var(--muted);white-space:nowrap} .feed li .acts{display:flex;gap:10px;align-items:start;white-space:nowrap}
  .feed li .acts button{font-size:13px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer}
- .feed li.signup{background:#f8fafc} .feed .empty{padding:16px;color:var(--muted)}
+ .feed li.signup{background:#f8fafc}
+ .feed li.to-grade{background:#fff7ed;box-shadow:inset 4px 0 0 #f97316}
+ .feed li.replaced{opacity:.55}
+ .feed .acts button.grade{font-size:13px;padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
+ .to-grade-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #fed7aa;background:#fff7ed;font-size:14px}
+ .to-grade-row button{font-size:13px;padding:4px 10px;border:1px solid #f97316;border-radius:999px;background:#fff;color:#9a3412;font-weight:600}
+ dialog.grade-popup{width:min(46rem,calc(100vw - 32px))} .feed .empty{padding:16px;color:var(--muted)}
  .alert{background:#fff7ed;border-bottom:1px solid #fed7aa;padding:12px 16px;font-size:14px}
  .alert .row{margin-top:8px}
  .car-pin{position:relative;width:28px;height:36px}
@@ -55,6 +61,7 @@
  </div>{% endif %}
  <section class="card feed" aria-labelledby="feed-title"{% if not data.map %} style="grid-column:1/-1"{% endif %}>
   <h2 id="feed-title">{{ 'Answers' if data.kind == 'hunt' else 'Check-ins' }}</h2>
+  <div id="to-grade"></div>
   <div id="alerts"></div>
   <ol id="feed"></ol>
  </section>
@@ -107,6 +114,13 @@
  </form>
 </dialog>
 {% endif %}
+
+<dialog class="popup grade-popup" id="grade-dialog" aria-labelledby="grade-title">
+ <div class="row between" style="gap:12px;margin-bottom:10px"><h2 id="grade-title" style="margin:0">Grade</h2>
+  <span class="row" style="gap:10px"><a class="small" id="grade-page-link" href="{{ data.grading_url }}">Grading page</a>
+   <form method="dialog"><button class="small">Close</button></form></span></div>
+ <div class="popup-body" id="grade-body" style="border-top:0"></div>
+</dialog>
 
 <form method="post" id="action-form" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action"><input type="hidden" name="team_id"><input type="hidden" name="next" value="board"></form>
 <script type="application/json" id="board-data">{{ data|tojson }}</script>

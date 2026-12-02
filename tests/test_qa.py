@@ -261,6 +261,31 @@ def test_the_board_shows_answers(app, answered):
     assert d["map"] is False and d["kind"] == "hunt" and d["can_check_in"] is False
     assert d["counts"]["pending"] == 3 and d["counts"]["possible"] == 15 and d["counts"]["reached"] == 11
     a = next(f for f in d["feed"] if f["type"] == "answer")
-    assert a["grade_url"].endswith("/grading?q=" + a["stop"])
+    assert a["grade_url"].endswith(f"/grading/{a['stop']}/panel")
     page = bob.get(f"/events/{eid}/board").data.decode()
     assert 'id="map"' not in page and ">Answers</h2>" in page and ">Grading</a>" in page
+
+
+def test_grading_from_the_board(app, client, answered):
+    bob, eid, gt, rr, dd = answered
+    d = bob.get(f"/events/{eid}/board.json").get_json()
+    assert [(q["key"], q["pending"]) for q in d["to_grade"]] == [("Q1", 1), ("Q5", 2)]
+    waiting = [f for f in d["feed"] if f["type"] == "answer" and f["verdict"] == "pending"]
+    assert len(waiting) == 3 and all(f["grade_url"].endswith("/panel") for f in waiting)
+    panel = bob.get(f"/events/{eid}/grading/Q5/panel").data.decode()
+    assert "<html" not in panel and "data-rule-form" in panel and "an Eagle" in panel
+    r = bob.c.post(f"/events/{eid}/grading/rule", data={"csrf_token": bob.token(), "q": "Q5", "key": "an eagle", "verdict": "right"},
+                   headers={"Accept": "application/json"})
+    assert r.get_json() == {"ok": True}
+    d = bob.get(f"/events/{eid}/board.json").get_json()
+    assert [q["key"] for q in d["to_grade"]] == ["Q1"]
+    assert {f["verdict"] for f in d["feed"] if f["type"] == "answer" and f["stop"] == "Q5" and f["text"] != "cleared the answer"} == {"right"}
+    # an answer replaced by a later one says so
+    send(gt, tokens(gt)[0], "red")
+    q1 = [f for f in bob.get(f"/events/{eid}/board.json").get_json()["feed"] if f["team"] == "Car 12 · Gravel Travelers" and f["stop"] == "Q1"]
+    assert [f["verdict"] for f in q1] == ["right", "replaced"]
+    sue = client().signup("Sue", "sue@example.com")
+    bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
+    assert sue.get(f"/events/{eid}/grading/Q5/panel").status_code == 403
+    assert sue.get(f"/events/{eid}/board.json").get_json()["to_grade"][0]["url"] == ""
+    assert bob.get(f"/events/{eid}/grading/Q9/panel").status_code == 404
