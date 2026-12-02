@@ -30,6 +30,14 @@ PHASES = {"viewing": "Viewing", "running": "Running", "scoring": "Scoring"}
 PHASE_HELP = {"viewing": "Teams can join and look at the route and stops. Nothing is recorded yet.",
               "running": "Teams are marking. Switch to Scoring when the last car is in.",
               "scoring": "Marking is off while you check the results. Close the event to publish them."}
+PHASE_HELP_QA = {"viewing": "Teams can join and look at the route and questions. Nothing is recorded yet.",
+                 "running": "Teams are answering. Grade as answers come in, or later; switch to Scoring when the last car is in.",
+                 "scoring": "Answers are locked while you grade and check the results. Close the event to publish them."}
+
+
+def phase_help(kind):
+    """What each live phase means, in the words of the event's type."""
+    return PHASE_HELP_QA if kind == "hunt" else PHASE_HELP
 
 FORWARD = {"draft": "open", "open": "active", "active": "closed"}
 BACK = {"open": "draft", "active": "open", "closed": "active"}

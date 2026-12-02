@@ -252,11 +252,11 @@ def register_sheet_routes(app):
         }
         return previews, facts
 
-    TUTORIALS = ("tsd", "drive", "photo", "events")
+    TUTORIALS = ("tsd", "drive", "photo", "qa", "events")
 
     @app.route("/tutorial")
     def tutorial():
-        """The tutorials: TSD rally, group drive, photo rally and events (templates/tutorial/)."""
+        """The tutorials: TSD rally, group drive, photo rally, Q&A rally and events (templates/tutorial/)."""
         return render_template("tutorial/index.html", guide=None, previews={})
 
     @app.route("/tutorial/<guide>")

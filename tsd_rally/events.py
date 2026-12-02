@@ -491,8 +491,8 @@ def change_route(eid):
         flash(f"The event now uses \"{route['name']}\".")
     db.update("events", "id = ?", [eid], route_version_id=vid, updated_at=db.now())
     if vid != e["route_version_id"]:
-        # test marks were made on the old route
-        db.run("DELETE FROM checkins WHERE event_id = ? AND team_id IN (SELECT id FROM teams WHERE prerun = 1)", eid)
+        # test marks and answers were made on the old route
+        stages.clear_results([t["id"] for t in db.all("SELECT id FROM teams WHERE event_id = ? AND prerun = 1", eid)])
     bump_public_after(route["id"], e["event_date"])
     return redirect(url_for("events.event", eid=eid) + "#route")
 

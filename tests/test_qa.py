@@ -48,14 +48,8 @@ def test_question_lines():
 @pytest.fixture()
 def qa_event(app, client, make_club):
     """A Q&A rally, active and running, with one team's phone joined."""
-    app.config["PREVIEW_TYPES"] = "hunt"
-    import kinds
-    kinds.set_preview(["hunt"])
     bob = client().signup("Bob", "bob@example.com")
-    rid = make_route(bob, "Gold Country Q&A", QA_TEXT, kind="drive")
-    import db
-    with app.app_context():
-        db.run("UPDATE routes SET kind = 'hunt' WHERE id = ?", rid)
+    rid = make_route(bob, "Gold Country Q&A", QA_TEXT, kind="hunt")
     make_club("Example SCC", "bob@example.com")
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Q&A Day", "event_date": "2030-12-06"})
     eid = row(app, "SELECT id FROM events")["id"]
@@ -64,8 +58,7 @@ def qa_event(app, client, make_club):
     phone = client()
     phone.post(f"/join/{row(app, 'SELECT join_code FROM teams')['join_code']}")
     set_stage(bob, eid, "active", "running")
-    yield bob, eid, phone
-    kinds.set_preview([])
+    return bob, eid, phone
 
 
 def tokens(phone):
@@ -444,3 +437,26 @@ def test_photos_nobody_uses_are_swept(app, client, qa_event):
         assert qa.purge_proofs() == 0                          # a day's grace first
         assert qa.purge_proofs(orphan_age_s=0) == 1
     assert not os.path.exists(os.path.join(app.config["PROOF_DIR"], name))
+
+
+def test_qa_wording_and_route_change(app, client, qa_event):
+    import db
+    bob, eid, gt = qa_event
+    r = bob.post(f"/events/{eid}/phase", {"phase": "running"}, follow_redirects=True).data.decode()
+    assert "Running: Teams are answering." in r
+    assert "Teams are answering. Grade as answers come in" in bob.get(f"/events/{eid}").data.decode()
+    # an open event with a pre-run team that has answered
+    set_stage(bob, eid, "open")
+    with app.app_context():
+        db.run("UPDATE teams SET prerun = 1")
+    for tok, a in zip(tokens(gt), ["red", "1887"]):
+        send(gt, tok, a)
+    page = bob.get(f"/events/{eid}").data.decode()
+    assert "Every team will see the route and questions." in page
+    assert "<b>1 pre-run team</b> has <b>2 answers</b>" in page and "Delete the test teams and their answers" in page
+    assert "changing it clears test answers" in page
+    assert "your answers are a test" in gt.get("/team/").data.decode()
+    # switching the event to another route clears the test answers made on the old one
+    other = make_route(bob, "Other Q&A", QA_TEXT, kind="hunt")
+    bob.post(f"/events/{eid}/route", {"action": "change", "route_id": other})
+    assert row(app, "SELECT COUNT(*) n FROM answers")["n"] == 0

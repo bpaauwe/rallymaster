@@ -172,7 +172,8 @@ def test_preview_types_offer_a_poker_run(tmp_path, client):
     a = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "p.sqlite3"), "SECRET_KEY": "t",
                                "PREVIEW_TYPES": "poker, nonsense"})
     try:
-        assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "poker": "Poker run"}
+        assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "hunt": "Q&A rally",
+                                         "poker": "Poker run"}
         bob = Client(a).signup("Bob", "bob@example.com")
         page = bob.get("/routes/new").data
         assert b'value="poker" data-layout="drive" data-label="Poker run"' in page

@@ -162,7 +162,7 @@ def event_context(e, route):
     return {"photo": photo.rules_context(e) if route["kind"] == "photo" else None,
             "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt"), "qa_pending": qa_pending,
             "can_edit_route": perms.can_edit_route(route, g.user),
-            "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.PHASE_HELP,
+            "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.phase_help(route["kind"]),
             "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,
             "code": event_code(e) if e["self_signup"] != "off" else "",
             "signup_open": signup_open(e), "join_url": public_base() + url_for("live.join")}
@@ -217,7 +217,9 @@ def set_phase(eid):
     if stages.status(e) != "active" or p not in stages.PHASES:
         abort(400)
     db.update("events", "id = ?", [eid], live_status=p, updated_at=db.now())
-    flash(f"{stages.PHASES[p]}: {stages.PHASE_HELP[p]}")
+    route = db.one("SELECT r.kind FROM route_versions v JOIN routes r ON r.id = v.route_id WHERE v.id = ?",
+                   e["route_version_id"])
+    flash(f"{stages.PHASES[p]}: {stages.phase_help(route['kind'] if route else '')[p]}")
     return redirect(url_for("events.event", eid=eid))
 
 
