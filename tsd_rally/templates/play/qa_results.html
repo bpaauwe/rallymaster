@@ -16,7 +16,7 @@
 {% if me %}<h2 style="margin:18px 0 8px">Your answers</h2>
 <div class="card" style="padding:0"><table class="list"><tbody>{% for s in d.questions %}{% set c = cells[s.key] %}<tr>
  <td><strong>{{ loop.index }}.</strong> {{ s.q.text }}
-  <br><span class="small">{% if c.text %}{{ c.text }}{% else %}<span class="muted">no answer</span>{% endif %}
+  <br><span class="small">{% if c.photo and not photos_gone %}<a href="{{ url_for('qa.proof', name=c.photo) }}">your photo</a>{% elif c.text %}{{ c.text }}{% else %}<span class="muted">no answer</span>{% endif %}
    {% if c.verdict == 'right' %}<span class="ok">✓</span>
    {% elif c.verdict == 'pending' %}<span class="muted">· not graded</span>
    {% else %}<span style="color:#991b1b">✗</span>{% if s.accepted and s.q.qtype != 'photo' %}

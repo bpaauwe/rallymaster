@@ -7,11 +7,14 @@
 <div class="eyebrow">Question {{ q.n }} of {{ total }} · {{ q.points }} point{{ 's' if q.points != 1 }}{% if q.qtype == 'photo' %} · photo{% endif %}</div>
 <h1 style="font-size:24px">{{ q.text }}</h1>
 <p class="small muted" style="margin:6px 0 16px">{% if q.near %}Near instruction {{ q.near }}.{% else %}Anywhere on the route.{% endif %}
- {% if q.qtype == 'choice' %}Pick one.{% elif q.qtype == 'number' %}A number.{% endif %}</p>
+ {% if q.qtype == 'choice' %}Pick one.{% elif q.qtype == 'number' %}A number.{% elif q.qtype == 'photo' %}An organizer checks it.{% endif %}</p>
 
-<section id="answer-panel" data-question="{{ q.token }}" data-answer="{{ q.answer or '' }}"{% if not can_answer %} data-closed="1"{% endif %}>
+<section id="answer-panel" data-question="{{ q.token }}" data-answer="{{ q.answer or '' }}"{% if not can_answer %} data-closed="1"{% endif %}{% if q.qtype == 'photo' %} data-photo="1"{% endif %}>
 {% if q.qtype == 'photo' %}
- <div class="card"><p style="margin:0">Photo answers open in a later version of the app. For now, show this one to the organizers at the finish.</p></div>
+ <div class="proof">
+  <img id="proof-img" alt="Your team's photo for this question"{% if q.photo_url %} src="{{ q.photo_url }}"{% else %} hidden{% endif %}>
+  <div id="proof-empty" class="proof-empty"{% if q.photo_url %} hidden{% endif %}>No photo yet</div>
+ </div>
 {% elif q.qtype == 'choice' %}
  {% for c in q.choices %}<button type="button" class="choice" data-choice="{{ c }}" aria-pressed="{{ 'true' if q.answer == c else 'false' }}"{% if not can_answer %} disabled{% endif %}>{{ c }}</button>{% endfor %}
 {% else %}
@@ -24,8 +27,18 @@
 {% endif %}
  <p class="small" id="answer-status" role="status" style="margin:10px 0 0">
   {% if not can_answer %}<span class="muted">{% if e.live_status == 'viewing' %}Answering opens when the event starts.{% else %}Answers are closed.{% endif %}</span>
+  {% elif q.photo_url %}<span class="ok">Photo sent &#10003;</span> <span class="muted" data-utc="{{ q.answered_at }}"></span>
   {% elif q.answer %}<span class="ok">Saved &#10003;</span> <span class="muted">You can change it until scoring.</span>{% endif %}</p>
- <span class="pending small" data-pending-for="{{ q.token }}" hidden>Waiting to send</span>
+ {% if q.qtype != 'photo' %}<span class="pending small" data-pending-for="{{ q.token }}" hidden>Waiting to send</span>{% endif %}
+{% if q.qtype == 'photo' %}
+ {% if can_answer %}
+ <div class="stack" style="gap:10px;margin-top:14px">
+  <label class="btn primary tall proof-take"><span id="proof-take-label">{{ 'Retake photo' if q.photo_url else 'Take photo' }}</span>
+   <input id="proof-camera" type="file" accept="image/*" capture="environment" class="vh"></label>
+  <label class="link small proof-choose">Choose from your photos<input id="proof-file" type="file" accept="image/*" class="vh"></label>
+ </div>{% endif %}
+ <p class="small muted" style="margin-top:14px">Only your team and the event's organizers can see this photo. It's deleted {{ keep_days }} days after the event.</p>
+{% endif %}
 </section>
 {% if next_q %}<p style="margin-top:22px"><a class="btn tall" href="{{ url_for('run.question', token=next_q.token) }}">Next question &rarr;</a></p>{% endif %}
 {{ bottom(cfg) }}

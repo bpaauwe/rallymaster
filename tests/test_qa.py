@@ -93,7 +93,9 @@ def test_the_phone_lists_questions_in_route_order(app, qa_event):
     assert 'data-choice="Blue"' in q3 and "Question 3 of 5 · 1 point" in q3 and "Pick one." in q3
     q2 = phone.get(f"/team/q/{t[1]}").data.decode()
     assert 'inputmode="decimal"' in q2 and "Next question" in q2
-    assert "later version" in phone.get(f"/team/q/{t[3]}").data.decode()            # photo proof comes later
+    q4 = phone.get(f"/team/q/{t[3]}").data.decode()
+    assert "Take photo" in q4 and 'capture="environment"' in q4 and "No photo yet" in q4
+    assert "Only your team and the event's organizers can see this photo. It's deleted 30 days after the event." in q4
     assert phone.get("/team/q/0123456789abcdef").status_code == 404
 
 
@@ -105,7 +107,7 @@ def test_answers(app, qa_event):
     assert send(phone, t[2], "Purple").status_code == 400
     assert send(phone, t[1], "1,887").get_json()["answer"] == "1887"
     assert send(phone, t[1], "about 1890").get_json()["error"] == "The answer to this question is a number."
-    assert send(phone, t[3], "here").status_code == 400                               # photo: not yet
+    assert send(phone, t[3], "here").get_json()["error"] == "Send a photo for this question."
     assert send(phone, "0123456789abcdef", "x").status_code == 400
     # the latest given counts, even when an older one arrives late from the offline queue
     from datetime import datetime, timedelta, timezone
@@ -337,3 +339,108 @@ def test_clearing_a_pre_run_teams_answers(app, client, qa_event):
     bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
     set_stage(bob, eid, "open")
     assert sue.post(f"/events/{eid}/teams", {"action": "clear_all_tests"}).status_code == 403
+
+
+# ---------------------------------------------------------------- photo proof (step 3)
+
+JPEG = b"\xff\xd8\xff\xe0" + b"proof photo bytes"
+
+
+def send_photo(phone, token, data=JPEG, uid=None):
+    import base64
+    body = {"question": token, "client_uuid": uid or str(uuid.uuid4()),
+            "photo": "data:image/jpeg;base64," + base64.b64encode(data).decode()}
+    return phone.c.post("/team/answer", data=json.dumps(body), content_type="application/json")
+
+
+def test_photo_proof(app, client, answered):
+    import os
+    bob, eid, gt, rr, dd = answered
+    t = tokens(gt)
+    r = send_photo(gt, t[3]).get_json()
+    assert r["ok"] and r["photo_url"].startswith("/proof/")
+    name = r["photo_url"].rsplit("/", 1)[1]
+    assert os.path.exists(os.path.join(app.config["PROOF_DIR"], name))
+    assert "Your answer: <b>a photo</b>" in gt.get("/team/").data.decode()
+    q4 = gt.get(f"/team/q/{t[3]}").data.decode()
+    assert f'src="{r["photo_url"]}"' in q4 and "Retake photo" in q4 and "Photo sent" in q4
+    # only the team that sent it and the event's organizers see it
+    sue = client().signup("Sue", "sue@example.com")
+    bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
+    assert gt.get(r["photo_url"]).status_code == 200 and gt.get(r["photo_url"]).data == JPEG
+    assert bob.get(r["photo_url"]).status_code == 200
+    assert rr.get(r["photo_url"]).status_code == 404 and sue.get(r["photo_url"]).status_code == 404
+    assert client().get(r["photo_url"]).status_code == 404 and client().get("/proof/../x.jpg").status_code == 404
+    # what isn't a photo is refused
+    bad = lambda photo: gt.c.post("/team/answer", data=json.dumps(
+        {"question": t[3], "client_uuid": str(uuid.uuid4()), "photo": photo}), content_type="application/json")
+    assert bad("not a data url").status_code == 400
+    assert send_photo(gt, t[3], b"GIF89a....").get_json()["error"] == "That isn't a JPEG, PNG or WebP photo."
+    # graded one team at a time, in the queue and the board's pop-up
+    page = bob.get(f"/events/{eid}/grading?q=Q4").data.decode()
+    assert f'<img src="{r["photo_url"]}"' in page and 'value="photo:' + name + '"' in page and "To grade" in page
+    assert f'<img src="{r["photo_url"]}"' in bob.get(f"/events/{eid}/grading/Q4/panel").data.decode()
+    board = bob.get(f"/events/{eid}/board.json").data.decode()
+    assert "sent a photo" in board and name not in board                  # helpers see the board: no photo
+    bob.post(f"/events/{eid}/grading/rule", {"q": "Q4", "key": "photo:" + name, "verdict": "right"})
+    with app.test_request_context():
+        import qa_views
+        _, _, d = qa_views.scored(row(app, "SELECT * FROM events WHERE id = ?", eid))
+    gid = row(app, "SELECT id FROM teams WHERE name = 'Gravel Travelers'")["id"]
+    assert d["cells"][gid]["Q4"]["points"] == 5
+    # results: organizers can open it, helpers can't
+    assert r["photo_url"] in bob.get(f"/events/{eid}/results").data.decode()
+    assert name not in sue.get(f"/events/{eid}/results").data.decode()
+    # a new photo needs grading again
+    send_photo(gt, t[3], JPEG + b"retake")
+    with app.test_request_context():
+        _, _, d = qa_views.scored(row(app, "SELECT * FROM events WHERE id = ?", eid))
+    assert d["cells"][gid]["Q4"]["verdict"] == "pending"
+
+
+def test_proof_photos_are_deleted(app, client, answered):
+    import os
+    from datetime import datetime, timedelta, timezone
+    import qa
+    bob, eid, gt, rr, dd = answered
+    t = tokens(gt)
+    name = send_photo(gt, t[3]).get_json()["photo_url"].rsplit("/", 1)[1]
+    rname = send_photo(rr, t[3], JPEG + b"rookies").get_json()["photo_url"].rsplit("/", 1)[1]
+    path = lambda n: os.path.join(app.config["PROOF_DIR"], n)
+    bob.post(f"/events/{eid}/grading/rule", {"q": "Q4", "key": "photo:" + name, "verdict": "right"})
+    page = bob.get(f"/events/{eid}").data.decode()
+    assert 'name="proof_keep_days"' in page and 'value="30"' in page
+    bob.post(f"/events/{eid}/live", {"self_signup": "off", "proof_keep_days": "7"})
+    assert 'value="7"' in bob.get(f"/events/{eid}").data.decode()
+    assert "deleted 7 days after" in gt.get(f"/team/q/{t[3]}").data.decode()
+    with app.app_context():
+        assert qa.purge_proofs(now=datetime.now(timezone.utc) + timedelta(days=30)) == 0     # still running
+    set_stage(bob, eid, "closed")
+    with app.app_context():
+        assert qa.purge_proofs(now=datetime.now(timezone.utc) + timedelta(days=6)) == 0
+        assert qa.purge_proofs(now=datetime.now(timezone.utc) + timedelta(days=8)) == 2
+    assert not os.path.exists(path(name)) and not os.path.exists(path(rname))
+    assert gt.get(f"/proof/{name}").status_code == 404
+    grading = bob.get(f"/events/{eid}/grading?q=Q4").data.decode()
+    assert "a photo (deleted)" in grading and "The photos were deleted after the event" in grading
+    mine = gt.get("/team/results").data.decode()
+    assert "your photo" not in mine and "a photo" in mine and "11 points" in mine        # the verdict stays
+
+
+def test_photos_nobody_uses_are_swept(app, client, qa_event):
+    import os
+    import qa
+    bob, eid, gt = qa_event
+    db_ = __import__("db")
+    with app.app_context():
+        db_.run("UPDATE teams SET prerun = 1")
+    set_stage(bob, eid, "open")
+    t = tokens(gt)
+    name = send_photo(gt, t[3]).get_json()["photo_url"].rsplit("/", 1)[1]
+    gid = row(app, "SELECT id FROM teams")["id"]
+    bob.post(f"/events/{eid}/teams", {"action": "clear_tests", "team_id": gid})
+    assert row(app, "SELECT COUNT(*) n FROM answers")["n"] == 0
+    with app.app_context():
+        assert qa.purge_proofs() == 0                          # a day's grace first
+        assert qa.purge_proofs(orphan_age_s=0) == 1
+    assert not os.path.exists(os.path.join(app.config["PROOF_DIR"], name))

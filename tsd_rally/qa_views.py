@@ -6,6 +6,7 @@
   /events/<eid>/results         results (photo.results hands a Q&A rally's to results() here)
   /events/<eid>/results.csv     the same, for a spreadsheet
   /team/results                 a team's view once the event is closed
+  /proof/<name>                 a proof photo: only the team that sent it and the event's organizers
 
 Grading is open from the first answer until the event is closed, so organizers can grade as answers
 come in or all at once afterwards. Teams never see a verdict before the results are published.
@@ -13,7 +14,8 @@ come in or all at once afterwards. Teams never see a verdict before the results 
 import csv
 import io
 
-from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import (Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request,
+                   send_from_directory, url_for)
 
 import auth
 import live
@@ -24,6 +26,19 @@ import run
 import stages
 
 bp = Blueprint("qa", __name__)
+
+
+@bp.route("/proof/<name>")
+def proof(name):
+    if not qa.PROOF_NAME.match(name):
+        abort(404)
+    team, _ = live.current_team()
+    if not qa.can_view_proof(name, g.user, team):
+        abort(404)
+    resp = send_from_directory(qa.proof_dir(), name)
+    resp.headers["Cache-Control"] = "private, max-age=86400"     # the name changes when the photo does
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 def qa_event(eid, edit=False):
@@ -67,7 +82,7 @@ def _grading_context(e, questions, teams, d, want):
     return dict(e=e, d=d, q=q, stat=next(s for s in d["questions"] if s["key"] == want),
                 groups=qa.groups(q, teams, d["cells"]), rules=qa.rulings(e["id"]), teams=teams,
                 can_grade=stages.scoring_editable(e), stage=stages.status(e),
-                kind_label=qa.KIND_LABELS[q.qtype], accepted=accepted_text)
+                kind_label=qa.KIND_LABELS[q.qtype], accepted=accepted_text, photos_gone=qa.photos_deleted(e))
 
 
 @bp.route("/events/<int:eid>/grading/<q>/panel")
@@ -104,6 +119,7 @@ def results(e, route):
     questions, teams, d = scored(e)
     return render_template("qa_results.html", e=e, d=d, questions=questions, stage=stages.status(e),
                            can_grade=perms.can_edit_event(e, g.user) and stages.scoring_editable(e),
+                           can_see_photos=perms.can_edit_event(e, g.user) and not qa.photos_deleted(e),
                            accepted=accepted_text)
 
 
@@ -125,4 +141,5 @@ def team_results(team, e):
     questions, teams, d = scored(e)
     me = next((r for r in d["ranked"] if r["team_id"] == team["id"]), None)
     return render_template("play/qa_results.html", team=team, e=e, d=d, me=me, questions=questions,
-                           cells=d["cells"].get(team["id"], {}), accepted=accepted_text)
+                           cells=d["cells"].get(team["id"], {}), accepted=accepted_text,
+                           photos_gone=qa.photos_deleted(e))

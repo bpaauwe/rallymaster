@@ -140,7 +140,7 @@ from app import app as application
 
 Install `requirements.txt` into the app's virtual environment. If `reportlab` is missing, only PDF downloads are affected; if `pypdf` is missing, only an event's "download selected as one PDF" is affected.
 
-The `instance/` folder next to `app.py` must be writable by the app (it holds the database, photo rally photos and the generated secret key). Back up `instance/rally.sqlite3` and `instance/photos/`.
+The `instance/` folder next to `app.py` must be writable by the app (it holds the database, photo rally photos, Q&A proof photos and the generated secret key). Back up `instance/rally.sqlite3` and `instance/photos/`. Proof photos (`instance/proof/`) are deleted a set number of days after each event closes, so backups that keep them longer than that keep them past what teams were told.
 
 ### Settings
 
@@ -153,6 +153,7 @@ Set these as environment variables (in cPanel's "Setup Python App", under Enviro
 | `RALLY_MAIL_SERVER`, `RALLY_MAIL_PORT` (587), `RALLY_MAIL_USERNAME`, `RALLY_MAIL_PASSWORD`, `RALLY_MAIL_FROM`, `RALLY_MAIL_TLS` (1) | SMTP for the confirmation and password reset emails. Without a mail server the emails are written to the log instead. |
 | `RALLY_PUBLIC_URL` | The https address printed in team card QR codes, e.g. `https://example.com/rally` (blank: the address each request came in on). Phone GPS needs https. |
 | `RALLY_PHOTOS` | Folder for photo rally photos (default `instance/photos`). Back it up with the database. |
+| `RALLY_PROOF` | Folder for Q&A rally proof photos (default `instance/proof`). Only a team and its event's organizers see them; they're deleted after each event (Live settings). |
 | `RALLY_PREVIEW_TYPES` | Live route types to offer before they're finished, for a test site, e.g. `poker` (comma separated). Leave unset on the live site. |
 | `RALLY_TRUST_PROXY` (0) | `1` only if exactly one proxy in front of the app sets `X-Forwarded-For`. Sign-in pauses after 5 wrong passwords from one address, or 10 against one account, for up to 15 minutes; behind a proxy every visitor can look like the same address. |
 

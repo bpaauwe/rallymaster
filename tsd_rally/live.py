@@ -25,6 +25,7 @@ import auth
 import db
 import kinds
 import perms
+import qa
 import qr
 import stages
 import units
@@ -159,7 +160,7 @@ def event_context(e, route):
         import qa_views
         qa_pending = qa_views.scored(e)[2]["pending"]
     return {"photo": photo.rules_context(e) if route["kind"] == "photo" else None,
-            "kind": route["kind"], "results": route["kind"] in ("photo", "hunt"), "qa_pending": qa_pending,
+            "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt"), "qa_pending": qa_pending,
             "can_edit_route": perms.can_edit_route(route, g.user),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.PHASE_HELP,
             "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,
@@ -188,8 +189,19 @@ def save_settings(eid):
     if live_from and live_until and live_until <= live_from:
         flash("The live window ends before it starts, so it wasn't changed.")
         live_from, live_until = e["live_from"], e["live_until"]
-    db.update("events", "id = ?", [eid], self_signup=signup, live_from=live_from, live_until=live_until,
-              updated_at=db.now())
+    values = {"self_signup": signup, "live_from": live_from, "live_until": live_until, "updated_at": db.now()}
+    if f.get("proof_keep_days") is not None:
+        try:
+            days = int(f.get("proof_keep_days"))
+        except (TypeError, ValueError):
+            days = None
+        if days is None or not 1 <= days <= 365:
+            flash("Keep proof photos for 1 to 365 days; that setting wasn't changed.")
+        else:
+            s = settings(e)
+            s["proof_keep_days"] = days
+            values["settings_json"] = json.dumps(s)
+    db.update("events", "id = ?", [eid], **values)
     if signup != "off":
         event_code(db.one("SELECT * FROM events WHERE id = ?", eid))
     flash("Live settings saved.")

@@ -5,7 +5,9 @@
   /team/stop/<token>   one stop, with the Mark button while the event is running
   /team/mark           POST: one mark, idempotent on client_uuid so the phone can resend it
   /team/q/<token>      a Q&A rally's question, with the answer field while the team may answer
-  /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts
+  /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts.
+                       A photo answer comes as a data: URL in JSON (so the JSON-only rule still keeps
+                       other sites from posting); the phone has shrunk it, which also drops its EXIF
   /team/sw.js          the service worker (scope /team/): pages, photos and app files work offline
   /team/offline-manifest   what the phone saves for offline use (no positions in it)
 
@@ -17,6 +19,8 @@ Marking (photo-rally's method): the team stops, presses Mark, and the phone samp
 8 seconds, keeps the best 60% of readings by accuracy, takes the median, and refuses if the car is
 moving (gps.js, run.js). The mark is queued on the phone and sent when there's signal.
 """
+import base64
+import binascii
 import hashlib
 import hmac
 import math
@@ -108,9 +112,13 @@ def team_questions(e, team):
     out = []
     for i, q in enumerate(qa.questions(event_stops(e)), 1):
         a = mine.get(q.key.upper())
+        photo = a["photo"] if a and q.qtype == "photo" and a["photo"] else None
+        answer = "a photo" if photo else (a["text"] if a and a["text"] and q.qtype != "photo" else None)
         out.append({"token": stop_token(e["id"], q.key), "key": q.key.upper(), "n": i, "text": q.text,
                     "qtype": q.qtype, "kind_label": qa.KIND_LABELS[q.qtype], "choices": q.choices,
-                    "points": q.points, "near": q.near, "answer": a["text"] if a and a["text"] else None, "q": q})
+                    "points": q.points, "near": q.near, "answer": answer, "q": q,
+                    "photo_url": url_for("qa.proof", name=photo) if photo else None,
+                    "answered_at": a["answered_at"] if a and answer else None})
     return out
 
 
@@ -188,7 +196,7 @@ def question(token):
         abort(404)
     nxt = next((x for x in qs if x["n"] == q["n"] + 1), None)
     return render_template("play/question.html", team=team, e=e, q=q, total=len(qs), next_q=nxt,
-                           can_answer=can_mark(e, team), cfg=page_config(e, team))
+                           can_answer=can_mark(e, team), cfg=page_config(e, team), keep_days=qa.keep_days(e))
 
 
 @bp.route("/stop/<token>")
@@ -321,12 +329,31 @@ def answer():
     found = find_question(e, team, data.get("question") if isinstance(data.get("question"), str) else "")
     if found is None:
         return _fail("Unknown question.")
+    photo = None
     try:
-        text = qa.clean_answer(found["q"], data.get("text"))
+        if found["q"].qtype == "photo" and data.get("photo"):
+            photo = qa.save_proof(_data_url(data.get("photo")))
+            text = ""
+        else:
+            text = qa.clean_answer(found["q"], data.get("text"))
     except ValueError as err:
         return _fail(str(err))
-    if not qa.save_answer(e, team, found["q"], text, uuid, data.get("client_ts")):
+    if not qa.save_answer(e, team, found["q"], text, uuid, data.get("client_ts"), photo=photo):
         return _fail("Duplicate id.", 409)
     live.seen(team)
     now = qa.latest_answers(team["id"]).get(found["key"])
+    if found["q"].qtype == "photo":
+        return jsonify(ok=True, photo_url=url_for("qa.proof", name=now["photo"]) if now and now["photo"] else None)
     return jsonify(ok=True, answer=now["text"] if now else "")
+
+
+def _data_url(value):
+    """The bytes of a data: URL (base64). Raises ValueError."""
+    if not isinstance(value, str) or not value.startswith("data:") or ";base64," not in value[:64]:
+        raise ValueError("Send the photo again.")
+    if len(value) > qa.MAX_PHOTO * 4 // 3 + 100:
+        raise ValueError("That photo is too large.")
+    try:
+        return base64.b64decode(value.split(",", 1)[1], validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("Send the photo again.") from None

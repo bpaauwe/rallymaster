@@ -222,7 +222,7 @@ CREATE TABLE IF NOT EXISTS answers (
     team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
     question_key TEXT NOT NULL,
     text TEXT NOT NULL DEFAULT '',
-    photo TEXT,                                   -- photo proof (later)
+    photo TEXT,                                   -- a proof photo (qa.save_proof), in instance/proof
     answered_at TEXT NOT NULL,                    -- on the phone, in UTC; the server's time if not given
     server_ts TEXT NOT NULL,
     client_uuid TEXT NOT NULL UNIQUE

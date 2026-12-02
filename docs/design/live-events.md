@@ -108,6 +108,8 @@ As built for Phase 1 (photo rally):
 | `checkins` | `event_id`, `team_id`, `stop_key`, `lat`, `lon`, `accuracy_m`, `n_samples`, `source`, `client_ts`, `server_ts`, `client_uuid`, `recorded_by`, `note` | `source` = mark (the team's phone) or staff (by hand on the live board, with who and why). `client_uuid` makes resends safe. Every mark is kept; the event's policy picks first, last or best. |
 | `team_merges` | `old_team_id`, `new_team_id` | A duplicate team merged on the live board; its phones follow to the team that was kept. |
 | `event_stage_log` | `event_id`, `from_status`, `to_status`, `user_id`, `at` | Every move between stages. |
+| `answers` | `event_id`, `team_id`, `question_key`, `text`, `photo`, `answered_at`, `server_ts`, `client_uuid` | A Q&A rally's answers. Every one is kept and the latest given counts. `photo` is a proof photo's file name in `instance/proof`. |
+| `qa_rulings` | `event_id`, `question_key`, `answer_key`, `verdict`, `ruled_by`, `ruled_at` | Organizers' verdicts, shared by every team that gave the same answer. A photo's answer key is the photo itself, so each is ruled on its own. |
 | `login_failures` | `email`, `ip`, `ts` | From photo-rally's throttle. |
 
 Planned for later types:
@@ -115,7 +117,6 @@ Planned for later types:
 | Table | Key columns | Notes |
 | --- | --- | --- |
 | `awards` | `checkin_id`, `value_json`, `points` | The type's result: a card dealt, marker points, an answer. |
-| `answers` | `team_id`, `stop_key`, `text`, `photo_hash`, `auto_score`, `final_score`, `graded_by` | Q&A and photo proof; the grading queue works from this table. |
 | `positions` (optional) | `team_id`, `at`, `lat`, `lon`, `accuracy_m` | Breadcrumbs for automatic check-ins, the live map and disputes. Deleted after a set number of days. |
 
 Each event type is a Python module with the same small interface:
@@ -201,14 +202,22 @@ Q5 | question | | pts=4 | Bonus: what is painted on the water tower?
 
 **Photo privacy.** Proof photos are often selfies, so they're more private than spot photos. Only the team that took one and the event's organizers can see it; helpers, other teams, share links and results never show it. Proof photos are deleted a set number of days after the event closes (30 by default, an event setting), like the location data.
 
+As built (step 4):
+
+- **On the phone:** a photo question has **Take photo** (the camera) and **Choose from your photos**. The phone redraws the photo at no more than 1600 px as a JPEG before sending it, which keeps uploads small and drops its EXIF data (GPS position, camera details). With no signal the photo waits on the phone (in IndexedDB, since it's too big for the answer queue) and sends when there's signal, like any answer. A team can retake it until scoring; the latest counts.
+- **Storage:** proof photos live in `instance/proof`, apart from spot photos, and are served at `/proof/<name>` only to the team's phones and the event's organizers.
+- **Grading:** each team's photo is its own group in the grading queue and the live board's pop-up, shown as a thumbnail that opens full size. A retaken photo needs grading again.
+- **Results:** organizers can open a team's photo from the results page; helpers see only "a photo". A team sees its own photo on its results.
+- **Deleting:** **Keep proof photos for N days after the event closes** is under Live settings (1 to 365). The app has no scheduler on the host, so a check runs at most once an hour as pages are served. It deletes the photos of events closed longer than that, and any proof photo no answer uses any more (a cleared pre-run, a deleted event) once it's a day old. The answers and verdicts stay, so results don't change; the photos show as deleted.
+
 **Live board.** Counts (teams answering, answers in, waiting to grade), and a feed of answers as they arrive. A photo answer appears as "Car 12 sent a photo for Q4" with a **Grade** link for organizers; the photo itself isn't shown on the board, which helpers can also see. There's no map, since nothing is placed.
 
 **Build order:**
 
-1. This design and the mock-ups.
-2. The Q&A route type: question lines (kinds, points, choices), editor help, an example route, and the phone's questions and answers, with the offline queue.
-3. Automatic scoring, the grading queue, results, and the live board's answer feed.
-4. Photo proof: the camera on the phone, uploads, grading photos, and the privacy and retention rules.
+1. This design and the mock-ups. Built.
+2. The Q&A route type: question lines (kinds, points, choices), editor help, an example route, and the phone's questions and answers, with the offline queue. Built.
+3. Automatic scoring, the grading queue, results, and the live board's answer feed. Built.
+4. Photo proof: the camera on the phone, uploads, grading photos, and the privacy and retention rules. Built.
 5. The tutorial's Q&A guide and its screenshots.
 
 ### Poker run (Phase 3)

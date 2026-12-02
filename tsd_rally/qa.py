@@ -6,15 +6,30 @@ with its points and accepted answers. Teams see their questions in route order, 
 same tokens as stops (run.stop_token), and answer any of them while they may mark (stages). Every
 answer is kept in `answers`; the latest one given counts, so a team can change an answer, and
 answers sent late from a phone's offline queue fall into place by when they were given.
+
+Photo proof: a photo question's answer is a photo (answers.photo, a file in instance/proof). Only the
+team that sent it and the event's organizers may see it (can_view_proof); helpers, other teams and
+results never show it. Each photo is graded on its own, and proof photos are deleted a set number of
+days after the event closes (keep_days, an event setting; purge_proofs).
 """
+import hashlib
+import json
+import os
 import re
 import sqlite3
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
+
+from flask import current_app
 
 import db
+import perms
 
 QUESTION = "question"
 MAX_TEXT = 500
+MAX_PHOTO = 8 * 1024 * 1024          # bytes; the phone sends a smaller copy (about 1600 px, JPEG)
+KEEP_DAYS = 30                       # proof photos are deleted this many days after the event closes
+PROOF_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
 KIND_LABELS = {"text": "Text", "number": "Number", "choice": "Multiple choice", "photo": "Photo"}
 
 
@@ -47,7 +62,7 @@ def clean_answer(q, text):
             raise ValueError("The answer to this question is a number.") from None
         return t.replace(",", "")
     if q.qtype == "photo":
-        raise ValueError("Photo answers aren't open yet.")
+        raise ValueError("Send a photo for this question.")
     return t
 
 
@@ -70,14 +85,15 @@ def latest_answers(team_id):
     return out
 
 
-def save_answer(e, team, q, text, client_uuid, client_ts):
-    """Store one answer. Returns False if this client_uuid was used for something else."""
+def save_answer(e, team, q, text, client_uuid, client_ts, photo=None):
+    """Store one answer (a photo's file name for photo proof). Returns False if this client_uuid was
+    used for something else."""
     stamp = db.now()
     con = db.get()
     try:
-        con.execute("INSERT INTO answers (event_id, team_id, question_key, text, answered_at, server_ts, client_uuid) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (e["id"], team["id"], q.key.upper(), text, answered_at(client_ts, stamp), stamp, client_uuid))
+        con.execute("INSERT INTO answers (event_id, team_id, question_key, text, photo, answered_at, server_ts, "
+                    "client_uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (e["id"], team["id"], q.key.upper(), text, photo, answered_at(client_ts, stamp), stamp, client_uuid))
         con.commit()
     except sqlite3.IntegrityError:
         con.rollback()
@@ -86,15 +102,159 @@ def save_answer(e, team, q, text, client_uuid, client_ts):
     return True
 
 
+# ---------------------------------------------------------------- photo proof
+
+def proof_dir():
+    return current_app.config.get("PROOF_DIR") or os.path.join(current_app.instance_path, "proof")
+
+
+def save_proof(data):
+    """Store a proof photo's bytes; returns its file name. Raises ValueError for anything else."""
+    import positions
+    if len(data) > MAX_PHOTO:
+        raise ValueError("That photo is too large.")
+    ext = positions.sniff_image(data)
+    if not ext:
+        raise ValueError("That isn't a JPEG, PNG or WebP photo.")
+    name = hashlib.sha256(data).hexdigest()[:32] + ext
+    os.makedirs(proof_dir(), exist_ok=True)
+    path = os.path.join(proof_dir(), name)
+    if not os.path.exists(path):
+        with open(path, "wb") as f:
+            f.write(data)
+    return name
+
+
+def can_view_proof(name, user, team=None):
+    """Only the team that sent the photo, and the event's organizers (not helpers)."""
+    rows = db.all("SELECT DISTINCT team_id, event_id FROM answers WHERE photo = ?", name)
+    if team is not None and any(r["team_id"] == team["id"] for r in rows):
+        return True
+    if user is None:
+        return False
+    for eid in {r["event_id"] for r in rows}:
+        e = db.one("SELECT * FROM events WHERE id = ?", eid)
+        if e is not None and perms.can_edit_event(e, user):
+            return True
+    return False
+
+
+def _settings(e):
+    try:
+        s = json.loads(e["settings_json"] or "{}")
+    except (TypeError, ValueError, KeyError, IndexError):
+        s = {}
+    return s if isinstance(s, dict) else {}
+
+
+def keep_days(e):
+    """How many days after the event closes its proof photos are kept."""
+    try:
+        return min(max(int(_settings(e).get("proof_keep_days", KEEP_DAYS)), 1), 365)
+    except (TypeError, ValueError):
+        return KEEP_DAYS
+
+
+def photos_deleted(e):
+    """When the event's proof photos were deleted, or None."""
+    return _settings(e).get("proof_deleted_at")
+
+
+def closed_at(e):
+    row = db.one("SELECT MAX(at) AS at FROM event_stage_log WHERE event_id = ? AND to_status = 'closed'", e["id"])
+    return (row and row["at"]) or e["updated_at"]
+
+
+def _remove_files(names, except_event=None):
+    """Delete proof files no other event's answers still use."""
+    gone = 0
+    for name in names:
+        if not name or not PROOF_NAME.match(name):
+            continue
+        if except_event is not None and db.one("SELECT 1 FROM answers WHERE photo = ? AND event_id != ?",
+                                                name, except_event):
+            continue
+        try:
+            os.remove(os.path.join(proof_dir(), name))
+            gone += 1
+        except FileNotFoundError:
+            pass
+    return gone
+
+
+def delete_photos(e):
+    """Delete an event's proof photos now. The answers keep their place in the results (and any
+    verdicts); only the pictures go."""
+    names = {r["photo"] for r in db.all("SELECT DISTINCT photo FROM answers WHERE event_id = ? AND photo IS NOT NULL",
+                                        e["id"])}
+    n = _remove_files(names, except_event=e["id"])
+    s = _settings(e)
+    s["proof_deleted_at"] = db.now()
+    db.run("UPDATE events SET settings_json = ? WHERE id = ?", json.dumps(s), e["id"])
+    return n
+
+
+def purge_proofs(now=None, orphan_age_s=24 * 3600):
+    """Delete proof photos of events closed longer ago than their keep_days, and any proof file no
+    answer uses any more (a team's answers cleared or the event deleted), once it's a day old.
+    Returns how many files were removed."""
+    now = now or datetime.now(timezone.utc)
+    removed = 0
+    for e in db.all("SELECT * FROM events WHERE status = 'closed' AND id IN (SELECT DISTINCT event_id FROM answers "
+                    "WHERE photo IS NOT NULL)"):
+        if photos_deleted(e):
+            continue
+        try:
+            closed = datetime.fromisoformat(str(closed_at(e)).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            continue
+        closed = closed if closed.tzinfo else closed.replace(tzinfo=timezone.utc)
+        if now - closed >= timedelta(days=keep_days(e)):
+            removed += delete_photos(e)
+    d = proof_dir()
+    if os.path.isdir(d):
+        used = {r["photo"] for r in db.all("SELECT DISTINCT photo FROM answers WHERE photo IS NOT NULL")}
+        for name in os.listdir(d):
+            path = os.path.join(d, name)
+            if name not in used and PROOF_NAME.match(name) and time.time() - os.path.getmtime(path) >= orphan_age_s:
+                os.remove(path)
+                removed += 1
+    return removed
+
+
+_last_purge = [0.0]
+
+
+def purge_now_and_then():
+    """Run purge_proofs at most once an hour, from a request (the host has no scheduler)."""
+    if time.time() - _last_purge[0] < 3600:
+        return
+    _last_purge[0] = time.time()
+    try:
+        purge_proofs()
+    except Exception:                      # never let housekeeping break a page
+        current_app.logger.exception("purge_proofs failed")
+
+
 # ---------------------------------------------------------------- scoring
 
 RIGHT, WRONG, PENDING, NONE = "right", "wrong", "pending", "none"
 
 
+def answer_value(q, a):
+    """What a stored answer row says: its photo for photo proof, else its text."""
+    if a is None:
+        return ""
+    return (a["photo"] or "") if q.qtype == "photo" else a["text"]
+
+
 def answer_key(q, text):
-    """What identical answers share, for grouping and rulings."""
+    """What identical answers share, for grouping and rulings. A photo is its own group, so each
+    team's photo is graded on its own (and a new photo needs grading again)."""
     if not text:
         return ""
+    if q.qtype == "photo":
+        return "photo:" + text
     if q.qtype == "number":
         try:
             v = float(text)
@@ -163,13 +323,15 @@ def compute(e, questions_list, teams):
                 accepted.append(ak)
         for t in teams:
             a = latest.get((t["id"], qk))
-            text = a["text"] if a else ""
+            text = answer_value(q, a)
             key = answer_key(q, text)
             ruling = rules.get((qk, key)) if key else None
             verdict = ruling["verdict"] if ruling else auto_verdict(q, text)
             pts = q.points if verdict == RIGHT else 0
-            cells.setdefault(t["id"], {})[qk] = {"text": text, "key": key, "verdict": verdict, "ruled": ruling is not None,
-                                                 "points": pts, "answer_id": a["id"] if a else None}
+            photo = text if q.qtype == "photo" and text else None
+            cells.setdefault(t["id"], {})[qk] = {"text": "a photo" if photo else text, "photo": photo, "key": key,
+                                                 "verdict": verdict, "ruled": ruling is not None, "points": pts,
+                                                 "answer_id": a["id"] if a else None}
             right += verdict == RIGHT
             pending += verdict == PENDING
         qstats.append({"q": q, "key": qk, "right": right, "accepted": accepted,
@@ -199,7 +361,8 @@ def groups(q, teams, cells):
     by = {}
     for t in teams:
         c = cells[t["id"]][qk]
-        g = by.setdefault(c["key"], {"key": c["key"], "texts": {}, "teams": [], "verdict": c["verdict"], "ruled": c["ruled"]})
+        g = by.setdefault(c["key"], {"key": c["key"], "texts": {}, "teams": [], "verdict": c["verdict"], "ruled": c["ruled"],
+                                     "photo": c.get("photo")})
         g["teams"].append(t)
         g["texts"][c["text"]] = g["texts"].get(c["text"], 0) + 1
     out = []
