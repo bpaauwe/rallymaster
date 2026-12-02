@@ -311,7 +311,11 @@ def test_clearing_a_pre_run_teams_answers(app, client, qa_event):
     gid = row(app, "SELECT id FROM teams WHERE name = 'Gravel Travelers'")["id"]
     first = tokens(gt)[0]
     page = bob.get(f"/events/{eid}").data.decode()
-    assert "Clear test results" in page and "Clear all test results (6)" in page
+    assert f'data-open-dialog="team-edit-{gid}"' in page and f'<dialog class="popup" id="team-edit-{gid}"' in page
+    dialog = page[page.index(f'id="team-edit-{gid}"'):]
+    dialog = dialog[:dialog.index("</dialog>")]
+    assert "3 answers saved from this team's testing" in dialog and 'value="clear_tests"' in dialog
+    assert "Clear all test results (6)" in page
     r = bob.post(f"/events/{eid}/teams", {"action": "clear_tests", "team_id": gid}, follow_redirects=True)
     assert "Cleared Gravel Travelers&#39;s test results (3)" in r.data.decode()
     assert row(app, "SELECT COUNT(*) n FROM answers WHERE team_id = ?", gid)["n"] == 0
