@@ -8,11 +8,11 @@
  .qnav .n{font-size:13px;color:var(--muted);white-space:nowrap} .qnav .todo{color:#9a3412;font-weight:600;font-size:13px;white-space:nowrap}
 </style>
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / grading</nav>
+{% set active = 'grading' %}{% include '_live_tabs.html' %}
 <div class="row between top" style="margin:10px 0 16px">
  <div><h1>Grading</h1>
   <p class="muted" style="margin:6px 0 0">{{ d.pending }} answer{{ 's' if d.pending != 1 }} to grade · {{ teams|length }} team{{ 's' if teams|length != 1 }}
    {% if stage == 'active' and e.live_status == 'running' %}· running: grade as answers come in, or after{% elif not can_grade %}· the event is closed, so grading is read-only{% endif %}</p></div>
- <a class="btn" href="{{ url_for('photo.results', eid=e.id) }}">Results</a>
 </div>
 <div class="cols">
  <aside class="side" style="order:-1"><nav class="card qnav" aria-label="Questions" style="padding:10px">

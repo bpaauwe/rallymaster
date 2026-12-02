@@ -136,9 +136,62 @@
   const gd = $('grade-dialog');
   if (gd) gd.addEventListener('close', () => { gradeUrl = null; refresh(); });
 
+  // ---------- Q&A rallies: one row per team, opened to show its answers ----------
+  const openTeams = new Set();
+  function teamList() {
+    const n = data.questions;
+    const rows = data.teams.map(t => {
+      const open = openTeams.has(t.id);
+      const arrow = el('button', { type: 'button', class: 'expander', 'aria-expanded': String(open),
+                                   'aria-label': (open ? 'Hide' : 'Show') + ' answers from ' + t.label });
+      const head = el('div', { class: 'team-head' }, arrow,
+        el('strong', { class: 'who', text: t.label }),
+        t.test ? el('span', { class: 'badge warn', text: 'Test' }) : '',
+        t.source === 'self' ? el('span', { class: 'badge plain', text: 'self sign-up' }) : '',
+        el('span', { class: 'count', title: 'answers received of ' + n, text: t.reached + '/' + n }),
+        t.pending ? el('span', { class: 'badge warn', text: t.pending + ' to grade' }) : '',
+        t.stale ? el('span', { class: 'stale', text: 'not seen ' + t.idle_min + ' min' }) : '',
+        el('span', { class: 'pts', text: t.points + ' pt' + (t.points === 1 ? '' : 's') }));
+      const toggle = () => { if (openTeams.has(t.id)) openTeams.delete(t.id); else openTeams.add(t.id); feed(); };
+      arrow.addEventListener('click', toggle);
+      head.querySelector('.who').addEventListener('click', toggle);
+      const li = el('li', { class: 'team-row' + (t.pending ? ' to-grade' : '') }, head);
+      if (open) {
+        const body = el('div', { class: 'team-answers' });
+        if (!t.answers.length) body.append(el('p', { class: 'muted', text: 'No answers yet.' }));
+        t.answers.forEach(a => {
+          const mark = { right: el('span', { class: 'v right', text: '\u2713' }), wrong: el('span', { class: 'v wrong', text: '\u2717' }),
+                         pending: el('span', { class: 'badge warn', text: 'To grade' }) }[a.verdict] || '';
+          const act = a.grade_url ? linkBtn(a.verdict === 'pending' ? 'Grade' : 'Change', () => openGrade(a.grade_url, a.key)) : '';
+          if (act && a.verdict === 'pending') act.className = 'grade';
+          body.append(el('div', { class: 'ans' + (a.verdict === 'pending' ? ' to-grade' : '') },
+            el('span', { class: 'k', text: a.key }),
+            el('span', { class: 'q' }, el('span', { class: 'muted', text: a.question }), el('br'),
+              a.plain ? el('em', { text: a.text }) : el('span', { text: '\u201c' + a.text + '\u201d' }), ' ', mark),
+            el('span', { class: 't', text: clock(a.time) }), el('span', { class: 'acts' }, act)));
+        });
+        if (data.can_edit && t.source === 'self') {
+          body.append(el('div', { class: 'acts', style: 'padding:8px 0 0' },
+            linkBtn('Rename', () => openRename(t.id)), linkBtn('Merge', () => openMerge(t.id)),
+            linkBtn('Remove', () => post(cfg.teamUrl, { action: 'remove', team_id: t.id },
+              'Remove ' + t.label + '? Its code stops working and its answers are deleted.'))));
+        }
+        li.append(body);
+      }
+      return li;
+    });
+    return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
+  }
+
   function feed() {
     toGrade();
     const list = $('feed');
+    if (data.kind === 'hunt') {
+      list.className = 'teams-list';
+      list.replaceChildren(...teamList());
+      $('alerts').replaceChildren();
+      return;
+    }
     list.replaceChildren(...(data.feed.length ? data.feed.map(feedItem)
       : [el('li', { class: 'empty', text: 'No check-ins yet.' })]));
     const alerts = $('alerts');

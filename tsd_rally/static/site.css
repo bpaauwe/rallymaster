@@ -119,3 +119,9 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
 .verdict{font-size:13px;font-weight:600} .verdict.right{color:#166534} .verdict.wrong{color:#991b1b} .verdict.pending{color:#9a3412}
  @media (max-width:700px){.group{grid-template-columns:1fr}.group .acts{grid-row:auto;grid-column:1}}
 
+/* tabs across a live event's board, results and grading pages (_live_tabs.html) */
+.live-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:8px 0 16px}
+.live-tabs a{padding:9px 16px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;text-decoration:none;color:var(--muted);font-weight:600;margin-bottom:-1px}
+.live-tabs a:hover{color:var(--ink)}
+.live-tabs a[aria-current]{background:var(--card);border-color:var(--line);color:var(--accent-ink)}
+.live-tabs .to-event{margin-left:auto;font-weight:400}

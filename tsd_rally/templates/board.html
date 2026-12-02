@@ -23,6 +23,26 @@
  .feed li.to-grade{background:#fff7ed;box-shadow:inset 4px 0 0 #f97316}
  .feed li.replaced{opacity:.55}
  .feed .acts button.grade{font-size:13px;padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
+ .feed ol.teams-list{max-height:none}
+ .teams-list li.team-row{display:block;padding:0;border-bottom:1px solid var(--line)}
+ .teams-list li.team-row.to-grade{background:#fff7ed;box-shadow:inset 4px 0 0 #f97316}
+ .team-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:10px 16px;font-size:15px}
+ .team-head .who{cursor:pointer;width:17rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ @media (max-width:700px){.team-head .who{width:auto}}
+ .team-head .count{font-variant-numeric:tabular-nums;font-weight:600;background:#eef0f2;border-radius:6px;padding:1px 8px;font-size:14px}
+ .team-head .pts{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+ .team-head .stale{color:#9a3412;font-size:13px}
+ .expander{width:28px;height:28px;padding:0;border:1px solid var(--line2);border-radius:6px;background:#fff;position:relative;flex:none}
+ .expander::before{content:"";position:absolute;left:10px;top:8px;border-left:8px solid var(--muted);border-top:6px solid transparent;border-bottom:6px solid transparent;transition:transform .15s}
+ .expander[aria-expanded=true]::before{transform:rotate(90deg)}
+ .team-answers{padding:0 16px 12px 54px;background:#fff}
+ .team-answers .ans{display:grid;grid-template-columns:36px minmax(0,1fr) 70px auto;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid #f1f5f9;font-size:14px}
+ .team-answers .ans.to-grade{background:#fff7ed;margin:0 -8px;padding:8px}
+ .team-answers .k{font-weight:700} .team-answers .t{color:var(--muted);font-size:13px;white-space:nowrap}
+ .team-answers .v.right{color:#166534;font-weight:700} .team-answers .v.wrong{color:#991b1b;font-weight:700}
+ .team-answers .acts{display:flex;gap:10px}
+ .team-answers .acts button{font-size:13px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer}
+ .team-answers .acts button.grade,.feed .acts button.grade{padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
  .to-grade-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #fed7aa;background:#fff7ed;font-size:14px}
  .to-grade-row button{font-size:13px;padding:4px 10px;border:1px solid #f97316;border-radius:999px;background:#fff;color:#9a3412;font-weight:600}
  dialog.grade-popup{width:min(46rem,calc(100vw - 32px))} .feed .empty{padding:16px;color:var(--muted)}
@@ -41,14 +61,13 @@
 </style>
 
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / live board</nav>
+{% set active = 'board' %}{% include '_live_tabs.html' %}
 <div class="board-top">
- <h1>Live board</h1>
+ <h1 class="vh">Live board</h1>
  <span class="badge {{ 'ok' if data.event.running else 'plain' }}" id="status-badge">{{ data.event.status_label }}</span>
  <span class="grow small muted">{{ e.title }}{% if e.live_until %} · live until {{ e.live_until }}{% endif %}</span>
  <span class="small muted" id="refreshed" role="status">Refreshed just now</span>
  <button type="button" id="open-checkin"{% if not data.can_check_in %} hidden{% endif %}>Check in by hand</button>
- {% if data.grading_url %}<a class="btn" href="{{ data.grading_url }}">Grading</a>{% endif %}
- {% if results_url %}<a class="btn primary" href="{{ results_url }}">Results</a>{% endif %}
 </div>
 
 <div class="tiles" id="tiles"></div>
@@ -60,7 +79,7 @@
   <p class="map-note">Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.</p>
  </div>{% endif %}
  <section class="card feed" aria-labelledby="feed-title"{% if not data.map %} style="grid-column:1/-1"{% endif %}>
-  <h2 id="feed-title">{{ 'Answers' if data.kind == 'hunt' else 'Check-ins' }}</h2>
+  <h2 id="feed-title">{{ 'Teams' if data.kind == 'hunt' else 'Check-ins' }}{% if data.kind == 'hunt' %} <span class="small muted" style="font-weight:400">· answers received of {{ data.questions }} · open a team to see its answers</span>{% endif %}</h2>
   <div id="to-grade"></div>
   <div id="alerts"></div>
   <ol id="feed"></ol>

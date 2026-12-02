@@ -2,13 +2,13 @@
 {% block title %}Results - {{ e.title }} - Route Sheets{% endblock %}
 {% block main %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+{% set active = 'results' %}{% include '_live_tabs.html' %}
 <div class="row between top" style="margin:10px 0 16px">
  <div><h1>Results</h1>
   <p class="muted" style="margin:6px 0 0">{{ d.ranked|length }} team{{ 's' if d.ranked|length != 1 }} · {{ questions|length }} question{{ 's' if questions|length != 1 }}
    · {{ d.points }} point{{ 's' if d.points != 1 }} in play · highest total wins
    {% if stage == 'open' %}· <strong>test results</strong> from pre-run teams{% elif stage != 'closed' %}· <strong>not final</strong>: teams see results when you close the event{% endif %}</p></div>
  <div class="row" style="gap:8px">
-  {% if can_grade %}<a class="btn{{ ' primary' if d.pending }}" href="{{ url_for('qa.grading', eid=e.id) }}">Grading{% if d.pending %} <span class="badge warn" style="margin-left:4px">{{ d.pending }} left</span>{% endif %}</a>{% endif %}
   <a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a></div>
 </div>
 {% if d.pending %}<p class="notice warn">{{ d.pending }} answer{{ 's are' if d.pending != 1 else ' is' }} still to be graded, so these totals may change.</p>{% endif %}

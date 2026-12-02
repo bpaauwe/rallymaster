@@ -263,7 +263,14 @@ def test_the_board_shows_answers(app, answered):
     a = next(f for f in d["feed"] if f["type"] == "answer")
     assert a["grade_url"].endswith(f"/grading/{a['stop']}/panel")
     page = bob.get(f"/events/{eid}/board").data.decode()
-    assert 'id="map"' not in page and ">Answers</h2>" in page and ">Grading</a>" in page
+    assert 'id="map"' not in page and 'id="feed-title">Teams' in page
+    assert 'class="live-tabs"' in page and '>Grading <span class="badge warn" data-pending-count>3</span></a>' in page
+    gt_row = next(t for t in d["teams"] if t["name"] == "Gravel Travelers")
+    assert (gt_row["reached"], gt_row["pending"], gt_row["points"]) == (4, 1, 6)
+    assert [a["key"] for a in gt_row["answers"]] == ["Q1", "Q2", "Q3", "Q5"] and gt_row["answers"][3]["verdict"] == "pending"
+    # the tabs are on results and grading too
+    for url in (f"/events/{eid}/results", f"/events/{eid}/grading"):
+        assert f'href="/events/{eid}/board"' in bob.get(url).data.decode()
 
 
 def test_grading_from_the_board(app, client, answered):
