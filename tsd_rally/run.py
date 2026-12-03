@@ -31,7 +31,6 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, rend
                    send_from_directory, session, url_for)
 
 import db
-import drive
 import live
 import positions
 import qa
@@ -39,6 +38,7 @@ import qr
 import routeinfo
 import sheet
 import stages
+import stopstore
 
 bp = Blueprint("run", __name__, url_prefix="/team")
 
@@ -77,10 +77,9 @@ def route_of(e):
 
 
 def event_stops(e):
-    """The event route's stops (parsed from its [STOPS] section)."""
+    """The event route's stops, as of the route version the event uses (stopstore)."""
     r = route_of(e)
-    _, stops, _ = drive.parse_route(routeinfo.body(r["text"]), r["kind"])
-    return stops
+    return stopstore.stops_of(e["route_version_id"], r["kind"], r["text"])
 
 
 def mark_counts(team_id):

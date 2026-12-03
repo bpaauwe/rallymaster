@@ -84,7 +84,6 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `library.py` | The route library, route pages, downloads, and the route editor (save, versions, copy, Copy as…, editors) |
 | `routeinfo.py` | Distance, time and counts worked out from a route's text; the text and CSV downloads; `for_viewer()`, which leaves organizer-only parts out of what others see |
 | `kinds.py` | Route types and their line layouts (TSD rally, group drive, and the live event types still being built) |
-| `stops.py` | The `[STOPS]` section of live event routes: parsing, and removing it for entrants |
 | `convert.py` | Copy as another route type: rewrites the route text and lists what changed |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
 | `events.py` | The dashboard, events and event printing |
@@ -94,8 +93,9 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `stages.py` | Event stages (draft, open, active, closed, cancelled), the live phase, what each allows, and moving between them |
 | `board.py` | The live board: counts, map and check-in feed for organizers and helpers, check-ins by hand, merging duplicate teams |
 | `photo.py` | Photo rallies: photo spots, capture on the phone, scoring rules, results and pin corrections (from photo-rally) |
-| `positions.py` | Stop positions and photos kept beside the route text, drafts, and who may see a photo |
+| `positions.py` | Stop positions and photos (in each stop's `route_stops` row), drafts, and who may see a photo |
 | `photo_scoring.py` | Photo rally scoring and the pin check, pure functions (from photo-rally) |
+| `stops.py`, `stopstore.py` | Stops: the `[STOPS]` text format (reading, checking and writing it), and the `route_stops` table that keeps each route version's stops (import, export, copying forward, converting routes saved with stops in their text) |
 | `qa.py` | Q&A rallies: questions, answers, automatic scoring, organizers' rulings, results, and proof photos (who may see them, deleting them after the event) |
 | `qa_views.py` | Q&A rally pages: grading (the page and the live board's pop-up), results and the CSV, the team's results, and proof photos |
 | `run.py` | The team's run page: stops in the team's own order, route instructions, the Mark API, offline use (from photo-rally) |
@@ -116,7 +116,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 
 ## Running a photo rally
 
-1. **Route:** New route, choose **Photo rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per photo spot, ending with a short name for the team's list and an optional description shown under the photo: `P1 | photo | | | Red barn | A red barn with a quilt block on the end wall`.
+1. **Route:** New route, choose **Photo rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per photo spot, ending with a short name for the team's list and an optional description shown under the photo: `P1 | photo | | | Red barn | A red barn with a quilt block on the end wall`. When you save, the stops are kept apart from the route text (a `[STOPS]` section typed in later is merged in by key), and route files you download write them back in.
 2. **Photo spots:** on the route page, **Photo spots**. Open each spot on your phone at the place itself: take its photo and capture its position (about 30 seconds of GPS). Changes are drafts until you press **Save version**, so a session in the field makes one new version. A position typed on the stop's line (`P1 | photo | 38.7421,-120.7987`) is used until one is captured.
 3. **Draft:** create an event from the route. Set its details (including feet or meters), the scoring rules and the print list. Only the event's organizers see a draft.
 4. **Open:** press **Open the event**. Add teams and print their cards, or turn on self sign-up. Phones that join see only the event's name and date. Switch on **Pre-run** for a team that should prove the course: it sees the route and photo spots and can mark them, shown as Test. Helpers now see the event's name, date and teams. While the event is open or active, its route is hidden from everyone but its editors and the event's organizers.

@@ -287,6 +287,28 @@ CREATE TABLE IF NOT EXISTS stop_drafts (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (route_id, stop_key)
 );
+-- A route version's stops (stopstore.py), in the order teams see them. Since Dec 2026 the stops live
+-- here, not in the route text; [STOPS] text is how they're imported and exported. A stop's definition
+-- (kind, place as typed, its options as JSON, title, details) sits beside where it is (the captured
+-- position, an adjusted pin, its photo), which used to be stop_positions (kept, unused, for one release).
+-- Rows are copied forward whenever a new version is made from an old one.
+CREATE TABLE IF NOT EXISTS route_stops (
+    route_version_id INTEGER NOT NULL REFERENCES route_versions(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,                   -- upper case; never changes
+    kind TEXT NOT NULL,                       -- photo | question | card | marker
+    seq INTEGER NOT NULL,                     -- the order teams see
+    place TEXT NOT NULL DEFAULT '',           -- where, as on a [STOPS] line: '', 38.7,-120.8, 18.40, @LABEL +0.4, qr
+    options_json TEXT NOT NULL DEFAULT '{}',  -- stops.options_of(): points, answers, choices, radius...
+    title TEXT NOT NULL DEFAULT '',           -- the question, or a photo spot's name
+    details TEXT NOT NULL DEFAULT '',         -- a photo spot's description
+    lat REAL, lon REAL,                       -- the captured position (never overwritten by an adjustment)
+    accuracy_m REAL, samples INTEGER, spread_m REAL,
+    adj_lat REAL, adj_lon REAL,               -- an adjusted pin: used for scoring when set
+    photo TEXT,                               -- the photo teams see (instance/photos, content hash)
+    ref_photo TEXT,                           -- organizers' reference photo (a question's sign, say)
+    note TEXT NOT NULL DEFAULT '',            -- organizer-only: where exactly to stop
+    PRIMARY KEY (route_version_id, stop_key)
+);
 -- A pin corrected on the event's results page: scoring uses it in place of the route's, at once.
 CREATE TABLE IF NOT EXISTS event_stop_overrides (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -373,6 +395,16 @@ ADDED_COLUMNS = [
     ("checkins", "note", "TEXT NOT NULL DEFAULT ''"),
     # event stages (stages.py)
     ("teams", "prerun", "INTEGER NOT NULL DEFAULT 0"),             # may run the event before it's active
+    # stops in a table (stopstore.py): drafts become whole stops; the old text is kept for one release
+    ("stop_drafts", "kind", "TEXT"),
+    ("stop_drafts", "seq", "INTEGER"),
+    ("stop_drafts", "place", "TEXT NOT NULL DEFAULT ''"),
+    ("stop_drafts", "options_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("stop_drafts", "title", "TEXT NOT NULL DEFAULT ''"),
+    ("stop_drafts", "details", "TEXT NOT NULL DEFAULT ''"),
+    ("stop_drafts", "ref_photo", "TEXT"),
+    ("stop_drafts", "deleted", "INTEGER NOT NULL DEFAULT 0"),
+    ("route_versions", "text_before_stops", "TEXT"),
 ]
 
 # Indexes on added columns (made after the columns exist)
@@ -395,7 +427,9 @@ def init(app):
         for sql in ADDED_INDEXES:
             con.execute(sql)
         import stages
+        import stopstore
         stages.migrate(con)
+        stopstore.migrate(con)
         con.commit()
         close()
 

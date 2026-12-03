@@ -399,11 +399,13 @@ Designed Dec 2, 2026, before Phase 3, so poker runs and course markers build on 
 - **Phone first.** Most stop data is entered on the route: a photo spot's position, a poker stop, and the facts a question's answer depends on, which are best checked standing in front of them. The editors are built for a phone in one hand, and work without signal.
 - **A QR code on draft printouts** opens the stop editor for that route on a phone.
 
-Assumed, pending review (these weren't answered when asked):
+Confirmed Dec 2, 2026:
 
 - **Saving:** edits are drafts until **Save version**, as the Photo spots page works today.
-- **Keys** (Q3, P2) never change.
 - **Placement** is picked from the route's instructions, and a label is added to the line if it has none.
+- **Keys** (Q3, P2) never change. Whether a deleted stop's key may be reused is being discussed (see Keys below).
+- **Reference photos** will be tried on the teams' results after the event.
+- **Two people editing the same stop** is for them to sort out: the last change sent wins.
 
 ### Why a table
 
@@ -418,12 +420,22 @@ The text was a shortcut: stops got versioning, copying and export for free, with
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `route_stops` | `route_version_id`, `stop_key`, `kind`, `seq`, `title`, `details`, `near_label`, `offset_mi`, `mileage`, `options_json`, `lat`, `lon`, `accuracy_m`, `samples`, `spread_m`, `adj_lat`, `adj_lon`, `photo`, `ref_photo`, `note` | One row per stop per route version, copied forward to each new version as `stop_positions` is today (and replacing it). `seq` is the order teams see. `options_json` holds the type's own fields: a question's kind, points, accepted answers, tolerance and choices; later a card stop's radius and shown or hidden, a marker's points and branch. |
+| `route_stops` | `route_version_id`, `stop_key`, `kind`, `seq`, `place`, `options_json`, `title`, `details`, `lat`, `lon`, `accuracy_m`, `samples`, `spread_m`, `adj_lat`, `adj_lon`, `photo`, `ref_photo`, `note` | One row per stop per route version, copied forward to each new version, replacing `stop_positions`. `seq` is the order teams see. `place` is where, as a `[STOPS]` line has it (blank, a position, a mileage, `@LABEL +0.40`, `qr`), so a placement keeps its label. `options_json` holds the type's own fields: a question's kind, points, accepted answers, tolerance and choices; a card stop's radius and shown or hidden; a marker's points and branch. |
 | `stop_drafts` (reshaped) | `route_id`, `stop_key`, the same columns, `deleted`, `updated_by`, `updated_at` | Unsaved edits to whole stops (new, changed, deleted, moved). **Save version** applies them all as one new version. |
 
 - **Versions:** an event stays pinned to its route version, and so to that version's stops. Answers, marks, rulings and pin corrections keep referring to stops by key, as now.
 - **Reading stops:** every page that reads stops (the team's phone, scoring, grading, results, the board) reads the rows of the event's version instead of parsing text.
-- **Instruction numbers:** "Near instruction 5" is still worked out from the version's route lines, by the label in `near_label`.
+- **Instruction numbers:** "Near instruction 5" is still worked out from the version's route lines, by the label in `place`.
+
+As built (step 2, `stopstore.py`):
+
+- `stops.parse_lines()` reads lines and marks the ones with a mistake. `stops.resolve()` places stops on the route. `to_line()` writes a stop back out. `options_of()` and `stop_from()` turn a stop into a row and back.
+- `stopstore.stops_of(version)` is what every page reads: the phone, scoring, grading, results, the board and the Photo spots page.
+- Saving the route text merges any `[STOPS]` section by key. A message lists what was added and updated, and any line that couldn't be read stays in the text under `[STOPS]`, with its error shown. The editor says how many stops the route keeps apart from its text.
+- Copy, **Copy as…**, restoring a version and changing a route's type copy the rows. **Copy as…** and a type change re-kind or drop stops as the text conversion did, and list what happened.
+- Drafts are whole stops (`stop_drafts` gained the definition columns and `deleted`).
+- `stop_positions` is kept, unused, for one release.
+- **Checked:** the screenshots' demo database (a photo rally and a Q&A rally, with captures, marks, answers and rulings) was built with the old code, then converted. 65 pages (every team's questions and spots, results, result CSVs, the Photo spots page) were identical before and after.
 
 ### `[STOPS]` text: import and export
 
@@ -509,7 +521,9 @@ Spots can now be added, removed and reordered here too. Teams still get them in 
 - **Route text edited while drafts wait:** the drafts apply to the newest version by key, as photo spot drafts do now.
 - **Events:** an event keeps its pinned version. Its organizers switch it to the new version as today, which clears pre-run teams' test results.
 
-**Keys.** A new stop gets the next free key of its type (Q7, P9), shown small on the card and the form. A key never changes, and a deleted stop's key isn't reused in that route, so an answer or mark can't end up attached to a different stop. Teams see stops numbered by their order.
+**Keys.** A new stop gets the next free key of its type (Q7, P9), shown small on the card and the form. A key never changes. Teams see stops numbered by their order.
+
+Reusing a deleted stop's key is still being discussed. The risk is small: an event is pinned to one version, so its answers and marks always mean that version's stop. What isn't pinned is data kept on the event by key: organizers' rulings (`qa_rulings`) and corrected pins (`event_stop_overrides`). These would carry over if an Open event were switched to a newer version where the key now names a different stop.
 
 ### Working without signal
 
@@ -540,8 +554,9 @@ The roads that need checking are often where there's no signal.
 
 ### Open questions
 
-- [ ] **Reference photos:** they are kept with the route and copied forward, like spot photos. Should they show on the team's results after the event ("here's the sign")?
-- [ ] **Drafts from a phone without signal:** if two editors change the same stop offline, the last one sent wins. Is that enough, or should the second be shown as a conflict?
+- [x] **Reference photos:** kept with the route and copied forward, like spot photos. Decided Dec 2: try showing them on the teams' results after the event.
+- [x] **Drafts from a phone without signal:** last sent wins (decided Dec 2: editing the same stop at once is for the people to sort out).
+- [ ] **Reusing a deleted stop's key:** see Keys above.
 
 ## Open questions
 

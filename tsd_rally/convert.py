@@ -64,6 +64,29 @@ def _stop_kind_for(dst, kind):
     return None
 
 
+def stop_kind_map(src, dst):
+    """{stop kind: the kind it becomes in route type dst, or None if dropped}, for a route's
+    stops (kept in a table, stopstore.copy_forward) when it's copied or changed to type dst."""
+    return {k: _stop_kind_for(dst, k) for k in kinds.get(src).stop_kinds}
+
+
+def stop_changes(stop_kind_list, dst):
+    """What happens to stops of these kinds (one entry per stop) in route type dst, in words."""
+    dropped = sum(1 for k in stop_kind_list if _stop_kind_for(dst, k) is None)
+    rekinded = {}
+    for k in stop_kind_list:
+        new = _stop_kind_for(dst, k)
+        if new is not None and new != k:
+            rekinded[(k, new)] = rekinded.get((k, new), 0) + 1
+    changes = []
+    if dropped:
+        changes.append(f"{_plural(dropped, 'stop')} {'was' if dropped == 1 else 'were'} dropped: "
+                       f"{kinds.label(dst)} routes can't use them.")
+    for (a, b), count in rekinded.items():
+        changes.append(f"{_plural(count, a + ' stop')} became {b} stops.")
+    return changes
+
+
 def _from_tsd(body):
     """TSD rally text -> drive layout lines, with counts of what changed."""
     out, n = [], {"timing": 0, "out": 0, "cp": 0, "sections": 0}

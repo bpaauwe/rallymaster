@@ -145,7 +145,7 @@ def test_pre_run_teams(app, client, rally):
     add_team(bob, eid, "Course Crew", "1", prerun="1")
     add_team(bob, eid, "Gravel Travelers", "12")
     crew, gt = join(app, client, "Course Crew"), join(app, client, "Gravel Travelers")
-    photo = row(app, "SELECT photo FROM stop_positions WHERE photo IS NOT NULL")["photo"]
+    photo = row(app, "SELECT photo FROM route_stops WHERE photo IS NOT NULL")["photo"]
     # an early team sees only the name and date
     page = gt.get("/team/").data.decode()
     assert "Not active yet" in page and "Route instructions" not in page and "/team/stop/" not in page
@@ -189,7 +189,7 @@ def test_helpers(app, client, rally):
     bob, rid, eid = rally
     sue = client().signup("Sue", "sue@example.com")
     bob.post(f"/events/{eid}/organizers", {"email": "sue@example.com", "role": "helper"})
-    photo = row(app, "SELECT photo FROM stop_positions WHERE photo IS NOT NULL")["photo"]
+    photo = row(app, "SELECT photo FROM route_stops WHERE photo IS NOT NULL")["photo"]
     assert sue.get(f"/events/{eid}").status_code == 404 and b"Photo Day" not in sue.get("/dashboard").data
     set_stage(bob, eid, "open")
     add_team(bob, eid, "Gravel Travelers", "12")

@@ -37,8 +37,8 @@ def place(app, rid, key, lat, lon, photo=None):
     import db
     with app.app_context():
         vid = db.one("SELECT current_version_id FROM routes WHERE id = ?", rid)[0]
-        db.run("INSERT OR REPLACE INTO stop_positions (route_version_id, stop_key, lat, lon, photo) VALUES (?, ?, ?, ?, ?)",
-               vid, key, lat, lon, photo)
+        db.run("UPDATE route_stops SET lat = ?, lon = ?, photo = ? WHERE route_version_id = ? AND stop_key = ?",
+               lat, lon, photo, vid, key.upper())
 
 
 def status(bob, eid, s):
@@ -149,7 +149,11 @@ def test_each_team_gets_its_own_order(app, client, make_club):
     import routeinfo
     body = "[ROUTE]\n0.00 | Start\n[STOPS]\n" + "".join(f"P{i} | photo | 38.7{i},-120.7 | | Spot caption {i}\n" for i in range(1, 9))
     with app.app_context():
-        db.run("UPDATE route_versions SET text = ? WHERE route_id = ?", routeinfo.compose("photo", "R", body), rid)
+        import stopstore
+        vid = db.one("SELECT current_version_id FROM routes WHERE id = ?", rid)[0]
+        db.run("DELETE FROM route_stops WHERE route_version_id = ?", vid)
+        text, _, _, _ = stopstore.take_in(vid, "photo", routeinfo.compose("photo", "R", body))
+        db.run("UPDATE route_versions SET text = ? WHERE id = ?", text, vid)
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Photo Day"})
     eid = row(app, "SELECT id FROM events")["id"]
     status(bob, eid, "open")
