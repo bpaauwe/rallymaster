@@ -177,8 +177,17 @@ def questions(rid, form=None, errors=None, status=200):
     return render_template("questions.html", route=route, items=items, summary=summary, sel=sel, v=v,
                            choices=choices,
                            form=form, errors=errors or [], n_drafts=stopstore.n_drafts(rid),
-                           points=sum(s.points or 0 for s, _, _ in items),
-                           photo_url=lambda name: url_for("photo.get", name=name) if name else None), status
+                           points=sum(s.points or 0 for s, _, _ in items), noun="questions",
+                           open_url=lambda key: url_for("stopedit.questions", rid=rid, q=key),
+                           meta=lambda s, row: summary(s),
+                           thumb=lambda row: photo_url(row.get("ref_photo")),
+                           add_url=url_for("stopedit.questions", rid=rid, q="new"), add_label="+ Add a question",
+                           empty="No questions yet. Add the first one here, or type [STOPS] lines in the route text.",
+                           photo_url=photo_url), status
+
+
+def photo_url(name):
+    return url_for("photo.get", name=name) if name else None
 
 
 def _clean(text, what, errors, required=False):

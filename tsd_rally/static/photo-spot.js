@@ -124,6 +124,14 @@
     F.n.value = r.n;
     gstat.textContent = 'Captured from ' + r.n + ' of ' + fixes.length + ' fixes: accuracy \u00b1' +
       r.acc.toFixed(0) + ' m, scatter ' + r.spread.toFixed(1) + ' m. Save to keep it.';
+    const sum = $('gps-summary');                         // the Photo spots editor's summary box
+    if (sum) {
+      sum.innerHTML = '';
+      const b = document.createElement('b');
+      b.textContent = 'Captured';
+      sum.append(b, ' \u00b7 \u00b1' + r.acc.toFixed(0) + ' m \u00b7 ' + r.n + ' readings (not saved yet)');
+      startBtn.textContent = 'Capture again';
+    }
     showOriginal();
   }
 

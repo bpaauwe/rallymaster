@@ -1,0 +1,18 @@
+{# The stop editors' list (questions.html, photo_spots.html). Needs: route, items [(stop, state, row)],
+   sel, open_url(key), meta(stop, row), thumb(row) (a photo URL or None), add_url, add_label, empty. #}
+<ol class="se-list" id="se-list" data-order-url="{{ url_for('stopedit.order', rid=route.id) }}" data-csrf="{{ csrf_token() }}"{% if not items %} hidden{% endif %}>
+{% for s, state, row in items %}{% set th = thumb(row) %}<li id="{{ s.key }}" data-key="{{ s.key }}" class="{{ state }}{% if sel and sel.key == s.key %} on{% endif %}">
+ <span class="grip" aria-hidden="true" title="Drag to move">⋮⋮</span>
+ <span class="num">{{ loop.index }}</span>
+ <a class="body" href="{{ open_url(s.key) }}">
+  <span class="q">{{ s.text or s.key }}</span>{% if state == 'new' %} <span class="tag new">New</span>{% elif state == 'changed' %} <span class="tag chg">Changed</span>{% endif %}
+  <span class="meta"><span class="keyc">{{ s.key }}</span> {{ meta(s, row) }}</span></a>
+ {% if th %}<img class="thumb" src="{{ th }}" alt="" loading="lazy">{% endif %}
+ <form class="mv" method="post" action="{{ url_for('stopedit.order', rid=route.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ s.key }}">
+  <button name="move" value="up" aria-label="Move {{ s.key }} up"{% if loop.first %} disabled{% endif %}>↑</button>
+  <button name="move" value="down" aria-label="Move {{ s.key }} down"{% if loop.last %} disabled{% endif %}>↓</button>
+ </form>
+</li>{% endfor %}</ol>
+{% if not items %}<p class="card">{{ empty }}</p>{% endif %}
+<a class="se-add" href="{{ add_url }}">{{ add_label }}</a>

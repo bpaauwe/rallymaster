@@ -1,34 +1,86 @@
 {% extends 'base.html' %}{% set nav = 'library' %}
-{% block title %}Photo spots - {{ route.name }} - Route Sheets{% endblock %}
+{% set p = sel.row.pos if sel else None %}
+{% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
+{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Photo spots - {{ route.name }} - Route Sheets{% endblock %}
 {% block main %}
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / photo spots</nav>
-<div class="row between top" style="margin:10px 0 16px">
- <div><h1>Photo spots</h1>
-  <p class="muted" style="margin:6px 0 0">Version {{ route.version_number }} · each spot is a <code>photo</code> line in the route's [STOPS] section.
-   Open a spot on your phone at the place itself to capture its position.</p></div>
- <a class="btn" href="{{ url_for('library.edit_route', rid=route.id) }}">Edit route text</a>
+<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+{% if sel %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
+<div class="se{% if sel %} se-has-sel{% endif %}">
+<nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / photo spots</nav>
+<div class="se-head">
+ <h1>Photo spots</h1>
+ <p class="muted small">Version {{ route.version_number }} · {{ rows|length }} spot{{ 's' if rows|length != 1 }} · each team gets them in its own order.
+  Open a spot on your phone at the place itself to take its photo and capture where it is.</p>
 </div>
-{% if n_drafts %}<div class="notice row between" style="margin-bottom:16px">
- <span><strong>{{ n_drafts }} change{{ 's' if n_drafts != 1 }} not saved yet.</strong> Save them as one new version of the route when you're done.</span>
- <form method="post" action="{{ url_for('photo.save_spots', rid=route.id) }}" class="row" style="gap:8px">
+
+<div class="se-grid">
+<section class="se-listwrap" aria-label="Photo spots">
+ {% include '_stop_list.html' %}
+ <p class="small muted">Teams see each spot's photo and name, and the description when they open it. Positions and notes are for organizers only.
+  Changes are kept as drafts until you save a version; you can also type <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>.</p>
+</section>
+
+{% if sel %}<section class="se-formwrap" aria-label="{{ 'New photo spot' if sel.new else 'Photo spot ' ~ sel.key }}">
+ <form id="spot-form" class="se-form" method="post" enctype="multipart/form-data" action="{{ url_for('photo.spot', rid=route.id, key='new' if sel.new else sel.key) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button class="primary" name="action" value="save">Save version</button>
-  <button name="action" value="discard" data-msg="Discard the unsaved changes to the photo spots?" onclick="return confirm(this.dataset.msg)">Discard changes</button>
- </form></div>{% endif %}
-{% if not rows %}<section class="card"><p style="margin:0">This route has no photo spots yet. Add lines like
- <code>P1 | photo | | | Red barn with a quilt block</code> under <code>[STOPS]</code> in the route text.</p></section>
-{% else %}<section class="card" style="padding:0"><div class="scroll"><table class="list">
- <thead><tr><th>Spot</th><th>Photo</th><th>Name and description</th><th>Position</th><th></th></tr></thead>
- <tbody>{% for r in rows %}<tr>
-  <td><strong>{{ r.key }}</strong>{% if r.draft %}<br><span class="badge warn">Not saved</span>{% endif %}</td>
-  <td>{% if r.photo %}<img src="{{ r.photo }}" alt="Photo for {{ r.key }}" style="width:88px;height:66px;object-fit:cover;border-radius:6px">{% else %}<span class="muted small">No photo</span>{% endif %}</td>
-  <td>{{ r.stop.text or '' }}{% if r.stop.details %}<br><span class="tiny muted">{{ r.stop.details }}</span>{% endif %}</td>
-  <td class="small">{% if r.ref %}{{ '%.5f, %.5f'|format(r.ref[0], r.ref[1]) }}
-   {% if r.pos and r.pos.accuracy_m is not none %}<br><span class="muted">±{{ fmt(r.pos.accuracy_m) }}, {{ r.pos.samples or '?' }} readings</span>{% endif %}
-   {% if r.pos and r.pos.adj_lat is not none %}<br><span class="muted">pin adjusted</span>{% endif %}
-   {% else %}<span class="muted">Not captured</span>{% endif %}</td>
-  <td><a class="btn small" href="{{ url_for('photo.spot', rid=route.id, key=r.key) }}">{{ 'Edit' if r.ref or r.photo else 'Capture' }}</a></td>
- </tr>{% endfor %}</tbody></table></div></section>{% endif %}
-{% if orphans %}<p class="small muted">Unsaved changes for spots no longer in the route text: {{ orphans|join(', ') }}. They are kept if you save, but not used.</p>{% endif %}
-<p class="small muted">Teams see each spot's photo and name in their own order, and the description when they open it. Positions and notes are for organizers only.</p>
+  <div class="se-formhead"><a href="{{ url_for('photo.spots', rid=route.id) }}">&larr; Photo spots</a><span class="keyc">{{ sel.key }}</span></div>
+  <div class="eyebrow">{{ 'New photo spot' if sel.new else 'Spot ' ~ sel.n ~ ' of ' ~ sel.total }}</div>
+  {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <label class="fld"><b>Name</b><input name="title" value="{{ form.get('title', '') if form else (p.title if p else '') }}" maxlength="120" placeholder="Red barn"></label>
+  <label class="fld"><b>Description <span class="muted" style="font-weight:400">(shown under the photo)</span></b>
+   <textarea name="details" rows="2" maxlength="400">{{ form.get('details', '') if form else (p.details if p else '') }}</textarea></label>
+
+  <div class="fld"><b>Photo</b>
+   {% if sel.row.photo %}<div id="photo-current-box" class="spot-photo"><img src="{{ sel.row.photo }}" alt="The spot's photo">
+    <label class="tiny"><input type="checkbox" name="remove_photo" value="1"> Remove this photo</label></div>{% endif %}
+   <img id="photo-preview" class="spot-photo-new" alt="New photo" hidden>
+   <div id="photo-buttons" class="here-btns" hidden>
+    <button type="button" id="photo-take" class="primary">{{ 'Retake photo' if sel.row.photo else 'Take photo' }}</button>
+    <button type="button" id="photo-choose">Choose…</button>
+    <button type="button" id="photo-discard" hidden>Discard new photo</button></div>
+   <div id="photo-native"><input id="photo" name="photo" type="file" accept="image/*" class="se-file" aria-label="Choose a photo"></div>
+   <input id="photo-camera" type="file" accept="image/*" capture="environment" hidden>
+   <span id="photo-status" class="hint" role="status">Photos are made smaller on your device before they upload.</span></div>
+
+  <div class="fld"><b>Position</b>
+   <div class="gpsbox">
+    <div class="small"><span id="gps-summary">{% if p and p.lat is not none %}<b>Captured</b>{% if p.accuracy_m is not none %} · ±{{ fmt(p.accuracy_m) }}{% endif %}{% if p.samples %} · {{ p.samples }} readings{% endif %}{% elif sel.row.ref %}<b>Typed in the route text</b> · used until it's captured{% else %}<b>Not captured</b>{% endif %}</span>
+     <br><span class="muted">Stand where a car should stop and hold still.</span></div>
+    <div class="gpsctl"><select id="gps-seconds" aria-label="Collect for"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select>
+     <button type="button" id="gps-start" class="primary">{{ 'Capture again' if p and p.lat is not none else 'Capture here' }}</button>
+     <button type="button" id="gps-stop" hidden>Finish now</button></div>
+   </div>
+   <p id="gps-status" class="hint" role="status"></p>
+   <div id="map" class="spot-map" hidden></div>
+   <div class="here-btns"><button type="button" id="adj-start">Adjust pin</button><button type="button" id="adj-clear">Clear pin</button></div>
+   <span class="hint">An adjusted pin is used for scoring; the capture is kept. Drag the pin on the map.</span>
+   <details class="nums"><summary class="small">Position numbers</summary>
+    <div class="grid3">
+     <label class="f"><span>Latitude</span><input id="lat" name="lat" inputmode="decimal" value="{{ val('lat') }}"></label>
+     <label class="f"><span>Longitude</span><input id="lon" name="lon" inputmode="decimal" value="{{ val('lon') }}"></label>
+     <label class="f"><span>Accuracy (m)</span><input id="accuracy_m" name="accuracy_m" inputmode="decimal" value="{{ val('accuracy_m') }}"></label>
+     <label class="f"><span>Scatter (m)</span><input id="spread_m" name="spread_m" inputmode="decimal" value="{{ val('spread_m') }}"></label>
+     <label class="f"><span>Readings used</span><input id="samples" name="samples" inputmode="numeric" value="{{ val('samples') }}"></label>
+     <label class="f"><span>Pin latitude</span><input id="adj_lat" name="adj_lat" inputmode="decimal" value="{{ val('adj_lat') }}"></label>
+     <label class="f"><span>Pin longitude</span><input id="adj_lon" name="adj_lon" inputmode="decimal" value="{{ val('adj_lon') }}"></label>
+    </div></details></div>
+
+  <label class="fld"><b>Where exactly to stop <span class="muted" style="font-weight:400">(organizers only)</span></b>
+   <input name="note" value="{{ val('note') }}" maxlength="200" placeholder="e.g. driver's side, at the second driveway"></label>
+
+  <div class="foot"><button class="primary" name="then" value="list">Save</button>
+   <button name="then" value="next">{{ 'Save & next spot' if next_key or sel.new else 'Save & add a spot' }}</button></div>
+  {% if not sel.new %}<p class="center"><button type="submit" form="del-form" class="linkish danger" data-confirm="Delete {{ sel.key }}? It goes when you save the version.">Delete this spot</button></p>{% endif %}
+ </form>
+ {% if not sel.new %}<form id="del-form" method="post" action="{{ url_for('photo.spot', rid=route.id, key=sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"></form>{% endif %}
+</section>{% endif %}
+</div>
+{% include '_stop_savebar.html' %}
+</div>
+<script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+{% if sel %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='photo-spot.js') }}"></script>{% endif %}
 {% endblock %}

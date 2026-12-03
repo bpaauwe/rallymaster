@@ -46,7 +46,7 @@ def test_photo_spots_drafts_and_versions(app, client, photo_route):
     bob, rid = photo_route
     assert row(app, "SELECT kind FROM routes WHERE id = ?", rid)["kind"] == "photo"
     page = bob.get(f"/routes/{rid}/photo-spots").data
-    assert page.count(b"/photo-spots/P") == 3 and b"Not captured" in page and b"38.74210, -120.79870" in page
+    assert page.count(b"/photo-spots/P") == 3 and b"Not captured" in page and b"Position typed in the route text" in page
     assert b"Photo spots" in bob.get(f"/routes/{rid}").data
     r = capture(bob, rid, "P2", 38.75, -120.80, note="Driver's side", photo=(io.BytesIO(PNG), "barn.png"))
     assert r.status_code == 302
@@ -55,7 +55,7 @@ def test_photo_spots_drafts_and_versions(app, client, photo_route):
     assert re.fullmatch(r"[0-9a-f]{32}\.png", d["photo"])
     assert row(app, "SELECT COUNT(*) n FROM route_stops WHERE lat IS NOT NULL")["n"] == 0   # nothing saved yet
     page = bob.get(f"/routes/{rid}/photo-spots").data
-    assert b"1 change not saved yet" in page and b"Not saved" in page
+    assert b"1 change</b> not saved" in page and b"Changed" in page
     # problems: half a position, or a file that isn't an image
     assert capture(bob, rid, "P3", 38.7, "").status_code == 400
     r = capture(bob, rid, "P3", 38.7, -120.7, photo=(io.BytesIO(b"GIF89a..."), "x.gif"))
@@ -214,3 +214,33 @@ def test_editor_help_follows_the_route_type(app, client, photo_route):
     drive = make_route(bob, "Drive", "0.00 | Start", kind="drive")
     page = bob.get(f"/routes/{drive}/edit").data.decode()
     assert 'data-type="drive"' in page and "<span data-type-label>Group drive</span> sections" in page
+
+
+def test_photo_spots_added_renamed_moved_and_deleted(app, client, photo_route):
+    """The Photo spots page is a stop editor now: spots are added, named, moved and deleted there."""
+    bob, rid = photo_route
+    page = bob.get(f"/routes/{rid}/photo-spots/new").data.decode()
+    assert 'action="/routes/1/photo-spots/new"' in page and "New photo spot" in page and ">P4<" in page
+    r = bob.post(f"/routes/{rid}/photo-spots/new", {"title": "Covered bridge", "details": "Look for the red roof",
+                                                    "lat": "38.76", "lon": "-120.81", "then": "list"})
+    assert r.status_code == 302
+    capture(bob, rid, "P1", 38.7421, -120.7987, title="Red barn, again", details="With the quilt block")
+    assert bob.post(f"/routes/{rid}/photo-spots/P2", {"title": "Bad | name"}).status_code == 400
+    bob.post(f"/routes/{rid}/photo-spots/P3", {"action": "delete"})
+    bob.post(f"/routes/1/stops/order", {"key": "P4", "before": "P1"})
+    page = bob.get(f"/routes/{rid}/photo-spots").data.decode()
+    assert "Covered bridge" in page and "New" in page and "P3" not in page.split('id="se-list"')[1].split("</ol>")[0]
+    bob.post(f"/routes/{rid}/photo-spots/save", {"action": "save"})
+    rows = _rows(app, rid)
+    assert [(r["stop_key"], r["seq"]) for r in rows] == [("P4", 1), ("P1", 2), ("P2", 3)]
+    assert (rows[0]["title"], rows[0]["details"], rows[0]["lat"]) == ("Covered bridge", "Look for the red roof", 38.76)
+    assert (rows[1]["title"], rows[1]["details"]) == ("Red barn, again", "With the quilt block")
+    text = bob.get(f"/routes/{rid}/download/txt").data.decode()
+    assert "P4 | photo | | | Covered bridge | Look for the red roof" in text and "P3 |" not in text
+
+
+def _rows(app, rid):
+    import db
+    with app.app_context():
+        return db.all("SELECT s.* FROM route_stops s JOIN routes r ON r.current_version_id = s.route_version_id "
+                      "WHERE r.id = ? ORDER BY s.seq", rid)
