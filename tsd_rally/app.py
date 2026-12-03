@@ -69,6 +69,12 @@ def routeinfo_labels():
     return routeinfo.KIND_LABELS
 
 
+def _back_to_event(rid):
+    """For templates: the event to go back to from this route's pages, or None (returnto.py)."""
+    import returnto
+    return returnto.event_for(rid)
+
+
 def _stop_editor_of(kind):
     """For templates: a route type's stop editor ({endpoint, noun, title}) or None."""
     import stop_editor
@@ -114,8 +120,11 @@ def create_app(config=None):
     app.jinja_env.filters["plain_text"] = plain_text
     app.jinja_env.globals.update(route_types=lambda: dict(sorted(routeinfo_labels().items(), key=lambda kv: kv[0] != "drive")),
                                  csrf_token=auth.csrf_token, today=lambda: date.today().isoformat(),
-                                 is_master=auth.is_master, stop_editor=_stop_editor_of)
+                                 is_master=auth.is_master, stop_editor=_stop_editor_of,
+                                 back_to_event=_back_to_event)
     app.before_request(auth.load_user)
+    import returnto
+    app.before_request(returnto.before_request)     # Back to the event, from its route's pages
     app.before_request(auth.check_csrf)
 
     import admin

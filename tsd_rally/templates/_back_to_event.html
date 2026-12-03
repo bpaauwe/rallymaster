@@ -1,0 +1,2 @@
+{# "Back to the event" on a route's pages, when you came from the event (returnto.py). Needs: rid. #}
+{% set back = back_to_event(rid) %}{% if back %}<p class="back-event" style="margin:0 0 8px"><a class="btn small" href="{{ back.url }}">&larr; Back to the event: {{ back.title }}</a></p>{% endif %}

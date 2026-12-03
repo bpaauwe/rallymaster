@@ -3,6 +3,7 @@
 {% macro cell(c) %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.lines %}{% for l in c.lines %}<div>{{ l|rich }}</div>{% endfor %}{% elif c.rich %}{{ c.t|rich }}{% else %}{{ c.t }}{% endif %}</td>{% endmacro %}
 {% from '_share_menu.html' import route_share_menu %}
 {% block main %}
+{% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.index') }}">Route library</a> / {{ route.name }}</nav>
 <div class="row between top" style="margin-top:10px">
  <div class="stack" style="gap:6px">
