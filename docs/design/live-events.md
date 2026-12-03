@@ -267,7 +267,7 @@ Designed in full on Dec 2, 2026: see [Phase 3: poker runs and automatic check-in
 - **Stops:** `card` stops by GPS, by mileage, or a staffed QR stop, each **shown** on the sheet or **hidden** until arrival.
 - **Dealing:** the server deals from a cryptographically random shuffle: a **shared shoe** of one or more decks, or a **fresh deck per team**.
 - **Options:** number of decks, wild cards, best 5 of N, a buy-an-extra-card stop, discard and redraw at the finish.
-- **Scoring:** standard hand ranks, ties broken by kickers; with several decks, five of a kind ranks above a straight flush.
+- **Scoring:** standard hand ranks, ties broken by kickers; with several decks, five of a kind ranks above a straight flush; exact ties go to a draw-off (see [Phase 3](#phase-3-poker-runs-and-automatic-check-ins)).
 
 ### Course marker rally (Phase 4)
 
@@ -659,6 +659,8 @@ Designed Dec 2, 2026. A poker run is a drive where each team collects a card at 
   - **staffed**, where a helper at the stop deals the card, or the team scans the stop's QR code.
 - **Showing cards:** the organizer chooses per event. **Face up** (the default) shows each card as it's dealt. **Face down** shows only how many cards a team has, and the hands are turned over when the results are published.
 - **Hosting:** stay on GoDaddy. Phones poll and post small batches, SQLite runs in WAL mode, and a 60-car load test comes before the first real event.
+- **Missed stops (Dec 2):** filled in at the finish, so a team isn't penalized for poor GPS or a phone problem. A team that skips several stops, or gives up, isn't filled in automatically: that's up to the organizer.
+- **Exact ties (Dec 2):** a **draw-off**. Each tied team draws a card, the highest wins, and teams still level draw again.
 
 ### Card stops
 
@@ -711,12 +713,25 @@ Every check-in is kept in `checkins` with its `source` (`auto`, `mark`, `staff` 
 - **Fresh deck per team.** Each team's deck is shuffled on its first deal. A team never gets the same card twice.
 - **What a card is:** rank and suit (`QH`, `10S`), stored as the check-in's award (`awards`: `checkin_id`, `value_json`, `points`).
 - **Pre-run teams** deal from a separate test shoe, so testing never uses up the event's cards. Clearing test results clears their cards.
+- **Missed stops.**
+  - **Finishing:** a team has finished when it's dealt at the route's last card stop, or an organizer marks it finished on the board.
+  - **Filled in automatically:** when a team finishes, each earlier card stop it has no card for is a missed stop. If it has missed no more than the event's allowance (Live settings, **1** by default, 0 turns it off), those cards are dealt then and there, from the shoe as usual. They're marked "filled in at the finish" (check-in `source = finish`) on the board and the results.
+  - **Up to the organizer:** a team over the allowance, or one that never finishes, gets nothing automatically. The board flags it ("Missed 2 stops") with **Deal missed cards…**, which deals all or some of them with a reason.
+  - **Evidence for the decision:** beside each missed automatic stop the board shows what the track says: how close the car came ("track passed 400 ft away"), or "no fixes nearby" for a dead zone or a phone that was off.
+  - Missed stops are any kind: shown or hidden, automatic, I'm here or staffed.
 - **Later, not in the first version:** wild cards, buying an extra card, and discarding and redrawing at the finish. They're event settings, added when someone asks for them.
 
 ### Hands and results
 
 - **The best five:** with five or more cards, the best five count, so a sixth stop gives a better chance. With fewer than five, the hand is what it is: a pair still beats a high card.
-- **Ranking:** the standard order, high card up to straight flush. With more than one deck, **five of a kind** ranks above a straight flush. A tie is broken by kickers. Hands that are exactly equal share the place, and the organizer can break that tie by hand (a high-card draw at the finish, say).
+- **Ranking:** the standard order, high card up to straight flush. With more than one deck, **five of a kind** ranks above a straight flush. A tie is broken by kickers. Suits never break a tie, so hands that are exactly equal (the same five ranks) tie.
+- **Draw-off (the default for exact ties).**
+  - The results page marks the tie ("4=") and shows a **Draw-off** box. Each tap of **Draw round N** deals one card to every team still tied, from a freshly shuffled draw-off deck kept apart from the shoe, so it works the same with either deck choice and doesn't change the shoe's count.
+  - The highest rank wins (ace high; suits don't count). Teams that drew the same top rank draw again, and so on. A tie of three or more is drawn until every team has its own place.
+  - One round per tap lets it be run at the awards. The tied teams' phones show their draw-off cards as they're dealt.
+  - **Set the order by hand** is there for an organizer who'd rather use a real deck at the awards; it's logged.
+  - The draw is kept (`tiebreaks`: `event_id`, `round`, `team_id`, `card`) and shown under the places ("Draw-off: K♠ beat 4♥, after 9♣ and 9♥"). Publishing with a tie not yet drawn asks first.
+  - **Share the place** is the other choice in Live settings.
 - **Results:** results and the team's phone show each hand with its cards, its name ("Full house, queens over sevens") and its place. Face-down events show the hands only once the results are published.
 
 ### Screens (mock-ups 26 to 33)
@@ -726,11 +741,13 @@ Every check-in is kept in `checkins` with its `source` (`auto`, `mark`, `staff` 
 - **28. Card dealt.** A full-screen card for a few seconds: "Old mill: queen of hearts". Then back to the hand.
 - **29. Face-down event.** Card backs, "3 cards so far · turned over at the finish".
 - **30. Staffed stop (helper's phone).** The stop's name, then the teams by car number, each with **Deal**, or ✓ and the card already dealt.
-- **31. Live board, poker run.** The map with each team's last position and the stops. Each team row shows its cards and best hand. A team not heard from for 5 minutes is flagged.
-- **32. Results, poker run.** Ranked hands with their cards and names, with ties marked.
+- **31. Live board, poker run.** The map with each team's last position and the stops. Each team row shows its cards and best hand. A team not heard from for 5 minutes is flagged. A finished team over the missed-stop allowance is flagged with what its track shows and **Deal missed cards…**.
+- **32. Results, poker run.** Ranked hands with their cards and names. An exact tie for 4th mid draw-off: both drew a 9, with **Draw round 2** and **Set the order by hand**.
 - **33. Poker rules (event page, Live settings).**
   - **Deck:** shared shoe (decks: auto or a number) or a fresh deck per team.
   - **Cards:** face up as dealt, or face down until the finish.
+  - **Missed stops:** fill in automatically at the finish, up to N stops (1).
+  - **Exact ties:** draw-off, or share the place.
   - **Positions:** keep for N days.
 
 ### Build order
@@ -744,14 +761,15 @@ Every check-in is kept in `checkins` with its `source` (`auto`, `mark`, `staff` 
 4. **Dealing:**
    - the shoe and fresh decks, and deals from all three ways of checking in;
    - the team's phone (face up or down), the staffed stops page and stop QR codes;
-   - pre-run test shoes.
-5. **Hands, results and the live board** for poker runs.
+   - pre-run test shoes;
+   - finishing, and filling in missed stops.
+5. **Hands, results and the live board** for poker runs, with Deal missed cards and the draw-off.
 6. **A 60-car load test** (simulated phones posting fixes), then the poker run tutorial guide and screenshots, and the type out of preview.
 
 ### Open questions
 
-- [ ] **A team that never passes a hidden stop** (a wrong turn) gets no card there. Should the organizer be able to deal it a card at the finish (a "missed stop" card), or does it play the hand it has?
-- [ ] **Ties:** is "share the place, organizer breaks it by hand" right, or should a tie go to the team that finished first?
+- [x] **Missed stops:** decided Dec 2. Filled in at the finish up to an allowance (1); more is up to the organizer. See Dealing.
+- [x] **Ties:** decided Dec 2. A draw-off, highest card wins, equal ranks draw again. See Hands and results.
 
 ## Open questions
 

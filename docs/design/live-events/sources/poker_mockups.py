@@ -131,36 +131,46 @@ body.site{{font-family:Inter,'Liberation Sans',Arial,sans-serif}} {CARD_CSS}
  .tie{{font-size:12px;font-weight:700;color:#92400e;background:#fef3c7;border-radius:99px;padding:2px 8px}}
 </style></head><body class="site"><main>"""
 
-board_rows = [("12", "Gravel Travelers", ["QH", "7S", "QC"], "Pair of queens", "2 min ago", False),
-              ("5", "Dust Devils", ["8D", "8S", "3C", "3H"], "Two pair, eights and threes", "1 min ago", False),
-              ("21", "Rally Rookies", ["KS", "2D"], "King high", "6 min ago", True),
-              ("7", "Map Readers", ["AH", "AD", "AC"], "Three aces", "just now", False)]
+board_rows = [("12", "Gravel Travelers", ["QH", "7S", "QC"], "Pair of queens", "2 min ago", ""),
+              ("5", "Dust Devils", ["8D", "8S", "3C", "3H"], "Two pair, eights and threes", "1 min ago", ""),
+              ("21", "Rally Rookies", ["KS", "5S"], "King high", "6 min ago", "late"),
+              ("7", "Map Readers", ["AH", "AD", "AC"], "Three aces", "just now", ""),
+              ("33", "Sidewinders", ["QD", "7C", "2H"], "Queen high", "Finished 10:51", "missed")]
+MISSED = ('<span class=flag>Missed 2 stops</span><div class="small muted" style="margin-top:4px">Old mill: track passed 400 ft away<br>'
+          'Water tower: no fixes nearby</div>')
+BTN = {"missed": '<button class="small primary">Deal missed cards…</button>'}
 board = SITE_HEAD + """<nav class="small muted">My events / Foothills Poker Run</nav>
 <nav class="live-tabs" style="margin:10px 0 14px"><a class="on">Live board</a><a>Results</a><a>Event page</a></nav>
-<div class="row between" style="align-items:baseline"><h1 style="margin:0">Live board</h1><span class="muted small">Running · refreshed 10:52:14 · shoe: 1 deck, 39 cards left</span></div>
+<div class="row between" style="align-items:baseline"><h1 style="margin:0">Live board</h1><span class="muted small">Running · refreshed 10:52:14 · shoe: 1 deck, 37 cards left</span></div>
 <div class="mapbox" style="margin:14px 0">
  <span class="rd" style="left:0;right:0;top:55%;height:10px;transform:rotate(-8deg)"></span><span class="rd" style="left:30%;top:0;bottom:0;width:9px;transform:rotate(12deg)"></span>
  <span class="rd" style="left:68%;top:0;bottom:0;width:9px"></span>
  <span class="st" style="left:12%;top:58%"></span><span class="st" style="left:31%;top:30%"></span><span class="st" style="left:52%;top:50%"></span>
  <span class="st" style="left:69%;top:22%"></span><span class="st" style="left:86%;top:46%"></span>
- <span class="car" style="left:36%;top:44%">12</span><span class="car" style="left:58%;top:49%">5</span><span class="car late" style="left:20%;top:56%">21</span><span class="car" style="left:69%;top:34%">7</span>
+ <span class="car" style="left:36%;top:44%">12</span><span class="car" style="left:58%;top:49%">5</span><span class="car late" style="left:20%;top:56%">21</span><span class="car" style="left:69%;top:34%">7</span><span class="car" style="left:88%;top:38%">33</span>
 </div>
 <table class="t"><tr><th>Car</th><th>Team</th><th>Cards</th><th>Best hand</th><th>Last heard</th><th></th></tr>""" + "".join(
     f'<tr><td><b>{n}</b></td><td>{name}</td><td><span class="mini">{"".join(card(c, "sm") for c in cs)}</span></td><td>{h}</td>'
-    f'<td>{seen} {"<span class=flag>no fixes for 6 min</span>" if late else ""}</td><td><button class="small">Deal by hand</button></td></tr>'
-    for n, name, cs, h, seen, late in board_rows) + "</table></main></body></html>"
+    f'<td>{seen} {"<span class=flag>no fixes for 6 min</span>" if st == "late" else ""}{MISSED if st == "missed" else ""}</td>'
+    f'<td>{BTN.get(st, """<button class="small">Deal by hand</button>""")}</td></tr>'
+    for n, name, cs, h, seen, st in board_rows) + "</table></main></body></html>"
 
+DRAW = ('<div style="border:1px solid #fcd34d;background:#fffbeb;border-radius:10px;padding:10px 12px;min-width:250px">'
+        '<b>Draw-off for 4th</b><div class="small muted" style="margin:2px 0 8px">Highest card wins; equal ranks draw again</div>'
+        '<div class="small">Round 1: car 12 ' + card("9C", "sm") + ' car 33 ' + card("9H", "sm") + ' <b>equal</b></div>'
+        '<button class="small primary" style="margin-top:8px">Draw round 2</button> <button class="small">Set the order by hand</button></div>')
 res_rows = [(1, "7", "Map Readers", ["AH", "AD", "AC", "9S", "9D"], "Full house, aces over nines", ""),
             (2, "5", "Dust Devils", ["8D", "8S", "8C", "3C", "3H"], "Full house, eights over threes", ""),
-            (3, "12", "Gravel Travelers", ["QH", "QC", "QS", "7S", "2D"], "Three queens", "tie"),
-            (3, "33", "Sidewinders", ["QD", "QS", "QH", "7C", "2H"], "Three queens", "tie"),
-            (5, "21", "Rally Rookies", ["KS", "KH", "10D", "6C", "2D"], "Pair of kings", "")]
+            (3, "21", "Rally Rookies", ["KS", "KH", "10D", "6C", "5S"], "Pair of kings", ""),
+            ("4=", "12", "Gravel Travelers", ["QH", "QC", "7S", "4D", "2D"], "Pair of queens, 7-4-2", "draw"),
+            ("4=", "33", "Sidewinders", ["QD", "QS", "7C", "4H", "2H"], "Pair of queens, 7-4-2", "")]
 results = SITE_HEAD + """<nav class="small muted">My events / Foothills Poker Run</nav>
 <nav class="live-tabs" style="margin:10px 0 14px"><a>Live board</a><a class="on">Results</a><a>Event page</a></nav>
-<h1 style="margin:0 0 4px">Results</h1><p class="muted" style="margin:0 0 14px">Best five cards from 5 card stops · shared shoe, 1 deck · 5 teams</p>
+<h1 style="margin:0 0 4px">Results</h1><p class="muted" style="margin:0 0 14px">Best five cards from 5 card stops · shared shoe, 1 deck · 5 teams · 1 exact tie to draw off before publishing</p>
 <table class="t"><tr><th>Place</th><th>Car</th><th>Team</th><th>Hand</th><th></th></tr>""" + "".join(
     f'<tr><td><b>{pl}</b></td><td>{n}</td><td>{name}</td><td><span class="mini">{"".join(card(c, "sm") for c in cs)}</span>'
-    f'<div class="small" style="margin-top:4px">{h}</div></td><td>{"<span class=tie>Exact tie: break it by hand</span>" if t else ""}</td></tr>'
+    f'<div class="small" style="margin-top:4px">{h}</div></td>'
+    + (f'<td rowspan="2">{DRAW}</td>' if t == "draw" else ("" if pl == "4=" else "<td></td>")) + '</tr>'
     for pl, n, name, cs, h, t in res_rows) + "</table></main></body></html>"
 
 rules = SITE_HEAD + """<nav class="small muted">My events / Foothills Poker Run</nav>
@@ -174,7 +184,13 @@ rules = SITE_HEAD + """<nav class="small muted">My events / Foothills Poker Run<
  <fieldset style="border:0;padding:0;margin:0 0 16px"><legend><b>Cards on the team's phone</b></legend>
   <label style="display:block;margin:6px 0"><input type="radio" checked> Face up as they're dealt</label>
   <label style="display:block;margin:6px 0"><input type="radio"> Face down until the results are out</label></fieldset>
- <div style="margin:0 0 16px"><b>Hands</b><p class="small muted" style="margin:4px 0">The best five cards count. Exact ties share the place; break them by hand on the results page. Wild cards, buying a card and redraws come later.</p></div>
+ <fieldset style="border:0;padding:0;margin:0 0 16px"><legend><b>Missed stops</b></legend>
+  <label style="display:block;margin:6px 0">Fill in automatically at the finish: up to <input type="number" value="1" style="width:56px"> missed stop(s)</label>
+  <p class="small muted" style="margin:4px 0">More than that, or a team that doesn't finish, is up to you: the live board offers <b>Deal missed cards</b>.</p></fieldset>
+ <fieldset style="border:0;padding:0;margin:0 0 16px"><legend><b>Exact ties</b></legend>
+  <label style="display:block;margin:6px 0"><input type="radio" checked> <b>Draw-off</b>: each tied team draws a card, highest wins, equal ranks draw again</label>
+  <label style="display:block;margin:6px 0"><input type="radio"> Share the place</label>
+  <p class="small muted" style="margin:4px 0">The best five cards count. Wild cards, buying a card and redraws come later.</p></fieldset>
  <label><b>Keep positions for</b> <input type="number" value="30" style="width:70px"> days after the event closes</label>
  <p class="small muted">Phones send their position only while the event runs, between the live times; only organizers see it.</p>
  <button class="primary">Save settings</button></section></main></body></html>"""
@@ -182,7 +198,7 @@ rules = SITE_HEAD + """<nav class="small muted">My events / Foothills Poker Run<
 BOARDS = {"26. Phone, card stop editor": (editor, 390, 844), "27. Phone, poker run, cards face up": (running, 390, 844),
           "28. Phone, card dealt": (dealt, 390, 844), "29. Phone, poker run, cards face down": (facedown, 390, 844),
           "30. Phone, staffed stop": (staffed, 390, 844), "31. Live board, poker run": (board, 1280, 900),
-          "32. Results, poker run": (results, 1280, 640), "33. Poker rules": (rules, 1280, 700)}
+          "32. Results, poker run": (results, 1280, 640), "33. Poker rules": (rules, 1280, 860)}
 
 if __name__ == "__main__":
     import tempfile
