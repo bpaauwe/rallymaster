@@ -22,7 +22,8 @@ def test_the_stop_editor_is_with_the_big_links(app, client, make_club):
     assert page.index(link) < page.index('id="details"')
     set_stage(bob, eid, "open")
     page = bob.get(f"/events/{eid}").data.decode()
-    assert page.index(link) < page.index("<b>Live board</b>") < page.index("<b>Staffed stops</b>") < page.index('id="live"')
+    assert page.index("<b>Live board</b>") < page.index("<b>Staffed stops</b>") < page.index("<b>Stop QR codes</b>") \
+        < page.index(link) < page.index('id="live"')                     # the editor last, all above Live settings
     assert page.count("/card-stops") == 1                               # not in Live settings any more
     set_stage(bob, eid, "closed")
     assert link not in bob.get(f"/events/{eid}").data.decode()
@@ -54,3 +55,24 @@ def test_working_on_the_route_leads_back_to_the_route(app, client, make_club):
     assert "Back to the event" not in bob.get(f"/routes/{other}").data.decode()    # only this event's route
     sue = client().signup("Sue", "sue@example.com")
     assert "Back to the event" not in sue.get(f"/routes/{rid}?event={eid}").data.decode()   # not her event
+
+
+def test_a_newer_version_is_offered(app, client, make_club):
+    bob, rid, eid = setup(app, client, make_club)
+    assert 'id="newer-version"' not in bob.get(f"/events/{eid}").data.decode()
+    bob.get(f"/routes/{rid}/card-stops?event={eid}")
+    bob.post(f"/routes/{rid}/card-stops/C1", {"title": "The old mill", "how": "auto", "shown": "1", "radius_ft": "150"})
+    page = bob.post(f"/routes/{rid}/stops/save", {"action": "save", "_kind": "card-stops"}, follow_redirects=True).data.decode()
+    assert "Poker Day</strong> still uses version 1 of this route. The newest is version 2." in page
+    assert "Use version 2 for the event" in page
+    assert "Use version 2 for the event" in bob.get(f"/routes/{rid}/edit").data.decode()        # the route editor too
+    page = bob.get(f"/events/{eid}").data.decode()
+    assert 'id="newer-version"' in page and page.index('id="newer-version"') < page.index('<div class="big-links">')
+    r = bob.post(f"/events/{eid}/route", {"action": "latest"}, follow_redirects=True).data.decode()
+    assert 'id="newer-version"' not in r and "The event now uses the latest version" in r
+    assert "still uses version" not in bob.get(f"/routes/{rid}/card-stops").data.decode()
+    set_stage(bob, eid, "active", "viewing")                               # locked: nothing to offer
+    bob.post(f"/routes/{rid}/card-stops/C1", {"title": "Mill", "how": "auto", "shown": "1", "radius_ft": "150"})
+    bob.post(f"/routes/{rid}/stops/save", {"action": "save", "_kind": "card-stops"})
+    assert 'id="newer-version"' not in bob.get(f"/events/{eid}").data.decode()
+    assert "still uses version" not in bob.get(f"/routes/{rid}/card-stops").data.decode()
