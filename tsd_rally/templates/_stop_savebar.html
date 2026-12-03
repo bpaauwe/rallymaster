@@ -1,0 +1,7 @@
+{# The stop editors' save bar: sticks to the bottom of the screen while there are drafts. Needs route, n_drafts, noun. #}
+{% if n_drafts %}<form class="se-savebar" method="post" action="{{ url_for('stopedit.save_version', rid=route.id) }}">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <span><b>{{ n_drafts }} change{{ 's' if n_drafts != 1 }}</b> not saved</span>
+ <span class="se-savebar-btns"><button name="action" value="discard" class="se-ghost" data-confirm="Discard the unsaved changes to the {{ noun }}?">Discard</button>
+ <button name="action" value="save">Save version</button></span>
+</form>{% endif %}

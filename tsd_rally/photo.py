@@ -31,6 +31,7 @@ import live
 import perms
 import photo_scoring as scoring
 import positions
+import stops as fmt
 import stopstore
 import routeinfo
 import stages
@@ -79,84 +80,157 @@ def editable_photo_route(rid):
 
 
 def spot_rows(route):
-    """Each photo stop with its position (a draft if there is one) and whether it's a draft."""
-    saved = positions.for_version(route["current_version_id"])
-    pending = positions.drafts(route["id"])
+    """Each photo spot as it will be once the drafts are saved: {stop, key, pos (its row), draft
+    (state: '', 'changed' or 'new'), ref (where it is for scoring), photo (URL)}."""
+    items = stopstore.working_stops(route)
+    found = [fmt.stop_from(r, n) for n, (r, _) in enumerate(items, 1)]
+    fmt.resolve(found, stopstore.route_lines(route["version_text"], route["kind"]))
     out = []
-    for s in photo_stops(route["current_version_id"], route["kind"], route["version_text"]):
-        key = s.key.upper()
-        row = pending.get(key) or saved.get(key)
-        out.append({"stop": s, "key": key, "pos": row, "draft": key in pending,
-                    "ref": positions.reference_point(row, None, s), "photo": photo_url(row["photo"]) if row else None})
+    for s, (row, state) in zip(found, items):
+        if s.kind != "photo":
+            continue
+        out.append({"stop": s, "key": s.key.upper(), "pos": row, "draft": state,
+                    "ref": positions.reference_point(row, None, s), "photo": photo_url(row["photo"])})
     return out
+
+
+def spot_meta(r):
+    """'Captured · ±4 m · 14 readings · pin adjusted' for a spot's card."""
+    p = r["pos"]
+    if p.get("lat") is not None and not p.get("samples"):
+        bits = ["Position typed in"]
+    elif p.get("lat") is not None:
+        bits = ["Captured" + (f" · ±{units.fmt_distance(p['accuracy_m'])}" if p.get("accuracy_m") is not None else "")
+                + (f" · {p['samples']} readings" if p.get("samples") else "")]
+    elif r["ref"] is not None:
+        bits = ["Position typed in the route text"]
+    else:
+        bits = ["Not captured"]
+    if p.get("adj_lat") is not None:
+        bits.append("pin adjusted")
+    if not r["photo"]:
+        bits.append("no photo")
+    return " · ".join(bits)
+
+
+def _page(route, rows, sel=None, form=None, errors=(), status=200):
+    rid = route["id"]
+    by_key = {r["key"]: r for r in rows}
+    items = [(r["stop"], r["draft"], r["pos"]) for r in rows]
+    nxt = None
+    if sel and not sel.get("new"):
+        keys = [r["key"] for r in rows]
+        i = keys.index(sel["key"])
+        nxt = keys[i + 1] if i + 1 < len(keys) else None
+    return render_template("photo_spots.html", route=route, rows=rows, items=items, sel=sel, form=form,
+                           errors=list(errors), next_key=nxt, n_drafts=stopstore.n_drafts(rid), noun="photo spots",
+                           open_url=lambda key: url_for("photo.spot", rid=rid, key=key),
+                           meta=lambda s, row: spot_meta(by_key[s.key.upper()]),
+                           thumb=lambda row: photo_url(row.get("photo")),
+                           add_url=url_for("photo.spot", rid=rid, key="new"), add_label="+ Add a photo spot",
+                           empty="No photo spots yet. Add the first one here, standing at the spot, or type [STOPS] "
+                                 "lines in the route text.",
+                           fmt=lambda m: units.fmt_distance(m)), status
 
 
 @bp.route("/routes/<int:rid>/photo-spots")
 @auth.login_required
 def spots(rid):
     route = editable_photo_route(rid)
-    rows = spot_rows(route)
-    orphans = sorted(set(positions.drafts(rid)) - {r["key"] for r in rows})
-    return render_template("photo_spots.html", route=route, rows=rows, n_drafts=sum(r["draft"] for r in rows),
-                           orphans=orphans, fmt=lambda m: units.fmt_distance(m))
+    return _page(route, spot_rows(route))
 
 
 @bp.route("/routes/<int:rid>/photo-spots/<key>", methods=["GET", "POST"])
 @auth.login_required
 def spot(rid, key):
+    """One photo spot: its name and description, its photo, where it is (captured standing at the
+    spot), an adjusted pin and a note. Saved as a draft; key 'new' adds a spot."""
     route = editable_photo_route(rid)
     rows = spot_rows(route)
-    i = next((n for n, r in enumerate(rows) if r["key"] == key.upper()), None)
-    if i is None:
-        abort(404)
-    row = rows[i]
-    if request.method == "POST":
-        f = request.form
-        values, problems = {}, []
-
-        def num(name, lo, hi, label):
-            v = (f.get(name) or "").strip()
-            if not v:
-                return None
-            try:
-                x = float(v)
-            except ValueError:
-                problems.append(f"{label} must be a number.")
-                return None
-            if not lo <= x <= hi:
-                problems.append(f"{label} must be between {lo:g} and {hi:g}.")
-                return None
-            return x
-        values["lat"], values["lon"] = num("lat", -90, 90, "Latitude"), num("lon", -180, 180, "Longitude")
-        values["adj_lat"], values["adj_lon"] = num("adj_lat", -90, 90, "Pin latitude"), num("adj_lon", -180, 180, "Pin longitude")
-        values["accuracy_m"] = num("accuracy_m", 0, 100000, "Accuracy")
-        values["spread_m"] = num("spread_m", 0, 100000, "Scatter")
-        n = num("samples", 0, 100000, "Readings used")
-        values["samples"] = None if n is None else int(n)
-        values["note"] = (f.get("note") or "").strip()[:200]
-        if (values["lat"] is None) != (values["lon"] is None):
-            problems.append("Enter both latitude and longitude, or neither.")
-        if (values["adj_lat"] is None) != (values["adj_lon"] is None):
-            problems.append("Enter both pin latitude and longitude, or neither.")
-        values["photo"] = None if f.get("remove_photo") else (row["pos"]["photo"] if row["pos"] else None)
-        upload = request.files.get("photo")
-        if upload and upload.filename:
-            try:
-                values["photo"] = positions.save_photo(upload.read())
-            except ValueError as err:
-                problems.append(str(err))
-        if problems:
-            for p in problems:
-                flash(p)
-            return render_template("photo_spot.html", route=route, row=row, form=f, n=i + 1, total=len(rows),
-                                   next_key=rows[i + 1]["key"] if i + 1 < len(rows) else None), 400
-        positions.save_draft(rid, row["key"], values, g.user["id"])
-        flash(f"Saved {row['key']} as a change. Save version on the photo spots page when you're done.")
-        if f.get("then") == "next" and i + 1 < len(rows):
-            return redirect(url_for("photo.spot", rid=rid, key=rows[i + 1]["key"]))
+    new = key.lower() == "new"
+    if new:
+        n = len(rows) + 1
+        key = stopstore.next_key(route, "P")
+        seq = max((r["pos"]["seq"] or 0 for r in rows), default=0) + 1
+        pos = dict({c: None for c in stopstore.COLS}, seq=seq, uid=stopstore.new_uid(), kind="photo", place="",
+                   options_json="{}", title="", details="", note="")
+        row = {"stop": None, "key": key, "pos": pos,
+               "draft": "new", "ref": None, "photo": None}
+    else:
+        n = next((i for i, r in enumerate(rows, 1) if r["key"] == key.upper()), None)
+        if n is None:
+            abort(404)
+        row = rows[n - 1]
+    sel = {"key": row["key"], "new": new, "n": n, "total": len(rows), "row": row}
+    if request.method == "GET":
+        return _page(route, rows, sel)
+    f = request.form
+    if f.get("action") == "delete" and not new:
+        if row["draft"] == "new":
+            db.run("DELETE FROM stop_drafts WHERE route_id = ? AND stop_key = ?", rid, row["key"])
+        else:
+            stopstore.put_draft(rid, row["key"], row["pos"], g.user["id"], deleted=True)
+        flash(f"Deleted {row['key']}. Save version to make it final.")
         return redirect(url_for("photo.spots", rid=rid))
-    return render_template("photo_spot.html", route=route, row=row, form=None, n=i + 1, total=len(rows),
-                           next_key=rows[i + 1]["key"] if i + 1 < len(rows) else None)
+    values, problems = dict(row["pos"]), []
+
+    def num(name, lo, hi, label):
+        v = (f.get(name) or "").strip()
+        if not v:
+            return None
+        try:
+            x = float(v)
+        except ValueError:
+            problems.append(f"{label} must be a number.")
+            return None
+        if not lo <= x <= hi:
+            problems.append(f"{label} must be between {lo:g} and {hi:g}.")
+            return None
+        return x
+    if "title" in f:
+        title = " ".join((f.get("title") or "").split())
+        if "|" in title:
+            problems.append("The name can't contain |.")
+        values["title"] = title[:120]
+        values["details"] = " ".join((f.get("details") or "").split())[:400]
+    f = f.copy()
+    for a, b in (("lat", "lon"), ("adj_lat", "adj_lon")):     # "38.7421, -120.7987" pasted into one field
+        m = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*", f.get(a) or "")
+        if m and not (f.get(b) or "").strip():
+            f[a], f[b] = m.group(1), m.group(2)
+    values["lat"], values["lon"] = num("lat", -90, 90, "Latitude"), num("lon", -180, 180, "Longitude")
+    values["adj_lat"], values["adj_lon"] = num("adj_lat", -90, 90, "Pin latitude"), num("adj_lon", -180, 180, "Pin longitude")
+    values["accuracy_m"] = num("accuracy_m", 0, 100000, "Accuracy")
+    values["spread_m"] = num("spread_m", 0, 100000, "Scatter")
+    n_ = num("samples", 0, 100000, "Readings used")
+    values["samples"] = None if n_ is None else int(n_)
+    values["note"] = (f.get("note") or "").strip()[:200]
+    if (values["lat"] is None) != (values["lon"] is None):
+        problems.append("Enter both latitude and longitude, or neither.")
+    if (values["adj_lat"] is None) != (values["adj_lon"] is None):
+        problems.append("Enter both pin latitude and longitude, or neither.")
+    if f.get("remove_photo"):
+        values["photo"] = None
+    upload = request.files.get("photo")
+    if upload and upload.filename:
+        try:
+            values["photo"] = positions.save_photo(upload.read())
+        except ValueError as err:
+            problems.append(str(err))
+    if not problems:                         # the same rules as a typed line
+        s = fmt.stop_from(dict(values, stop_key=row["key"], kind="photo", options_json=values.get("options_json") or "{}"), 1)
+        _, perrs, _ = fmt.parse_lines([(1, fmt.to_line(s))], ["photo"])
+        problems += [e.split(": ", 1)[1] if e.startswith("Line 1: ") else e for e in perrs]
+    if problems:
+        for p in problems:
+            flash(p)
+        return _page(route, rows, sel, form=f, errors=problems, status=400)
+    stopstore.put_draft(rid, row["key"], values, g.user["id"])
+    flash(f"Saved {row['key']} as a change. Save version when you're done.")
+    if f.get("then") == "next":
+        later = [r["key"] for r in rows[n:]] if not new else []
+        return redirect(url_for("photo.spot", rid=rid, key=later[0] if later else "new"))
+    return redirect(url_for("photo.spots", rid=rid) + f"#{row['key']}")
 
 
 @bp.route("/routes/<int:rid>/photo-spots/save", methods=["POST"])
@@ -167,7 +241,7 @@ def save_spots(rid):
         positions.discard_drafts(rid)
         flash("Discarded the changes to the photo spots.")
     else:
-        number, keys = positions.apply_drafts(route, g.user["id"])
+        number, keys = stopstore.save_version(route, g.user["id"])
         flash(f"Saved as version {number} ({', '.join(keys)})." if number else "There were no changes to save.")
     return redirect(url_for("photo.spots", rid=rid))
 

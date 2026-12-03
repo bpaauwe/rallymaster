@@ -543,6 +543,21 @@ An event is pinned to one version, so its answers and marks always mean that ver
 - **Reference photos.** Organizers see them on the grading page and the board's pop-up. Teams see them on their results once the results are out ("See the answer's photo"). Helpers never see them. They're stored like spot photos (`instance/photos`), and checked by `positions.can_view_ref_photo`.
 - **Saving.** One **Save version** is shared by every stop editor (`/routes/<id>/stops/save`, `stopstore.save_version`). The Photo spots page uses it too.
 
+### As built: the Photo spots editor (step 4)
+
+- **The page.** `/routes/<id>/photo-spots` keeps its address and now works like the Questions page. The list and the save bar are shared templates (`_stop_list.html`, `_stop_savebar.html`). On a phone it shows the list or one spot; on a computer, side by side.
+- **Spots can be added, renamed, described, moved and deleted** here, not just captured. **+ Add a photo spot** takes the lowest free key (P5). A spot's card shows its photo and "Captured · ±15 ft · 8 readings · pin adjusted", "Position typed in the route text" or "Not captured".
+- **The form**, as in mock-up 23:
+  - name and description;
+  - the photo (**Take photo** / **Choose…**, made smaller on the phone);
+  - **Position:** a summary box with **Capture here** or **Capture again** (15 to 60 seconds of GPS);
+  - **Or type it:** latitude and longitude, always shown. A pair pasted into Latitude as a map copies it ("38.7421, -120.7987") is split, and typing by hand clears the old capture's accuracy and readings. Cards then say "Position typed in";
+  - the map, with the adjusted pin's latitude and longitude, **Adjust pin** and **Clear pin**;
+  - the capture details (accuracy, scatter, readings), folded away;
+  - where exactly to stop;
+  - **Save** and **Save & next spot**, which goes down the list and then on to a new spot.
+- **Checking:** the capture script (`photo-spot.js`) is unchanged apart from updating the summary box. A spot's name is checked, then the spot is read back through the `[STOPS]` rules, as questions are.
+
 ### Working without signal
 
 The roads that need checking are often where there's no signal.
@@ -566,7 +581,7 @@ The roads that need checking are often where there's no signal.
 1. This design and the mock-ups.
 2. **The table and the conversion:** `route_stops` and the reshaped drafts, copying forward, every reader moved to the rows, `[STOPS]` import and export, Copy and Copy as…, and the route text editor's change. No new pages yet, and every test passes on the rows.
 3. **The shared editor parts and the Questions editor.** Built; see below.
-4. **The Photo spots editor**, rebuilt on them.
+4. **The Photo spots editor**, rebuilt on them. Built; see below.
 5. **Working without signal, and the QR codes** on draft sheets and the editor page.
 6. **The tutorials' Q&A and photo rally guides,** their screenshots, and the docs.
 

@@ -124,6 +124,14 @@
     F.n.value = r.n;
     gstat.textContent = 'Captured from ' + r.n + ' of ' + fixes.length + ' fixes: accuracy \u00b1' +
       r.acc.toFixed(0) + ' m, scatter ' + r.spread.toFixed(1) + ' m. Save to keep it.';
+    const sum = $('gps-summary');                         // the Photo spots editor's summary box
+    if (sum) {
+      sum.innerHTML = '';
+      const b = document.createElement('b');
+      b.textContent = 'Captured';
+      sum.append(b, ' \u00b7 \u00b1' + r.acc.toFixed(0) + ' m \u00b7 ' + r.n + ' readings (not saved yet)');
+      startBtn.textContent = 'Capture again';
+    }
     showOriginal();
   }
 
@@ -198,6 +206,24 @@
     if (adjMk) { map.removeLayer(adjMk); adjMk = null; }
   });
   [F.lat, F.lon].forEach(el => el.addEventListener('change', showOriginal));
+  // Typed or pasted by hand: "38.7421, -120.7987" in Latitude is split, and an earlier capture's
+  // accuracy and readings no longer describe the position, so they're cleared.
+  [F.lat, F.lon, A.lat].forEach(el => el.addEventListener('input', () => {
+    const m = el.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (m) {
+      el.value = m[1];
+      (el === A.lat ? A.lon : F.lon).value = m[2];
+    }
+    if (el === A.lat) return;
+    F.acc.value = F.spread.value = F.n.value = '';
+    const sum = $('gps-summary');
+    if (sum) {
+      sum.innerHTML = '';
+      const b = document.createElement('b');
+      b.textContent = 'Typed by hand';
+      sum.append(b, ' (not saved yet)');
+    }
+  }));
   [A.lat, A.lon].forEach(el => el.addEventListener('change', () => {
     const lat = num(A.lat.value), lon = num(A.lon.value);
     if (lat !== null && lon !== null) placeAdjusted(lat, lon);

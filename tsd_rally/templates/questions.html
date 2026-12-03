@@ -12,22 +12,7 @@
 
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Questions">
- {% if items %}<ol class="se-list" id="se-list" data-order-url="{{ url_for('stopedit.order', rid=route.id) }}" data-csrf="{{ csrf_token() }}">
- {% for s, state, row in items %}<li id="{{ s.key }}" data-key="{{ s.key }}" class="{{ state }}{% if sel and sel.key == s.key %} on{% endif %}">
-  <span class="grip" aria-hidden="true" title="Drag to move">⋮⋮</span>
-  <span class="num">{{ loop.index }}</span>
-  <a class="body" href="{{ url_for('stopedit.questions', rid=route.id, q=s.key) }}">
-   <span class="q">{{ s.text }}</span>{% if state == 'new' %} <span class="tag new">New</span>{% elif state == 'changed' %} <span class="tag chg">Changed</span>{% endif %}
-   <span class="meta"><span class="keyc">{{ s.key }}</span> {{ summary(s) }}</span></a>
-  {% if row.ref_photo %}<img class="thumb" src="{{ photo_url(row.ref_photo) }}" alt="" loading="lazy">{% endif %}
-  <form class="mv" method="post" action="{{ url_for('stopedit.order', rid=route.id) }}">
-   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ s.key }}">
-   <button name="move" value="up" aria-label="Move {{ s.key }} up"{% if loop.first %} disabled{% endif %}>↑</button>
-   <button name="move" value="down" aria-label="Move {{ s.key }} down"{% if loop.last %} disabled{% endif %}>↓</button>
-  </form>
- </li>{% endfor %}</ol>
- {% else %}<p class="card">No questions yet. Add the first one here, or type <code>[STOPS]</code> lines in the route text.</p>{% endif %}
- <a class="se-add" href="{{ url_for('stopedit.questions', rid=route.id, q='new') }}">+ Add a question</a>
+ {% include '_stop_list.html' %}
  <p class="small muted">Changes are kept as drafts until you save a version. You can also type or paste <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>; downloaded route files include the questions.</p>
 </section>
 
@@ -108,12 +93,7 @@
 </dialog>
 {% endif %}
 </div>
-{% if n_drafts %}<form class="se-savebar" method="post" action="{{ url_for('stopedit.save_version', rid=route.id) }}">
- <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
- <span><b>{{ n_drafts }} change{{ 's' if n_drafts != 1 }}</b> not saved</span>
- <span class="se-savebar-btns"><button name="action" value="discard" class="se-ghost" data-confirm="Discard the unsaved changes to the questions?">Discard</button>
- <button name="action" value="save">Save version</button></span>
-</form>{% endif %}
+{% include '_stop_savebar.html' %}
 </div>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>
 <script src="{{ url_for('static', filename='stop-editor.js') }}"></script>

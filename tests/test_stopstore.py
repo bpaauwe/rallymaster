@@ -141,6 +141,6 @@ def test_converting_routes_saved_with_stops_in_their_text(app, client):
     d = row(app, "SELECT * FROM stop_drafts")
     assert (d["kind"], d["title"], d["seq"], d["lat"]) == ("photo", "Water tower", 3, 38.76)
     page = bob.get(f"/routes/{rid}/photo-spots").data.decode()
-    assert "Water tower" in page and "1 change not saved yet" in page
+    assert "Water tower" in page and "1 change</b> not saved" in page
     bob.post(f"/routes/{rid}/photo-spots/save", {"action": "save"})
     assert {r["stop_key"]: r["lat"] for r in stop_rows(app, rid)}["P3"] == 38.76
