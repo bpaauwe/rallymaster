@@ -1,0 +1,120 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Questions - {{ route.name }} - Route Sheets{% endblock %}
+{% block main %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+<div class="se{% if sel %} se-has-sel{% endif %}">
+<nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / questions</nav>
+<div class="se-head">
+ <h1>Questions</h1>
+ <p class="muted small">Version {{ route.version_number }} · {{ items|length }} question{{ 's' if items|length != 1 }} · {{ points }} point{{ 's' if points != 1 }} · teams see them in this order.{% if items|length > 1 %} Drag <b aria-hidden="true">⋮⋮</b> to move one.{% endif %}</p>
+</div>
+
+
+<div class="se-grid">
+<section class="se-listwrap" aria-label="Questions">
+ {% if items %}<ol class="se-list" id="se-list" data-order-url="{{ url_for('stopedit.order', rid=route.id) }}" data-csrf="{{ csrf_token() }}">
+ {% for s, state, row in items %}<li id="{{ s.key }}" data-key="{{ s.key }}" class="{{ state }}{% if sel and sel.key == s.key %} on{% endif %}">
+  <span class="grip" aria-hidden="true" title="Drag to move">⋮⋮</span>
+  <span class="num">{{ loop.index }}</span>
+  <a class="body" href="{{ url_for('stopedit.questions', rid=route.id, q=s.key) }}">
+   <span class="q">{{ s.text }}</span>{% if state == 'new' %} <span class="tag new">New</span>{% elif state == 'changed' %} <span class="tag chg">Changed</span>{% endif %}
+   <span class="meta"><span class="keyc">{{ s.key }}</span> {{ summary(s) }}</span></a>
+  {% if row.ref_photo %}<img class="thumb" src="{{ photo_url(row.ref_photo) }}" alt="" loading="lazy">{% endif %}
+  <form class="mv" method="post" action="{{ url_for('stopedit.order', rid=route.id) }}">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ s.key }}">
+   <button name="move" value="up" aria-label="Move {{ s.key }} up"{% if loop.first %} disabled{% endif %}>↑</button>
+   <button name="move" value="down" aria-label="Move {{ s.key }} down"{% if loop.last %} disabled{% endif %}>↓</button>
+  </form>
+ </li>{% endfor %}</ol>
+ {% else %}<p class="card">No questions yet. Add the first one here, or type <code>[STOPS]</code> lines in the route text.</p>{% endif %}
+ <a class="se-add" href="{{ url_for('stopedit.questions', rid=route.id, q='new') }}">+ Add a question</a>
+ <p class="small muted">Changes are kept as drafts until you save a version. You can also type or paste <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>; downloaded route files include the questions.</p>
+</section>
+
+{% if sel %}<section class="se-formwrap" aria-label="{{ 'New question' if sel.new else 'Question ' ~ sel.key }}">
+ <form id="q-form" class="se-form" method="post" enctype="multipart/form-data"
+       action="{{ url_for('stopedit.save_question', rid=route.id, key='new' if sel.new else sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if sel.new %}<input type="hidden" name="key" value="{{ sel.key }}">{% endif %}
+  <div class="se-formhead"><a href="{{ url_for('stopedit.questions', rid=route.id) }}">&larr; Questions</a><span class="keyc">{{ sel.key }}</span></div>
+  <div class="eyebrow">{{ 'New question' if sel.new else 'Question ' ~ sel.n ~ ' of ' ~ items|length }}</div>
+  {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <label class="fld"><b>Question</b><textarea name="text" rows="2" required maxlength="300">{{ v.text }}</textarea></label>
+
+  <fieldset class="fld"><legend><b>Kind of answer</b></legend>
+   <div class="seg">{% for k, label in (('text', 'Text'), ('number', 'Number'), ('choice', 'Choice'), ('photo', 'Photo')) %}
+    <label><input type="radio" name="qtype" value="{{ k }}"{% if v.qtype == k %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div></fieldset>
+
+  <div class="fld" data-for="text"><b>Accepted answers</b>
+   <div class="rows" id="answers">{% for a in v.answers %}<div class="rowin"><input name="answer" value="{{ a }}" aria-label="Accepted answer"><button type="button" class="x" aria-label="Remove this answer">×</button></div>{% endfor %}</div>
+   <button type="button" class="se-more" data-add="answers">+ Another accepted answer</button>
+   <span class="hint">Answers match ignoring case, spacing and punctuation. Leave them empty to grade every answer by hand.</span></div>
+
+  <div class="fld" data-for="number"><b>Right answer</b>
+   <div class="numrow"><input name="number" value="{{ v.number }}" inputmode="decimal" aria-label="Right answer"><span class="small muted">give or take</span><input name="within" value="{{ v.within }}" inputmode="decimal" class="w" aria-label="Give or take"></div>
+   <span class="hint" id="num-note">Answers within the range score by themselves; anything else is graded by hand.</span></div>
+
+  <div class="fld" data-for="choice"><b>Choices</b><span class="hint">Tick the right one.</span>
+   <div class="rows" id="choices">{% for c in v.choices %}<div class="rowin"><input type="radio" name="right" value="{{ loop.index0 }}"{% if v.right == loop.index0 %} checked{% endif %} aria-label="The right choice"><input name="choice" value="{{ c }}" aria-label="Choice"><button type="button" class="x" aria-label="Remove this choice">×</button></div>{% endfor %}</div>
+   <button type="button" class="se-more" data-add="choices">+ Another choice</button></div>
+
+  <p class="fld hint" data-for="photo">Teams take a photo on their phone, and you grade each one by hand.</p>
+
+  <div class="fld se-points"><b id="pts-l">Points</b>
+   <span class="stepper"><button type="button" data-step="-1" aria-label="One point less">−</button><input name="points" type="number" min="0" max="1000" value="{{ v.points }}" inputmode="numeric" aria-labelledby="pts-l"><button type="button" data-step="1" aria-label="One point more">+</button></span></div>
+
+  <div class="fld"><b id="near-l">Near</b>
+   <button type="button" class="pick" id="near-btn" aria-haspopup="dialog" aria-labelledby="near-l near-text"><span id="near-text">{{ v.near_text }}</span><span class="chev" aria-hidden="true">›</span></button>
+   <input type="hidden" name="near" id="near" value="{{ v.near }}">
+   <noscript><select name="near">{% for c in [{'value': '', 'n': '', 'text': 'Anywhere on the route', 'mileage': ''}] + choices %}<option value="{{ c.value }}"{% if c.value == v.near %} selected{% endif %}>{{ c.n }} {{ c.text }}</option>{% endfor %}</select></noscript>
+   <span class="hint">Teams see "Near instruction N", so they know when to look.</span></div>
+
+  <div class="here"><h3>At the location <span>· optional</span></h3>
+   <div class="here-row">
+    <div class="refbox">{% if v.ref_photo %}<img id="ref-current" src="{{ photo_url(v.ref_photo) }}" alt="Reference photo">{% endif %}<img id="ref-preview" alt="New reference photo" hidden>{% if not v.ref_photo %}<span id="ref-empty" class="ref-empty" aria-hidden="true">📷</span>{% endif %}</div>
+    <div class="small"><b>Reference photo</b><br><span class="muted">The sign or the barn, for grading and disputes. Organizers see it, and teams once the event's results are out.</span>
+     <div class="here-btns"><button type="button" id="ref-take">{{ 'Retake' if v.ref_photo else 'Take photo' }}</button><button type="button" id="ref-choose">Choose…</button></div>
+     <input type="file" name="ref_photo" id="ref-file" accept="image/*" class="se-file"><input type="file" id="ref-camera" accept="image/*" capture="environment" hidden>
+     {% if v.ref_photo %}<label class="tiny"><input type="checkbox" name="remove_ref" value="1"> Remove the photo</label>{% endif %}
+     <span class="tiny muted" id="ref-status"></span></div>
+   </div>
+   <div class="here-row"><span class="pin" aria-hidden="true">📍</span>
+    <div class="small"><b>Spot</b> <span id="spot-status">{% if v.spot %}saved · ±{{ '%.0f'|format(v.spot.accuracy_m or 0) }} m{% else %}<span class="muted">not saved</span>{% endif %}</span><br>
+     <span class="muted">Optional: kept for later route types that open a question when a team gets here.</span>
+     <div class="here-btns"><button type="button" id="spot-btn">{{ 'Save it again here' if v.spot else 'Save my location here' }}</button></div>
+     {% if v.spot %}<label class="tiny"><input type="checkbox" name="clear_spot" value="1"> Forget the spot</label>{% endif %}
+     {% for c in ('lat', 'lon', 'accuracy_m', 'samples', 'spread_m') %}<input type="hidden" name="{{ c }}" id="spot-{{ c }}">{% endfor %}</div>
+   </div>
+  </div>
+
+  <div class="foot"><button class="primary" name="then" value="list">Save</button><button name="then" value="next">Save &amp; add next</button></div>
+  {% if not sel.new %}<p class="center"><button type="submit" form="del-form" class="linkish danger" data-confirm="Delete {{ sel.key }}? It goes when you save the version.">Delete this question</button></p>{% endif %}
+ </form>
+ {% if not sel.new %}<form id="del-form" method="post" action="{{ url_for('stopedit.save_question', rid=route.id, key=sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"></form>{% endif %}
+</section>
+
+<dialog id="near-picker" class="se-sheet" aria-labelledby="near-h">
+ <div class="handle" aria-hidden="true"></div>
+ <div class="sheet-head"><b id="near-h">Near which instruction?</b><button type="button" class="linkish" data-close>Done</button></div>
+ <input type="search" id="near-search" placeholder="Search the route" aria-label="Search the route">
+ <ul class="ins" id="near-list">
+  <li><button type="button" data-value="" data-text="Anywhere on the route"><span class="n"></span><span class="mi"></span><span class="t">Anywhere on the route</span></button></li>
+  {% for c in choices %}<li><button type="button" data-value="{{ c.value }}" data-text="{{ c.n }} · {{ c.text }}{% if c.mileage %} ({{ c.mileage }} mi){% endif %}" data-new-label="{{ '1' if c.value.startswith('n:') else '' }}">
+   <span class="n">{{ c.n }}</span><span class="mi">{{ c.mileage }}</span><span class="t">{{ c.text }}{% for w in c.label.split() %} <span class="lb">{{ w }}</span>{% endfor %}</span></button></li>{% endfor %}
+ </ul>
+ <p class="note" id="near-note" hidden>That line has no label yet, so saving the version adds <b>{{ sel.key }}</b> to its label field.</p>
+</dialog>
+{% endif %}
+</div>
+{% if n_drafts %}<form class="se-savebar" method="post" action="{{ url_for('stopedit.save_version', rid=route.id) }}">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <span><b>{{ n_drafts }} change{{ 's' if n_drafts != 1 }}</b> not saved</span>
+ <span class="se-savebar-btns"><button name="action" value="discard" class="se-ghost" data-confirm="Discard the unsaved changes to the questions?">Discard</button>
+ <button name="action" value="save">Save version</button></span>
+</form>{% endif %}
+</div>
+<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+{% endblock %}

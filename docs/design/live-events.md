@@ -403,7 +403,7 @@ Confirmed Dec 2, 2026:
 
 - **Saving:** edits are drafts until **Save version**, as the Photo spots page works today.
 - **Placement** is picked from the route's instructions, and a label is added to the line if it has none.
-- **Keys** (Q3, P2) never change. Whether a deleted stop's key may be reused is being discussed (see Keys below).
+- **Keys** (Q3, P2) never change, and a deleted stop's key can be used again (see Keys below).
 - **Reference photos** will be tried on the teams' results after the event.
 - **Two people editing the same stop** is for them to sort out: the last change sent wins.
 
@@ -523,7 +523,25 @@ Spots can now be added, removed and reordered here too. Teams still get them in 
 
 **Keys.** A new stop gets the next free key of its type (Q7, P9), shown small on the card and the form. A key never changes. Teams see stops numbered by their order.
 
-Reusing a deleted stop's key is still being discussed. The risk is small: an event is pinned to one version, so its answers and marks always mean that version's stop. What isn't pinned is data kept on the event by key: organizers' rulings (`qa_rulings`) and corrected pins (`event_stop_overrides`). These would carry over if an Open event were switched to a newer version where the key now names a different stop.
+**Reusing keys** (decided Dec 2, 2026). A deleted stop's key can be used again: a new question takes the lowest free key, so deleting Q3 and adding a replacement gives it Q3. This happens mostly during pre-runs (a question replaced by a workable one) or when an event is re-run or copied, which starts over anyway.
+
+An event is pinned to one version, so its answers and marks always mean that version's stop. What isn't pinned is the data kept on the event by key: organizers' rulings (`qa_rulings`) and corrected pins (`event_stop_overrides`). So each stop also has a hidden `uid`, kept as it's copied forward and edited, and new when the stop is new. When an event switches to another version, rulings and corrected pins are cleared for any key whose `uid` differs, which covers a key reused for a different stop. Pre-run teams' test results are cleared on a switch anyway.
+
+### As built: the Questions editor (step 3)
+
+- **The page.** `/routes/<id>/questions`, linked from the route page and the event page for a Q&A rally (`stop_editor.py`, `templates/questions.html`, `static/stop-editor.js` and `.css`). On a phone, it shows the list, or one question's form. On a computer, the list and the form sit side by side.
+- **The form**, as in mock-ups 20 to 22:
+  - the kind of answer (Text, Number, Choice, Photo), each with only its own fields;
+  - answer and choice rows, with **+ Another** and ×;
+  - a live note for numbers ("1885 to 1889 score by themselves");
+  - the points stepper;
+  - the instruction picker, with search;
+  - **At the location:** a reference photo (made smaller on the phone) and a spot (10 seconds of GPS, the best fixes kept).
+- **Checking.** Plain-language checks run first, such as "Tick the right choice." Then the question is written as a `[STOPS]` line and read back, so a question made here and one typed in the route text follow the same rules. A form with a mistake keeps what was typed.
+- **Moving a question.** Dragging the ⋮⋮ grip works with touch or a mouse, and **↑ ↓** buttons work with keyboards. A move changes only the moved question: it gets an order number between its new neighbours', and **Save version** numbers them 1, 2, 3 again.
+- **Placement.** Picking a line with a label of its own uses that label. Picking one without a label stores `@Q6` plus the line's number until **Save version**, which adds `Q6` to that line's label field, in the same new version.
+- **Reference photos.** Organizers see them on the grading page and the board's pop-up. Teams see them on their results once the results are out ("See the answer's photo"). Helpers never see them. They're stored like spot photos (`instance/photos`), and checked by `positions.can_view_ref_photo`.
+- **Saving.** One **Save version** is shared by every stop editor (`/routes/<id>/stops/save`, `stopstore.save_version`). The Photo spots page uses it too.
 
 ### Working without signal
 
@@ -547,7 +565,7 @@ The roads that need checking are often where there's no signal.
 
 1. This design and the mock-ups.
 2. **The table and the conversion:** `route_stops` and the reshaped drafts, copying forward, every reader moved to the rows, `[STOPS]` import and export, Copy and Copy as…, and the route text editor's change. No new pages yet, and every test passes on the rows.
-3. **The shared editor parts and the Questions editor.**
+3. **The shared editor parts and the Questions editor.** Built; see below.
 4. **The Photo spots editor**, rebuilt on them.
 5. **Working without signal, and the QR codes** on draft sheets and the editor page.
 6. **The tutorials' Q&A and photo rally guides,** their screenshots, and the docs.
@@ -556,7 +574,7 @@ The roads that need checking are often where there's no signal.
 
 - [x] **Reference photos:** kept with the route and copied forward, like spot photos. Decided Dec 2: try showing them on the teams' results after the event.
 - [x] **Drafts from a phone without signal:** last sent wins (decided Dec 2: editing the same stop at once is for the people to sort out).
-- [ ] **Reusing a deleted stop's key:** see Keys above.
+- [x] **Reusing a deleted stop's key:** allowed (decided Dec 2); see Keys above.
 
 ## Open questions
 

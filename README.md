@@ -96,6 +96,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `positions.py` | Stop positions and photos (in each stop's `route_stops` row), drafts, and who may see a photo |
 | `photo_scoring.py` | Photo rally scoring and the pin check, pure functions (from photo-rally) |
 | `stops.py`, `stopstore.py` | Stops: the `[STOPS]` text format (reading, checking and writing it), and the `route_stops` table that keeps each route version's stops (import, export, copying forward, converting routes saved with stops in their text) |
+| `stop_editor.py`, `templates/questions.html`, `static/stop-editor.js`, `static/stop-editor.css` | The stop editors: the phone-first Questions editor for Q&A rallies (drafts, Save version, moving questions, the instruction picker, reference photos and spots) |
 | `qa.py` | Q&A rallies: questions, answers, automatic scoring, organizers' rulings, results, and proof photos (who may see them, deleting them after the event) |
 | `qa_views.py` | Q&A rally pages: grading (the page and the live board's pop-up), results and the CSV, the team's results, and proof photos |
 | `run.py` | The team's run page: stops in the team's own order, route instructions, the Mark API, offline use (from photo-rally) |
@@ -129,7 +130,7 @@ Each stage can go back one step while nothing would be lost: open to draft until
 
 Teams answer questions about the route on their phones; the app scores what it can, organizers grade the rest, and the highest total wins. The tutorial's Q&A guide walks through it with screenshots.
 
-1. **Route:** New route, choose **Q&A rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per question: `Q1 | question | @CH | pts=2 ans=red; maroon | What color is the barn at the corner?`. Options are `pts=`, `type=number` (with `within=`) or `type=photo`, and `ans=` last; add choices after the question for multiple choice.
+1. **Route:** New route, choose **Q&A rally**, and write the route as for a group drive. Add and change questions on the route's **Questions** page (made for a phone, so questions can be written at the place itself), or add a `[STOPS]` section with one line per question: `Q1 | question | @CH | pts=2 ans=red; maroon | What color is the barn at the corner?`. Options are `pts=`, `type=number` (with `within=`) or `type=photo`, and `ans=` last; add choices after the question for multiple choice.
 2. **Draft, Open, Active, Closed:** as for a photo rally. A pre-run team tries the questions; its **Edit** pop-up clears its test answers so it can run again.
 3. **Grading:** answers that match `ans=` score by themselves. The rest (and every photo) wait on the live board's **To grade** row and the **Grading** page, where identical answers are grouped so one ruling decides every team's. Grade as answers come in or after.
 4. **Photos:** only the team and the event's organizers see a photo answer, and photos are deleted a set number of days after the event closes (Live settings, 30 by default).

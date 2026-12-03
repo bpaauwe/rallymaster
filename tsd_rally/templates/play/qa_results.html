@@ -20,6 +20,7 @@
    {% if c.verdict == 'right' %}<span class="ok">✓</span>
    {% elif c.verdict == 'pending' %}<span class="muted">· not graded</span>
    {% else %}<span style="color:#991b1b">✗</span>{% if s.accepted and s.q.qtype != 'photo' %}
-   <span class="muted">· accepted: {{ accepted(s.q, s.accepted) }}</span>{% endif %}{% endif %}</span></td>
+   <span class="muted">· accepted: {{ accepted(s.q, s.accepted) }}</span>{% endif %}{% endif %}</span>
+  {% if s.q.ref_photo %}<br><a class="small" href="{{ url_for('photo.get', name=s.q.ref_photo) }}">See the answer's photo</a>{% endif %}</td>
  <td style="text-align:right;white-space:nowrap">{{ c.points }} / {{ s.q.points }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 {% endblock %}

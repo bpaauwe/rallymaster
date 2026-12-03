@@ -73,30 +73,9 @@ def discard_drafts(route_id):
 
 
 def apply_drafts(route, user_id):
-    """Save every draft as one new version of the route (same text). Returns (version number, keys).
-    A draft without a stop definition (its stop gone from the route) is dropped."""
+    """Save every draft as one new version of the route. Returns (version number, keys)."""
     import stopstore
-    import routeinfo
-    pending = drafts(route["id"])
-    if not pending:
-        return None, []
-    cur = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
-    number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", route["id"])["n"] + 1
-    keys = sorted(pending)
-    stamp = db.now()
-    vid = db.insert("route_versions", route_id=route["id"], number=number, text=cur["text"],
-                    extra_info=cur["extra_info"], note="Stop positions and photos updated: " + ", ".join(keys),
-                    created_by=user_id, created_at=stamp, **routeinfo.stats(route["kind"], cur["text"]))
-    copy_forward(cur["id"], vid)
-    cols = ", ".join(stopstore.COLS)
-    db.run("DELETE FROM route_stops WHERE route_version_id = ? AND stop_key IN "
-           "(SELECT stop_key FROM stop_drafts WHERE route_id = ? AND deleted = 1)", vid, route["id"])
-    db.run(f"INSERT OR REPLACE INTO route_stops (route_version_id, stop_key, {cols}) "
-           f"SELECT ?, stop_key, {cols} FROM stop_drafts WHERE route_id = ? AND deleted = 0 AND kind IS NOT NULL",
-           vid, route["id"])
-    discard_drafts(route["id"])
-    db.update("routes", "id = ?", [route["id"]], current_version_id=vid, updated_at=stamp)
-    return number, keys
+    return stopstore.save_version(route, user_id, None)
 
 
 def overrides(event_id):
@@ -149,11 +128,40 @@ def save_photo(data):
     return name
 
 
+def can_view_ref_photo(name, user, team=None, team_event=None):
+    """A reference photo (a question's sign, say) is the organizers': the route's editors and an
+    event's organizers (not helpers) see it, and a team only once its event's results are out."""
+    import stages
+    versions = {r["route_version_id"] for r in db.all("SELECT route_version_id FROM route_stops WHERE ref_photo = ?", name)}
+    route_ids = {r["route_id"] for r in db.all("SELECT route_id FROM stop_drafts WHERE ref_photo = ?", name)}
+    if versions:
+        route_ids |= {r["route_id"] for r in db.all(
+            "SELECT DISTINCT route_id FROM route_versions WHERE id IN (%s)" % ",".join("?" * len(versions)), *versions)}
+    if not route_ids:
+        return False
+    if team is not None and team_event is not None and team_event["route_version_id"] in versions \
+            and stages.results_public(team_event):
+        return True
+    if user is None:
+        return False
+    for rid in route_ids:
+        r = db.one("SELECT * FROM routes WHERE id = ?", rid)
+        if r is not None and perms.can_edit_route(r, user):
+            return True
+    if versions:
+        for e in db.all("SELECT * FROM events WHERE route_version_id IN (%s)" % ",".join("?" * len(versions)), *versions):
+            if perms.can_edit_event(e, user):
+                return True
+    return False
+
+
 def can_view_photo(name, user, team=None, team_event=None):
     """May this person (or this phone's team) see the photo? A team sees its event's photos once the
     route is open to it (stages.team_sees_route); people see them as they may see the route or the
     event's content (perms)."""
     import stages
+    if can_view_ref_photo(name, user, team, team_event):
+        return True
     versions = {r["route_version_id"] for r in db.all("SELECT route_version_id FROM route_stops WHERE photo = ?", name)}
     route_ids = {r["route_id"] for r in db.all("SELECT route_id FROM stop_drafts WHERE photo = ?", name)}
     if versions:

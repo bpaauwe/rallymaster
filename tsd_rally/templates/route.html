@@ -19,6 +19,7 @@
  <div class="row" style="gap:8px">
   {% if can_edit %}<a class="btn primary" href="{{ url_for('library.edit_route', rid=route.id) }}">Open in editor</a>{% endif %}
   {% if can_edit and route.kind == 'photo' %}<a class="btn" href="{{ url_for('photo.spots', rid=route.id) }}">Photo spots</a>{% endif %}
+  {% if can_edit and route.kind == 'hunt' %}<a class="btn" href="{{ url_for('stopedit.questions', rid=route.id) }}">Questions</a>{% endif %}
   {% if can_share %}{{ route_share_menu(route, is_public) }}{% endif %}
   {% if organizer_clubs %}<a class="btn" href="{{ url_for('events.dashboard', new_event=1, route=route.id) }}#new-event">Create an event</a>{% endif %}
   {% if g.user %}
