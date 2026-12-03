@@ -62,12 +62,22 @@ As built (Q&A rally, Phase 2):
 - [18b. Q&A grading queue](live-events/18b.%20Q%26A%20grading%20queue%20%28as%20built%29.png)
 - [19b. Q&A results](live-events/19b.%20Q%26A%20results%20%28as%20built%29.png)
 
+Stop editors (design, Dec 2, 2026; drawn with the app's own styles by `live-events/sources/stop_editor_mockups.py`):
+
+- [20. Phone, question editor list](live-events/20.%20Phone%2C%20question%20editor%20list.png)
+- [21. Phone, editing a question](live-events/21.%20Phone%2C%20editing%20a%20question.png)
+- [22. Phone, choosing the instruction](live-events/22.%20Phone%2C%20choosing%20the%20instruction.png)
+- [23. Phone, photo spot editor](live-events/23.%20Phone%2C%20photo%20spot%20editor.png)
+- [24. Draft sheet with editor QR](live-events/24.%20Draft%20sheet%20with%20editor%20QR.png)
+- [25. Question editor on a computer](live-events/25.%20Question%20editor%20on%20a%20computer.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
 
 1. **Move photo-rally in as the engine.** Its team codes and QR cards, offline pages, mark queue, GPS sampling and scoring become shared code, and photo rally is the first plug-in. Its own sign-in gives way to Route Sheets accounts, clubs and events.
 2. **Scavenger hunt / Q&A.** A question page works like a photo spot page, with an answer box in place of the Mark button. Paper answers can be typed in afterwards.
+2½. **Stop editors** (designed Dec 2, 2026, before Phase 3 so its types build on them). Stops move from the route text into a table, with a phone-first editor page per route type. See [Stop editors](#stop-editors).
 3. **Automatic check-ins + poker run.** The piece neither existing app has: noticing that a moving car passed a point. Poker run is its simplest use.
 4. **Course marker rally.** Hidden markers, messages and branches on the same automatic check-ins, following vcm's design.
 
@@ -109,7 +119,7 @@ As built for Phase 1 (photo rally):
 | Table | Key columns | Notes |
 | --- | --- | --- |
 | `events` (new columns) | `status`, `live_status`, `live_from`, `live_until`, `join_code`, `self_signup`, `settings_json` | `status` is the stage: draft, open, active, closed, cancelled. `live_status` is an active event's phase: viewing, running, scoring. The route type comes from the event's route. Settings hold units and each type's rules. |
-| stops | none | Parsed from the route's `[STOPS]` section when needed (`stops.py`), so they are versioned with the text. |
+| stops | none | Parsed from the route's `[STOPS]` section when needed (`stops.py`), so they are versioned with the text. Moving to the `route_stops` table: see [Stop editors](#stop-editors). |
 | `stop_positions` | `route_version_id`, `stop_key`, `lat`, `lon`, `accuracy_m`, `samples`, `spread_m`, `adj_lat`, `adj_lon`, `photo`, `note` | Captured positions and photos, copied forward to each new version. An adjusted pin wins for scoring. |
 | `stop_drafts` | `route_id`, `stop_key`, same fields | Captures not yet saved as a version. **Save version** turns a field session into one new version. |
 | `event_stop_overrides` | `event_id`, `stop_key`, `lat`, `lon` | Pin corrections from the results page. |
@@ -245,7 +255,7 @@ As built (step 4):
 
 ## Route text format
 
-Keep the plain-text approach. Each live type is a group drive route plus a `[STOPS]` section. A stop line is `key | kind | where | options | text`:
+Keep the plain-text approach. Each live type is a group drive route plus a `[STOPS]` section. (Superseded for stops on Dec 2, 2026: stops move to a table, and `[STOPS]` text stays as an import and export format. See [Stop editors](#stop-editors).) A stop line is `key | kind | where | options | text`:
 
 ```
 Type: Poker run
@@ -378,15 +388,160 @@ Every download and share path gets a test that hidden content stays out of the e
 | Location privacy | Positions recorded only between `live_from` and `live_until`, stated when joining, and deleted 30 days after the event (a setting). |
 | Hidden stops leak | The single viewer filter, tested on every output. |
 
-## Planned: a spot editor for each type
+## Stop editors
 
-Noted Dec 1, 2026. Today a route's stops are typed as `[STOPS]` lines in the route text, and only photo spots have a page of their own (**Photo spots**, for photos and positions). Each route type that uses stops needs a **spot editor**: a page to add, change, reorder and remove its stops as a form, with the fields that type needs, writing the `[STOPS]` lines for you.
+Designed Dec 2, 2026, before Phase 3, so poker runs and course markers build on it instead of on hand-typed lines. Supersedes the note "Planned: a spot editor for each type" (Dec 1).
 
-- **Photo rally:** name, description, photo and position (extending the Photo spots page).
-- **Q&A rally:** question, kind (text, number, multiple choice, photo), points, accepted answers or choices, tolerance, and the instruction it's near.
-- **Poker run and course markers:** position on a map, check-in radius, points and trap branch.
+**Decided (Dec 2, 2026):**
 
-The `[STOPS]` text stays the saved form, so routes still copy, export and convert as they do now.
+- **Stops move out of the route text into a table.** `[STOPS]` text stays as an import and export format.
+- **A page per route type:** a Questions editor for Q&A rallies and a rebuilt Photo spots editor now; card stops and markers get their own in Phase 3. They share their parts.
+- **Phone first.** Most stop data is entered on the route: a photo spot's position, a poker stop, and the facts a question's answer depends on, which are best checked standing in front of them. The editors are built for a phone in one hand, and work without signal.
+- **A QR code on draft printouts** opens the stop editor for that route on a phone.
+
+Assumed, pending review (these weren't answered when asked):
+
+- **Saving:** edits are drafts until **Save version**, as the Photo spots page works today.
+- **Keys** (Q3, P2) never change.
+- **Placement** is picked from the route's instructions, and a label is added to the line if it has none.
+
+### Why a table
+
+The text was a shortcut: stops got versioning, copying and export for free, with no form to build. It costs more as the editors arrive.
+
+- **A stop is already split.** Captured positions and photos live in `stop_positions`, not the text.
+- **Fragile syntax.** Rules like "`ans=` must come last" and `|` meaning two things exist only because stops are typed.
+- **Leaks.** Organizer-only data inside the route text has to be stripped from every page and download; a table is private by default.
+- **Clumsy round trip.** A form writing text lines has to preserve comments and hand edits.
+
+### Storage
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `route_stops` | `route_version_id`, `stop_key`, `kind`, `seq`, `title`, `details`, `near_label`, `offset_mi`, `mileage`, `options_json`, `lat`, `lon`, `accuracy_m`, `samples`, `spread_m`, `adj_lat`, `adj_lon`, `photo`, `ref_photo`, `note` | One row per stop per route version, copied forward to each new version as `stop_positions` is today (and replacing it). `seq` is the order teams see. `options_json` holds the type's own fields: a question's kind, points, accepted answers, tolerance and choices; later a card stop's radius and shown or hidden, a marker's points and branch. |
+| `stop_drafts` (reshaped) | `route_id`, `stop_key`, the same columns, `deleted`, `updated_by`, `updated_at` | Unsaved edits to whole stops (new, changed, deleted, moved). **Save version** applies them all as one new version. |
+
+- **Versions:** an event stays pinned to its route version, and so to that version's stops. Answers, marks, rulings and pin corrections keep referring to stops by key, as now.
+- **Reading stops:** every page that reads stops (the team's phone, scoring, grading, results, the board) reads the rows of the event's version instead of parsing text.
+- **Instruction numbers:** "Near instruction 5" is still worked out from the version's route lines, by the label in `near_label`.
+
+### `[STOPS]` text: import and export
+
+- **Export** (route text, for the route's editors only) writes a `[STOPS]` section from the rows, in today's format, so a route file is still a complete backup.
+- **Import:** a route file or pasted text with a `[STOPS]` section is read as today and merged by key into the new version. Listed stops are added or updated, and stops not listed are kept; delete a stop in the editor. Lines that don't read are listed as errors, as now.
+- **Route text editor:** it no longer shows the section. In its place is a line such as "6 questions: edit them in the Questions editor".
+- **Not stored:** the anonymous editor and the examples still read `[STOPS]` for help and previews, and store nothing.
+- **Copy and Copy as…** copy the rows (for **Copy as…**, those whose kind the new type uses).
+- **Safety net:** `stops.strip()` stays, for any text that still carries a section.
+
+### Converting existing routes
+
+Done once, when the app starts:
+
+- Each route version with a `[STOPS]` section becomes rows, with its `stop_positions`, and the section is removed from that version's text.
+- The original text is kept in `route_versions.text_before_stops` for one release, in case anything needs checking.
+- Photo spot drafts become stop drafts.
+- A test checks that every converted route gives the same stops as parsing its old text did.
+
+### The editors
+
+One page per route type, built from shared parts:
+
+- **Questions** (Q&A rallies): `/routes/<id>/questions`.
+- **Photo spots**: `/routes/<id>/photo-spots`, rebuilt.
+- **Card stops and markers**: Phase 3.
+
+Each page lists the type's stops in order. The shared parts are:
+
+- **The list:** drag ⋮⋮ to reorder, with **Move up** and **Move down** in each stop's menu for keyboards and screen readers.
+- **Adding a stop**, and a sticky save bar with **Save version** and **Discard**.
+- **The instruction picker.**
+- **GPS capture:** the photo spot page's sampling, `gps.js`.
+- **Photo capture:** shrunk on the phone, with EXIF data removed.
+- **The offline queue.**
+
+**Phone first.**
+
+- One column, targets at least 44 px, number keyboards for numbers, and **Save** and **Save & add next** within thumb reach.
+- On a computer, the list and the form sit side by side (mock-up 25).
+
+**Questions editor** (mock-ups 20 to 22, 25). Each question card shows its number, question, key, where it is, its kind, its points, and its answers or "graded by hand". A question opens to a form:
+
+- **Question** text.
+- **Kind of answer:** Text, Number, Choice or Photo, as buttons. The fields below change with it:
+  - **Text:** accepted answers as chips, any number of them; none means every answer is graded by hand.
+  - **Number:** the right answer and "give or take", with a live note such as "1886 to 1888 score by themselves".
+  - **Choice:** the choices, one per row, with the right one ticked.
+  - **Photo:** no answer; every photo is graded.
+- **Points:** a − / + stepper (1 by default).
+- **Near:** opens the instruction picker (below).
+- **At the location** (optional):
+  - a **reference photo** (organizers only: the sign, the barn), shown beside the answers when grading;
+  - a **captured spot** (position and accuracy). The Q&A rally doesn't use it yet. Later types can unlock a question when a team gets there, or show questions on a map.
+- **Delete this question** (a draft until **Save version**, like any change).
+
+The editor checks what the parser checks today, beside the field, as you type. For example: a choice question needs its right answer among the choices, and "give or take" is only for numbers.
+
+**Instruction picker** (mock-up 22). A sheet listing the route's instructions:
+
+- Each row shows the instruction's number, mileage and text, and any label. **Anywhere on the route** is at the top, and the list can be searched.
+- Picking a line that has a label uses it. Picking one without a label adds the stop's key (for example `Q3`) to that line's label field when the version is saved, so the route text changes in the same version.
+- If a later edit to the route text removes the label, the stop shows **Needs a place** until it's picked again.
+- Mileage and offset placement (`@C1 +0.40`) stay in the table for Phase 3's card stops.
+
+**Photo spots editor** (mock-up 23). The same parts with the photo rally's fields:
+
+- name and description;
+- the photo (**Retake** or **Choose…**);
+- the position, captured standing at the spot (**Capture again**);
+- the pin, dragged on a small map (scoring uses it; the capture is kept);
+- where exactly to stop (organizers only);
+- **Save & next spot** for working down the route.
+
+Spots can now be added, removed and reordered here too. Teams still get them in their own random order.
+
+### Saving: drafts and versions
+
+- **Drafts:** every **Save** stores a draft of that stop on the server. The draft belongs to the route and is shared by its editors, so a phone on the road and a computer at home see the same changes. New, changed, moved and deleted stops are all drafts.
+- **On the list:** changed stops are tinted and tagged **New** or **Changed**, and the save bar counts them.
+- **Save version** makes one new route version: the current route text (plus any labels added by placement) with the drafts applied to its stops. **Discard** drops them. A day in the field becomes one version, not one per stop.
+- **Two editors at once:** the last save of a stop wins. The save bar says when and where the changes were made.
+- **Route text edited while drafts wait:** the drafts apply to the newest version by key, as photo spot drafts do now.
+- **Events:** an event keeps its pinned version. Its organizers switch it to the new version as today, which clears pre-run teams' test results.
+
+**Keys.** A new stop gets the next free key of its type (Q7, P9), shown small on the card and the form. A key never changes, and a deleted stop's key isn't reused in that route, so an answer or mark can't end up attached to a different stop. Teams see stops numbered by their order.
+
+### Working without signal
+
+The roads that need checking are often where there's no signal.
+
+- Once opened, the editor page stays saved on the phone, like the teams' pages.
+- **Save** while offline keeps the change on the phone (photos in IndexedDB), and the save bar says "3 saved on this phone". The changes are sent as drafts when there's signal.
+- **Save version** needs signal, and waits until everything on the phone is sent.
+- Only someone signed in can save. If the sign-in has ended while offline, the changes wait on the phone until the editor signs in again.
+
+### Getting to the editor from a phone
+
+- **QR code on draft printouts** (mock-up 24). The code opens that route's stop editor (Questions or Photo spots), with "Edit questions on your phone" beside it. It's printed on:
+  - the driver and measure sheets printed with **Draft** on, from the route page or the editor;
+  - an event's print list while the event is a draft.
+
+  It's never printed on non-draft sheets, in share links, or in the anonymous editor. The code is only the page's address: it doesn't give anyone access. A phone that isn't signed in signs in first, and only the route's editors get in.
+- **Open on your phone:** a QR code on the editor page on a computer (mock-up 25).
+
+### Build order
+
+1. This design and the mock-ups.
+2. **The table and the conversion:** `route_stops` and the reshaped drafts, copying forward, every reader moved to the rows, `[STOPS]` import and export, Copy and Copy as…, and the route text editor's change. No new pages yet, and every test passes on the rows.
+3. **The shared editor parts and the Questions editor.**
+4. **The Photo spots editor**, rebuilt on them.
+5. **Working without signal, and the QR codes** on draft sheets and the editor page.
+6. **The tutorials' Q&A and photo rally guides,** their screenshots, and the docs.
+
+### Open questions
+
+- [ ] **Reference photos:** they are kept with the route and copied forward, like spot photos. Should they show on the team's results after the event ("here's the sign")?
+- [ ] **Drafts from a phone without signal:** if two editors change the same stop offline, the last one sent wins. Is that enough, or should the second be shown as a conflict?
 
 ## Open questions
 
