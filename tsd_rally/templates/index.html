@@ -254,7 +254,7 @@
    <tr><td>Measure</td><td>The route only, with wide mileage cells to write in on a test drive.</td></tr>
   </table>
   <p><b>Download PDF</b> saves the same sheet as a PDF on US Letter paper. A <b>Logo</b> works the same way as for TSD sheets. <b>Export</b> as a text file adds a <code>Type: <span data-type-label>{{ kind_label if layout == 'drive' else 'Group drive' }}</span></code> line, so loading the file later switches the page to that type. A file with <code>[BEFORE]</code>, <code>[ROUTE]</code> or <code>[AFTER]</code> sections switches it too.</p>
-  <p data-for-type="photo hunt">The sheets never show the <code>[STOPS]</code> section. Text and CSV files keep it, for the route's editors.</p>
+  <p data-for-type="photo hunt">The sheets never show the <code>[STOPS]</code> section. A saved route keeps its stops apart from its text; text and CSV files from the library write them back in as a <code>[STOPS]</code> section, for the route's editors only.</p>
   <p>Text files are the safest way to keep a <span data-type-label="lower">{{ (kind_label if layout == 'drive' else 'Group drive')|lower }}</span>: a spreadsheet program can misread a CSV cell that starts with <code>-</code> (a bullet).</p>
  </details>
  </div>
@@ -262,6 +262,8 @@
 
 <form method="post" action="/generate" target="_blank" id="route-form">
  {% if g.user %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+ {% if route and n_stops %}<p class="notice small" id="stops-note" style="margin:0 0 8px">This route's {{ n_stops }} {{ 'question' if r.kind == 'hunt' else 'stop' }}{{ 's' if n_stops != 1 }} {{ 'are' if n_stops != 1 else 'is' }} kept apart from its text{% if r.kind == 'photo' %}: see <a href="{{ url_for('photo.spots', rid=route.id) }}">Photo spots</a>{% endif %}.
+  To add or change {{ 'questions' if r.kind == 'hunt' else 'stops' }} here, type or paste <code>[STOPS]</code> lines: when you save, they're merged in by key, and any you leave out stay as they are. Export includes them.</p>{% endif %}
  <textarea name="data" id="data" spellcheck="false">{{ sample }}</textarea>
  {% if mode_ctx == 'route' %}<details class="acc" id="extra-box"{% if extra_info %} open{% endif %}>
   <summary>Additional information <span style="font-weight:400;opacity:.75;font-size:14px">· question answers and anything else, printed as its own sheet</span></summary>

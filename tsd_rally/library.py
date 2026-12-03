@@ -17,6 +17,8 @@ import perms
 import positions
 import routeinfo
 import sheet
+import stops
+import stopstore
 import tsd
 from examples import EXAMPLES
 
@@ -49,9 +51,12 @@ def viewable_route(rid):
     return r, None
 
 
-def visible_text(route, text):
-    """The route text this user may see (routeinfo.for_viewer)."""
-    return routeinfo.for_viewer(text, perms.can_edit_route(route, g.user))
+def visible_text(route, text, vid=None):
+    """The route text this user may see (routeinfo.for_viewer). With `vid`, the route's editors get
+    that version's stops written in as a [STOPS] section (stopstore), as a route file has them."""
+    full = perms.can_edit_route(route, g.user)
+    text = routeinfo.for_viewer(text, full)
+    return stopstore.with_section(text, vid) if full and vid is not None else text
 
 
 def editable_route(rid):
@@ -233,7 +238,7 @@ def route_page(rid):
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
         kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
         copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"]},
-        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(visible_text(route, version["text"])),
+        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(visible_text(route, version["text"], version["id"])),
         distance=route["distance"] if route["distance"] is not None else version["distance_mi"],
         driving_time=routeinfo.fmt_duration(route["driving_time_s"]),
         modes=dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
@@ -246,7 +251,7 @@ def version_page(rid, number):
     if resp:
         return resp
     v = version_of(route, number)
-    return render_template("version.html", route=route, v=v, text=visible_text(route, v["text"]),
+    return render_template("version.html", route=route, v=v, text=visible_text(route, v["text"], v["id"]),
                            can_edit=perms.can_edit_route(route, g.user),
                            is_current=v["id"] == route["current_version_id"])
 
@@ -257,7 +262,7 @@ def download(rid, fmt):
     if resp:
         return resp
     v = version_of(route, request.args.get("v", type=int))
-    v = dict(v, text=visible_text(route, v["text"]))
+    v = dict(v, text=visible_text(route, v["text"], v["id"]))
     name = routeinfo.file_name(route["name"])
     if fmt == "txt":
         return Response(v["text"], mimetype="text/plain; charset=utf-8",
@@ -284,7 +289,7 @@ def route_text(rid):
     if resp:
         return resp
     v = version_of(route)
-    return jsonify({"kind": route["kind"], "name": route["name"], "text": routeinfo.body(visible_text(route, v["text"])),
+    return jsonify({"kind": route["kind"], "name": route["name"], "text": routeinfo.body(visible_text(route, v["text"], v["id"])),
                     "extra_info": v["extra_info"],
                     "author": route["author_name"]})
 
@@ -319,6 +324,7 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
     editors = db.all("SELECT u.id, u.name, u.email FROM route_editors e JOIN users u ON u.id = e.user_id "
                      "WHERE e.route_id = ? ORDER BY u.name", route["id"]) if route else []
     used = route and db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", version["id"])["n"]
+    ctx["n_stops"] = len(stopstore.rows(version["id"])) if route else 0
     return render_template(
         "index.html", fixed=True, mode_ctx="route", route=route, version=version, r=v, imports=imports,
         clubs=clubs, editors=editors, used_by_events=used, VISIBILITIES=VISIBILITIES, DIFFICULTIES=DIFFICULTIES,
@@ -410,6 +416,11 @@ def save(route):
         values.update(visibility=vis, owner_club_id=club_id,
                       public_after=_date_or_none(f.get("public_after")) if vis == "public_after" else None)
 
+    # a [STOPS] section typed or pasted in is merged into the version's stops (stopstore); lines that
+    # can't be read stay in the text to be fixed
+    body, found, stop_errors = stops.take_section(body, stopstore.stop_kinds(kind))
+    for err in stop_errors[:5]:
+        flash(f"[STOPS] {err}. That line was kept in the route text.")
     text = routeinfo.compose(kind, name, body)
     st = routeinfo.stats(kind, text)
     note = f.get("note", "").strip()
@@ -420,6 +431,7 @@ def save(route):
         vid = db.insert("route_versions", route_id=rid, number=1, text=text, extra_info=extra,
                         note=note or "First version", created_by=g.user["id"], created_at=stamp, **st)
         db.update("routes", "id = ?", [rid], current_version_id=vid)
+        took_in(vid, found)
         flash("Saved to the library as version 1.")
         return redirect(url_for("library.edit_route", rid=rid))
 
@@ -428,13 +440,14 @@ def save(route):
     in_use = db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", cur["id"])["n"]
     if "extra_info" not in f:          # a form without the box (e.g. the editor without an account)
         extra = cur["extra_info"]
-    changed = text != cur["text"] or extra != cur["extra_info"]
+    changed = text != cur["text"] or extra != cur["extra_info"] or bool(found)
     db.update("routes", "id = ?", [rid], updated_at=stamp, **{k: v for k, v in values.items() if k != "kind"})
     if f.get("action") == "new_version" or (changed and in_use):
         number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
         vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=extra, note=note,
                         created_by=g.user["id"], created_at=stamp, **st)
         positions.copy_forward(cur["id"], vid)
+        took_in(vid, found)
         db.update("routes", "id = ?", [rid], current_version_id=vid)
         flash(f"Saved as version {number}." + (f" Version {cur['number']} is kept unchanged for the events that use it."
                                                if in_use and f.get("action") != "new_version" else ""))
@@ -442,8 +455,19 @@ def save(route):
         if changed:
             db.update("route_versions", "id = ?", [cur["id"]], text=text, extra_info=extra, **st,
                       **({"note": note} if note else {}))
+            took_in(cur["id"], found)
         flash(f"Saved (version {cur['number']}).")
     return redirect(url_for("library.edit_route", rid=rid))
+
+
+def took_in(vid, found):
+    """Merge stops read from a [STOPS] section into a version, and say what happened."""
+    if not found:
+        return
+    added, updated = stopstore.merge(vid, found)
+    parts = ([f"added {', '.join(added)}"] if added else []) + ([f"updated {', '.join(updated)}"] if updated else [])
+    flash("Stops from the [STOPS] section: " + "; ".join(parts) + ". They're kept apart from the route text now; "
+          "stops you left out are unchanged.")
 
 
 # ---------------------------------------------------------------- copy, restore, delete
@@ -460,8 +484,8 @@ def save_copy(route, v, kind, name, body, note):
     text = routeinfo.compose(kind, name, body)
     vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"], note=note,
                     created_by=g.user["id"], created_at=stamp, **routeinfo.stats(kind, text))
-    if perms.can_edit_route(route, g.user):        # stop positions and photos are organizer-only
-        positions.copy_forward(v["id"], vid)
+    if perms.can_edit_route(route, g.user):        # stops, their positions and photos are organizer-only
+        positions.copy_forward(v["id"], vid, None if kind == route["kind"] else convert.stop_kind_map(route["kind"], kind))
     db.update("routes", "id = ?", [new], current_version_id=vid)
     return new
 
@@ -483,6 +507,8 @@ def copy_route(rid):
 def converted(route, v, kind):
     """(new body, what changed, problems the sheets would report) for a copy as route type `kind`."""
     body, changes = convert.convert(routeinfo.body(visible_text(route, v["text"])), route["kind"], kind)
+    if perms.can_edit_route(route, g.user):        # the stops are copied too (save_copy)
+        changes += convert.stop_changes([r["kind"] for r in stopstore.rows(v["id"])], kind)
     _, text = tsd.extract_header(body)
     if kinds.is_drive_layout(kind):
         import drive

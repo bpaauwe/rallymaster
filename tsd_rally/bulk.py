@@ -21,6 +21,7 @@ import kinds
 import perms
 import positions
 import routeinfo
+import stopstore
 
 bp = Blueprint("bulk", __name__)
 
@@ -46,6 +47,7 @@ def change_kind(r, kind):
     note says what changed; the previous version stays in the route's history."""
     v = db.one("SELECT * FROM route_versions WHERE id = ?", r["current_version_id"])
     body, changes = convert.convert(routeinfo.body(v["text"]), r["kind"], kind)
+    changes += convert.stop_changes([s["kind"] for s in stopstore.rows(v["id"])], kind)
     text = routeinfo.compose(kind, r["name"], body)
     number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", r["id"])["n"] + 1
     stamp = db.now()
@@ -53,7 +55,7 @@ def change_kind(r, kind):
                     note=" ".join([f"Route type changed to {routeinfo.KIND_LABELS[kind]}."] + changes),
                     created_by=g.user["id"],
                     created_at=stamp, **routeinfo.stats(kind, text))
-    positions.copy_forward(v["id"], vid)
+    positions.copy_forward(v["id"], vid, convert.stop_kind_map(r["kind"], kind))
     db.update("routes", "id = ?", [r["id"]], kind=kind, current_version_id=vid, updated_at=stamp)
     return problems(kind, text)
 

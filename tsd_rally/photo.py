@@ -27,11 +27,11 @@ from flask import (Blueprint, Response, abort, flash, g, redirect, render_templa
 
 import auth
 import db
-import drive
 import live
 import perms
 import photo_scoring as scoring
 import positions
+import stopstore
 import routeinfo
 import stages
 import units
@@ -43,10 +43,9 @@ POLICIES = {"last": "The last mark", "first": "The first mark", "best": "The bes
 PHOTO_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
 
 
-def photo_stops(kind, text):
-    """The photo stops in a route's text (body or full text)."""
-    _, stops, _ = drive.parse_route(routeinfo.body(text), kind)
-    return [s for s in stops if s.kind == "photo"]
+def photo_stops(vid, kind=None, text=None):
+    """A route version's photo stops, in order (stopstore)."""
+    return [s for s in stopstore.stops_of(vid, kind, text) if s.kind == "photo"]
 
 
 def photo_url(name):
@@ -84,7 +83,7 @@ def spot_rows(route):
     saved = positions.for_version(route["current_version_id"])
     pending = positions.drafts(route["id"])
     out = []
-    for s in photo_stops(route["kind"], route["version_text"]):
+    for s in photo_stops(route["current_version_id"], route["kind"], route["version_text"]):
         key = s.key.upper()
         row = pending.get(key) or saved.get(key)
         out.append({"stop": s, "key": key, "pos": row, "draft": key in pending,
@@ -197,7 +196,7 @@ def compute(e):
     pos = positions.for_version(e["route_version_id"])
     over = positions.overrides(e["id"])
     objects = []
-    for s in photo_stops(route["kind"], route["version_text"]):
+    for s in photo_stops(e["route_version_id"], route["kind"], route["version_text"]):
         key = s.key.upper()
         objects.append({"id": key, "name": s.text or key, "ref": positions.reference_point(pos.get(key), over.get(key), s),
                         "route_ref": positions.reference_point(pos.get(key), None, s), "override": over.get(key)})

@@ -32,10 +32,15 @@ One stop per line:
 A question placed @LABEL is shown to teams as "Near instruction N" (no mileage needed); a
 question's points default to 1.
 
-The whole section is organizer-only. strip() removes it for everyone else (see routeinfo and
-library): entrants never see stop positions or answers, wherever the route is shown or
-downloaded. Distances are kept in meters, as GPS reports them.
+Since Dec 2026 a saved route keeps its stops in the route_stops table (stopstore.py), not in its
+text: this format is how stops are imported (a [STOPS] section typed or pasted into the route
+editor, or in a route file) and exported (route files for the route's editors). parse_lines()
+reads lines, resolve() places them against the route's lines, and to_line() writes a stop back
+out; Stop <-> table row is options_of() and stop_from(). Any [STOPS] text still in a route is
+organizer-only: strip() removes it for everyone else (see routeinfo and library). Distances are
+kept in meters, as GPS reports them.
 """
+import json
 import re
 from dataclasses import dataclass, field
 
@@ -222,7 +227,15 @@ def parse(lines, stop_kinds, route_rows=()):
     lines: (line number, text) pairs. stop_kinds: the kinds this route type allows.
     route_rows: the route's tsd.Row objects, to place @LABEL offsets (labels are words in a
     line's general field, as for <LABEL> references)."""
-    stops, errors, seen = [], [], {}
+    stops, errors, _ = parse_lines(lines, stop_kinds)
+    return stops, errors + resolve(stops, route_rows)
+
+
+def parse_lines(lines, stop_kinds):
+    """[STOPS] lines -> (stops, errors, bad): bad is the set of line numbers with a problem of their
+    own (a line that isn't a stop, or a stop with a mistake in it). Placing stops on the route,
+    and unlock= naming another stop, are resolve()'s."""
+    stops, errors, seen, bad = [], [], {}, set()
     for n, raw in lines:
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -238,22 +251,35 @@ def parse(lines, stop_kinds, route_rows=()):
         if not KEY_RE.match(key):
             errors.append(f"Line {n}: a stop line is key | kind | where | options | text, and the key "
                           f"('{key}') should be a letter followed by letters or digits")
+            bad.add(n)
             continue
         if kind not in stop_kinds:
             allowed = " or ".join(stop_kinds)
             errors.append(f"Line {n}: '{parts[1]}' stops aren't used in this route type (use {allowed})")
+            bad.add(n)
             continue
         if key.upper() in seen:
             errors.append(f"Line {n}: stop {key} is already used on line {seen[key.upper()]}")
+            bad.add(n)
             continue
         seen[key.upper()] = n
         stop = Stop(n, key, kind, text=parts[4], details=details)
-        _where(stop, parts[2], errors)
-        _options(stop, parts[3], errors)
+        mine = []
+        _where(stop, parts[2], mine)
+        _options(stop, parts[3], mine)
         if kind == "question":
-            _question(stop, errors)
+            _question(stop, mine)
+        if mine:
+            bad.add(n)
+            errors += mine
         stops.append(stop)
+    return stops, errors, bad
 
+
+def resolve(stops, route_rows=()):
+    """Place stops on the route: an @LABEL stop gets the instruction number (near) and mileage of
+    its labeled line. Returns the problems (a label on no line, or on more than one)."""
+    errors, seen = [], {s.key.upper() for s in stops}
     numbers, n_ = {}, 0                       # instruction numbers, as the sheets number them
     for r in route_rows:
         if not r.is_note:
@@ -277,8 +303,122 @@ def parse(lines, stop_kinds, route_rows=()):
                     s.mileage = round(hits[0].mileage + s.offset, 2)
                 elif s.kind != "question":       # a question only needs to know which instruction
                     errors.append(f"Line {s.line_no}: @{s.ref}'s line has no mileage yet, so the stop can't be placed")
-    return stops, errors
+    return errors
 
+
+# ---------------------------------------------------------------- a stop as a table row, and as text
+
+def options_of(stop):
+    """A stop's own options, for route_stops.options_json (only what's set)."""
+    o = {}
+    if stop.shown:
+        o["shown"] = True
+    for name in ("radius_m", "points", "within"):
+        if getattr(stop, name) is not None:
+            o[name] = getattr(stop, name)
+    for name in ("branch", "unlock", "qtype"):
+        if getattr(stop, name):
+            o[name] = getattr(stop, name)
+    for name in ("answers", "choices"):
+        if getattr(stop, name):
+            o[name] = list(getattr(stop, name))
+    return o
+
+
+def stop_from(row, n=None):
+    """A route_stops (or stop_drafts) row -> Stop. Not placed yet: see resolve()."""
+    stop = Stop(n if n is not None else row["seq"], row["stop_key"], row["kind"], text=row["title"] or "",
+                details=row["details"] or "")
+    _where(stop, row["place"] or "", [])
+    o = json.loads(row["options_json"] or "{}")
+    stop.shown = bool(o.get("shown"))
+    for name in ("radius_m", "points", "within", "branch", "unlock", "qtype"):
+        if name in o:
+            setattr(stop, name, o[name])
+    stop.answers, stop.choices = list(o.get("answers") or []), list(o.get("choices") or [])
+    if stop.kind == "question":
+        stop.qtype = stop.qtype or ("choice" if stop.choices else "text")
+        stop.points = 1 if stop.points is None else stop.points
+    return stop
+
+
+def _num(x):
+    return f"{x:g}" if isinstance(x, float) else str(x)
+
+
+def to_line(stop):
+    """A stop as a [STOPS] line, in the order parse_lines() reads (ans= last)."""
+    opts = ["shown"] if stop.shown else []
+    if stop.radius_m is not None:
+        opts.append(f"r={_num(stop.radius_m)}m")
+    if stop.points is not None and not (stop.kind == "question" and stop.points == 1):
+        opts.append(f"pts={stop.points}")
+    if stop.branch:
+        opts.append(f"branch={stop.branch}")
+    if stop.unlock:
+        opts.append(f"unlock={stop.unlock}")
+    if stop.qtype in ("number", "photo"):
+        opts.append(f"type={stop.qtype}")
+    if stop.within is not None:
+        opts.append(f"within={_num(stop.within)}")
+    if stop.answers:
+        opts.append("ans=" + "; ".join(stop.answers))
+    parts = [stop.key, stop.kind, stop.where or "", " ".join(opts), stop.text or ""]
+    if stop.choices:
+        parts.append("; ".join(stop.choices))
+    elif stop.kind == "photo" and stop.details:
+        parts.append(stop.details)
+    while len(parts) > 2 and not parts[-1]:
+        parts.pop()
+    line = " | ".join(parts)
+    while "|  |" in line:
+        line = line.replace("|  |", "| |")
+    return line
+
+
+def section(stop_list, heading="[STOPS]"):
+    """A [STOPS] section for these stops ('' for none)."""
+    if not stop_list:
+        return ""
+    return "\n".join([heading] + [to_line(s) for s in stop_list]) + "\n"
+
+
+def take_section(text, stop_kinds):
+    """Split the [STOPS] section(s) out of route text. Returns (text, stops, errors): the text
+    keeps only lines that couldn't be read (under their [STOPS] heading, so they can be fixed),
+    and the stops are the ones that could. Line numbers in errors count lines of `text`."""
+    lines = (text or "").splitlines()
+    inside, section_lines = False, []
+    for n, line in enumerate(lines, 1):
+        if HEADER_RE.match(line):
+            inside = bool(SECTION_RE.match(line))
+            continue
+        if inside and line.strip() and not line.strip().startswith("#"):
+            section_lines.append((n, line))
+    if not section_lines and not has_section(text):
+        return text, [], []
+    found, errors, bad = parse_lines(section_lines, stop_kinds)
+    found = [s for s in found if s.line_no not in bad]
+    out, inside = [], False
+    for n, line in enumerate(lines, 1):
+        if HEADER_RE.match(line):
+            inside = bool(SECTION_RE.match(line))
+            if inside and not any(b > n and _in_section(lines, n, b) for b in bad):
+                continue
+            out.append(line)
+            continue
+        if inside and n not in bad:
+            continue
+        out.append(line)
+    while out and not out[-1].strip():
+        out.pop()
+    kept = "\n".join(out)
+    return (kept + "\n" if (text or "").endswith("\n") and out else kept), found, errors
+
+
+def _in_section(lines, head_n, n):
+    """Is line n inside the section whose heading is line head_n (no other heading between)?"""
+    return not any(HEADER_RE.match(lines[i - 1]) for i in range(head_n + 1, n))
 
 def strip(text):
     """The route text without its [STOPS] section: what anyone who can't edit the route sees.

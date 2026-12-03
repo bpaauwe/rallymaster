@@ -1,12 +1,14 @@
-"""Where a route's stops are, and their photos: organizer-only data kept beside the route text.
+"""Where a route's stops are, and their photos: organizer-only data, in each stop's row.
 
-  stop_positions        one row per stop per route version: the captured position (with accuracy,
-                        readings used and scatter), an optional adjusted pin, a photo and a note
-  stop_drafts           captures and edits not saved yet; Save version turns them all into one new
-                        route version, so a capture session in the field doesn't make a version per spot
+  route_stops           one row per stop per route version (stopstore.py): with the stop's
+                        definition, the captured position (with accuracy, readings used and
+                        scatter), an optional adjusted pin, a photo and a note
+  stop_drafts           whole stops changed and not saved yet (deleted=1 for one removed); Save
+                        version turns them all into one new route version, so a session in the
+                        field doesn't make a version per stop
   event_stop_overrides  a pin corrected on an event's results page; it wins for that event only
 
-Positions are copied forward whenever a new version is made from an old one (copy_forward), so
+Stops are copied forward whenever a new version is made from an old one (copy_forward), so
 editing the route text never loses them. Distances are meters, as GPS reports them.
 
 Photos are files in instance/photos (RALLY_PHOTOS) named by a hash of their content, so versions
@@ -25,8 +27,8 @@ FIELDS = ("lat", "lon", "accuracy_m", "samples", "spread_m", "adj_lat", "adj_lon
 
 
 def for_version(vid):
-    """{STOP_KEY: row} for a route version."""
-    return {r["stop_key"]: r for r in db.all("SELECT * FROM stop_positions WHERE route_version_id = ?", vid)}
+    """{STOP_KEY: row} for a route version (route_stops rows)."""
+    return {r["stop_key"]: r for r in db.all("SELECT * FROM route_stops WHERE route_version_id = ?", vid)}
 
 
 def drafts(route_id):
@@ -37,26 +39,33 @@ def current(route, key):
     """A stop's draft if it has one, else its saved row in the route's current version (or None)."""
     key = key.upper()
     d = db.one("SELECT * FROM stop_drafts WHERE route_id = ? AND stop_key = ?", route["id"], key)
-    return d or db.one("SELECT * FROM stop_positions WHERE route_version_id = ? AND stop_key = ?",
+    return d or db.one("SELECT * FROM route_stops WHERE route_version_id = ? AND stop_key = ?",
                        route["current_version_id"], key)
 
 
-def copy_forward(from_vid, to_vid):
-    """Give a new version the positions of the version it was made from."""
-    if from_vid is None or from_vid == to_vid:
-        return
-    cols = ", ".join(FIELDS)
-    db.run(f"INSERT OR REPLACE INTO stop_positions (route_version_id, stop_key, {cols}) "
-           f"SELECT ?, stop_key, {cols} FROM stop_positions WHERE route_version_id = ?", to_vid, from_vid)
+def copy_forward(from_vid, to_vid, kind_map=None):
+    """Give a new version the stops (and positions) of the version it was made from."""
+    import stopstore
+    stopstore.copy_forward(from_vid, to_vid, kind_map)
 
 
 def save_draft(route_id, key, values, user_id):
-    row = {f: values.get(f) for f in FIELDS}
+    """Keep a change to one stop as a draft: `values` are the columns that change (position
+    fields here; the stop editors also change its definition). The rest comes from the stop as it
+    stands (its draft, else its saved row)."""
+    import stopstore
+    route = db.one("SELECT * FROM routes WHERE id = ?", route_id)
+    base = current(route, key)
+    row = {c: (base[c] if base is not None and c in base.keys() else None) for c in stopstore.COLS}
+    row.update({k: v for k, v in values.items() if k in stopstore.COLS})
     row["note"] = row["note"] or ""
-    cols = ", ".join(FIELDS)
-    db.run(f"INSERT OR REPLACE INTO stop_drafts (route_id, stop_key, {cols}, updated_by, updated_at) "
-           f"VALUES (?, ?, {', '.join('?' * len(FIELDS))}, ?, ?)",
-           route_id, key.upper(), *[row[f] for f in FIELDS], user_id, db.now())
+    for c in ("place", "options_json", "title", "details"):
+        row[c] = row[c] if row[c] is not None else ("{}" if c == "options_json" else "")
+    cols = ", ".join(stopstore.COLS)
+    db.run(f"INSERT OR REPLACE INTO stop_drafts (route_id, stop_key, {cols}, deleted, updated_by, updated_at) "
+           f"VALUES (?, ?, {', '.join('?' * len(stopstore.COLS))}, ?, ?, ?)",
+           route_id, key.upper(), *[row[c] for c in stopstore.COLS], int(bool(values.get("deleted"))), user_id,
+           db.now())
 
 
 def discard_drafts(route_id):
@@ -64,7 +73,9 @@ def discard_drafts(route_id):
 
 
 def apply_drafts(route, user_id):
-    """Save every draft as one new version of the route (same text). Returns (version number, keys)."""
+    """Save every draft as one new version of the route (same text). Returns (version number, keys).
+    A draft without a stop definition (its stop gone from the route) is dropped."""
+    import stopstore
     import routeinfo
     pending = drafts(route["id"])
     if not pending:
@@ -77,9 +88,12 @@ def apply_drafts(route, user_id):
                     extra_info=cur["extra_info"], note="Stop positions and photos updated: " + ", ".join(keys),
                     created_by=user_id, created_at=stamp, **routeinfo.stats(route["kind"], cur["text"]))
     copy_forward(cur["id"], vid)
-    cols = ", ".join(FIELDS)
-    db.run(f"INSERT OR REPLACE INTO stop_positions (route_version_id, stop_key, {cols}) "
-           f"SELECT ?, stop_key, {cols} FROM stop_drafts WHERE route_id = ?", vid, route["id"])
+    cols = ", ".join(stopstore.COLS)
+    db.run("DELETE FROM route_stops WHERE route_version_id = ? AND stop_key IN "
+           "(SELECT stop_key FROM stop_drafts WHERE route_id = ? AND deleted = 1)", vid, route["id"])
+    db.run(f"INSERT OR REPLACE INTO route_stops (route_version_id, stop_key, {cols}) "
+           f"SELECT ?, stop_key, {cols} FROM stop_drafts WHERE route_id = ? AND deleted = 0 AND kind IS NOT NULL",
+           vid, route["id"])
     discard_drafts(route["id"])
     db.update("routes", "id = ?", [route["id"]], current_version_id=vid, updated_at=stamp)
     return number, keys
@@ -140,7 +154,7 @@ def can_view_photo(name, user, team=None, team_event=None):
     route is open to it (stages.team_sees_route); people see them as they may see the route or the
     event's content (perms)."""
     import stages
-    versions = {r["route_version_id"] for r in db.all("SELECT route_version_id FROM stop_positions WHERE photo = ?", name)}
+    versions = {r["route_version_id"] for r in db.all("SELECT route_version_id FROM route_stops WHERE photo = ?", name)}
     route_ids = {r["route_id"] for r in db.all("SELECT route_id FROM stop_drafts WHERE photo = ?", name)}
     if versions:
         route_ids |= {r["route_id"] for r in db.all(

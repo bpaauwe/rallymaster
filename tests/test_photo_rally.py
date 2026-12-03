@@ -53,7 +53,7 @@ def test_photo_spots_drafts_and_versions(app, client, photo_route):
     d = row(app, "SELECT * FROM stop_drafts")
     assert (d["stop_key"], d["lat"], d["samples"], d["note"]) == ("P2", 38.75, 18, "Driver's side")
     assert re.fullmatch(r"[0-9a-f]{32}\.png", d["photo"])
-    assert row(app, "SELECT COUNT(*) n FROM stop_positions")["n"] == 0       # nothing saved yet
+    assert row(app, "SELECT COUNT(*) n FROM route_stops WHERE lat IS NOT NULL")["n"] == 0   # nothing saved yet
     page = bob.get(f"/routes/{rid}/photo-spots").data
     assert b"1 change not saved yet" in page and b"Not saved" in page
     # problems: half a position, or a file that isn't an image
@@ -65,17 +65,18 @@ def test_photo_spots_drafts_and_versions(app, client, photo_route):
     r = bob.post(f"/routes/{rid}/photo-spots/save", {"action": "save"}, follow_redirects=True)
     assert b"Saved as version 2 (P2)" in r.data
     v2 = row(app, "SELECT current_version_id FROM routes WHERE id = ?", rid)[0]
-    assert row(app, "SELECT lat FROM stop_positions WHERE route_version_id = ? AND stop_key = 'P2'", v2)["lat"] == 38.75
+    assert row(app, "SELECT lat FROM route_stops WHERE route_version_id = ? AND stop_key = 'P2'", v2)["lat"] == 38.75
     assert row(app, "SELECT COUNT(*) n FROM stop_drafts")["n"] == 0
     # positions follow the route into later versions, and stay out of copies by other people
     bob.post(f"/routes/{rid}/save", {"title": "Foothills Photo Rally", "data": BODY + "# a note\n", "kind": "photo",
                                      "visibility": "public", "action": "new_version"})
     v3 = row(app, "SELECT current_version_id FROM routes WHERE id = ?", rid)[0]
-    assert v3 != v2 and row(app, "SELECT COUNT(*) n FROM stop_positions WHERE route_version_id = ?", v3)["n"] == 1
+    assert v3 != v2 and row(app, "SELECT COUNT(*) n FROM route_stops WHERE route_version_id = ? AND lat IS NOT NULL",
+                            v3)["n"] == 1
     sue = client().signup("Sue", "sue@example.com")
     sue.post(f"/routes/{rid}/copy")
     copy_vid = row(app, "SELECT current_version_id FROM routes WHERE owner_user_id != 1 AND copied_from_id = ?", rid)
-    assert copy_vid is not None and row(app, "SELECT COUNT(*) n FROM stop_positions WHERE route_version_id = ?",
+    assert copy_vid is not None and row(app, "SELECT COUNT(*) n FROM route_stops WHERE route_version_id = ?",
                                         copy_vid[0])["n"] == 0
     # discarding
     capture(bob, rid, "P3", 38.76, -120.81)
@@ -125,7 +126,7 @@ def test_run_page_photos(app, client, photo_event):
     p = phones["Gravel Travelers"]
     toks = stop_tokens(p)
     assert set(toks) == {"Red barn", "Quilt block"}                # P3 has no position, so it isn't listed
-    photo = row(app, "SELECT photo FROM stop_positions WHERE stop_key = 'P2'")["photo"]
+    photo = row(app, "SELECT photo FROM route_stops WHERE stop_key = 'P2' AND photo IS NOT NULL")["photo"]
     assert f"/photos/{photo}".encode() in p.get("/team/").data
     assert f"/photos/{photo}".encode() in p.get(f"/team/stop/{toks['Quilt block']}").data
     assert p.get("/team/offline-manifest").get_json()["media"] == [f"/photos/{photo}"]
@@ -174,7 +175,7 @@ def test_scoring_results_and_pins(app, client, photo_event):
     r = bob.post(f"/events/{eid}/results/pin", {"key": "P1", "action": "to_route"}, follow_redirects=True)
     assert b"into the route as version 3" in r.data
     cur = row(app, "SELECT current_version_id FROM routes WHERE id = ?", rid)[0]
-    p1 = row(app, "SELECT * FROM stop_positions WHERE route_version_id = ? AND stop_key = 'P1'", cur)
+    p1 = row(app, "SELECT * FROM route_stops WHERE route_version_id = ? AND stop_key = 'P1'", cur)
     assert p1["adj_lat"] == pytest.approx(38.7431) and row(app, "SELECT route_version_id FROM events")[0] == vid_event
     bob.post(f"/events/{eid}/results/pin", {"key": "P1", "action": "clear"})
     assert row(app, "SELECT COUNT(*) n FROM event_stop_overrides")["n"] == 0
@@ -196,7 +197,7 @@ def test_who_can_see_and_change_results(app, client, photo_event):
     assert page.status_code == 200 and b"Use the suggested pin" not in page.data
     assert sue.post(f"/events/{eid}/results/pin", {"key": "P1", "action": "set", "lat": 1, "lon": 1}).status_code == 403
     assert sue.post(f"/events/{eid}/photo-rules", {"cap_m": "1"}).status_code == 403
-    assert sue.get(f"/photos/{row(app, 'SELECT photo FROM stop_positions')['photo']}").status_code == 200  # helpers see photos
+    assert sue.get(f"/photos/{row(app, 'SELECT photo FROM route_stops WHERE photo IS NOT NULL')['photo']}").status_code == 200  # helpers see photos
 
 
 def test_event_page_has_photo_scoring(app, photo_event):

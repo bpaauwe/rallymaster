@@ -25,17 +25,8 @@ Lunch at the Grange.
 
 
 def make_live_route(app, owner, name="Foothills Photo Rally", visibility="public"):
-    """A photo rally route. Live route types aren't offered in the editor yet, so it's saved as a
-    group drive and then given its type, as the photo rally plug-in will do."""
-    rid = make_route(owner, name, BODY, kind="drive", visibility=visibility, extra_info="Answer key here")
-    import db
-    import routeinfo
-    with app.app_context():
-        text = routeinfo.compose("photo", name, BODY)
-        db.run("UPDATE routes SET kind = 'photo' WHERE id = ?", rid)
-        db.run("UPDATE route_versions SET text = ? WHERE route_id = ?", text, rid)
-        db.get().commit()
-    return rid
+    """A photo rally route. Its [STOPS] section is taken into the route's stops when it's saved."""
+    return make_route(owner, name, BODY, kind="photo", visibility=visibility, extra_info="Answer key here")
 
 
 def pdf_text(data):
@@ -103,12 +94,14 @@ def test_copies_leave_stops_behind_unless_the_copier_can_edit(app, client):
     assert_hidden(copy["text"].encode(), "Sue's copy")
     assert_hidden(sue.get(f"/routes/{rid}/copy-as/drive").data, "Sue's Copy as page")
 
+    assert not _all(app, "SELECT 1 FROM route_stops WHERE route_version_id IN "
+                         "(SELECT current_version_id FROM routes WHERE id = ?)", copy["id"])
     bob.post(f"/routes/{rid}/copy")                  # Bob can edit the route, so his copy keeps the stops
     bob_id = row(app, "SELECT id FROM users WHERE email = 'bob@example.com'")["id"]
-    texts = {r["owner_user_id"]: r["text"] for r in _all(
-        app, "SELECT r.owner_user_id, v.text FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
-             "WHERE r.copied_from_id = ?", rid)}
-    assert "SECRET-CAPTION" in texts[bob_id]
+    titles = [r["title"] for r in _all(
+        app, "SELECT s.title FROM routes r JOIN route_stops s ON s.route_version_id = r.current_version_id "
+             "WHERE r.copied_from_id = ? AND r.owner_user_id = ?", rid, bob_id)]
+    assert any("SECRET-CAPTION" in t for t in titles)
 
 
 def _all(app, sql, *args):
