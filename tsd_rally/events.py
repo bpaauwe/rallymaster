@@ -20,6 +20,7 @@ import perms
 import routeinfo
 import sheet
 import stages
+import stopstore
 import units
 
 bp = Blueprint("events", __name__)
@@ -493,6 +494,10 @@ def change_route(eid):
     if vid != e["route_version_id"]:
         # test marks and answers were made on the old route
         stages.clear_results([t["id"] for t in db.all("SELECT id FROM teams WHERE event_id = ? AND prerun = 1", eid)])
+        # a key that names a different stop now (a deleted stop's key used again) starts over
+        for key in stopstore.changed_keys(e["route_version_id"], vid):
+            db.run("DELETE FROM qa_rulings WHERE event_id = ? AND question_key = ?", eid, key)
+            db.run("DELETE FROM event_stop_overrides WHERE event_id = ? AND stop_key = ?", eid, key)
     bump_public_after(route["id"], e["event_date"])
     return redirect(url_for("events.event", eid=eid) + "#route")
 

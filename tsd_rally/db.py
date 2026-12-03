@@ -405,6 +405,9 @@ ADDED_COLUMNS = [
     ("stop_drafts", "ref_photo", "TEXT"),
     ("stop_drafts", "deleted", "INTEGER NOT NULL DEFAULT 0"),
     ("route_versions", "text_before_stops", "TEXT"),
+    # a stop's identity across versions, so a key can be reused for a different stop (stopstore.py)
+    ("route_stops", "uid", "TEXT"),
+    ("stop_drafts", "uid", "TEXT"),
 ]
 
 # Indexes on added columns (made after the columns exist)

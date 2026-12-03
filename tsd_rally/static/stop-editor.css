@@ -1,0 +1,114 @@
+/* The stop editors (stop_editor.py): phone first, one column; list and form side by side on a wide screen. */
+.se{--tap:46px}
+.se h1{margin:0}
+.se-head p{margin:4px 0 14px}
+.se .keyc{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);background:#eef0f2;border-radius:5px;padding:3px 5px}
+.se .eyebrow{font-size:12px;font-weight:600;letter-spacing:.04em;color:#047857;text-transform:uppercase;margin:6px 0 2px}
+.se .hint{font-size:13px;color:var(--muted);line-height:1.4}
+.se .tiny{font-size:13px}
+
+/* Save bar: sticky at the bottom of the screen while there are drafts */
+.se-savebar{position:sticky;bottom:8px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:16px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#0f172a;color:#fff;border-radius:10px;font-size:15px}
+.se-savebar-btns{display:flex;gap:8px}
+.site .se-savebar button{background:#fff;color:#0f172a;border:0;font-weight:700;min-height:var(--tap);padding:0 16px}
+.site .se-savebar button.se-ghost{background:transparent;color:#fff;border:1px solid #ffffff66;font-weight:600}
+
+.se-grid{display:block}
+.se-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.se-list li{display:flex;gap:8px;align-items:flex-start;padding:10px 8px 10px 4px;background:#fff;border:1px solid var(--line);border-radius:10px;
+  touch-action:pan-y}
+.se-list li.changed,.se-list li.new{border-color:#fcd34d;background:#fffbeb}
+.se-list li.on{box-shadow:0 0 0 2px var(--accent)}
+.se-list li.dragging{opacity:.85;box-shadow:0 8px 24px #0f172a33;position:relative;z-index:3}
+.se-list .grip{flex:none;width:26px;min-height:36px;color:#94a3b8;font-size:18px;line-height:36px;text-align:center;letter-spacing:-2px;
+  cursor:grab;touch-action:none;user-select:none}
+.se-list .num{flex:none;width:34px;height:34px;border-radius:8px;background:var(--accent-bg);color:var(--accent-ink);font-weight:700;
+  display:flex;align-items:center;justify-content:center}
+.se-list .body{flex:1;min-width:0;color:var(--ink);text-decoration:none}
+.se-list .q{font-weight:600;line-height:1.3}
+.se-list .meta{display:block;font-size:13px;color:var(--muted);margin-top:4px;line-height:1.4}
+.se-list .thumb{flex:none;width:52px;height:52px;border-radius:8px;object-fit:cover;background:#cbd5e1}
+.se-list .mv{flex:none;display:flex;flex-direction:column;gap:2px}
+.site .se-list .mv button{padding:0;width:30px;height:24px;font-size:13px;line-height:1;color:var(--muted)}
+.se .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 7px;vertical-align:1px}
+.se .tag.new{background:#dcfce7;color:#166534} .se .tag.chg{background:#fef3c7;color:#92400e}
+.se-add{display:block;margin:10px 0 0;padding:13px;border:2px dashed var(--line2);border-radius:10px;text-align:center;font-weight:600;text-decoration:none}
+
+/* The form */
+.se-form{display:flex;flex-direction:column}
+.se-formhead{display:flex;justify-content:space-between;align-items:center}
+.se-errors{margin:10px 0 0;padding:10px 12px;border:1px solid #fecaca;background:#fef2f2;border-radius:10px;font-size:14px}
+.se-errors ul{margin:4px 0 0;padding-left:18px}
+.se .fld{display:flex;flex-direction:column;gap:6px;margin:16px 0 0;border:0;padding:0;min-width:0}
+.se .fld legend{padding:0;margin-bottom:6px}
+.se .fld textarea,.se .fld input:not([type=radio]):not([type=checkbox]):not([type=file]){font:inherit;font-size:17px;padding:11px 12px;
+  border:1px solid var(--line2);border-radius:10px;width:100%;box-sizing:border-box;background:#fff;min-height:var(--tap)}
+.se .seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#fff}
+.se .seg label{position:relative;border-left:1px solid var(--line2)} .se .seg label:first-child{border-left:0}
+.se .seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.se .seg span{display:flex;align-items:center;justify-content:center;min-height:var(--tap);font-size:15px;font-weight:600;color:var(--muted)}
+.se .seg input:checked+span{background:var(--accent);color:#fff}
+.se .seg input:focus-visible+span{outline:3px solid #93c5fd;outline-offset:-3px}
+.se .rows{display:flex;flex-direction:column;gap:6px}
+.se .rowin{display:flex;gap:6px;align-items:center}
+.se .rowin input[type=radio]{flex:none;width:24px;height:24px;margin:0 4px;accent-color:var(--accent)}
+.site .se .rowin .x{flex:none;width:var(--tap);height:var(--tap);padding:0;font-size:20px;color:var(--muted)}
+.site .se .se-more{align-self:flex-start;background:transparent;border:0;color:var(--accent);font-weight:600;padding:6px 0}
+.se .numrow{display:flex;gap:8px;align-items:center} .se .numrow span{white-space:nowrap} .se .numrow .w{max-width:80px}
+.se-points{flex-direction:row!important;justify-content:space-between;align-items:center}
+.se .stepper{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:#fff}
+.site .se .stepper button{border:0;border-radius:0;width:50px;height:var(--tap);font-size:22px;padding:0}
+.se .stepper input{width:64px!important;border:0!important;border-left:1px solid var(--line2)!important;border-right:1px solid var(--line2)!important;
+  border-radius:0!important;text-align:center;font-weight:600;-moz-appearance:textfield}
+.se .stepper input::-webkit-inner-spin-button{display:none}
+.site .se .pick{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:var(--tap);padding:10px 12px;
+  border:1px solid var(--line2);border-radius:10px;background:#fff;text-align:left;font-size:16px}
+.se .pick .chev{color:#94a3b8;font-size:22px}
+.se .here{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:12px;margin-top:18px}
+.se .here h3{margin:0 0 8px;font-size:13px;color:#166534;text-transform:uppercase;letter-spacing:.04em}
+.se .here h3 span{text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)}
+.se .here-row{display:flex;gap:12px;align-items:flex-start} .se .here-row+.here-row{margin-top:14px}
+.se .refbox{flex:none;width:84px;height:84px;border-radius:8px;overflow:hidden;background:#dcfce7;display:flex;align-items:center;justify-content:center}
+.se .refbox img{width:100%;height:100%;object-fit:cover} .se .ref-empty{font-size:28px;opacity:.6}
+.se .pin{flex:none;width:84px;text-align:center;font-size:26px}
+.se .here-btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.site .se .here-btns button{min-height:40px}
+.se .se-file{font-size:14px;margin:6px 0}
+.se .foot{display:flex;gap:10px;margin-top:22px}
+.site .se .foot button{flex:1;min-height:52px;font-size:16px}
+.se .center{text-align:center}
+.site .se .linkish{background:none;border:0;padding:8px;color:var(--accent);text-decoration:underline;font-size:15px}
+.site .se .linkish.danger{color:#b91c1c}
+
+/* The instruction picker: a sheet from the bottom of the screen */
+.se-sheet{border:0;padding:10px 16px 20px;margin:auto auto 0;width:100%;max-width:560px;max-height:85vh;box-sizing:border-box;
+  border-radius:16px 16px 0 0;box-shadow:0 -8px 24px #0003}
+.se-sheet::backdrop{background:#0f172a80}
+.se-sheet .handle{width:40px;height:5px;border-radius:9px;background:#cbd5e1;margin:0 auto 10px}
+.se-sheet .sheet-head{display:flex;justify-content:space-between;align-items:center}
+.se-sheet input[type=search]{width:100%;box-sizing:border-box;margin:10px 0 4px;font-size:16px;padding:11px;border:1px solid var(--line2);border-radius:10px}
+.se-sheet .ins{list-style:none;margin:0;padding:0}
+.site .se-sheet .ins button{display:flex;gap:12px;align-items:baseline;width:100%;padding:12px 6px;border:0;border-bottom:1px solid var(--line);
+  border-radius:0;background:none;text-align:left;font-size:15px;min-height:var(--tap)}
+.se-sheet .ins .n{flex:none;width:26px;font-weight:700;text-align:right}
+.se-sheet .ins .mi{flex:none;width:44px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.se-sheet .ins .t{flex:1}
+.se-sheet .ins .lb{font:600 11px ui-monospace,monospace;color:#047857;background:#ecfdf5;border-radius:4px;padding:2px 5px}
+.site .se-sheet .ins button[aria-pressed=true]{background:var(--accent-bg);border-radius:8px;font-weight:600}
+.se-sheet .note{font-size:13px;color:var(--muted);margin:10px 0 0}
+
+/* Phone: the list or the form, not both */
+@media (max-width:899px){
+  .site main:has(.se){padding:16px 16px 40px}
+  .se-has-sel .se-listwrap,.se-has-sel .se-head,.se-has-sel .se-crumbs{display:none}
+}
+/* Wide: list and form side by side */
+@media (min-width:900px){
+  .se-grid{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:20px;align-items:start}
+  .se-formwrap{position:sticky;top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .se-formhead a{display:none}
+  .se-sheet{margin:auto;border-radius:16px}
+}
+@media (min-width:900px){ .se:not(.se-has-sel) .se-grid{grid-template-columns:minmax(0,820px)} }
+@media (max-width:420px){ .se-savebar{flex-wrap:nowrap;font-size:14px;padding-left:12px;padding-right:12px} .site .se-savebar button{padding:0 12px} }

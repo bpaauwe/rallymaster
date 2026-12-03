@@ -4,6 +4,8 @@
 <div class="qa-grade stack" style="gap:12px" data-q="{{ q.key|upper }}">
    <div class="row between" style="gap:10px"><h2 style="margin:0">{{ q.key|upper }} · {{ q.text }}</h2>
     <span class="badge plain">{{ q.points }} point{{ 's' if q.points != 1 }} · {{ kind_label|lower }}</span></div>
+   {% if q.ref_photo %}<div class="row" style="gap:10px;align-items:center"><a href="{{ url_for('photo.get', name=q.ref_photo) }}" target="_blank" rel="noopener" class="proof-thumb ref-thumb" title="Open full size"><img src="{{ url_for('photo.get', name=q.ref_photo) }}" alt="Reference photo for {{ q.key|upper }}" loading="lazy"></a>
+    <span class="small muted">Reference photo, taken when the question was written.</span></div>{% endif %}
    <p class="small muted" style="margin:0">Accepted: {{ accepted(q, stat.accepted) }}.
     {% if q.qtype == 'photo' %}Each team's photo is graded on its own; open one to see it full size. A team that sends a new photo needs grading again.{% if photos_gone %} The photos were deleted after the event, as the event's settings say; the verdicts stay.{% endif %}{% else %}Identical answers are grouped, ignoring case, spacing and punctuation. Marking a group decides it for every team that gave it, and wins over the automatic verdict.{% endif %}</p>
    {% for gr in groups %}{% set r = rules.get((q.key|upper, gr.key)) %}

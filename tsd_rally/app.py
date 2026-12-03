@@ -125,6 +125,7 @@ def create_app(config=None):
     import photo
     app.before_request(qa.purge_now_and_then)                 # proof photos past their keep time
     import run
+    import stop_editor
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
@@ -133,6 +134,7 @@ def create_app(config=None):
     app.register_blueprint(photo.bp)
     app.register_blueprint(board.bp)
     app.register_blueprint(qa_views.bp)
+    app.register_blueprint(stop_editor.bp)
     app.register_blueprint(clubs.bp)
     app.register_blueprint(admin.bp)
     app.register_blueprint(bulk.bp)
