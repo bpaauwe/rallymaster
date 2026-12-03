@@ -31,9 +31,9 @@ VERIFY_MAX_AGE = 7 * 24 * 3600
 RESET_MAX_AGE = 2 * 3600
 # Pages that only turn posted route text into a sheet: they change nothing, and the forms that
 # post to them (including ones without an account) carry no token.
-# run.mark takes JSON from a phone's offline queue, possibly long after the page was loaded; it
-# accepts only an application/json body, which a form on another site can't send (run.py).
-CSRF_EXEMPT = {"generate", "pdf", "export_csv", "run.mark", "run.answer"}
+# run.mark, run.answer and run.fixes take JSON from a phone's offline queue, possibly long after the
+# page was loaded; each accepts only an application/json body, which a form on another site can't send (run.py).
+CSRF_EXEMPT = {"generate", "pdf", "export_csv", "run.mark", "run.answer", "run.fixes"}
 
 
 # ---------------------------------------------------------------- every request

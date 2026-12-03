@@ -5,6 +5,7 @@
   /team/stop/<token>   one stop, with the Mark button while the event is running
   /team/mark           POST: one mark, idempotent on client_uuid so the phone can resend it
   /team/q/<token>      a Q&A rally's question, with the answer field while the team may answer
+  /team/fixes          POST: a batch of where the phone has been (automatic check-ins, checkins_auto.py)
   /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts.
                        A photo answer comes as a data: URL in JSON (so the JSON-only rule still keeps
                        other sites from posting); the phone has shrunk it, which also drops its EXIF
@@ -30,6 +31,7 @@ import sqlite3
 from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request,
                    send_from_directory, session, url_for)
 
+import checkins_auto
 import db
 import live
 import positions
@@ -142,8 +144,17 @@ def joined():
     return team, e, None
 
 
+def tracking(e, team):
+    """Should this phone send where it is now: the event has automatic stops and the team may check in."""
+    return can_mark(e, team) and checkins_auto.tracks(e)
+
+
 def page_config(e, team):
+    track = tracking(e, team)
     return {"mark_url": url_for("run.mark"), "answer_url": url_for("run.answer"), "team": team["id"],
+            "track_url": url_for("run.fixes") if track else "",
+            "live_from": (e["live_from"] or "") if track else "", "live_until": (e["live_until"] or "") if track else "",
+            "event_date": e["event_date"] or "",
             "sw_url": url_for("run.service_worker"),
             "scope": url_for("run.home"), "manifest_url": url_for("run.offline_manifest"), "units": live.units_of(e),
             "distances": route_of(e)["kind"] != "hunt"}          # a Q&A rally shows none
@@ -242,7 +253,7 @@ def offline_manifest():
             media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
     if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt"):
         pages.append(url_for("photo.team_results"))
-    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "apple-touch-icon.png")]
+    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "apple-touch-icon.png")]
     resp = jsonify(ok=True, pages=pages, media=media, assets=assets)
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -307,6 +318,26 @@ def mark():
     live.seen(team)
     n = db.one("SELECT COUNT(*) AS n FROM checkins WHERE team_id = ? AND stop_key = ?", team["id"], s["key"])["n"]
     return jsonify(ok=True, marks=n)
+
+
+@bp.route("/fixes", methods=["POST"])
+def fixes():
+    """Where the phone has been: {"fixes": [{t (ms), lat, lon, acc, speed, heading}, ...]}. Fixes sent
+    twice are stored once. Says how many were stored and how many stops it checked in at."""
+    team, e = live.current_team()
+    if team is None:
+        return _fail("Join your team first.", 401)
+    if not tracking(e, team):
+        return _fail("This event isn't taking positions now.", 403)
+    if not request.is_json:          # also what keeps other sites from posting here (no CSRF token)
+        return _fail("Bad request.")
+    data = request.get_json(silent=True)
+    try:
+        stored, found = checkins_auto.add_fixes(e, team, data.get("fixes") if isinstance(data, dict) else None)
+    except ValueError:
+        return _fail("Bad request.")
+    live.seen(team)
+    return jsonify(ok=True, stored=stored, checked_in=len(found))
 
 
 @bp.route("/answer", methods=["POST"])

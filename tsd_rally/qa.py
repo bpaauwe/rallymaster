@@ -232,6 +232,8 @@ def purge_now_and_then():
     _last_purge[0] = time.time()
     try:
         purge_proofs()
+        import checkins_auto
+        checkins_auto.purge()              # automatic check-ins' positions, on the same keep days
     except Exception:                      # never let housekeeping break a page
         current_app.logger.exception("purge_proofs failed")
 

@@ -422,7 +422,10 @@ def join_link(code):
     if request.method == "POST":
         join_team(team)
         return redirect(url_for("run.home"))
-    return render_template("play/join_confirm.html", team=team, e=e)
+    import checkins_auto
+    import qa
+    return render_template("play/join_confirm.html", team=team, e=e, tracks=checkins_auto.tracks(e),
+                           keep_days=qa.keep_days(e))
 
 
 @bp.route("/signup/<code>", methods=["GET", "POST"])
