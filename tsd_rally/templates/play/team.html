@@ -1,5 +1,6 @@
 {% extends 'play/base.html' %}
 {% from 'play/_run.html' import top, bottom %}
+{% from 'play/_cards.html' import pc, empty with context %}
 {% block title %}{{ team.name }} - Route Sheets{% endblock %}
 {% block main %}
 {{ top(cfg) }}
@@ -8,7 +9,7 @@
 <h1>{{ e.title }}</h1>
 <div class="chips"><span class="chip{{ ' ok' if can_mark }}{{ ' warn' if team.prerun and stage == 'open' }}">{{ status }}</span></div>
 
-{% if not sees_route and not results_url %}
+{% if not sees_route and not results_url and not poker %}
 <div class="card stack" style="gap:8px;margin-top:14px">
  {% if stage in ('open', 'draft') %}<p style="margin:0">You're signed up. The route instructions and {{ spots_label(e)|lower }} appear here when the event starts{% if e.event_date %} on {{ e.event_date|long_date }}{% endif %}.</p>
   <p class="small muted" style="margin:0">Keep this page saved to your home screen, or join again on the day with your team code.</p>
@@ -18,10 +19,10 @@
 {% else %}
 <div class="card stack" style="gap:8px;margin-top:14px">
  <p class="small muted" style="margin:0">
-  {% if stage == 'open' %}Your team is pre-running the event: your {{ 'answers' if questions else 'marks' }} are a test, and are cleared before the event starts.
+  {% if stage == 'open' %}Your team is pre-running the event: your {{ 'answers' if questions else ('cards' if poker else 'marks') }} are a test, and are cleared before the event starts.
   {% elif stage == 'closed' %}The event is over. Here are the final results.
   {% elif can_mark and questions %}Answer the questions as you drive. You can change an answer until the event moves to scoring.
-  {% elif can_mark and cfg.track_url %}Drive the route with this page open: card stops count as you pass them.
+  {% elif can_mark and poker %}Drive the route with this page open: you get a card at each card stop{{ ', most of them as you pass' if cfg.track_url }}.
   {% elif can_mark %}At each stop, park somewhere safe, open it, and press Mark.
   {% elif e.live_status == 'scoring' %}{{ 'Answers are' if questions else 'Marking is' }} closed while the organizers check the results.
   {% else %}You can look over the route and the {{ 'questions' if questions else 'stops' }} now. {{ 'Answering' if questions else 'Marking' }} opens when the event starts.{% endif %}</p>
@@ -45,7 +46,28 @@
   <span class="pts">{{ q.points }} pt{{ 's' if q.points != 1 }}</span>
  </a></li>{% endfor %}</ul>
 {% endif %}
-{% if stops %}<h2 class="list-head">{{ spots_label(e) }}</h2>
+{% if poker %}
+<div id="poker-hand">
+ <div class="handname">{% if poker.hand %}{{ poker.hand }}{% elif not poker.face and poker.n %}{{ poker.n }} card{{ 's' if poker.n != 1 }} so far{% else %}No cards yet{% endif %}</div>
+ <p class="small muted" style="margin:0">{% if not poker.face %}Face down: hands are turned over when the results are out.
+  {% else %}{{ poker.n }} card{{ 's' if poker.n != 1 }}{% if poker.to_go %} · {{ poker.to_go }} stop{{ 's' if poker.to_go != 1 }} to go{% elif poker.finished %} · finished{% endif %}{% endif %}</p>
+ {% if poker.missed %}<p class="small" style="margin:4px 0 0">You finished with {{ poker.missed }} stop{{ 's' if poker.missed != 1 }} missed: the organizers decide whether you get {{ 'a card' if poker.missed == 1 else 'cards' }} for {{ 'it' if poker.missed == 1 else 'them' }}.</p>{% endif %}
+ <div class="hand">{% for c in poker.cards %}{{ pc(c.card) }}{% endfor %}{% for i in range([[5 - poker.n, poker.to_go]|min, 0]|max) %}{{ empty() }}{% endfor %}</div>
+</div>
+<h2 class="list-head">Card stops</h2>
+<ul class="cstops">{% for st in poker.stops %}<li class="cstop{{ ' done' if st.card }}" id="stop-{{ st.key }}">
+ <span><b>{{ st.title }}</b>{% if not st.shown %}<span class="pill">Hidden stop</span>{% endif %}
+  <span class="w">{% if st.card %}Dealt{% if st.source == 'finish' %} at the finish (missed){% endif %}
+   {% elif poker.finished %}Missed
+   {% elif st.how == 'auto' %}Drive past it{% if st.details %} · {{ st.details }}{% endif %}
+   {% elif st.how == 'mark' %}Stop there and tap I'm here{% if st.details %} · {{ st.details }}{% endif %}
+   {% else %}Staffed: a helper there deals your card{% endif %}</span></span>
+ {% if st.card %}{{ pc(st.card, 'sm') }}
+ {% elif st.how == 'mark' and st.token and can_mark and not poker.finished %}<a class="btn primary" href="{{ url_for('run.stop', token=st.token) }}" style="flex:none">I'm here</a>
+ {% elif st.how == 'staff' %}<span class="pill">Staffed</span>{% endif %}
+</li>{% endfor %}</ul>
+{% if poker.hidden_left and not poker.finished %}<p class="note" style="margin-top:10px">There may be more hidden stops along the way: they appear here when you pass them.</p>{% endif %}
+{% elif stops %}<h2 class="list-head">{{ spots_label(e) }}</h2>
  <ul class="stops">{% for s in stops %}<li><a href="{{ url_for('run.stop', token=s.token) }}">
   {% if s.photo %}<img class="thumb" src="{{ s.photo }}" alt="">{% else %}<span class="thumb"></span>{% endif %}
   <span class="name">{{ s.title }}</span>

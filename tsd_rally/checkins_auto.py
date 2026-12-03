@@ -122,8 +122,9 @@ def _neighbor(team_id, at_ms, before):
 
 
 def add_fixes(e, team, raw):
-    """Store a phone's batch of fixes and check the new pairs. Returns (fixes stored, [stop keys
-    checked in now])."""
+    """Store a phone's batch of fixes and check the new pairs; each stop passed deals a card
+    (poker_deal). Returns (fixes stored, [the awards dealt now])."""
+    import poker_deal
     fixes = clean(raw)
     con, stamp, new = db.get(), db.now(), []
     for f in fixes:
@@ -145,9 +146,11 @@ def add_fixes(e, team, raw):
     pairs = [pair for f in new for pair in _place(team["id"], f)]     # the whole batch placed first,
     found = []                                                         # so a pass can look ahead in it
     for a, b in sorted(pairs, key=lambda p: p[0]["at_ms"]):
-        for key in _check_pair(e, team, a, b, stops_, done):
+        for key, cid in _check_pair(e, team, a, b, stops_, done):
             done.add(key)
-            found.append(key)
+            award = poker_deal.deal(e, team, key, "auto", checkin_id=cid)
+            if award:
+                found.append(award)
     return len(new), found
 
 
@@ -177,7 +180,7 @@ def _recover(team_id, anchor, f):
 
 
 def _check_pair(e, team, a, b, stops_, done):
-    """Stops the line a-b passes within reach of, checked in. Yields their keys."""
+    """Stops the line a-b passes within reach of, checked in. Yields (key, check-in id)."""
     dt = abs(b["at_ms"] - a["at_ms"]) / 1000
     if dt > MAX_GAP_S:
         return
@@ -197,14 +200,14 @@ def _check_pair(e, team, a, b, stops_, done):
         at = a["at_ms"] + t * (b["at_ms"] - a["at_ms"])
         acc = max(f["accuracy_m"] or 0 for f in (a, b)) or None
         try:
-            db.run("INSERT INTO checkins (event_id, team_id, stop_key, lat, lon, accuracy_m, n_samples, source, "
+            cid = db.run("INSERT INTO checkins (event_id, team_id, stop_key, lat, lon, accuracy_m, n_samples, source, "
                    "client_ts, server_ts, client_uuid, note) VALUES (?, ?, ?, ?, ?, ?, 2, 'auto', ?, ?, ?, ?)",
                    e["id"], team["id"], key, a["lat"] + t * (b["lat"] - a["lat"]), a["lon"] + t * (b["lon"] - a["lon"]),
                    acc, datetime.fromtimestamp(at / 1000, timezone.utc).isoformat(timespec="seconds"), db.now(),
                    f"auto:{team['id']}:{key}", f"came within {round(d)} m")
         except sqlite3.IntegrityError:          # already checked in (another request got there first)
             continue
-        yield key
+        yield key, cid
 
 
 def _closest_along(team_id, a, b, d, t, lat, lon, radius):

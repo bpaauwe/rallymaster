@@ -206,7 +206,7 @@ CREATE TABLE IF NOT EXISTS checkins (
     lon REAL NOT NULL,
     accuracy_m REAL,
     n_samples INTEGER,
-    source TEXT NOT NULL DEFAULT 'mark',      -- mark | staff (by hand, on the live board) | auto (checkins_auto.py); later qr, code
+    source TEXT NOT NULL DEFAULT 'mark',      -- mark | staff | auto (checkins_auto.py) | qr | finish (a missed stop filled in)
     client_ts TEXT,                           -- when the phone made it (it may send it later)
     server_ts TEXT NOT NULL,
     client_uuid TEXT NOT NULL UNIQUE
@@ -232,6 +232,35 @@ CREATE TABLE IF NOT EXISTS track_fixes (
     UNIQUE (team_id, at_ms)
 );
 CREATE INDEX IF NOT EXISTS ix_track_fixes_event ON track_fixes(event_id);
+
+-- Poker runs (poker_deal.py). The shoe: every card an event can deal, shuffled when its first card
+-- is dealt. deck_key: 'main' (the shared shoe), 'test' (pre-run teams'), 'team:<id>' or
+-- 'test-team:<id>' (a fresh deck per team). A card is dealt by setting dealt_to.
+CREATE TABLE IF NOT EXISTS poker_shoe (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    deck_key TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    card TEXT NOT NULL,                       -- QH, 10S
+    dealt_to INTEGER REFERENCES teams(id) ON DELETE SET NULL,
+    dealt_at TEXT,
+    UNIQUE (event_id, deck_key, seq)
+);
+CREATE INDEX IF NOT EXISTS ix_poker_shoe_next ON poker_shoe(event_id, deck_key, dealt_at, seq);
+
+-- What a check-in won: a poker run's card. One per team per stop.
+CREATE TABLE IF NOT EXISTS awards (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,
+    checkin_id INTEGER NOT NULL REFERENCES checkins(id) ON DELETE CASCADE,
+    value_json TEXT NOT NULL,                 -- {"card": "QH"}
+    points REAL,
+    created_at TEXT NOT NULL,
+    UNIQUE (team_id, stop_key)
+);
+CREATE INDEX IF NOT EXISTS ix_awards_event ON awards(event_id);
 
 -- A team's answers to a Q&A rally's questions (qa.py). Every answer is kept; the latest by when
 -- it was given (answered_at) counts. Idempotent on client_uuid, as marks are.

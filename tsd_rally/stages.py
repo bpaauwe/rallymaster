@@ -138,6 +138,8 @@ def clear_results(team_ids):
     db.run(f"DELETE FROM checkins WHERE team_id IN ({marks})", *team_ids)
     db.run(f"DELETE FROM answers WHERE team_id IN ({marks})", *team_ids)
     db.run(f"DELETE FROM track_fixes WHERE team_id IN ({marks})", *team_ids)     # and where they drove
+    import poker_deal
+    poker_deal.clear(team_ids)                                                    # and their test cards
     return n
 
 

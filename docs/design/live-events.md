@@ -779,6 +779,23 @@ Built Dec 3, 2026.
 - **Deleting:** fixes go with the proof photos' hourly check, on the same keep days (Live settings), for events closed or cancelled that long ago; a pre-run team's fixes go when its results are cleared. The check-ins themselves stay.
 - **Tests** (`tests/test_auto_checkins.py`) drive made-up tracks: a pass at 50 mph with no fix inside the radius, the closest point rather than the first in reach, a batch sent twice, a dead zone, a late batch, a U-turn short of the stop then passing twice, poor accuracy, an impossible jump, a bad first fix, and deleting. A phone in Chrome with simulated GPS and a dead zone past the stop checked in from the batch sent after.
 
+### As built: dealing (step 4)
+
+Built Dec 3, 2026.
+
+- **Hands** (`poker_hands.py`): the best five of any number of cards; five of a kind above a straight flush; ace-low straights; kickers; suits never break a tie; names such as "Full house, aces over nines". Fewer than five cards still compare (a pair beats a high card; more cards, more kickers).
+- **The shoe** (`poker_shoe`, `poker_deal.py`) is built and shuffled (`secrets.SystemRandom`) when the event's first card is dealt, rather than when it goes active: the same thing for teams, and it covers pre-run teams' test shoe too. Deck keys: `main`, `test`, `team:<id>`, `test-team:<id>`. A shared shoe starts with the organizer's number of decks or ⌈teams × card stops ÷ 52⌉; an empty one gets one more deck.
+- **Dealing** (`poker_deal.deal`) runs in one `BEGIN IMMEDIATE` write: the award (`awards`, unique on team and stop) and the shoe row together. 40 deals from parallel threads gave 40 different cards.
+- **Every way of checking in deals:**
+  - automatic: each check-in from `checkins_auto.py`, and the fixes reply carries the cards;
+  - I'm here: the stop page's Mark button, which deals only within the radius (plus the fix's accuracy, up to 30 m), and otherwise says how far away the team is;
+  - staffed: `/events/<id>/staffed/<key>`, a helper's phone page listing the cars with **Deal** (organizers, and helpers once the event is active);
+  - the stop's QR code: `/team/qr/<token>`, a printable page of codes at `/events/<id>/stop-codes` (staffed stops, or every card stop). Opening the link shows the stop; the card is dealt on **Get my card**, so a phone that opens links ahead of time deals nothing.
+- **Finishing:** a deal at the route's last card stop fills in the missed stops when there are no more than the allowance (`source = finish`). Over it, the phone says the organizers decide; Deal missed cards on the board is step 5.
+- **Pre-run:** a pre-run team deals from the test shoe; clearing its results puts its cards back, and drops a test shoe no one holds a card from.
+- **The team's phone:** the hand and its name, the card stops (I'm here where that's how, staffed ones marked, hidden ones once dealt), and a full-screen card when one is dealt (`static/poker-hand.js`, asking `/team/hand` every 20 s and reading the fixes and I'm here replies). Face down shows card backs and "3 cards so far" until the event closes. After it closes, the phone shows the hand face up.
+- **Poker rules** on the event page: deck (locked once cards are dealt), cards face up or down, missed stops filled in, exact ties; and Keep positions for N days in Live settings.
+
 ### Build order
 
 1. This design and the mock-ups.

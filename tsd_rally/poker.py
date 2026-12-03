@@ -191,3 +191,132 @@ def card_stop(rid, key):
         later = [r["key"] for r in rows[n:]] if not new else []
         return redirect(url_for("poker.card_stop", rid=rid, key=later[0] if later else "new"))
     return redirect(url_for("poker.card_stops", rid=rid) + f"#{row['key']}")
+
+
+# ---------------------------------------------------------------- the event: rules, staffed stops, QR codes
+
+def poker_event(eid, edit=False):
+    """(event, route) of a poker run, for its organizers (edit) or helpers once it's active."""
+    import live
+    e, route = live.organizer_event(eid, edit=edit)
+    if route["kind"] != "poker":
+        abort(404)
+    return e, route
+
+
+def rules_context(e):
+    """The poker rules for the event page: values, choices, and whether the deck can still change."""
+    import poker_deal as deal
+    import stages
+    r = deal.rules(e)
+    return {"r": r, "decks": deal.DECKS, "faces": deal.FACES, "ties": deal.TIES, "deck_locked": deal.shoe_started(e),
+            "auto_decks": deal.decks_needed(dict(e, settings_json=json.dumps({"poker": dict(r, decks=0)}))),
+            "editable": stages.status(e) not in ("closed", "cancelled"),
+            "n_staffed": sum(1 for s in deal.card_stops(e) if s.how == "staff")}
+
+
+@bp.route("/events/<int:eid>/poker-rules", methods=["POST"])
+@auth.login_required
+def save_rules(eid):
+    import live
+    import poker_deal as deal
+    import stages
+    e, _ = poker_event(eid, edit=True)
+    if stages.status(e) in ("closed", "cancelled"):
+        abort(403)
+    f = request.form
+    s = live.settings(e)
+    r = deal.rules(e)
+    if not deal.shoe_started(e):                 # the deck can't change once cards are dealt from it
+        if f.get("deck") in deal.DECKS:
+            r["deck"] = f["deck"]
+        try:
+            r["decks"] = min(max(int(f.get("decks") or 0), 0), 20)
+        except ValueError:
+            flash("Decks is a number from 1 to 20, or Enough for everyone.")
+    if f.get("face") in deal.FACES:
+        r["face"] = f["face"]
+    if f.get("ties") in deal.TIES:
+        r["ties"] = f["ties"]
+    try:
+        r["missed"] = min(max(int(f.get("missed", r["missed"])), 0), 20)
+    except ValueError:
+        flash("Missed stops filled in at the finish is a number from 0 to 20.")
+    s["poker"] = r
+    db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
+    flash("Poker rules saved.")
+    return redirect(url_for("events.event", eid=eid) + "#scoring")
+
+
+def staffed_stops(e):
+    import poker_deal as deal
+    return [s for s in deal.card_stops(e) if s.how == "staff"]
+
+
+@bp.route("/events/<int:eid>/staffed")
+@auth.login_required
+def staffed(eid):
+    """A helper's phone: pick the staffed stop you're at."""
+    import poker_deal as deal
+    e, _ = poker_event(eid)
+    stops_ = staffed_stops(e)
+    counts = {r["stop_key"]: r["n"] for r in db.all("SELECT stop_key, COUNT(*) n FROM awards WHERE event_id = ? "
+                                                    "GROUP BY stop_key", eid)}
+    if len(stops_) == 1:
+        return redirect(url_for("poker.staffed_stop", eid=eid, key=stops_[0].key.upper()))
+    return render_template("staffed.html", e=e, stops=stops_, counts=counts, sel=None,
+                           n_teams=db.one("SELECT COUNT(*) n FROM teams WHERE event_id = ?", eid)["n"], deal=deal)
+
+
+@bp.route("/events/<int:eid>/staffed/<key>", methods=["GET", "POST"])
+@auth.login_required
+def staffed_stop(eid, key):
+    """One staffed stop: tap a car as it arrives to deal its card. Organizers and helpers, while the
+    event is running (pre-run teams while it's open)."""
+    import live
+    import poker_deal as deal
+    import poker_hands
+    import stages
+    e, _ = poker_event(eid)
+    s = next((x for x in staffed_stops(e) if x.key.upper() == key.upper()), None)
+    if s is None:
+        abort(404)
+    key = s.key.upper()
+    teams = live.teams_of(eid)
+    if request.method == "POST":
+        team = next((t for t in teams if t["id"] == request.form.get("team_id", type=int)), None)
+        if team is None:
+            abort(404)
+        if not stages.can_mark(e, team):
+            flash("Cards are dealt only while the event is running (or to a pre-run team while it's open).")
+        else:
+            got = deal.deal(e, team, key, "staff", user_id=g.user["id"])
+            label = f"Car {team['car_no']}" if team["car_no"] else team["name"]
+            flash(f"Dealt {label} a card." if got else f"{label} already has its card from here.")
+        return redirect(url_for("poker.staffed_stop", eid=eid, key=key))
+    dealt = {r["team_id"]: r for r in db.all("SELECT a.team_id, a.value_json, a.created_at FROM awards a WHERE a.event_id = ? "
+                                             "AND a.stop_key = ?", eid, key)}
+    face = deal.rules(e)["face"] == "up"
+    rows = [{"team": t, "can": stages.can_mark(e, t),
+             "card": (json.loads(dealt[t["id"]]["value_json"])["card"] if face else "back") if t["id"] in dealt else None,
+             "at": dealt[t["id"]]["created_at"][11:16] if t["id"] in dealt else ""} for t in teams]
+    return render_template("staffed.html", e=e, stops=staffed_stops(e), sel=s, rows=rows, n_dealt=len(dealt),
+                           cards=poker_hands, deal=deal)
+
+
+@bp.route("/events/<int:eid>/stop-codes")
+@auth.login_required
+def stop_codes(eid):
+    """Printable QR codes for the event's staffed stops (or any card stop): a team scans one to get
+    its card there, as well as or instead of a helper tapping it."""
+    import live
+    import poker_deal as deal
+    import qr
+    import run
+    e, _ = poker_event(eid, edit=True)
+    which = request.args.get("all") and deal.card_stops(e) or staffed_stops(e)
+    items = []
+    for s in which:
+        url = live.public_base() + url_for("run.qr_stop", token=run.qr_token(e["id"], s.key))
+        items.append({"stop": s, "url": url, "svg": qr.svg(url, f"QR code for the card at {s.text or s.key}")})
+    return render_template("stop_codes.html", e=e, items=items, all=bool(request.args.get("all")))

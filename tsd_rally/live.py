@@ -159,7 +159,9 @@ def event_context(e, route):
     if route["kind"] == "hunt":
         import qa_views
         qa_pending = qa_views.scored(e)[2]["pending"]
+    import poker
     return {"photo": photo.rules_context(e) if route["kind"] == "photo" else None,
+            "poker": poker.rules_context(e) if route["kind"] == "poker" else None,
             "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt"), "qa_pending": qa_pending,
             "can_edit_route": perms.can_edit_route(route, g.user),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.phase_help(route["kind"]),
@@ -196,7 +198,7 @@ def save_settings(eid):
         except (TypeError, ValueError):
             days = None
         if days is None or not 1 <= days <= 365:
-            flash("Keep proof photos for 1 to 365 days; that setting wasn't changed.")
+            flash("Keep for 1 to 365 days; that setting wasn't changed.")
         else:
             s = settings(e)
             s["proof_keep_days"] = days

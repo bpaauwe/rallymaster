@@ -96,7 +96,8 @@ def test_a_pass_at_50_mph_counts_with_no_fix_inside(app, run):
     fixes = track(-280, 20)                                  # -280 m to +1845 m: past C1, then C3
     assert min(abs(f["lon"] - LON) for f in fixes) > east(45.7)         # no fix inside C1's radius
     code, body = send(phone, fixes)
-    assert code == 200 and body == {"ok": True, "stored": 20, "checked_in": 2}
+    assert code == 200 and (body["stored"], body["checked_in"]) == (20, 2)
+    assert [d["title"] for d in body["dealt"]] == ["Old mill", "Water tower"]            # each pass deals a card
     got = checked(app)
     assert set(got) == {"C1", "C3"}                         # not the I'm here or staffed stops
     c1 = got["C1"]
@@ -117,7 +118,7 @@ def test_a_batch_sent_twice_is_stored_once(app, run):
     bob, eid, phone = run
     fixes = track(-280, 8)
     send(phone, fixes)
-    assert send(phone, fixes)[1] == {"ok": True, "stored": 0, "checked_in": 0}
+    assert send(phone, fixes)[1] == {"ok": True, "stored": 0, "checked_in": 0, "dealt": []}
     assert len(rows(app, "SELECT * FROM checkins")) == 1
 
 
@@ -187,7 +188,7 @@ def test_the_phone_is_told_and_tracks(app, run, client):
     bob, eid, phone = run
     page = phone.get("/team/").data.decode()
     assert 'id="track-bar"' in page and "track.js" in page and 'data-track-url="/team/fixes"' in page
-    assert "card stops count as you pass them" in page
+    assert "you get a card at each card stop, most of them as you pass" in page
     set_stage(bob, eid, "active", "viewing")
     assert "track.js" not in phone.get("/team/").data.decode()
     code = row(app, "SELECT join_code FROM teams")["join_code"]

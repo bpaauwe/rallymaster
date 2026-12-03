@@ -1,0 +1,8 @@
+{# Playing cards (poker runs), as drawn in the mock-ups. card: "QH", "10S", or "back" (face down). #}
+{% macro pc(card, size='') -%}
+{%- if card == 'back' -%}<span class="pc back {{ size }}" role="img" aria-label="A card, face down"></span>
+{%- else -%}{%- set suit = card[-1] -%}{%- set sym = {'H': '♥', 'D': '♦', 'S': '♠', 'C': '♣'}[suit] -%}
+<span class="pc {{ size }}{{ ' red' if suit in 'HD' }}" role="img" aria-label="{{ cards.card_name(card) }}"><span class="tl">{{ card[:-1] }}<br>{{ sym }}</span><span class="mid">{{ sym }}</span></span>
+{%- endif -%}
+{%- endmacro %}
+{% macro empty(size='') %}<span class="pc empty {{ size }}" aria-hidden="true"></span>{% endmacro %}

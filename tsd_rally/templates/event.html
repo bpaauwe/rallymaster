@@ -140,9 +140,9 @@
    <label class="f"><span>Live until</span><input type="time" name="live_until" value="{{ e.live_until or '' }}"{{ lro }}></label>
   </div>
   <span class="tiny muted">Phones record positions only between the live times on the event date.</span>
-  {% if live.kind == 'hunt' %}<label class="f" style="max-width:340px"><span>Keep proof photos for</span>
+  {% if live.kind in ('hunt', 'poker') %}<label class="f" style="max-width:340px"><span>Keep {{ 'proof photos' if live.kind == 'hunt' else 'positions' }} for</span>
    <span class="row" style="gap:8px;flex-wrap:nowrap"><input type="number" name="proof_keep_days" min="1" max="365" value="{{ live.keep_days }}" style="width:90px"{{ lro }}> days after the event closes</span></label>
-  <span class="tiny muted" style="margin-top:-6px">Teams' photo answers are often selfies: only the team and the event's organizers see them, and they're deleted after this.</span>{% endif %}
+  <span class="tiny muted" style="margin-top:-6px">{% if live.kind == 'hunt' %}Teams' photo answers are often selfies: only the team and the event's organizers see them, and they're deleted after this.{% else %}Where teams' phones drove: only the event's organizers see it, and it's deleted after this. The check-ins stay.{% endif %}</span>{% endif %}
   {% if not lro %}<div><button class="primary">Save live settings</button></div>{% endif %}
  </form>
  {% if live.code %}<div class="notice row between">
@@ -155,7 +155,32 @@
 {% endmacro %}
 
 {% macro sec_scoring(open=false) %}
-{% if live and live.photo %}
+{% if live and live.poker %}{% set pk = live.poker %}{% set pro = '' if pk.editable and can_edit else ' disabled' %}
+<details class="card fold" id="scoring"{% if open %} open{% endif %}>
+ <summary><h2>Poker rules</h2><span class="peek">{{ pk.decks[pk.r.deck]|lower }} · face {{ pk.r.face }} · {{ pk.r.missed }} missed stop{{ 's' if pk.r.missed != 1 }} filled in · ties: {{ pk.ties[pk.r.ties]|lower }}</span></summary>
+ <div class="stack fold-body" style="gap:12px">
+ <form method="post" action="{{ url_for('poker.save_rules', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset style="border:0;padding:0;margin:0"><legend><b>Deck</b>{% if pk.deck_locked %} <span class="tiny muted">(cards have been dealt, so this is set)</span>{% endif %}</legend>
+   <label style="display:block;margin:6px 0"><input type="radio" name="deck" value="shared"{% if pk.r.deck == 'shared' %} checked{% endif %}{{ ' disabled' if pk.deck_locked else pro }}> <b>Shared shoe</b>: every team draws from the same shuffled decks, as at a table</label>
+   <div class="small" style="margin:2px 0 8px 26px">Decks: <select name="decks"{{ ' disabled' if pk.deck_locked else pro }}><option value="0">Enough for everyone (now {{ pk.auto_decks }})</option>
+    {% for n in range(1, 11) %}<option value="{{ n }}"{% if pk.r.decks == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <span class="muted">· Shuffled when the first card is dealt. If it runs out, another deck is added.</span></div>
+   <label style="display:block;margin:6px 0"><input type="radio" name="deck" value="fresh"{% if pk.r.deck == 'fresh' %} checked{% endif %}{{ ' disabled' if pk.deck_locked else pro }}> <b>Fresh deck per team</b>: a team never gets the same card twice</label></fieldset>
+  <fieldset style="border:0;padding:0;margin:0"><legend><b>Cards on the team's phone</b></legend>
+   {% for k, l in pk.faces.items() %}<label style="display:block;margin:6px 0"><input type="radio" name="face" value="{{ k }}"{% if pk.r.face == k %} checked{% endif %}{{ pro }}> {{ l }}</label>{% endfor %}</fieldset>
+  <label class="f" style="max-width:520px"><span><b>Missed stops</b>: fill in automatically at the finish, up to</span>
+   <span class="row" style="gap:8px;flex-wrap:nowrap"><input type="number" name="missed" min="0" max="20" value="{{ pk.r.missed }}" style="width:80px"{{ pro }}> missed stop(s)</span></label>
+  <span class="tiny muted" style="margin-top:-6px">A team that reaches the last card stop gets cards for the stops it missed, so poor GPS or a phone problem doesn't cost it. More than this, or a team that doesn't finish, is up to you on the live board. 0 turns it off.</span>
+  <fieldset style="border:0;padding:0;margin:0"><legend><b>Exact ties</b></legend>
+   <label style="display:block;margin:6px 0"><input type="radio" name="ties" value="drawoff"{% if pk.r.ties == 'drawoff' %} checked{% endif %}{{ pro }}> <b>Draw-off</b>: each tied team draws a card, highest wins, equal ranks draw again</label>
+   <label style="display:block;margin:6px 0"><input type="radio" name="ties" value="share"{% if pk.r.ties == 'share' %} checked{% endif %}{{ pro }}> Share the place</label></fieldset>
+  <span class="tiny muted">The best five cards count. Wild cards, buying a card and redraws come later.</span>
+  {% if not pro %}<div><button>Save poker rules</button></div>{% endif %}
+ </form>
+ </div>
+</details>
+{% elif live and live.photo %}
 <details class="card fold" id="scoring"{% if open %} open{% endif %}>
  <summary><h2>Scoring rules</h2>{% if not stage.scoring_editable %}<span class="lock">{{ lock_word }}</span>{% endif %}<span class="peek">most a spot scores {{ live.photo.cap }} {{ live.photo.unit }} · not marked {{ live.photo.missing }} {{ live.photo.unit }} · {{ live.photo.policies[live.photo.policy]|lower }} counts</span></summary>
  <div class="stack fold-body" style="gap:10px">
@@ -271,6 +296,8 @@
  <div class="big-links">
   <a href="{{ url_for('board.board', eid=e.id) }}"><b>Live board</b><span>{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if test %} · pre-run {{ 'answers' if live.kind == 'hunt' else 'marks' }} show as Test{% endif %}</span></a>
   {% if live.results %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
+  {% if live.poker and live.poker.n_staffed %}<a href="{{ url_for('poker.staffed', eid=e.id) }}"><b>Staffed stops</b><span>{{ live.poker.n_staffed }} stop{{ 's' if live.poker.n_staffed != 1 }} · helpers deal cards from their phones</span></a>{% endif %}
+  {% if live.poker and can_edit %}<a href="{{ url_for('poker.stop_codes', eid=e.id) }}"><b>Stop QR codes</b><span>Print one for each staffed stop</span></a>{% endif %}
   {% if live.kind == 'hunt' and can_edit %}<a href="{{ url_for('qa.grading', eid=e.id) }}"><b>Grading</b><span>{% if live.qa_pending %}{{ live.qa_pending }} answer{{ 's' if live.qa_pending != 1 }} to grade{% else %}Nothing waiting to be graded{% endif %}</span></a>{% endif %}
  </div>
 {% endmacro %}

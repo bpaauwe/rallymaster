@@ -1,5 +1,6 @@
 {% extends 'play/base.html' %}
 {% from 'play/_run.html' import top, bottom %}
+{% from 'play/_cards.html' import pc with context %}
 {% block title %}{{ s.title }} - {{ e.title }}{% endblock %}
 {% block main %}
 {{ top(cfg) }}
@@ -7,7 +8,18 @@
 <h1>{{ s.title }}</h1>
 {% if s.photo %}<a href="{{ s.photo }}"><img class="spot-photo" src="{{ s.photo }}" alt="Photo of {{ s.title }}"></a>{% endif %}
 {% if s.details %}<p class="spot-details">{{ s.details }}</p>{% endif %}
-{% if can_mark %}
+{% if s.card_stop and dealt %}
+<div class="card stack" style="gap:10px;margin-top:14px;text-align:center"><span class="ok">Your card from here</span>{{ pc(dealt) }}
+ <a class="btn" href="{{ url_for('run.home') }}">Back to your hand</a></div>
+{% elif s.card_stop and can_mark %}
+<section class="card stack" id="mark-panel" data-spot="{{ s.token }}" data-marks="0" data-card="1" style="gap:10px;margin-top:14px">
+ <p style="margin:0"><strong>Stop somewhere safe</strong> at {{ s.title }}, then tap I'm here. Stay still while it reads the GPS: you need to be close to the stop.</p>
+ <p id="gps-ready" class="small muted" role="status" style="margin:0">Starting GPS...</p>
+ <button id="mark-btn" class="primary big" disabled>I'm here</button>
+ <p id="mark-result" role="status" style="margin:0"></p>
+ <span class="pending small" data-pending-for="{{ s.token }}" hidden>Waiting to send</span>
+</section>
+{% elif can_mark %}
 <section class="card stack" id="mark-panel" data-spot="{{ s.token }}" data-marks="{{ s.marks }}" style="gap:10px;margin-top:14px">
  <p style="margin:0"><strong>Stop somewhere safe</strong> at the spot, then press Mark. Stay still while it reads the GPS.</p>
  <p id="gps-ready" class="small muted" role="status" style="margin:0">Starting GPS...</p>
@@ -18,7 +30,8 @@
 </section>
 {% else %}
 <div class="card" style="margin-top:14px"><p style="margin:0">
- {% if e.live_status == 'viewing' %}Marking opens when the event starts.{% else %}Marking is closed.{% endif %}
+ {% if s.card_stop %}Cards are dealt while the event is running.
+ {% elif e.live_status == 'viewing' %}Marking opens when the event starts.{% else %}Marking is closed.{% endif %}
  {% if s.marks %}<br><span class="ok">Marked &#10003;</span>{% endif %}</p></div>
 {% endif %}
 {{ bottom(cfg) }}
