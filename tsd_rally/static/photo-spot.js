@@ -1,5 +1,6 @@
-// The photo spot page (photo.py), from the photo-rally app: shrink a photo before upload, capture a
-// position from 15-60 s of GPS readings (the best kept, as gps.js does), and drag an adjusted pin.
+// The photo spot and card stop pages (photo.py, poker.py), from the photo-rally app: shrink a photo
+// before upload (photo spots), capture a position from 15-60 s of GPS readings (the best kept, as
+// gps.js does), drag an adjusted pin, and show a card stop's radius (#radius_ft) round it.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -67,18 +68,20 @@
   }
 
   // With JavaScript, hide the browser's own file picker (and its filename) and use two plain buttons.
-  $('photo-native').hidden = true;
-  $('photo-buttons').hidden = false;
-  const touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  if (!touch) {                                             // no camera to open on a laptop
-    takeBtn.hidden = true;
-    chooseBtn.textContent = 'Choose a photo file';
+  if (fileIn) {
+    $('photo-native').hidden = true;
+    $('photo-buttons').hidden = false;
+    const touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    if (!touch) {                                             // no camera to open on a laptop
+      takeBtn.hidden = true;
+      chooseBtn.textContent = 'Choose a photo file';
   }
   takeBtn.addEventListener('click', () => camIn.click());
   chooseBtn.addEventListener('click', () => fileIn.click());
   discardBtn.addEventListener('click', discardNew);
   fileIn.addEventListener('change', () => handleFile(fileIn.files[0]));
   camIn.addEventListener('change', () => handleFile(camIn.files[0]));
+  }
 
   // ---------- GPS: sample while standing still, keep the best fixes ----------
   const F = { lat: $('lat'), lon: $('lon'), acc: $('accuracy_m'), spread: $('spread_m'), n: $('samples') };
@@ -160,7 +163,19 @@
 
   // ---------- Map: show the captured pin, drag an adjusted pin ----------
   const A = { lat: $('adj_lat'), lon: $('adj_lon') };
-  let map = null, origMk = null, adjMk = null;
+  const radiusIn = $('radius_ft');
+  let map = null, origMk = null, adjMk = null, ring = null;
+
+  function drawRing() {                         // a card stop's radius, round the pin that counts
+    if (!radiusIn || !map) return;
+    const at = adjMk ? adjMk.getLatLng() : (origMk ? origMk.getLatLng() : null);
+    const ft = num(radiusIn.value);
+    if (!at || ft === null || ft <= 0) { if (ring) { map.removeLayer(ring); ring = null; } return; }
+    const m = ft * 0.3048;
+    if (ring) { ring.setLatLng(at); ring.setRadius(m); }
+    else ring = L.circle(at, { radius: m, color: '#1d4ed8', weight: 2, dashArray: '6 6', fill: false }).addTo(map);
+  }
+  if (radiusIn) radiusIn.addEventListener('input', drawRing);
 
   function ensureMap(lat, lon) {
     if (typeof L === 'undefined') return false;
@@ -180,17 +195,20 @@
     else origMk = L.circleMarker([lat, lon], { radius: 8, color: '#0b4a9e', fillOpacity: 0.7 })
                    .bindTooltip('Captured position').addTo(map);
     map.setView([lat, lon], map.getZoom());
+    drawRing();
   }
 
   function placeAdjusted(lat, lon) {
     if (!ensureMap(lat, lon)) return;
-    if (adjMk) { adjMk.setLatLng([lat, lon]); return; }
+    if (adjMk) { adjMk.setLatLng([lat, lon]); drawRing(); return; }
     adjMk = L.marker([lat, lon], { draggable: true }).bindTooltip('Adjusted position').addTo(map);
     adjMk.on('dragend', () => {
       const p = adjMk.getLatLng();
       A.lat.value = p.lat.toFixed(7);
       A.lon.value = p.lng.toFixed(7);
+      drawRing();
     });
+    drawRing();
   }
 
   $('adj-start').addEventListener('click', () => {
@@ -204,6 +222,7 @@
   $('adj-clear').addEventListener('click', () => {
     A.lat.value = A.lon.value = '';
     if (adjMk) { map.removeLayer(adjMk); adjMk = null; }
+    drawRing();
   });
   [F.lat, F.lon].forEach(el => el.addEventListener('change', showOriginal));
   // Typed or pasted by hand: "38.7421, -120.7987" in Latitude is split, and an earlier capture's

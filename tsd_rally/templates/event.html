@@ -147,8 +147,7 @@
   <span>Event code <strong style="letter-spacing:.08em">{{ live.code }}</strong> · teams sign up at {{ live.join_url }}
    {% if not live.signup_open %}<span class="muted">(sign-up isn't open now)</span>{% endif %}</span>
   <a class="small" href="{{ url_for('live.cards', eid=e.id, show='event') }}">Print the sign-up QR code</a></div>{% endif %}
- {% if live.photo and live.can_edit_route %}<div><a class="btn small" href="{{ url_for('photo.spots', rid=route.id) }}">Photo spots</a></div>{% endif %}
- {% if live.kind == 'hunt' and live.can_edit_route %}<div><a class="btn small" href="{{ url_for('stopedit.questions', rid=route.id) }}">Questions</a></div>{% endif %}
+ {% set ed = stop_editor(live.kind) %}{% if ed and live.can_edit_route %}<div><a class="btn small" href="{{ url_for(ed.endpoint, rid=route.id) }}">{{ ed.title }}</a></div>{% endif %}
  </div>
 </details>
 {% endmacro %}

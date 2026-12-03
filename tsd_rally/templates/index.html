@@ -262,7 +262,7 @@
 
 <form method="post" action="/generate" target="_blank" id="route-form">
  {% if g.user %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
- {% if route and n_stops %}<p class="notice small" id="stops-note" style="margin:0 0 8px">This route's {{ n_stops }} {{ 'question' if r.kind == 'hunt' else 'stop' }}{{ 's' if n_stops != 1 }} {{ 'are' if n_stops != 1 else 'is' }} kept apart from its text{% if r.kind == 'photo' %}: see <a href="{{ url_for('photo.spots', rid=route.id) }}">Photo spots</a>{% endif %}.
+ {% if route and n_stops %}<p class="notice small" id="stops-note" style="margin:0 0 8px">This route's {{ n_stops }} {{ 'question' if r.kind == 'hunt' else 'stop' }}{{ 's' if n_stops != 1 }} {{ 'are' if n_stops != 1 else 'is' }} kept apart from its text{% if stop_editor(r.kind) %}: see <a href="{{ url_for(stop_editor(r.kind).endpoint, rid=route.id) }}">{{ stop_editor(r.kind).title }}</a>{% endif %}.
   To add or change {{ 'questions' if r.kind == 'hunt' else 'stops' }} here, type or paste <code>[STOPS]</code> lines: when you save, they're merged in by key, and any you leave out stay as they are. Export includes them.</p>{% endif %}
  <textarea name="data" id="data" spellcheck="false">{{ sample }}</textarea>
  {% if mode_ctx == 'route' %}<details class="acc" id="extra-box"{% if extra_info %} open{% endif %}>
@@ -274,7 +274,7 @@
 
  {% if mode_ctx == 'route' %}<div class="row">
   <label><input type="checkbox" id="draft-mark" checked> Print &ldquo;Draft&rdquo; under the title</label>
-  {% if route and r.kind in ('hunt', 'photo') %}<label><input type="checkbox" name="editor_qr" value="{{ route.id }}" checked> QR code to edit the {{ 'questions' if r.kind == 'hunt' else 'photo spots' }} on a phone</label>{% endif %}
+  {% if route and stop_editor(r.kind) %}<label><input type="checkbox" name="editor_qr" value="{{ route.id }}" checked> QR code to edit the {{ stop_editor(r.kind).noun }} on a phone</label>{% endif %}
   <span class="hint" style="margin:0">Event titles, dates and logos are set on the event page.</span>
  </div>{% endif %}
  <div class="row"{% if mode_ctx == 'route' %} hidden style="display:none"{% endif %}>

@@ -750,6 +750,17 @@ Every check-in is kept in `checkins` with its `source` (`auto`, `mark`, `staff` 
   - **Exact ties:** draw-off, or share the place.
   - **Positions:** keep for N days.
 
+### As built: card stops (step 2)
+
+Built Dec 2, 2026. Poker runs stay in preview (`RALLY_PREVIEW_TYPES=poker`) until dealing and results are built.
+
+- **`[STOPS]` lines:** `how=auto|mark|staff` (auto if left out; a stop placed `qr` or `code` is staffed), and a description after the name, as for photo spots. A hidden stop with `how=mark` is refused. A radius left out means 150 ft (`stops.CARD_RADIUS_M`).
+- **The Card stops editor** at `/routes/<id>/card-stops` (`poker.py`, `card_stops.html`, `card-stop.js`), on the shared parts:
+  - name and description; **How** as a three-way control with a line on what each means; **Shown on the team's list** as a switch; the radius stepper (50 to 500 ft, by 10), drawn as a ring round the pin on the map; a staffed stop hides the radius and says it needs no position.
+  - The position fields (capture, typed or pasted, the optional pin, where exactly to stop) moved into `_stop_position.html` and `stop_editor.read_position`, shared with Photo spots; `photo-spot.js` runs without a photo field.
+  - The list shows each stop's way, shown or hidden, radius and position ("needs a position" for an automatic or I'm here stop without one); saving such a stop says it still needs one.
+- **One table of editors** (`stop_editor.EDITORS`) now drives the route page and event page buttons, the route editor's notes, the QR codes on draft sheets ("Edit card stops") and where Save version returns. The offline service worker keeps the Card stops pages too.
+
 ### Build order
 
 1. This design and the mock-ups.

@@ -47,38 +47,7 @@
    <input id="photo-camera" type="file" accept="image/*" capture="environment" hidden>
    <span id="photo-status" class="hint" role="status">Photos are made smaller on your device before they upload.</span></div>
 
-  <div class="fld"><b>Position</b>
-   <div class="gpsbox">
-    <div class="small"><span id="gps-summary">{% if p and p.lat is not none and not p.samples %}<b>Typed in</b> · {{ '%.5f, %.5f'|format(p.lat, p.lon) }}{% elif p and p.lat is not none %}<b>Captured</b>{% if p.accuracy_m is not none %} · ±{{ fmt(p.accuracy_m) }}{% endif %}{% if p.samples %} · {{ p.samples }} readings{% endif %}{% elif sel.row.ref %}<b>Typed in the route text</b> · used until it's captured{% else %}<b>Not captured</b>{% endif %}</span>
-     <br><span class="muted">Stand where a car should stop and hold still.</span></div>
-    <div class="gpsctl"><select id="gps-seconds" aria-label="Collect for"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select>
-     <button type="button" id="gps-start" class="primary">{{ 'Capture again' if p and p.lat is not none else 'Capture here' }}</button>
-     <button type="button" id="gps-stop" hidden>Finish now</button></div>
-   </div>
-   <p id="gps-status" class="hint" role="status"></p>
-   <div class="coords"><b class="small">Or type it</b>
-    <div class="two">
-     <label class="f"><span>Latitude</span><input id="lat" name="lat" inputmode="decimal" value="{{ val('lat') }}" placeholder="38.7421"></label>
-     <label class="f"><span>Longitude</span><input id="lon" name="lon" inputmode="decimal" value="{{ val('lon') }}" placeholder="-120.7987"></label>
-    </div>
-    <span class="hint">Paste both into Latitude as copied from a map ("38.7421, -120.7987") and they're split for you.</span></div>
-   <div id="map" class="spot-map" hidden></div>
-   <div class="coords"><b class="small">Pin <span class="muted" style="font-weight:400">(optional)</span></b>
-    <div class="two">
-     <label class="f"><span>Pin latitude</span><input id="adj_lat" name="adj_lat" inputmode="decimal" value="{{ val('adj_lat') }}"></label>
-     <label class="f"><span>Pin longitude</span><input id="adj_lon" name="adj_lon" inputmode="decimal" value="{{ val('adj_lon') }}"></label>
-    </div>
-    <div class="here-btns"><button type="button" id="adj-start">Adjust pin</button><button type="button" id="adj-clear">Clear pin</button></div>
-    <span class="hint">If set, scoring uses this pin instead of the position above, which is kept. Use <b>Adjust pin</b>, then drag the pin on the map, or type it.</span></div>
-   <details class="nums"><summary class="small">Capture details</summary>
-    <div class="grid3">
-     <label class="f"><span>Accuracy (m)</span><input id="accuracy_m" name="accuracy_m" inputmode="decimal" value="{{ val('accuracy_m') }}"></label>
-     <label class="f"><span>Scatter (m)</span><input id="spread_m" name="spread_m" inputmode="decimal" value="{{ val('spread_m') }}"></label>
-     <label class="f"><span>Readings used</span><input id="samples" name="samples" inputmode="numeric" value="{{ val('samples') }}"></label>
-    </div></details></div>
-
-  <label class="fld"><b>Where exactly to stop <span class="muted" style="font-weight:400">(organizers only)</span></b>
-   <input name="note" value="{{ val('note') }}" maxlength="200" placeholder="e.g. driver's side, at the second driveway"></label>
+  {% include '_stop_position.html' %}
 
   <div class="foot"><button class="primary" name="then" value="list">Save</button>
    <button name="then" value="next">{{ 'Save & next spot' if next_key or sel.new else 'Save & add a spot' }}</button></div>
