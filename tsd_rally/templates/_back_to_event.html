@@ -1,0 +1,9 @@
+{# "Back to the event" on a route's pages, when you came from the event (returnto.py), and an offer to
+   switch the event to the route's newer version (after Save version in a stop editor, say). Needs: rid. #}
+{% set back = back_to_event(rid) %}{% if back %}<div class="back-event" style="margin:0 0 8px">
+ <a class="btn small" href="{{ back.url }}">&larr; Back to the event: {{ back.title }}</a>
+ {% if back.switch_url %}<div class="notice row between" role="status" style="margin-top:8px">
+  <span><strong>{{ back.title }}</strong> still uses version {{ back.uses }} of this route. The newest is version {{ back.latest }}.</span>
+  <form method="post" action="{{ back.switch_url }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <button class="primary small" name="action" value="latest">Use version {{ back.latest }} for the event</button></form></div>{% endif %}
+</div>{% endif %}

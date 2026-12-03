@@ -48,8 +48,8 @@
    <summary><h2>Route</h2>{{ lock() }}<span class="peek">{{ route.name }} · version {{ route.version_number }}{% if latest.number > route.version_number and not stage.locked %} · <strong>version {{ latest.number }} is available</strong>{% endif %}{% if live and live.n_tests %} · changing it clears test {{ 'answers' if live.kind == 'hunt' else 'marks' }}{% endif %}</span></summary>
    <div class="stack fold-body" style="gap:12px">
    <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span>
-    <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id) }}">View route</a>
-     <a href="{{ url_for('library.edit_route', rid=route.id) }}">Edit route</a></span></div>
+    <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id, event=e.id) }}">View route</a>
+     <a href="{{ url_for('library.edit_route', rid=route.id, event=e.id) }}">Edit route</a></span></div>
    {% if latest.number > route.version_number %}<div class="notice row between">
     <span><strong>Version {{ latest.number }} is available</strong>{% if latest.note %} · "{{ latest.note }}"{% endif %} · {{ latest.created_at[:10] }}</span>
     {% if redit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -149,7 +149,6 @@
   <span>Event code <strong style="letter-spacing:.08em">{{ live.code }}</strong> · teams sign up at {{ live.join_url }}
    {% if not live.signup_open %}<span class="muted">(sign-up isn't open now)</span>{% endif %}</span>
   <a class="small" href="{{ url_for('live.cards', eid=e.id, show='event') }}">Print the sign-up QR code</a></div>{% endif %}
- {% set ed = stop_editor(live.kind) %}{% if ed and live.can_edit_route %}<div><a class="btn small" href="{{ url_for(ed.endpoint, rid=route.id) }}">{{ ed.title }}</a></div>{% endif %}
  </div>
 </details>
 {% endmacro %}
@@ -294,11 +293,12 @@
 
 {% macro sec_links(test=false) %}
  <div class="big-links">
-  <a href="{{ url_for('board.board', eid=e.id) }}"><b>Live board</b><span>{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if test %} · pre-run {{ 'answers' if live.kind == 'hunt' else 'marks' }} show as Test{% endif %}</span></a>
-  {% if live.results %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
-  {% if live.poker and live.poker.n_staffed %}<a href="{{ url_for('poker.staffed', eid=e.id) }}"><b>Staffed stops</b><span>{{ live.poker.n_staffed }} stop{{ 's' if live.poker.n_staffed != 1 }} · helpers deal cards from their phones</span></a>{% endif %}
+  {% if stage.status != 'draft' %}<a href="{{ url_for('board.board', eid=e.id) }}"><b>Live board</b><span>{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if test %} · pre-run {{ 'answers' if live.kind == 'hunt' else 'cards' if live.poker else 'marks' }} show as Test{% endif %}</span></a>{% endif %}
+  {% if live.poker and live.poker.n_staffed and stage.status != 'draft' %}<a href="{{ url_for('poker.staffed', eid=e.id) }}"><b>Staffed stops</b><span>{{ live.poker.n_staffed }} stop{{ 's' if live.poker.n_staffed != 1 }} · helpers deal cards from their phones</span></a>{% endif %}
   {% if live.poker and can_edit %}<a href="{{ url_for('poker.stop_codes', eid=e.id) }}"><b>Stop QR codes</b><span>Print one for each staffed stop</span></a>{% endif %}
+  {% if live.results and stage.status != 'draft' %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
   {% if live.kind == 'hunt' and can_edit %}<a href="{{ url_for('qa.grading', eid=e.id) }}"><b>Grading</b><span>{% if live.qa_pending %}{{ live.qa_pending }} answer{{ 's' if live.qa_pending != 1 }} to grade{% else %}Nothing waiting to be graded{% endif %}</span></a>{% endif %}
+  {% set ed = stop_editor(live.kind) %}{% if ed and live.can_edit_route and stage.status in ('draft', 'open', 'active') %}<a href="{{ url_for(ed.endpoint, rid=route.id, event=e.id) }}"><b>{{ ed.title }}</b><span>Edit the route's {{ ed.noun }}{% if stage.status != 'active' %}, on a phone at the places{% endif %}</span></a>{% endif %}
  </div>
 {% endmacro %}
 
@@ -367,15 +367,20 @@
 
 <div class="cols">
  <div class="main stack" style="gap:14px">
+ {% if latest.number > route.version_number and redit %}<div class="notice row between" id="newer-version" role="status">
+  <span><strong>The route has a newer version.</strong> This event uses version {{ route.version_number }}; version {{ latest.number }} was saved {{ latest.created_at[:10] }}{% if latest.note %} ("{{ latest.note }}"){% endif %}.
+   {% if live and live.n_tests %}Switching clears pre-run teams' test results.{% endif %}</span>
+  <form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <button class="primary small" name="action" value="latest">Use version {{ latest.number }}</button></form></div>{% endif %}
  {% set st = stage.status %}
  {% if not stage.content %}
   {# a helper before the event is active: the name, date and teams only #}
   <div class="notice">You're a helper for this event. Its route, photos, live board and print list open to you when the event is active.</div>
   {% if live %}{{ sec_teams(true) }}{% endif %}
  {% elif st == 'draft' %}
-  {{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
  {% elif st == 'open' %}
-  {% if live %}{{ sec_teams(true) }}{{ sec_live(true) }}{{ sec_links(test=true) }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+  {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_live(true) }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
   {% else %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
  {% elif st == 'active' %}
   {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}

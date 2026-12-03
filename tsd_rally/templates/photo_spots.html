@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
 {% if sel %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
 <div class="se{% if sel %} se-has-sel{% endif %}">
+{% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 <nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / photo spots</nav>
 <div class="se-head">
  {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}

@@ -3,7 +3,8 @@
 {% set save_url = url_for('library.save_route', rid=route.id) if route else url_for('library.new_route') %}
 <div class="savebar">
  <div>
-  <span class="crumb"><a href="{{ url_for('events.dashboard') }}">My routes</a> / {{ 'editing' if route else 'new route' }}</span>
+  {% set back = back_to_event(route.id) if route else None %}
+  <span class="crumb">{% if back %}<a href="{{ back.url }}">&larr; Back to the event: {{ back.title }}</a>{% else %}<a href="{{ url_for('events.dashboard') }}">My routes</a> / {{ 'editing' if route else 'new route' }}{% endif %}</span>
   <strong>{{ r.name or 'New route' }}</strong>
   <span class="state" id="save-state">{% if route %}Saved as version {{ version.number }} · {{ route.updated_at[:16] }} UTC{% else %}Not saved yet{% endif %}</span>
   {% if used_by_events %}<span class="state"> · version {{ version.number }} is used by {{ used_by_events }} event{{ '' if used_by_events == 1 else 's' }}, so saving a change makes a new version</span>{% endif %}
@@ -16,6 +17,10 @@
   <a href="{{ url_for('library.route_page', rid=route.id) }}">View route page</a>{% endif %}
  </div>
 </div>
+{% if back and back.switch_url %}<div class="notice row between" role="status" style="margin:0 0 12px;display:flex;justify-content:space-between;gap:12px;align-items:center">
+ <span><strong>{{ back.title }}</strong> still uses version {{ back.uses }} of this route. The newest is version {{ back.latest }}.</span>
+ <form method="post" action="{{ back.switch_url }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="primary" name="action" value="latest">Use version {{ back.latest }} for the event</button></form></div>{% endif %}
 
 <details class="acc" id="route-details" open>
  <summary>Route details <span style="font-weight:400;opacity:.75;font-size:14px">· about the route itself, whatever event runs it</span></summary>
