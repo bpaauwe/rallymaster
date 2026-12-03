@@ -23,7 +23,7 @@ C4 | card | qr | shown | Finish
 
 @pytest.fixture(autouse=True)
 def preview_poker(app):
-    """Poker runs are still in preview: offer them, as RALLY_PREVIEW_TYPES=poker does when the app starts."""
+    """Poker runs were in preview while being built; offering them this way still does no harm."""
     import routeinfo
 
     def offer(keys):

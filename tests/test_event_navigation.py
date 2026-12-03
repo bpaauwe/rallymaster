@@ -2,7 +2,7 @@
 settings, and the route's pages lead back to the event when you came from it (returnto.py)."""
 from conftest import set_stage
 from test_auto_checkins import POKER
-from test_card_stops import preview_poker  # noqa: F401  (poker runs are in preview)
+from test_card_stops import preview_poker  # noqa: F401  (also keeps the type list as each test expects)
 from test_route_management import make_route, row
 
 

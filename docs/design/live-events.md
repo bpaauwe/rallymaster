@@ -808,6 +808,17 @@ Built Dec 3, 2026.
   - The map places teams where their phone last sent a position. The shoe's state (decks, cards left) heads the list.
 - **Dealing by hand** (`/events/<id>/poker/team/<team>`, from **Deal missed cards…** or **Deal by hand…** on the board, and **Cards…** on the results): every card stop with the card or what the track shows; tick the ones to deal and give a reason, kept with each card.
 
+### As built: load test, tutorial, out of preview (step 6)
+
+Built Dec 3, 2026. **Poker runs are done**: offered like any route type, without `RALLY_PREVIEW_TYPES`.
+
+- **SQLite in WAL mode** (`db.init`), and a 15 s wait for another request's write, as the hosting decision assumed. A host whose file system can't do WAL keeps SQLite's usual journal.
+- **Load test** (`tools/load_test.py`): the real app behind an HTTP server, 60 phones joining, driving past five automatic stops at 50 mph a few seconds apart, posting their fixes every 15 s and asking for their hand every 20 s; two organizers polling the board; a helper dealing all 60 at the staffed finish.
+  - **At the real load** (threads, Dec 3): 360 of 360 cards, 300 of them automatic, none twice, no errors. Posting fixes took 14 ms at the median, 211 ms at the 95th percentile, 712 ms at worst; the board 34 ms median.
+  - **At 10 times the load** from 4 forked processes sharing the file (as Passenger may run): still 360 of 360, none twice, no errors and no "database is locked"; fixes 224 ms median, 769 ms at the 95th percentile, 1.7 s at worst.
+- **Tutorial:** a poker run guide (`/tutorial/poker`, nine steps) with real screenshots from a demo poker run in `tools/screenshots.py` (the shoe and draw-off deck stacked so the pictures don't change), and the example in the editor (`/editor?example=poker`). The screenshot tool now shows phones' tracking bar as a tracking phone shows it.
+- The preview setting stays for course marker rallies.
+
 ### Build order
 
 1. This design and the mock-ups.
@@ -822,7 +833,7 @@ Built Dec 3, 2026.
    - pre-run test shoes;
    - finishing, and filling in missed stops.
 5. **Hands, results and the live board** for poker runs, with Deal missed cards and the draw-off.
-6. **A 60-car load test** (simulated phones posting fixes), then the poker run tutorial guide and screenshots, and the type out of preview.
+6. **A 60-car load test** (simulated phones posting fixes), then the poker run tutorial guide and screenshots, and the type out of preview. Done Dec 3, 2026.
 
 ### Open questions
 

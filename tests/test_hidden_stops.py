@@ -164,4 +164,4 @@ def test_copy_as_page_and_save(app, client, path):
     assert got["text"].startswith("Type: Group drive\nTitle: Autumn Classic (group drive)\n")
     assert "OUTPOINT" not in got["text"] and got["note"] == "Copied from Autumn Classic v1 as a group drive"
     assert client().get(url).status_code == 302        # sign in first
-    assert bob.get(f"/routes/{rid}/copy-as/poker").status_code == 404     # not offered yet
+    assert bob.get(f"/routes/{rid}/copy-as/markers").status_code == 404    # not offered yet
