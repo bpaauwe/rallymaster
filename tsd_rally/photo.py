@@ -175,42 +175,13 @@ def spot(rid, key):
         flash(f"Deleted {row['key']}. Save version to make it final.")
         return redirect(url_for("photo.spots", rid=rid))
     values, problems = dict(row["pos"]), []
-
-    def num(name, lo, hi, label):
-        v = (f.get(name) or "").strip()
-        if not v:
-            return None
-        try:
-            x = float(v)
-        except ValueError:
-            problems.append(f"{label} must be a number.")
-            return None
-        if not lo <= x <= hi:
-            problems.append(f"{label} must be between {lo:g} and {hi:g}.")
-            return None
-        return x
     if "title" in f:
         title = " ".join((f.get("title") or "").split())
         if "|" in title:
             problems.append("The name can't contain |.")
         values["title"] = title[:120]
         values["details"] = " ".join((f.get("details") or "").split())[:400]
-    f = f.copy()
-    for a, b in (("lat", "lon"), ("adj_lat", "adj_lon")):     # "38.7421, -120.7987" pasted into one field
-        m = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*", f.get(a) or "")
-        if m and not (f.get(b) or "").strip():
-            f[a], f[b] = m.group(1), m.group(2)
-    values["lat"], values["lon"] = num("lat", -90, 90, "Latitude"), num("lon", -180, 180, "Longitude")
-    values["adj_lat"], values["adj_lon"] = num("adj_lat", -90, 90, "Pin latitude"), num("adj_lon", -180, 180, "Pin longitude")
-    values["accuracy_m"] = num("accuracy_m", 0, 100000, "Accuracy")
-    values["spread_m"] = num("spread_m", 0, 100000, "Scatter")
-    n_ = num("samples", 0, 100000, "Readings used")
-    values["samples"] = None if n_ is None else int(n_)
-    values["note"] = (f.get("note") or "").strip()[:200]
-    if (values["lat"] is None) != (values["lon"] is None):
-        problems.append("Enter both latitude and longitude, or neither.")
-    if (values["adj_lat"] is None) != (values["adj_lon"] is None):
-        problems.append("Enter both pin latitude and longitude, or neither.")
+    f = stop_editor.read_position(f, values, problems)
     if f.get("remove_photo"):
         values["photo"] = None
     upload = request.files.get("photo")

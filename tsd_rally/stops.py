@@ -23,10 +23,13 @@ One stop per line:
            within=1: a number question also accepts answers this far either side
            ans=red; maroon: accepted answers (questions). It must come last: it takes the rest
                   of the field.
+           how=auto | mark | staff: how a card stop's card is got (auto if left out; staff for a
+                  stop placed qr or code): automatic as the car passes, the team taps "I'm here"
+                  at the stop, or a helper there deals it. A hidden card stop can't be mark.
   text     the marker message, the question, or a photo spot's name: short, for the
            team's list of spots
-  details  photo spots: an optional description, shown under the photo when a team opens the
-           spot. Questions: the choices of a multiple-choice question, separated by ;
+  details  photo spots and card stops: an optional description (under the photo when a team opens
+           the spot; what to look for at a card stop). Questions: the choices of a multiple-choice question, separated by ;
            (For other kinds a | in the text is kept as part of it.)
 
 A question placed @LABEL is shown to teams as "Near instruction N" (no mileage needed); a
@@ -55,11 +58,13 @@ DIST_RE = re.compile(r"^(\d*\.?\d+)\s*(ft|feet|m|meters?|metres?)?$", re.I)
 SECTION_RE = re.compile(r"^\s*\[\s*stops\b[^\]]*\]\s*$", re.I)
 HEADER_RE = re.compile(r"^\s*\[.*\]\s*$")
 MAX_RADIUS_M = 2000
+HOWS = ("auto", "mark", "staff")          # card stops: automatic, I'm here, staffed
+CARD_RADIUS_M = 45.7                      # a card stop's radius when none is given (150 ft)
 
 # Which options each stop kind takes (shown/hidden and r= are for every kind)
 KIND_OPTIONS = {
     "photo": set(),
-    "card": set(),
+    "card": {"how"},
     "marker": {"pts", "branch"},
     "question": {"pts", "unlock", "ans", "type", "within"},
 }
@@ -89,6 +94,7 @@ class Stop:
     within: float | None = None   # number questions: the tolerance either side
     choices: list = field(default_factory=list)   # multiple-choice questions
     near: int | None = None       # @LABEL: the instruction number of the labeled line
+    how: str = ""                 # card stops: auto | mark | staff
 
 
 def parse_distance(text):
@@ -167,6 +173,10 @@ def _options(stop, text, errors):
                 if value.lower() not in ("text", "number", "photo"):
                     raise ValueError(f"type must be text, number or photo, not '{value}'")
                 stop.qtype = value.lower()
+            elif name == "how":
+                if value.lower() not in HOWS:
+                    raise ValueError(f"how must be auto, mark or staff, not '{value}'")
+                stop.how = value.lower()
             elif name == "within":
                 try:
                     stop.within = float(value)
@@ -221,6 +231,19 @@ def _question(stop, errors):
         stop.points = 1
 
 
+def _card(stop, errors):
+    """A card stop's way of getting the card, checked against where it is and whether it's shown."""
+    n = stop.line_no
+    if stop.place in ("qr", "code"):
+        if stop.how and stop.how != "staff":
+            errors.append(f"Line {n}: a card stop placed {stop.place} is staffed, so how= must be staff")
+        stop.how = "staff"
+    stop.how = stop.how or "auto"
+    if stop.how == "mark" and not stop.shown:
+        errors.append(f"Line {n}: a hidden card stop can't be how=mark: teams can't tap I'm here at a stop "
+                      f"they don't know about (make it shown, or auto or staff)")
+
+
 def parse(lines, stop_kinds, route_rows=()):
     """[STOPS] section lines -> (stops, errors).
 
@@ -244,7 +267,7 @@ def parse_lines(lines, stop_kinds):
         parts += [""] * (5 - len(parts))
         key, kind = parts[0], parts[1].lower()
         details = ""
-        if kind in ("photo", "question") and len(parts) > 5:
+        if kind in ("photo", "question", "card") and len(parts) > 5:
             details, parts = " | ".join(parts[5:]), parts[:5]   # name | description, or the choices
         elif len(parts) > 5:
             parts = parts[:4] + [" | ".join(parts[4:])]         # a | in the text is kept
@@ -269,6 +292,8 @@ def parse_lines(lines, stop_kinds):
         _options(stop, parts[3], mine)
         if kind == "question":
             _question(stop, mine)
+        elif kind == "card":
+            _card(stop, mine)
         if mine:
             bad.add(n)
             errors += mine
@@ -316,7 +341,7 @@ def options_of(stop):
     for name in ("radius_m", "points", "within"):
         if getattr(stop, name) is not None:
             o[name] = getattr(stop, name)
-    for name in ("branch", "unlock", "qtype"):
+    for name in ("branch", "unlock", "qtype", "how"):
         if getattr(stop, name):
             o[name] = getattr(stop, name)
     for name in ("answers", "choices"):
@@ -332,13 +357,15 @@ def stop_from(row, n=None):
     _where(stop, row["place"] or "", [])
     o = json.loads(row["options_json"] or "{}")
     stop.shown = bool(o.get("shown"))
-    for name in ("radius_m", "points", "within", "branch", "unlock", "qtype"):
+    for name in ("radius_m", "points", "within", "branch", "unlock", "qtype", "how"):
         if name in o:
             setattr(stop, name, o[name])
     stop.answers, stop.choices = list(o.get("answers") or []), list(o.get("choices") or [])
     if stop.kind == "question":
         stop.qtype = stop.qtype or ("choice" if stop.choices else "text")
         stop.points = 1 if stop.points is None else stop.points
+    if stop.kind == "card":
+        stop.how = stop.how or ("staff" if stop.place in ("qr", "code") else "auto")
     return stop
 
 
@@ -361,12 +388,14 @@ def to_line(stop):
         opts.append(f"type={stop.qtype}")
     if stop.within is not None:
         opts.append(f"within={_num(stop.within)}")
+    if stop.kind == "card" and stop.how:
+        opts.append(f"how={stop.how}")
     if stop.answers:
         opts.append("ans=" + "; ".join(stop.answers))
     parts = [stop.key, stop.kind, stop.where or "", " ".join(opts), stop.text or ""]
     if stop.choices:
         parts.append("; ".join(stop.choices))
-    elif stop.kind == "photo" and stop.details:
+    elif stop.kind in ("photo", "card") and stop.details:
         parts.append(stop.details)
     while len(parts) > 2 and not parts[-1]:
         parts.pop()

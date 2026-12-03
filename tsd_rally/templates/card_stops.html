@@ -1,0 +1,73 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% set p = sel.row.pos if sel else None %}
+{% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
+{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Card stops - {{ route.name }} - Route Sheets{% endblock %}
+{% block main %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+{% if sel %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
+<div class="se{% if sel %} se-has-sel{% endif %}">
+<nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / card stops</nav>
+<div class="se-head">
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ <h1>Card stops</h1>
+ <p class="muted small">Version {{ route.version_number }} · {{ rows|length }} stop{{ 's' if rows|length != 1 }}{% if hidden %} · {{ hidden }} hidden{% endif %} · a team gets one card at each.
+  Open a stop on your phone at the place itself to capture where it is.</p>
+</div>
+
+<div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="card-stops"
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='card-stop.js') }} {{ url_for('static', filename='stop-editor.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
+<div class="se-grid">
+<section class="se-listwrap" aria-label="Card stops">
+ {% include '_stop_list.html' %}
+ <p class="small muted">Teams see shown stops by name and description, in this order; a hidden stop appears only once its card is dealt. Positions and notes are for organizers only.
+  Changes are kept as drafts until you save a version; you can also type <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>.</p>
+</section>
+
+{% if sel %}<section class="se-formwrap" aria-label="{{ 'New card stop' if sel.new else 'Card stop ' ~ sel.key }}">
+ <form id="card-form" class="se-form" method="post" action="{{ url_for('poker.card_stop', rid=route.id, key='new' if sel.new else sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="_offline_next" value="{{ url_for('poker.card_stop', rid=route.id, key=next_key or 'new') }}">
+  <div class="se-formhead"><a href="{{ url_for('poker.card_stops', rid=route.id) }}">&larr; Card stops</a><span class="keyc">{{ sel.key }}</span></div>
+  <div class="eyebrow">{{ 'New card stop' if sel.new else 'Card stop ' ~ sel.n ~ ' of ' ~ sel.total }}</div>
+  {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <label class="fld"><b>Name</b><input name="title" value="{{ form.get('title', '') if form else (p.title if p else '') }}" maxlength="120" required placeholder="Old mill"></label>
+  <label class="fld"><b>Description <span class="muted" style="font-weight:400">(optional: what to look for)</span></b>
+   <textarea name="details" rows="2" maxlength="400">{{ form.get('details', '') if form else (p.details if p else '') }}</textarea></label>
+
+  <fieldset class="fld"><legend><b>How the card is got</b></legend>
+   <div class="seg three">{% for k, label in HOW.items() %}
+    <label><input type="radio" name="how" value="{{ k }}"{% if v.how == k %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+   <span class="hint" id="how-hint" data-hints='{{ HOW_HINT|tojson }}'>{{ HOW_HINT[v.how] }}</span></fieldset>
+
+  <div class="fld"><label class="switch"><span><b>Shown on the team's list</b><br><span class="hint" style="margin:0">Off: a surprise, it appears when the card is dealt</span></span>
+   <input type="checkbox" name="shown" value="1"{% if v.shown %} checked{% endif %}><span class="tog" aria-hidden="true"></span></label>
+   <span class="hint" id="shown-warn" hidden>A hidden stop can't be I'm here: teams can't tap it at a stop they don't know about.</span></div>
+
+  <div class="fld" id="radius-fld"><b id="rad-l">Radius</b>
+   <div class="radrow"><span class="stepper"><button type="button" data-rstep="-10" aria-label="10 ft less">−</button><input id="radius_ft" name="radius_ft" type="number" min="{{ radius_range[0] }}" max="{{ radius_range[1] }}" step="1" value="{{ v.radius_ft }}" inputmode="numeric" aria-labelledby="rad-l"><button type="button" data-rstep="10" aria-label="10 ft more">+</button></span>
+    <span class="small muted">ft · {{ radius_range[0] }} to {{ radius_range[1] }}</span></div>
+   <span class="hint">How close counts. 150 ft suits most stops; more for a wide parking lot, less where two roads run close together.</span></div>
+
+  <div id="position-part">
+  {% include '_stop_position.html' %}
+  </div>
+  <p class="fld hint" id="staff-note" hidden>A staffed stop needs no position: the helper is there. You can still capture one for the live board's map.</p>
+
+  <div class="foot"><button class="primary" name="then" value="list">Save</button>
+   <button name="then" value="next">{{ 'Save & next stop' if next_key or sel.new else 'Save & add a stop' }}</button></div>
+  {% if not sel.new %}<p class="center"><button type="submit" form="del-form" class="linkish danger" data-confirm="Delete {{ sel.key }}? It goes when you save the version.">Delete this stop</button></p>{% endif %}
+ </form>
+ {% if not sel.new %}<form id="del-form" method="post" action="{{ url_for('poker.card_stop', rid=route.id, key=sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"></form>{% endif %}
+</section>{% endif %}
+</div>
+{% include '_stop_savebar.html' %}
+</div>
+<script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
+{% if sel %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='photo-spot.js') }}"></script>
+<script src="{{ url_for('static', filename='card-stop.js') }}"></script>{% endif %}
+{% endblock %}

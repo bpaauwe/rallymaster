@@ -14,6 +14,7 @@ What the form makes is checked by writing it as a [STOPS] line and reading it ba
 so a question saved here and one typed in the route text follow the same rules.
 """
 import json
+import re
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory,
                    url_for)
@@ -29,6 +30,15 @@ bp = Blueprint("stopedit", __name__)
 
 PREFIX = {"question": "Q", "photo": "P", "card": "C", "marker": "M"}
 KIND_OF_ROUTE = {"hunt": "question"}
+# Each route type's stop editor: its endpoint, and what its stops are called
+EDITORS = {"hunt": {"endpoint": "stopedit.questions", "noun": "questions", "title": "Questions"},
+           "photo": {"endpoint": "photo.spots", "noun": "photo spots", "title": "Photo spots"},
+           "poker": {"endpoint": "poker.card_stops", "noun": "card stops", "title": "Card stops"}}
+
+
+def editor_of(kind):
+    """The stop editor for a route type ({endpoint, noun, title}), or None."""
+    return EDITORS.get(kind)
 MAX_PTS = 1000
 MAX_LEN = 300
 
@@ -41,6 +51,43 @@ def editable(rid, route_kind=None):
     if route_kind and route["kind"] != route_kind:
         abort(404)
     return route
+
+
+def read_position(form, values, problems):
+    """The position fields shared by the photo spot and card stop forms (_stop_position.html) into
+    values: lat/lon (captured or typed), the adjusted pin, and the capture's numbers. A pair pasted
+    into one field ("38.7421, -120.7987") is split. Problems are appended."""
+    f = form.copy()
+
+    def num(name, lo, hi, label):
+        v = (f.get(name) or "").strip()
+        if not v:
+            return None
+        try:
+            x = float(v)
+        except ValueError:
+            problems.append(f"{label} must be a number.")
+            return None
+        if not lo <= x <= hi:
+            problems.append(f"{label} must be between {lo:g} and {hi:g}.")
+            return None
+        return x
+    for a, b in (("lat", "lon"), ("adj_lat", "adj_lon")):
+        m = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*", f.get(a) or "")
+        if m and not (f.get(b) or "").strip():
+            f[a], f[b] = m.group(1), m.group(2)
+    values["lat"], values["lon"] = num("lat", -90, 90, "Latitude"), num("lon", -180, 180, "Longitude")
+    values["adj_lat"], values["adj_lon"] = num("adj_lat", -90, 90, "Pin latitude"), num("adj_lon", -180, 180, "Pin longitude")
+    values["accuracy_m"] = num("accuracy_m", 0, 100000, "Accuracy")
+    values["spread_m"] = num("spread_m", 0, 100000, "Scatter")
+    n_ = num("samples", 0, 100000, "Readings used")
+    values["samples"] = None if n_ is None else int(n_)
+    values["note"] = (f.get("note") or "").strip()[:200]
+    if (values["lat"] is None) != (values["lon"] is None):
+        problems.append("Enter both latitude and longitude, or neither.")
+    if (values["adj_lat"] is None) != (values["adj_lon"] is None):
+        problems.append("Enter both pin latitude and longitude, or neither.")
+    return f
 
 
 def instructions(route):
@@ -398,8 +445,7 @@ def _back(route):
     nxt = request.form.get("next") or ""
     if nxt.startswith("/routes/") and "//" not in nxt:
         return nxt
-    return url_for("stopedit.questions", rid=route["id"]) if route["kind"] == "hunt" else \
-        url_for("photo.spots", rid=route["id"])
+    return editor_url(route) or url_for("library.route_page", rid=route["id"])
 
 
 @bp.route("/routes/<int:rid>/stops/save", methods=["POST"])
@@ -417,7 +463,7 @@ def save_version(rid):
 
 def editor_qr(value):
     """The QR code for a draft sheet's header, to open route `value`'s stop editor on a phone, or
-    None: only for a Q&A or photo rally route that whoever is printing may edit. The code is just
+    None: only for a route with a stop editor that whoever is printing may edit. The code is just
     the page's address; the phone signs in like any other."""
     import live
     import qr
@@ -428,18 +474,15 @@ def editor_qr(value):
     if g.get("user") is None:
         return None
     route = db.one("SELECT * FROM routes WHERE id = ?", rid)
-    if route is None or route["kind"] not in ("hunt", "photo") or not perms.can_edit_route(route, g.user):
+    if route is None or route["kind"] not in EDITORS or not perms.can_edit_route(route, g.user):
         return None
     url = live.public_base() + editor_url(route)
-    return {"url": url, "label": "Edit questions" if route["kind"] == "hunt" else "Edit photo spots",
+    return {"url": url, "label": "Edit " + EDITORS[route["kind"]]["noun"],
             "svg": qr.svg(url, "QR code to open this route's stop editor"), "matrix": qr.make_matrix(url)}
 
 
 def editor_url(route):
     """Where a route's stop editor is, or None."""
-    if route["kind"] == "hunt":
-        return url_for("stopedit.questions", rid=route["id"])
-    if route["kind"] == "photo":
-        return url_for("photo.spots", rid=route["id"])
-    return None
+    ed = EDITORS.get(route["kind"])
+    return url_for(ed["endpoint"], rid=route["id"]) if ed else None
 

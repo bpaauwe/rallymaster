@@ -69,6 +69,12 @@ def routeinfo_labels():
     return routeinfo.KIND_LABELS
 
 
+def _stop_editor_of(kind):
+    """For templates: a route type's stop editor ({endpoint, noun, title}) or None."""
+    import stop_editor
+    return stop_editor.editor_of(kind)
+
+
 def create_app(config=None):
     app = Flask(__name__, template_folder=TPL if os.path.isdir(TPL) else HERE,
                 instance_path=os.path.join(HERE, "instance"))
@@ -108,7 +114,7 @@ def create_app(config=None):
     app.jinja_env.filters["plain_text"] = plain_text
     app.jinja_env.globals.update(route_types=lambda: dict(sorted(routeinfo_labels().items(), key=lambda kv: kv[0] != "drive")),
                                  csrf_token=auth.csrf_token, today=lambda: date.today().isoformat(),
-                                 is_master=auth.is_master)
+                                 is_master=auth.is_master, stop_editor=_stop_editor_of)
     app.before_request(auth.load_user)
     app.before_request(auth.check_csrf)
 
@@ -123,6 +129,7 @@ def create_app(config=None):
     import qa_views
     import qa
     import photo
+    import poker
     app.before_request(qa.purge_now_and_then)                 # proof photos past their keep time
     import run
     import stop_editor
@@ -132,6 +139,7 @@ def create_app(config=None):
     app.register_blueprint(live.bp)
     app.register_blueprint(run.bp)
     app.register_blueprint(photo.bp)
+    app.register_blueprint(poker.bp)
     app.register_blueprint(board.bp)
     app.register_blueprint(qa_views.bp)
     app.register_blueprint(stop_editor.bp)
