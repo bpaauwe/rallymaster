@@ -112,7 +112,13 @@
         if (!res.ok && res.status !== 409) {
           let why = '';
           try { why = (await res.json()).error || ''; } catch (e) { /* not JSON */ }
-          notice = (item.question ? 'An answer' : 'A mark') + ' was not accepted' + (why ? ': ' + why : ' (is the event still running?)');
+          notice = res.status === 422 && why ? why       // the server says what to do (I'm here too far away)
+            : (item.question ? 'An answer' : 'A mark') + ' was not accepted' + (why ? ': ' + why : ' (is the event still running?)');
+        }
+        if (res.ok && !item.question) {                     // a poker run's I'm here may deal a card
+          let r = {};
+          try { r = await res.clone().json(); } catch (e) { /* ignore */ }
+          document.dispatchEvent(new CustomEvent('run-mark-sent', { detail: r }));
         }
         if (res.ok && item.photo) {
           let r = {};
@@ -304,7 +310,7 @@
   const btn = $('mark-btn');
   if (!btn) return;
   const panel = $('mark-panel'), ready = $('gps-ready'), result = $('mark-result');
-  const SPOT = panel.dataset.spot;
+  const SPOT = panel.dataset.spot, CARD = panel.dataset.card === '1';   // a poker run's I'm here
   const MOVING_MS = 2.2;                 // about 5 mph
   const SAMPLE_S = 8, GIVE_UP_S = 20, MIN_FIXES = 3;
   let latest = null, sampling = false, sample = [], t0 = 0, ticker = null, wake = null;
@@ -367,10 +373,14 @@
     const item = { spot: SPOT, lat: r.lat, lon: r.lon, accuracy_m: Math.round(r.acc * 10) / 10,
                    n_samples: r.n, client_ts: new Date().toISOString(), client_uuid: uuid() };
     marked = true;
-    btn.textContent = 'Mark again';
-    say('Marked \u2713 (\u00b1' + dist(r.acc) + ')' + (r.acc > 25 ? '. Weak GPS here. You can mark again from a spot with a clearer view of the sky.' : '.'), 'ok');
+    if (CARD) say('Checking you in\u2026', '');
+    else {
+      btn.textContent = 'Mark again';
+      say('Marked \u2713 (\u00b1' + dist(r.acc) + ')' + (r.acc > 25 ? '. Weak GPS here. You can mark again from a spot with a clearer view of the sky.' : '.'), 'ok');
+    }
     await enqueue(item);
     const stillWaiting = readQ().some(x => x.client_uuid === item.client_uuid);
+    if (CARD && !stillWaiting) { say('', ''); return; }      // the card, or why not, shows from the reply
     result.append(' ', document.createTextNode(stillWaiting
       ? 'Saved on this phone. It will send when you have signal.' : 'Sent.'));
   }

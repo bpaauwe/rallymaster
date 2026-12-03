@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% set nav = 'events' %}
+{% block title %}Stop QR codes - {{ e.title }}{% endblock %}
+{% block main %}
+<style>.codes{display:grid;grid-template-columns:repeat(2,1fr);gap:18px} .code-card{border:2px dashed #94a3b8;border-radius:14px;padding:18px;text-align:center;break-inside:avoid}
+ .code-card svg{width:220px;height:220px} .code-card h2{margin:6px 0 4px} @media print{.noprint,nav.site-nav,header{display:none!important} .codes{gap:10px}}</style>
+<div class="noprint">
+<nav class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / stop QR codes</nav>
+<h1 style="margin:8px 0 4px">Stop QR codes</h1>
+<p class="muted">Print these and put one at each {{ 'card' if all else 'staffed' }} stop. A team scans it with a phone joined to the team to get its card,
+ while the event is running. A helper can still deal by hand from the <a href="{{ url_for('poker.staffed', eid=e.id) }}">staffed stops</a> page.
+ {% if all %}<a href="{{ url_for('poker.stop_codes', eid=e.id) }}">Staffed stops only</a>{% else %}<a href="{{ url_for('poker.stop_codes', eid=e.id, all=1) }}">Codes for every card stop</a>{% endif %}</p>
+<p><button onclick="print()" class="primary">Print</button></p>
+</div>
+<div class="codes">{% for it in items %}<div class="code-card"><div class="eyebrow">{{ e.title }}</div><h2>{{ it.stop.text or it.stop.key }}</h2>
+ {{ it.svg|safe }}<p class="small">Scan with your team's phone to get your card</p></div>
+{% else %}<p>No {{ 'card' if all else 'staffed' }} stops.</p>{% endfor %}</div>
+{% endblock %}

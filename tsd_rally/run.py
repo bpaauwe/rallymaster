@@ -6,6 +6,8 @@
   /team/mark           POST: one mark, idempotent on client_uuid so the phone can resend it
   /team/q/<token>      a Q&A rally's question, with the answer field while the team may answer
   /team/fixes          POST: a batch of where the phone has been (automatic check-ins, checkins_auto.py)
+  /team/hand           a poker run team's cards, as JSON, for the phone to show new ones as they're dealt
+  /team/qr/<token>     a poker run stop's printed QR code: the team gets its card there
   /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts.
                        A photo answer comes as a data: URL in JSON (so the JSON-only rule still keeps
                        other sites from posting); the phone has shrunk it, which also drops its EXIF
@@ -24,6 +26,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import json
 import math
 import re
 import sqlite3
@@ -34,6 +37,8 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, rend
 import checkins_auto
 import db
 import live
+import poker_deal
+import poker_hands
 import positions
 import qa
 import qr
@@ -48,14 +53,19 @@ bp = Blueprint("run", __name__, url_prefix="/team")
 @bp.app_template_global()
 def spots_label(e):
     """What the team's home page lists: "Photo spots" for a photo rally, "Questions" for a Q&A rally."""
-    return {"photo": "Photo spots", "hunt": "Questions"}.get(route_of(e)["kind"], "Stops")
+    return {"photo": "Photo spots", "hunt": "Questions", "poker": "Card stops"}.get(route_of(e)["kind"], "Stops")
 
 
 @bp.app_template_filter("long_date")
 def long_date(s):
     return sheet.pretty_date(s) if s else ""
 
-MARK_KINDS = {"photo"}          # stops a team checks in to by stopping and pressing Mark
+MARK_KINDS = {"photo"}          # stops a team checks in to by stopping and pressing Mark (and card
+                                # stops with how=mark, "I'm here", which must be shown)
+
+
+def _marked_by_hand(s):
+    return s.kind in MARK_KINDS or (s.kind == "card" and s.how == "mark" and s.shown)
 UUID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
@@ -95,13 +105,15 @@ def team_stops(e, team):
     nothing about where a stop is goes in here."""
     marked = mark_counts(team["id"])
     pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
-    placed = [s for s in event_stops(e) if s.kind in MARK_KINDS and
+    placed = [s for s in event_stops(e) if _marked_by_hand(s) and
               positions.reference_point(pos.get(s.key.upper()), over.get(s.key.upper()), s) is not None]
-    mine = sorted(placed, key=lambda s: _team_order(team["id"], s.key))
+    # a photo rally's spots come in each team's own order; card stops are listed along the route
+    mine = placed if route_of(e)["kind"] == "poker" else sorted(placed, key=lambda s: _team_order(team["id"], s.key))
     out = []
     for i, s in enumerate(mine, 1):
         p = pos.get(s.key.upper())
         out.append({"token": stop_token(e["id"], s.key), "key": s.key.upper(), "n": i, "title": s.text or f"Spot {i}", "details": s.details,
+                    "card_stop": s.kind == "card", "stop": s,
                     "marks": marked.get(s.key.upper(), 0),
                     "photo": url_for("photo.get", name=p["photo"]) if p and p["photo"] else None})
     return out
@@ -155,6 +167,7 @@ def page_config(e, team):
             "track_url": url_for("run.fixes") if track else "",
             "live_from": (e["live_from"] or "") if track else "", "live_until": (e["live_until"] or "") if track else "",
             "event_date": e["event_date"] or "",
+            "hand_url": url_for("run.hand") if route_of(e)["kind"] == "poker" and stages.team_sees_route(e, team) else "",
             "sw_url": url_for("run.service_worker"),
             "scope": url_for("run.home"), "manifest_url": url_for("run.offline_manifest"), "units": live.units_of(e),
             "distances": route_of(e)["kind"] != "hunt"}          # a Q&A rally shows none
@@ -174,9 +187,11 @@ def home():
     kind = route_of(e)["kind"]
     stops = team_stops(e, team) if sees and kind != "hunt" else []
     questions = team_questions(e, team) if sees and kind == "hunt" else []
+    poker = poker_deal.team_view(e, team) if kind == "poker" and (sees or stages.results_public(e)) else None
     results_url = url_for("photo.team_results") if stages.results_public(e) and kind in ("photo", "hunt") else None
     return render_template("play/team.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
-                           svg=svg, new=new, stops=stops, questions=questions, sees_route=sees,
+                           svg=svg, new=new, stops=stops, questions=questions, sees_route=sees, poker=poker,
+                           cards=poker_hands,
                            can_mark=can_mark(e, team), cfg=page_config(e, team), results_url=results_url,
                            points=sum(q["points"] for q in questions),
                            answered=sum(1 for q in questions if q["answer"]))
@@ -217,7 +232,12 @@ def stop(token):
     s = find_stop(e, team, token) if stages.team_sees_route(e, team) else None
     if s is None:
         abort(404)
-    return render_template("play/stop.html", team=team, e=e, s=s, can_mark=can_mark(e, team), cfg=page_config(e, team))
+    dealt = None
+    if s["card_stop"]:
+        a = db.one("SELECT value_json FROM awards WHERE team_id = ? AND stop_key = ?", team["id"], s["key"])
+        dealt = poker_deal.shown_card(e, {"card": json.loads(a["value_json"])["card"]}) if a else None
+    return render_template("play/stop.html", team=team, e=e, s=s, can_mark=can_mark(e, team), cfg=page_config(e, team),
+                           dealt=dealt, cards=poker_hands)
 
 
 @bp.route("/leave", methods=["POST"])
@@ -253,7 +273,8 @@ def offline_manifest():
             media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
     if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt"):
         pages.append(url_for("photo.team_results"))
-    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "apple-touch-icon.png")]
+    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js",
+                                                                 "apple-touch-icon.png")]
     resp = jsonify(ok=True, pages=pages, media=media, assets=assets)
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -302,6 +323,8 @@ def mark():
     s = find_stop(e, team, data.get("spot") if isinstance(data.get("spot"), str) else "")
     if s is None:
         return _fail("Unknown stop.")
+    if s["card_stop"]:
+        return _card_mark(e, team, s, lat, lon, acc, uuid, client_ts)
     con = db.get()
     try:
         con.execute("INSERT INTO checkins (event_id, team_id, stop_key, lat, lon, accuracy_m, n_samples, source, "
@@ -337,7 +360,81 @@ def fixes():
     except ValueError:
         return _fail("Bad request.")
     live.seen(team)
-    return jsonify(ok=True, stored=stored, checked_in=len(found))
+    return jsonify(ok=True, stored=stored, checked_in=len(found), dealt=[_dealt(e, a) for a in found])
+
+
+def _dealt(e, award):
+    """A card just dealt, as the phone shows it."""
+    s = next((x for x in poker_deal.card_stops(e) if x.key.upper() == award["stop_key"]), None)
+    card = poker_deal.shown_card(e, award)
+    return {"id": award["id"], "title": (s.text if s else "") or award["stop_key"], "card": card,
+            "name": poker_hands.card_name(card) if card != "back" else ""}
+
+
+@bp.route("/hand")
+def hand():
+    """A poker run team's cards (faces only when the event shows them) and its hand's name."""
+    team, e = live.current_team()
+    if team is None:
+        return _fail("Join your team first.", 401)
+    if route_of(e)["kind"] != "poker" or not (stages.team_sees_route(e, team) or stages.results_public(e)):
+        return _fail("No cards here.", 404)
+    v = poker_deal.team_view(e, team)
+    resp = jsonify(ok=True, hand=v["hand"], n=v["n"], face=v["face"],
+                   cards=[{"id": c["id"], "title": c["title"], "card": c["card"],
+                           "name": poker_hands.card_name(c["card"]) if c["card"] != "back" else ""} for c in v["cards"]])
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def qr_token(event_id, key):
+    """A poker run stop's printed QR code: names the stop, can't be guessed or made from its key."""
+    return hmac.new(_key(), f"qr:{event_id}:{key.upper()}".encode(), hashlib.sha256).hexdigest()[:20]
+
+
+@bp.route("/qr/<token>", methods=["GET", "POST"])
+def qr_stop(token):
+    """A team scanned a stop's QR code: show the stop, and deal its card when they confirm (a POST, so
+    a phone opening the link ahead of time deals nothing)."""
+    team, e = live.current_team()
+    if team is None:
+        flash("Join your team on this phone first, then scan the stop's code again.")
+        return redirect(url_for("live.join"))
+    s = next((x for x in poker_deal.card_stops(e) if hmac.compare_digest(qr_token(e["id"], x.key), token or "")), None)
+    if s is None or route_of(e)["kind"] != "poker":
+        abort(404)
+    have = db.one("SELECT 1 FROM awards WHERE team_id = ? AND stop_key = ?", team["id"], s.key.upper()) is not None
+    if request.method == "POST" and not have:
+        if not can_mark(e, team):
+            flash("Cards are dealt only while the event is running.")
+        else:
+            poker_deal.deal(e, team, s.key, "qr", user_id=None)
+            live.seen(team)
+        return redirect(url_for("run.home"))
+    return render_template("play/qr_stop.html", team=team, e=e, s=s, have=have, can_mark=can_mark(e, team),
+                           cfg=page_config(e, team))
+
+
+def _card_mark(e, team, s, lat, lon, acc, uuid, client_ts):
+    """I'm here at a card stop: deal the card if the phone is within the stop's radius (and its own
+    accuracy, up to 30 m more)."""
+    import stops as fmt
+    key = s["key"]
+    pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
+    ref = positions.reference_point(pos.get(key), over.get(key), s["stop"])
+    radius = s["stop"].radius_m if s["stop"].radius_m is not None else fmt.CARD_RADIUS_M
+    have = db.one("SELECT a.* FROM awards a WHERE team_id = ? AND stop_key = ?", team["id"], key)
+    if have is None:
+        d = checkins_auto.distance_m(lat, lon, ref[0], ref[1])
+        if d > radius + min(acc or 0, 30):
+            far = live.units_of(e) == "metric" and f"{round(d)} m" or f"{round(d / fmt.FT)} ft"
+            return _fail(f"Not close enough to {s['title']}: about {far} away. Get closer and tap I'm here again.", 422)
+        award = poker_deal.deal(e, team, key, "mark", lat=lat, lon=lon, accuracy_m=acc, client_uuid=uuid,
+                                client_ts=client_ts)
+    else:
+        award = {"id": have["id"], "card": json.loads(have["value_json"])["card"], "stop_key": key}
+    live.seen(team)
+    return jsonify(ok=True, marks=1, dealt=[_dealt(e, award)] if award else [])
 
 
 @bp.route("/answer", methods=["POST"])

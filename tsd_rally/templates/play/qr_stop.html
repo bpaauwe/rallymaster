@@ -1,0 +1,17 @@
+{% extends 'play/base.html' %}
+{% from 'play/_run.html' import top, bottom %}
+{% block title %}{{ s.text or s.key }} - {{ e.title }}{% endblock %}
+{% block main %}
+{{ top(cfg) }}
+<p><a href="{{ url_for('run.home') }}">&larr; Your hand</a></p>
+<div class="eyebrow">Card stop</div>
+<h1>{{ s.text or s.key }}</h1>
+<div class="card stack" style="gap:10px;margin-top:14px">
+{% if have %}<p style="margin:0">You already have your card from here.</p>
+ <a class="btn primary tall" href="{{ url_for('run.home') }}">See your hand</a>
+{% elif can_mark %}<p style="margin:0">You scanned this stop's code. Get your card?</p>
+ <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary big">Get my card</button></form>
+{% else %}<p style="margin:0">Cards are dealt only while the event is running.</p>{% endif %}
+</div>
+{{ bottom(cfg) }}
+{% endblock %}

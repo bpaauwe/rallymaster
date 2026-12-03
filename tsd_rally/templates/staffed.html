@@ -1,0 +1,37 @@
+{% extends 'base.html' %}{% set nav = 'events' %}
+{% from 'play/_cards.html' import pc with context %}
+{% block title %}{% if sel %}{{ sel.text or sel.key }} - {% endif %}Staffed stops - {{ e.title }}{% endblock %}
+{% block main %}
+<style>.st{max-width:32rem;margin:0 auto} .st .row-t{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);
+ border-radius:10px;background:#fff;margin-top:8px} .st .row-t.done{background:#f8fafc} .st .row-t button{min-width:84px;height:44px}
+ .st .pc{display:inline-block;position:relative;width:34px;height:48px;border-radius:5px;background:#fff;border:1px solid #cbd5e1;font:700 12px/1 Georgia,serif;color:#111;vertical-align:middle}
+ .st .pc.red{color:#c0262d} .st .pc .tl{position:absolute;left:3px;top:3px;text-align:center;line-height:1.05} .st .pc .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px}
+ .st .pc.back{background:repeating-linear-gradient(45deg,#1d4ed8 0 6px,#1e40af 6px 12px);border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1}
+ .st .stoplink{display:flex;justify-content:space-between;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:8px;text-decoration:none;color:var(--ink)}</style>
+<div class="st">
+<nav class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / staffed stops</nav>
+{% if not sel %}
+ <h1 style="margin:8px 0">Staffed stops</h1>
+ <p class="small muted">Pick the stop you're at.</p>
+ {% for s in stops %}<a class="stoplink" href="{{ url_for('poker.staffed_stop', eid=e.id, key=s.key|upper) }}"><b>{{ s.text or s.key }}</b>
+  <span class="small muted">{{ counts.get(s.key|upper, 0) }} of {{ n_teams }} dealt</span></a>
+ {% else %}<p>This poker run has no staffed stops.</p>{% endfor %}
+{% else %}
+ <div class="eyebrow" style="margin-top:8px">Staffed stop</div>
+ <h1 style="margin:0 0 4px">{{ sel.text or sel.key }}</h1>
+ <p class="small muted" style="margin:0 0 6px">Tap a car as it arrives. The card comes from the shoe and shows on the team's phone.</p>
+ <input id="find" type="search" placeholder="Car number or team" autocomplete="off" style="width:100%;font-size:16px;padding:11px;border:1px solid var(--line2);border-radius:10px;margin:6px 0 4px">
+ <div id="teams">{% for r in rows %}<div class="row-t{{ ' done' if r.card }}" data-find="{{ r.team.car_no or '' }} {{ r.team.name|lower }}">
+  <span><b>{% if r.team.car_no %}Car {{ r.team.car_no }}{% else %}{{ r.team.name }}{% endif %}</b>{% if r.team.car_no %} · {{ r.team.name }}{% endif %}{% if r.team.prerun %} <span class="chip">Pre-run</span>{% endif %}</span>
+  {% if r.card %}<span class="small muted">✓ {{ pc(r.card) }}</span>
+  {% elif r.can %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="team_id" value="{{ r.team.id }}"><button class="primary">Deal</button></form>
+  {% else %}<span class="small muted">Not running</span>{% endif %}
+ </div>{% else %}<p>No teams yet.</p>{% endfor %}</div>
+ <p class="small muted" style="margin-top:12px">{{ n_dealt }} of {{ rows|length }} dealt here{% if stops|length > 1 %} · <a href="{{ url_for('poker.staffed', eid=e.id) }}">another staffed stop</a>{% endif %}
+  · Teams can also scan this stop's QR code.</p>
+ <script>(function(){const f=document.getElementById('find');f.addEventListener('input',()=>{const q=f.value.trim().toLowerCase();
+  document.querySelectorAll('#teams [data-find]').forEach(r=>{r.hidden=q&&!r.dataset.find.includes(q);});});})();
+  setTimeout(()=>{ if (!document.getElementById('find').value) location.reload(); }, 30000);</script>
+{% endif %}
+</div>
+{% endblock %}
