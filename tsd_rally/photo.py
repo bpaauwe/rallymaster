@@ -32,6 +32,7 @@ import perms
 import photo_scoring as scoring
 import positions
 import stops as fmt
+import stop_editor
 import stopstore
 import routeinfo
 import stages
@@ -124,6 +125,7 @@ def _page(route, rows, sel=None, form=None, errors=(), status=200):
         nxt = keys[i + 1] if i + 1 < len(keys) else None
     return render_template("photo_spots.html", route=route, rows=rows, items=items, sel=sel, form=form,
                            errors=list(errors), next_key=nxt, n_drafts=stopstore.n_drafts(rid), noun="photo spots",
+                           phone_qr=stop_editor.editor_qr(rid), editor_kind="photo-spots",
                            open_url=lambda key: url_for("photo.spot", rid=rid, key=key),
                            meta=lambda s, row: spot_meta(by_key[s.key.upper()]),
                            thumb=lambda row: photo_url(row.get("photo")),

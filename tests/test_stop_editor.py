@@ -147,3 +147,41 @@ def test_reusing_a_deleted_questions_key(app, client, make_club):
     # the event moves to the new version: Q3's old rulings go, Q1's stay
     bob.post(f"/events/{eid}/route", {"action": "latest"})
     assert [r["question_key"] for r in _all(app, "SELECT question_key FROM qa_rulings")] == ["Q1"]
+
+
+# ---------------------------------------------------------------- step 5: QR codes, working without signal
+
+def test_qr_code_on_draft_sheets(app, client, make_club):
+    bob, rid = setup(client)
+    form = {"data": QA_TEXT, "kind": "hunt", "mode": "participant", "title": "Gold Country Q&A", "subtitle": "Draft",
+            "editor_qr": str(rid)}
+    page = bob.post("/generate", form).data.decode()
+    assert "<b>Edit questions</b> on your phone" in page and '<svg' in page and 'name="editor_qr" value="1"' in page
+    assert "Edit questions" not in client().post("/generate", form).data.decode()          # not for someone signed out
+    sue = client().signup("Sue", "sue@example.com")
+    assert "Edit questions" not in sue.post("/generate", form).data.decode()               # nor anyone who can't edit
+    from test_hidden_stops import pdf_text
+    assert b"Edit questions" in pdf_text(bob.post("/pdf", form).data)
+    # offered in the editor and on the route page
+    assert 'name="editor_qr" value="1" checked' in bob.get(f"/routes/{rid}/edit").data.decode()
+    assert 'name="editor_qr" value="1"' in bob.get(f"/routes/{rid}").data.decode()
+    # a draft event's print list has it; once the event is open it's gone
+    make_club("Example SCC", "bob@example.com")
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Q&A Day", "event_date": "2030-12-06"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    assert "Edit questions" in bob.get(f"/events/{eid}/doc/participant/print").data.decode()
+    set_stage(bob, eid, "open")
+    assert "Edit questions" not in bob.get(f"/events/{eid}/doc/participant/print").data.decode()
+
+
+def test_open_on_your_phone_and_the_service_worker(app, client):
+    bob, rid = setup(client)
+    page = bob.get(f"/routes/{rid}/questions").data.decode()
+    assert 'class="se-phoneqr"' in page and 'id="se-offline"' in page and "editor-offline.js" in page
+    r = client().get("/routes/editor-sw.js")
+    assert r.status_code == 200 and r.mimetype == "text/javascript" and r.headers["Service-Worker-Allowed"] == "/routes/"
+    assert b"stop-editor-v1" in r.data
+    # what the worker adds to a form it kept offline (_kind, _offline_next) doesn't get in the way
+    r = q(bob, rid, "Q1", answer=["red"], _kind="questions", _offline_next=f"/routes/{rid}/questions?q=new")
+    assert r.status_code == 302
+    assert bob.post(f"/routes/{rid}/stops/order", {"key": "Q2", "move": "up", "_kind": "questions"}).status_code == 302

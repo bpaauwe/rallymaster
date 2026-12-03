@@ -8,11 +8,14 @@
 <div class="se{% if sel %} se-has-sel{% endif %}">
 <nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / photo spots</nav>
 <div class="se-head">
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
  <h1>Photo spots</h1>
  <p class="muted small">Version {{ route.version_number }} · {{ rows|length }} spot{{ 's' if rows|length != 1 }} · each team gets them in its own order.
   Open a spot on your phone at the place itself to take its photo and capture where it is.</p>
 </div>
 
+<div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="photo-spots"
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='stop-editor.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Photo spots">
  {% include '_stop_list.html' %}
@@ -23,6 +26,7 @@
 {% if sel %}<section class="se-formwrap" aria-label="{{ 'New photo spot' if sel.new else 'Photo spot ' ~ sel.key }}">
  <form id="spot-form" class="se-form" method="post" enctype="multipart/form-data" action="{{ url_for('photo.spot', rid=route.id, key='new' if sel.new else sel.key) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="_offline_next" value="{{ url_for('photo.spot', rid=route.id, key=next_key or 'new') }}">
   <div class="se-formhead"><a href="{{ url_for('photo.spots', rid=route.id) }}">&larr; Photo spots</a><span class="keyc">{{ sel.key }}</span></div>
   <div class="eyebrow">{{ 'New photo spot' if sel.new else 'Spot ' ~ sel.n ~ ' of ' ~ sel.total }}</div>
   {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
@@ -87,6 +91,7 @@
 {% include '_stop_savebar.html' %}
 </div>
 <script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
 {% if sel %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>
 <script src="{{ url_for('static', filename='photo-spot.js') }}"></script>{% endif %}

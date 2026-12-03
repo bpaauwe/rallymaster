@@ -179,7 +179,7 @@ def css_text(s):
 
 
 FORM_KEYS = ("data", "mode", "title", "subtitle", "event_date", "start_time", "car", "resolution", "show_leg",
-             "hide_headings", "logo", "kind", "hide_miles", "extra_info")
+             "hide_headings", "logo", "kind", "hide_miles", "extra_info", "editor_qr")
 
 
 def render_output(f, preview=False, model=None):

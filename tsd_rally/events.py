@@ -608,7 +608,9 @@ def sheet_fields(e, route, mode):
     return {"data": routeinfo.body(routeinfo.for_viewer(route["version_text"], False)), "kind": route["kind"], "mode": mode,
             "title": e["title"], "subtitle": e["subtitle"], "event_date": e["event_date"] or "",
             "start_time": e["start_time"], "car": str(e["master_car"]), "resolution": e["time_resolution"],
-            "logo": event_logo(e, club), "extra_info": route["version_extra"]}
+            "logo": event_logo(e, club), "extra_info": route["version_extra"],
+            # a draft event's sheets carry a QR code to the stop editor (for whoever may edit the route)
+            **({"editor_qr": str(route["id"])} if e["status"] == "draft" else {})}
 
 
 def cover_model(e, d):
