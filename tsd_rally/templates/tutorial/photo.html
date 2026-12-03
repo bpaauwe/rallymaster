@@ -9,8 +9,8 @@
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#p1">What you need</a></li>
- <li><a href="#p2">Write the route and its photo spots</a></li>
- <li><a href="#p3">Take the photos and capture the spots</a></li>
+ <li><a href="#p2">Write the route</a></li>
+ <li><a href="#p3">Add the photo spots, at the places themselves</a></li>
  <li><a href="#p4">Create the event (draft)</a></li>
  <li><a href="#p5">Open the event: teams and cards</a></li>
  <li><a href="#p6">Prove the course with a pre-run team</a></li>
@@ -27,28 +27,43 @@
  <li>For the teams: one phone per car. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
 </ul>
 
-<h2 id="p2">2. Write the route and its photo spots</h2>
-<p>Choose <b>New route</b>, then <b>Photo rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections, plus a <code>[STOPS]</code> section with one line per photo spot:</p>
+<h2 id="p2">2. Write the route</h2>
+<p>Choose <b>New route</b>, then <b>Photo rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Save it; the photo spots come next, on their own page.</p>
+<p><a class="btn" href="{{ url_for('editor', example='photo') }}" target="_blank">Open this photo rally in the app</a></p>
+
+<h2 id="p3">3. Add the photo spots, at the places themselves</h2>
+<p>Open <b>Photo spots</b> on the route's page. It's made for a phone: drive the route and open each spot at the place itself. On a computer, the list and the spot you're editing sit side by side.</p>
+{{ shot('photo-spots.png', 'The Photo spots page on a computer') }}
+<div class="phones">
+ {{ phone('photo-spots-phone.png', 'The spots on a phone') }}
+ {{ phone('photo-capture.png', "A spot on the organizer's phone") }}
+ {{ phone('photo-position.png', 'Capturing where it is') }}
+</div>
+<p><b>+ Add a photo spot</b>, or tap one to change it:</p>
+<ul>
+ <li><b>Name</b> (short, for the team's list) and an optional <b>description</b> shown under the photo.</li>
+ <li><b>Photo:</b> <b>Take photo</b> opens the camera; <b>Choose…</b> picks one you already have. It's made smaller on the phone before it uploads.</li>
+ <li><b>Position:</b> stand where a car should stop and press <b>Capture here</b>. The phone collects 15 to 60 seconds of GPS readings and keeps the best. <b>Or type it</b>: latitude and longitude, or paste both from a map into Latitude ("38.7421, -120.7987").</li>
+ <li><b>Adjust pin</b> if the GPS was off: drag the pin on the map, or type it. Scoring uses the pin; the capture is kept.</li>
+ <li><b>Where exactly to stop:</b> a note for organizers only.</li>
+</ul>
+<p>Each <b>Save</b> is a change kept for the route, shown as <b>New</b> or <b>Changed</b> in the list; <b>Save &amp; next spot</b> goes down the list as you drive. Drag <b>⋮⋮</b> (or use ↑ ↓) to change the order you see them in, here and on the results; each team still gets the spots in its own order. When you're done, <b>Save version</b> at the bottom makes one new version of the route, so a morning in the field is one version. Photos and positions carry on to later versions when you edit the route text.</p>
+<div class="note"><p><b>No signal out there?</b> Open Photo spots once with signal before you go. Its pages stay on your phone, and spots you save without signal, photos included, are kept there and sent when you have signal again. <b>Save version</b> needs signal.</p></div>
+<p><b>A QR code to get there.</b> Sheets printed from the route editor with "Draft", and a draft event's sheets, carry a QR code that opens Photo spots on your phone. Only the route's editors can open it; the phone signs in first.</p>
+<details class="acc"><summary>Typing photo spots as <code>[STOPS]</code> lines instead</summary>
+<p>You can also type or paste spots into the route text, in a <code>[STOPS]</code> section with one line per spot. When you save, they're added to the route's spots by key (any you leave out stay as they are), and route files you download write them back out this way.</p>
 <pre class="code">{{ ex.photo }}</pre>
 <table class="ref">
  <tr><th>Field</th><th>What it holds</th></tr>
  <tr><td><code>P1</code></td><td>The spot's key: a letter, then letters or digits. Teams never see it.</td></tr>
  <tr><td><code>photo</code></td><td>The kind of stop.</td></tr>
- <tr><td>where</td><td>Blank, a position typed in (<code>38.9312,-121.0587</code>), or a place along the route: <code>@CV +1.20</code> is 1.20 miles after the line labeled <code>CV</code>. A position captured on the phone (step 3) replaces it.</td></tr>
+ <tr><td>where</td><td>Blank, a position typed in (<code>38.9312,-121.0587</code>), or a place along the route: <code>@CV +1.20</code> is 1.20 miles after the line labeled <code>CV</code>. A position captured on the phone replaces it.</td></tr>
  <tr><td>options</td><td>Usually blank.</td></tr>
  <tr><td><code>Red barn</code></td><td>The spot's name: short, for the team's list of spots.</td></tr>
  <tr><td>description</td><td>Optional, shown under the photo when a team opens the spot.</td></tr>
 </table>
-<p>The <code>[STOPS]</code> section is never printed and never shown to anyone who can't edit the route, so the sheets and the library are safe to share.</p>
-<p><a class="btn" href="{{ url_for('editor', example='photo') }}" target="_blank">Open this photo rally in the app</a></p>
-
-<h2 id="p3">3. Take the photos and capture the spots</h2>
-<p>Save the route, then open <b>Photo spots</b> on its page. Drive the route with your phone and open each spot at the place itself. Take its photo, and press <b>Capture position here</b>: the phone collects about 30 seconds of GPS readings and keeps the best. You can drag the pin if the GPS was off.</p>
-<div class="phones">
- {{ phone('photo-capture.png', "Capturing a spot on the organizer's phone") }}
-</div>
-{{ shot('photo-spots.png', 'The Photo spots page: each spot with its photo, name, description and captured position') }}
-<p>Captures are drafts until you press <b>Save version</b>, so a morning in the field makes one new version of the route. Photos and positions carry on to later versions when you edit the text.</p>
+<p>Photo spots are never printed and never shown to anyone who can't edit the route, so the sheets and the library are safe to share.</p>
+</details>
 
 <h2 id="p4">4. Create the event <span class="stage">Draft</span></h2>
 <p>On <b>My routes &amp; events</b>, choose <b>+ New event</b>, pick the club and the route. A new event is a <b>draft</b>: only its organizers see it. Set the date and whether distances show in feet or meters, check the <b>Scoring rules</b> (how far a spot can score, the penalty for a missed spot, and which mark counts), and choose what to print.</p>
