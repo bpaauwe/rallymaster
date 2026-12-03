@@ -227,6 +227,28 @@ def _closest_along(team_id, a, b, d, t, lat, lon, radius):
     return best
 
 
+def evidence(team_id, lat, lon):
+    """What a team's track says about a stop it has no card for: the closest its car came (on the
+    line between fixes at most a minute apart, or a lone fix), in meters, or None when the track has
+    nothing within 2 km (a dead zone, the phone off, or another way round)."""
+    fixes = db.all("SELECT at_ms, lat, lon FROM track_fixes WHERE team_id = ? AND flagged = 0 ORDER BY at_ms", team_id)
+    best = None
+    for i, f in enumerate(fixes):
+        d = distance_m(f["lat"], f["lon"], lat, lon)
+        if i:
+            p = fixes[i - 1]
+            if (f["at_ms"] - p["at_ms"]) / 1000 <= MAX_GAP_S and d < 2500:
+                d = min(d, closest_approach((p["lat"], p["lon"]), (f["lat"], f["lon"]), lat, lon)[0])
+        best = d if best is None else min(best, d)
+    return best if best is not None and best <= 2000 else None
+
+
+def last_fix(team_id):
+    """The team's latest good fix (at_ms, lat, lon), or None."""
+    return db.one("SELECT at_ms, lat, lon FROM track_fixes WHERE team_id = ? AND flagged = 0 ORDER BY at_ms DESC LIMIT 1",
+                  team_id)
+
+
 # ---------------------------------------------------------------- after the event
 
 def purge(now=None):

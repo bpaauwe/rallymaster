@@ -162,7 +162,7 @@ def event_context(e, route):
     import poker
     return {"photo": photo.rules_context(e) if route["kind"] == "photo" else None,
             "poker": poker.rules_context(e) if route["kind"] == "poker" else None,
-            "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt"), "qa_pending": qa_pending,
+            "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt", "poker"), "qa_pending": qa_pending,
             "can_edit_route": perms.can_edit_route(route, g.user),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.phase_help(route["kind"]),
             "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,

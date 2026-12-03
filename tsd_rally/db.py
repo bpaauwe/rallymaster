@@ -262,6 +262,20 @@ CREATE TABLE IF NOT EXISTS awards (
 );
 CREATE INDEX IF NOT EXISTS ix_awards_event ON awards(event_id);
 
+-- Exact ties in a poker run (poker_results.py): each draw-off card (round 1, 2, ...), or the order an
+-- organizer set by hand (card NULL, pos 1, 2, ...).
+CREATE TABLE IF NOT EXISTS tiebreaks (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    round INTEGER NOT NULL DEFAULT 0,
+    card TEXT,
+    pos INTEGER,
+    by_user INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_tiebreaks_event ON tiebreaks(event_id);
+
 -- A team's answers to a Q&A rally's questions (qa.py). Every answer is kept; the latest by when
 -- it was given (answered_at) counts. Idempotent on client_uuid, as marks are.
 CREATE TABLE IF NOT EXISTS answers (

@@ -23,14 +23,15 @@
     const c = data.counts, box = $('tiles');
     const tile = (label, value, extra, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') },
       el('span', { text: label }), el('strong', {}, String(value), extra ? el('small', { text: ' ' + extra }) : ''));
-    const qa = data.kind === 'hunt';
+    const qa = data.kind === 'hunt', poker = data.kind === 'poker';
     box.replaceChildren(...[
       tile('Teams', c.teams),
       tile('Phones joined', c.joined, 'of ' + c.teams),
-      tile(qa ? 'Answers in' : word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
+      tile(qa ? 'Answers in' : poker ? 'Cards dealt' : word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
       qa ? tile('To grade', c.pending, '', c.pending > 0) : null,
-      tile('Finished', c.finished, 'all ' + word + 's'),
-      tile('Not seen ' + data.stale_min + '+ min', c.stale, '', c.stale > 0)].filter(Boolean));
+      tile('Finished', c.finished, poker ? '' : 'all ' + word + 's'),
+      poker ? tile('Missed stops to decide', c.flagged, '', c.flagged > 0) : null,
+      tile(poker ? 'No position ' + data.no_fix_min + '+ min' : 'Not seen ' + data.stale_min + '+ min', c.stale, '', c.stale > 0)].filter(Boolean));
   }
 
   // ---------- feed ----------
@@ -188,9 +189,45 @@
     return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
   }
 
+  // ---------- poker runs: one row per team, with its cards and best hand ----------
+  function chip(c) { return el('span', { class: 'card-chip' + (c.red ? ' red' : ''), title: c.stop + ' · ' + c.source, text: c.short }); }
+  function pokerList() {
+    const rows = data.teams.map(t => {
+      const flags = el('span', { class: 'flags' },
+        t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : '',
+        t.missed_flag ? el('span', { class: 'badge warn', text: 'Missed ' + t.missed + ' stop' + (t.missed === 1 ? '' : 's') }) : '',
+        t.finished && !t.missed_flag ? el('span', { class: 'badge ok', text: 'Finished' }) : '');
+      const deal = t.deal_url ? el('a', { class: t.missed_flag ? 'btn small primary' : 'small', href: t.deal_url,
+                                         text: t.missed_flag ? 'Deal missed cards\u2026' : 'Deal by hand\u2026' }) : '';
+      const head = el('div', { class: 'team-head' },
+        el('strong', { class: 'who', text: t.label }),
+        t.test ? el('span', { class: 'badge warn', text: 'Test' }) : '',
+        el('span', { class: 'card-chips' }, ...t.cards.map(chip)),
+        el('span', { class: 'hand', text: t.hand }),
+        el('span', { class: 'muted small', text: t.last_fix ? 'heard ' + clock(t.last_fix) : '' }),
+        flags, el('span', { class: 'acts' }, deal));
+      const li = el('li', { class: 'team-row' + (t.missed_flag ? ' to-grade' : '') }, head);
+      if (t.evidence && t.evidence.length) {
+        li.append(el('div', { class: 'team-answers' }, ...t.evidence.map(v =>
+          el('div', { class: 'ev' }, el('span', { class: 'k', text: v.key }), el('span', { text: v.name }),
+             el('span', { class: 'what' + (v.what.startsWith('track') ? '' : ' none'), text: v.what })))));
+      }
+      return li;
+    });
+    return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
+  }
+
   function feed() {
     toGrade();
     const list = $('feed');
+    if (data.kind === 'poker') {
+      list.className = 'teams-list';
+      list.replaceChildren(...pokerList());
+      $('alerts').replaceChildren();
+      const sh = $('shoe-line');
+      if (sh) sh.textContent = data.shoe ? '· ' + data.shoe : '';
+      return;
+    }
     if (data.kind === 'hunt') {
       list.className = 'teams-list';
       list.replaceChildren(...teamList());
@@ -270,7 +307,7 @@
       const icon = L.divIcon({ className: '', html: '<div class="car-pin' + (t.stale ? ' stale' : '') + '"><b></b></div>', iconSize: [28, 36], iconAnchor: [14, 36] });
       const m = L.marker([t.lat, t.lon], { icon, title: t.label }).addTo(layer);
       m.getElement().querySelector('b').textContent = t.car !== null ? t.car : t.name.slice(0, 2);
-      m.bindTooltip(t.label + ' · ' + t.last_stop + ' at ' + clock(t.last_time));
+      m.bindTooltip(t.label + (t.last_fix ? ' · heard ' + clock(t.last_fix) : t.last_stop ? ' · ' + t.last_stop + ' at ' + clock(t.last_time) : ''));
       pts.push([t.lat, t.lon]);
     });
     if (!fitted && pts.length) {

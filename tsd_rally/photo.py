@@ -330,6 +330,9 @@ def results(eid):
     if route["kind"] == "hunt":                 # a Q&A rally's results live in qa_views
         import qa_views
         return qa_views.results(e, route)
+    if route["kind"] == "poker":                # a poker run's in poker.py
+        import poker
+        return poker.results_view(e, route)
     e, _ = photo_event(eid)
     d = compute(e)
     u = live.units_of(e)
@@ -385,6 +388,9 @@ def results_csv(eid):
     if route["kind"] == "hunt":
         import qa_views
         return qa_views.results_csv(e, route)
+    if route["kind"] == "poker":
+        import poker
+        return poker.results_csv(e)
     e, _ = photo_event(eid)
     d = compute(e)
     buf = io.StringIO()
@@ -406,8 +412,14 @@ def team_results():
     team, e = live.current_team()
     if team is None:
         return redirect(url_for("live.join"))
-    if not stages.results_public(e) or event_route(e)["kind"] not in ("photo", "hunt"):
+    if not stages.results_public(e) or event_route(e)["kind"] not in ("photo", "hunt", "poker"):
         return redirect(url_for("run.home"))
+    if event_route(e)["kind"] == "poker":
+        import poker_hands
+        import poker_results
+        d = poker_results.standings(e)
+        return render_template("play/poker_results.html", team=team, e=e, d=d, cards=poker_hands,
+                               mine=next((r for r in d["rows"] if r["team"]["id"] == team["id"]), None))
     if event_route(e)["kind"] == "hunt":
         import qa_views
         return qa_views.team_results(team, e)

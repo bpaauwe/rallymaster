@@ -48,6 +48,12 @@
 {% endif %}
 {% if poker %}
 <div id="poker-hand">
+ {% set sd = poker.standing %}
+ {% if sd and stage == 'closed' %}<div class="card" style="margin-top:14px;text-align:center"><span class="small muted">Final result</span><br>
+  <strong style="font-size:24px">{{ sd.place_label }} place</strong></div>
+ {% elif sd and sd.draws %}<div class="card stack" style="gap:6px;margin-top:14px"><b>Tie: a draw-off decides your place</b>
+  <span class="small">Your draw{{ 's' if sd.draws|length != 1 }}: {% for c in sd.draws %}{{ pc(c, 'sm') }} {% endfor %}</span>
+  <span class="small muted">Highest card wins; equal ranks draw again. Place now: {{ sd.place_label }}.</span></div>{% endif %}
  <div class="handname">{% if poker.hand %}{{ poker.hand }}{% elif not poker.face and poker.n %}{{ poker.n }} card{{ 's' if poker.n != 1 }} so far{% else %}No cards yet{% endif %}</div>
  <p class="small muted" style="margin:0">{% if not poker.face %}Face down: hands are turned over when the results are out.
   {% else %}{{ poker.n }} card{{ 's' if poker.n != 1 }}{% if poker.to_go %} · {{ poker.to_go }} stop{{ 's' if poker.to_go != 1 }} to go{% elif poker.finished %} · finished{% endif %}{% endif %}</p>

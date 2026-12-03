@@ -1,0 +1,19 @@
+{% extends 'play/base.html' %}
+{% from 'play/_cards.html' import pc with context %}
+{% block title %}Results - {{ e.title }}{% endblock %}
+{% block main %}
+<p><a href="{{ url_for('run.home') }}">&larr; Your hand</a></p>
+<h1>Results</h1>
+{% if mine %}<div class="card stack" style="gap:6px;margin-top:12px">
+ <span class="small muted">Your team</span>
+ <strong style="font-size:22px">{{ mine.place_label }} place · {{ mine.name }}</strong>
+ <span class="cards-row">{% for c in mine.five %}{{ pc(c, 'sm') }}{% endfor %}</span>
+</div>{% endif %}
+<div class="card" style="margin-top:12px;padding:0"><table class="list">
+ <thead><tr><th>Place</th><th>Team</th><th>Hand</th></tr></thead>
+ <tbody>{% for r in d.rows %}<tr{% if r.team.id == team.id %} class="hl"{% endif %}><td>{{ r.place_label }}</td>
+  <td>{% if r.team.car_no %}{{ r.team.car_no }} · {% endif %}{{ r.team.name }}</td>
+  <td>{{ r.name }}<div class="cards-row" style="margin-top:4px">{% for c in r.five %}{{ pc(c, 'sm') }}{% endfor %}</div>
+   {% if r.draws %}<div class="small muted">draw-off: {% for c in r.draws %}{{ cards.short(c) }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}
