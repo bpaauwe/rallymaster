@@ -70,6 +70,17 @@ def spot_photo(kind, size=(1200, 900)):
     d.rectangle([0, int(h * .62), w, h], fill=(96, 138, 74))  # field
     d.polygon([(0, int(h * .62)), (w * .35, int(h * .5)), (w * .7, int(h * .6)), (w, int(h * .52)), (w, int(h * .62))],
               fill=(110, 140, 105))                          # hills
+    if kind == "sign":                                        # the mill's sign, for a reference photo
+        from PIL import ImageFont
+        d.rectangle([w * .47, h * .5, w * .53, h * .95], fill=(92, 64, 40))
+        d.rectangle([w * .2, h * .22, w * .8, h * .56], fill=(240, 230, 205), outline=(92, 64, 40), width=14)
+        try:
+            font = ImageFont.load_default(size=int(h * .1))
+        except TypeError:
+            font = None
+        d.text((w * .5, h * .32), "OLD MILL", fill=(70, 45, 25), font=font, anchor="mm")
+        d.text((w * .5, h * .46), "EST. 1887", fill=(70, 45, 25), font=font, anchor="mm")
+        return _jpeg(im)
     if kind == "barn":
         x0, y0, x1, y1 = w * .28, h * .38, w * .72, h * .72
         d.rectangle([x0, y0, x1, y1], fill=(170, 40, 35))
@@ -102,6 +113,10 @@ def spot_photo(kind, size=(1200, 900)):
                 x = w * (.2 + i * .2)
                 d.rounded_rectangle([x, h * .6, x + w * .17, h + 40], radius=90, fill=col)
                 d.ellipse([x + w * .03, h * .36, x + w * .14, h * .6], fill=(226, 186, 156))
+    return _jpeg(im)
+
+
+def _jpeg(im):
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=82)
     return buf.getvalue()
@@ -276,9 +291,13 @@ def main():
             db.run("UPDATE teams SET last_seen_at = datetime('now', ?) WHERE name = ?", f"-{minutes} minutes", name)
 
     print("Route and photo spots")
-    cam.shoot(bob, f"/routes/{rid}/photo-spots", [T / "photo-spots.png", L / "2c. Photo spots page (as built).png"], height=760, full=False)
+    cam.shoot(bob, f"/routes/{rid}/photo-spots/P1", [T / "photo-spots.png", L / "2c. Photo spots page (as built).png"],
+              height=900, full=False)
+    cam.shoot(bob, f"/routes/{rid}/photo-spots", [T / "photo-spots-phone.png"], width=390, height=844, full=False)
     cam.shoot(bob, f"/routes/{rid}/photo-spots/P1", [T / "photo-capture.png", L / "2b. Organizer phone, capture a photo spot.png"],
               width=390, height=844, full=False)
+    cam.shoot(bob, f"/routes/{rid}/photo-spots/P1", [T / "photo-position.png"], width=390, height=844, full=False, wait=900,
+              before=lambda pg: pg.evaluate("document.querySelector('.gpsbox').scrollIntoView({block: 'start'})"))
     cam.shoot(bob, "/editor?example=photo", [T / "photo-editor.png"], height=820, full=False)
     cam.shoot(Client(app), "/editor?example=sample", [T / "card-tsd.png"], width=760, height=440, full=False)
     cam.shoot(Client(app), "/editor?example=drive", [T / "card-drive.png"], width=760, height=440, full=False)
@@ -384,6 +403,24 @@ def qa_rally(app, bob, cam):
         return f"/events/{eid}{url}"
 
     cam.shoot(bob, "/editor?example=qa", [T / "qa-editor.png"], height=820, full=False)
+    # the Questions editor: question 2 gets a reference photo of the mill's sign, taken "at the place"
+    q2 = {"text": "What year is on the mill's sign?", "qtype": "number", "number": "1887", "within": "1", "points": "3",
+          "near": "@MILL", "then": "list", "lat": "38.9431", "lon": "-121.0313", "accuracy_m": "5", "samples": "9",
+          "ref_photo": (io.BytesIO(spot_photo("sign")), "sign.jpg")}
+    bob.post(f"/routes/{rid}/questions/Q2", q2, content_type="multipart/form-data")
+    bob.post(f"/routes/{rid}/stops/save", {"action": "save"})
+    cam.shoot(bob, f"/routes/{rid}/questions?q=Q2", [T / "qa-questions.png", L / "25b. Question editor on a computer (as built).png"],
+              height=900, full=False)
+    cam.shoot(bob, f"/routes/{rid}/questions", [T / "qa-questions-phone.png", L / "20b. Phone, question editor list (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, f"/routes/{rid}/questions?q=Q2", [T / "qa-question-phone.png", L / "21b. Phone, editing a question (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, f"/routes/{rid}/questions?q=Q3", [T / "qa-picker.png", L / "22b. Phone, choosing the instruction (as built).png"],
+              width=390, height=844, full=False, served=True,
+              before=lambda pg: (pg.click("#near-btn"), pg.wait_for_timeout(400)))
+    cam.shoot(bob, ev("/doc/participant/print"), [T / "qa-draft-sheet.png", L / "24b. Draft sheet with editor QR (as built).png"],
+              width=900, height=560, full=False,
+              before=lambda pg: pg.add_style_tag(content=".noprint{display:none!important}"))
     bob.post(ev("/stage"), {"action": "forward"})
     teams = (("Course Crew", "1", {"prerun": "1"}), ("Gravel Travelers", "12", {"driver": "Dana", "navigator": "Sam"}),
              ("Rally Rookies", "21", {}), ("Dust Devils", "5", {}), ("Map Readers", "7", {}))

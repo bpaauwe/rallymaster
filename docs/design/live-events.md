@@ -71,6 +71,15 @@ Stop editors (design, Dec 2, 2026; drawn with the app's own styles by `live-even
 - [24. Draft sheet with editor QR](live-events/24.%20Draft%20sheet%20with%20editor%20QR.png)
 - [25. Question editor on a computer](live-events/25.%20Question%20editor%20on%20a%20computer.png)
 
+As built (stop editors, taken by `tsd_rally/tools/screenshots.py`):
+
+- [20b. Phone, question editor list](live-events/20b.%20Phone%2C%20question%20editor%20list%20%28as%20built%29.png)
+- [21b. Phone, editing a question](live-events/21b.%20Phone%2C%20editing%20a%20question%20%28as%20built%29.png)
+- [22b. Phone, choosing the instruction](live-events/22b.%20Phone%2C%20choosing%20the%20instruction%20%28as%20built%29.png)
+- [24b. Draft sheet with editor QR](live-events/24b.%20Draft%20sheet%20with%20editor%20QR%20%28as%20built%29.png)
+- [25b. Question editor on a computer](live-events/25b.%20Question%20editor%20on%20a%20computer%20%28as%20built%29.png)
+- The Photo spots editor: [2c. Photo spots page](live-events/2c.%20Photo%20spots%20page%20%28as%20built%29.png) and [2b. Organizer phone, capture a photo spot](live-events/2b.%20Organizer%20phone%2C%20capture%20a%20photo%20spot.png), now showing the rebuilt page.
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -615,7 +624,7 @@ The roads that need checking are often where there's no signal.
 3. **The shared editor parts and the Questions editor.** Built; see below.
 4. **The Photo spots editor**, rebuilt on them. Built; see below.
 5. **Working without signal, and the QR codes** on draft sheets and the editor page. Built; see below.
-6. **The tutorials' Q&A and photo rally guides,** their screenshots, and the docs.
+6. **The tutorials' Q&A and photo rally guides,** their screenshots, and the docs. Built: both guides now lead with the editors (a new step 3, "at the places themselves", in each). The `[STOPS]` lines are in a fold-out, "Typing ... as [STOPS] lines instead".
 
 ### Open questions
 

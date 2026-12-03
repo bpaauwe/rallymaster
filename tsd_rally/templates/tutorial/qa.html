@@ -9,15 +9,16 @@
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#q1">What you need</a></li>
- <li><a href="#q2">Write the route and its questions</a></li>
- <li><a href="#q3">Create the event and add teams</a></li>
- <li><a href="#q4">Try the questions with a pre-run team</a></li>
- <li><a href="#q5">On the day: make it active and run it</a></li>
- <li><a href="#q6">What the teams see</a></li>
- <li><a href="#q7">Grade as answers come in</a></li>
- <li><a href="#q8">The grading page</a></li>
- <li><a href="#q9">Check the results and close the event</a></li>
- <li><a href="#q10">Photo answers and privacy</a></li>
+ <li><a href="#q2">Write the route</a></li>
+ <li><a href="#q3">Add the questions, at the places themselves</a></li>
+ <li><a href="#q4">Create the event and add teams</a></li>
+ <li><a href="#q5">Try the questions with a pre-run team</a></li>
+ <li><a href="#q6">On the day: make it active and run it</a></li>
+ <li><a href="#q7">What the teams see</a></li>
+ <li><a href="#q8">Grade as answers come in</a></li>
+ <li><a href="#q9">The grading page</a></li>
+ <li><a href="#q10">Check the results and close the event</a></li>
+ <li><a href="#q11">Photo answers and privacy</a></li>
 </ol></nav>
 
 <h2 id="q1">1. What you need</h2>
@@ -27,10 +28,33 @@
  <li>For the teams: one phone per car. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
 </ul>
 
-<h2 id="q2">2. Write the route and its questions</h2>
-<p>Choose <b>New route</b>, then <b>Q&amp;A rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections, plus a <code>[STOPS]</code> section with one line per question:</p>
-<pre class="code">{{ ex.qa }}</pre>
+<h2 id="q2">2. Write the route</h2>
+<p>Choose <b>New route</b>, then <b>Q&amp;A rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Give the lines a question will be near a label in their last field (<code>MILL</code>, <code>BRIDGE</code>), or let the Questions page add one for you (step 3). Save the route.</p>
 {{ shot('qa-editor.png', 'The example in the editor') }}
+<p><a class="btn" href="{{ url_for('editor', example='qa') }}" target="_blank">Open this Q&amp;A rally in the app</a></p>
+
+<h2 id="q3">3. Add the questions, at the places themselves</h2>
+<p>Open <b>Questions</b> on the route's page. It's made for a phone, so you can drive the route and write each question standing in front of the sign or the barn it's about. On a computer, the list and the question you're editing sit side by side.</p>
+{{ shot('qa-questions.png', 'The Questions page on a computer') }}
+<div class="phones">
+ {{ phone('qa-questions-phone.png', 'The questions on a phone') }}
+ {{ phone('qa-question-phone.png', 'Editing a question') }}
+ {{ phone('qa-picker.png', 'Choosing the instruction it is near') }}
+</div>
+<p><b>+ Add a question</b>, or tap one to change it:</p>
+<ul>
+ <li><b>Kind of answer:</b> <b>Text</b> (the accepted answers, one per row: they match ignoring case, spacing and punctuation), <b>Number</b> (the right answer and "give or take"), <b>Choice</b> (the choices, with the right one ticked) or <b>Photo</b> (teams take a picture; you grade each one). Leave the answers empty and every answer waits for you to grade.</li>
+ <li><b>Points</b> for a right answer, with − and +. A bonus question is just one worth more.</li>
+ <li><b>Near:</b> pick the instruction from the route, so teams see "Near instruction 4" and know when to look. If that line has no label yet, the question's key is added as its label when you save the version.</li>
+ <li><b>At the location</b> (optional): a <b>reference photo</b> of what the answer is (you'll see it when grading, and teams see it with their results after the event) and the <b>spot</b> where you're standing.</li>
+</ul>
+<p>Each <b>Save</b> is a change kept for the route, shown as <b>New</b> or <b>Changed</b> in the list; <b>Save &amp; add next</b> goes straight on to another question. Drag <b>⋮⋮</b> (or use ↑ ↓) to change the order teams see. When you're done, <b>Save version</b> at the bottom makes one new version of the route with all of it, so a morning on the road is one version. <b>Discard</b> drops the changes.</p>
+<div class="note"><p><b>No signal out there?</b> Open the Questions page once with signal before you go. Its pages stay on your phone, and anything you save without signal is kept there and sent when you have signal again; the list says how many changes are waiting. <b>Save version</b> needs signal.</p></div>
+<p><b>A QR code to get there.</b> Sheets printed from the route editor with "Draft" carry a QR code that opens the Questions page on your phone (so do a draft event's sheets). Only the route's editors can open it; the phone signs in first.</p>
+{{ shot('qa-draft-sheet.png', 'A draft sheet with the QR code to the Questions page') }}
+<details class="acc"><summary>Typing questions as <code>[STOPS]</code> lines instead</summary>
+<p>You can also type or paste the questions into the route text, in a <code>[STOPS]</code> section with one line per question. When you save, they're added to the route's questions by key (any you leave out stay as they are), and route files you download write them back out this way.</p>
+<pre class="code">{{ ex.qa }}</pre>
 <table class="ref">
  <tr><th>Field</th><th>What it holds</th></tr>
  <tr><td><code>Q1</code></td><td>The question's key: a letter, then letters or digits. It's how you'll find the question when grading; teams see the questions numbered in order.</td></tr>
@@ -45,7 +69,7 @@
  <tr><th>Option</th><th>What it does</th></tr>
  <tr><td><code>pts=3</code></td><td>Points for a right answer (1 if left out). A bonus question is just one worth more.</td></tr>
  <tr><td><code>type=number</code></td><td>A number. <code>within=1</code> also accepts answers up to 1 away.</td></tr>
- <tr><td><code>type=photo</code></td><td>Photo proof: the team takes a picture, and you grade it (step 10).</td></tr>
+ <tr><td><code>type=photo</code></td><td>Photo proof: the team takes a picture, and you grade it (step 11).</td></tr>
  <tr><td><code>ans=red; maroon</code></td><td>The accepted answers, separated by <code>;</code>. It must come last, since it takes the rest of the field. Text answers match ignoring case, spacing and punctuation. Leave it out and every answer to that question waits for you to grade.</td></tr>
 </table>
 <p>With choices and no <code>type</code>, the question is multiple choice, and <code>ans=</code> names the right choice. The four kinds in the example:</p>
@@ -55,20 +79,20 @@
  <li><b>Q3, multiple choice:</b> only Blue scores.</li>
  <li><b>Q4, photo:</b> every photo waits for you. <b>Q5</b> has no answer given, so every answer waits for you too.</li>
 </ul>
-<p>The <code>[STOPS]</code> section is never printed and never shown to anyone who can't edit the route, so the sheets and the library are safe to share.</p>
-<p><a class="btn" href="{{ url_for('editor', example='qa') }}" target="_blank">Open this Q&amp;A rally in the app</a></p>
+<p>Questions are never printed and never shown to anyone who can't edit the route, so the sheets and the library are safe to share.</p>
+</details>
 
-<h2 id="q3">3. Create the event and add teams <span class="stage">Draft</span> <span class="stage">Open</span></h2>
+<h2 id="q4">4. Create the event and add teams <span class="stage">Draft</span> <span class="stage">Open</span></h2>
 <p>On <b>My routes &amp; events</b>, choose <b>+ New event</b>, pick the club and the route. A new event is a <b>draft</b>, which only its organizers see. Set the date and choose what to print, then press <b>Open the event</b>.</p>
 <p>An open event leads with its teams. Add each team with its car number and print a card per team with <b>Print team cards</b>, or turn on <b>Self sign-up</b> under Live settings so teams add themselves. Phones can join now, but they see only the event's name and date until the event is active.</p>
 
-<h2 id="q4">4. Try the questions with a pre-run team</h2>
+<h2 id="q5">5. Try the questions with a pre-run team</h2>
 <p>Switch on <b>Pre-run</b> for a team of your own. That team sees the route and the questions now and can answer them, so you can check each question reads well and scores the way you expect. Its answers show as <b>Test</b> on the live board and results.</p>
 <p>To run the course again, open the team's <b>Edit</b> pop-up and press <b>Clear test results</b>. The pop-up is also where you change a team's car, name, driver and navigator, or remove it.</p>
 {{ shot('qa-team-edit.png', "A pre-run team's Edit pop-up, with its test results") }}
 <div class="note"><p>Found a question that needs fixing? Edit the route and switch the event to the new version under <b>Route</b>.</p></div>
 
-<h2 id="q5">5. On the day: make it active and run it <span class="stage">Active</span></h2>
+<h2 id="q6">6. On the day: make it active and run it <span class="stage">Active</span></h2>
 <p>Press <b>Make active…</b> and choose what to do with the test teams: delete them and their answers (usual), or keep the teams and delete only their answers. Every team now sees the route and the questions. The <b>Live phase</b> switch at the top runs the day:</p>
 <ul>
  <li><b>Viewing</b>: teams join and look over the route and questions. Nothing is recorded.</li>
@@ -76,7 +100,7 @@
  <li><b>Scoring</b>: answers are locked while you finish grading and check the results.</li>
 </ul>
 
-<h2 id="q6">6. What the teams see</h2>
+<h2 id="q7">7. What the teams see</h2>
 <p>A team's phone lists the questions with how many are answered and where each one is. A question opens to its answer box: a text box, a number, a button per choice, or <b>Take photo</b>. Answers given without signal are kept on the phone and sent when it reconnects, photos included. The phone never says whether an answer is right until the event is closed.</p>
 <div class="phones">
  {{ phone('qa-phone-list.png', 'The questions while the event runs') }}
@@ -85,28 +109,28 @@
  {{ phone('qa-phone-photo.png', 'A photo answer, sent') }}
 </div>
 
-<h2 id="q7">7. Grade as answers come in</h2>
+<h2 id="q8">8. Grade as answers come in</h2>
 <p>The <b>Live board</b> lists the teams with how many questions each has answered, how many of its answers wait for grading, and its points so far. Open a team with its arrow to see its answers; the ones to grade are highlighted. The <b>To grade</b> row above the teams has a button per question that has answers waiting.</p>
 {{ shot('qa-board.png', 'The live board, with one team opened') }}
 <p>Press <b>Grade</b> on an answer, or a question in the To grade row, and a pop-up shows that question's answers. Identical answers are grouped, so <b>Correct</b> or <b>Wrong</b> decides it for every team that gave it. Answers the app scored by itself are shown too, and you can overturn one. Close the pop-up and the board is up to date.</p>
 {{ shot('qa-grade-popup.png', 'Grading a question from the live board') }}
 <p>You can grade as answers arrive while the event runs, or all at once afterwards. Helpers can watch the board, but only organizers grade. The <b>Live board</b>, <b>Results</b> and <b>Grading</b> tabs move between the three pages.</p>
 
-<h2 id="q8">8. The grading page</h2>
-<p><b>Grading</b> works through every question in turn, with what's left to grade beside each one. It's the same grouping as the pop-up, with room for a long list.</p>
+<h2 id="q9">9. The grading page</h2>
+<p><b>Grading</b> works through every question in turn, with what's left to grade beside each one. It's the same grouping as the pop-up, with room for a long list. A question's reference photo (step 3), if it has one, is shown above its answers.</p>
 {{ shot('qa-grading.png', 'The grading page for a text question') }}
 <p>A photo question shows each team's photo on its own, as a thumbnail that opens full size. A team that sends a new photo needs grading again.</p>
 {{ shot('qa-grading-photo.png', 'Grading photo answers') }}
 
-<h2 id="q9">9. Check the results and close the event <span class="stage">Closed</span></h2>
+<h2 id="q10">10. Check the results and close the event <span class="stage">Closed</span></h2>
 <p>Switch the live phase to <b>Scoring</b> when the last car is in, and finish the grading. <b>Results</b> ranks the teams by points (teams with the same total share a place), and <b>Answers</b> shows any team's answers question by question. The Questions table shows what was accepted for each question and how many teams got it.</p>
 {{ shot('qa-results.png', 'Results') }}
-<p>When the results are right, press <b>Close the event</b>. Teams now see their place, their points and each answer marked right or wrong on their phones, and the event is read-only. <b>Reopen for scoring</b> goes back to fix a result.</p>
+<p>When the results are right, press <b>Close the event</b>. Teams now see their place, their points and each answer marked right or wrong on their phones, with a link to a question's reference photo where there is one, and the event is read-only. <b>Reopen for scoring</b> goes back to fix a result.</p>
 <div class="phones">
  {{ phone('qa-phone-results.png', "A team's results, once the event is closed") }}
 </div>
 
-<h2 id="q10">10. Photo answers and privacy</h2>
+<h2 id="q11">11. Photo answers and privacy</h2>
 <p>Photo answers are often selfies, so they're kept private:</p>
 <ul>
  <li>Only the team that took a photo and the event's organizers can see it. Helpers, other teams and share links never show it; the live board just says a team sent a photo.</li>
