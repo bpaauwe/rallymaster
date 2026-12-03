@@ -22,7 +22,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 - Custom section headings (`[TRANSIT: Lunch stop]`) and `<LABEL>` references that print another instruction's number
 - An optional club **logo** beside the title on every sheet (PNG or JPEG; not saved with the route)
 - **Group drives**: a second event type for untimed drives, with a Before box, a numbered route (mileage optional) and an After box, as a driver sheet or measure sheet
-- In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally, Q&A rally and events
+- In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally, Q&A rally, poker run and events
 - **Route library and accounts**: sign up, save routes to a searchable library with versions, share them publicly or with your club, and copy other clubs' public routes (with the original author credited)
 - **Clubs and events**: club members and roles, and events that run one version of a route with their own title, date, logo, organizers and print list (cover page, general instructions, route sheets), printed one by one or as one PDF
 
@@ -97,6 +97,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `checkins_auto.py`, `static/track.js` | Automatic check-ins: the team's phone sends where it is while the event runs, and the server checks the line between each pair of fixes against the automatic stops |
 | `poker_hands.py`, `poker_deal.py`, `templates/staffed.html`, `templates/stop_codes.html`, `static/poker-hand.js` | Poker runs: hands and their names, the shoe and dealing from every way of checking in, finishing, the staffed stops page, stop QR codes, and the team's cards on the phone |
 | `poker_results.py`, `templates/poker_results.html`, `templates/poker_deal_team.html` | Poker run results, exact ties (the draw-off or an order set by hand), and dealing missed cards by hand |
+| `tools/load_test.py` | Load test for a poker run: N phones (60 by default) driving past automatic card stops, posting positions and asking for their hands, organizers watching the board; reports response times and checks the dealing |
 | `positions.py` | Stop positions and photos (in each stop's `route_stops` row), drafts, and who may see a photo |
 | `photo_scoring.py` | Photo rally scoring and the pin check, pure functions (from photo-rally) |
 | `stops.py`, `stopstore.py` | Stops: the `[STOPS]` text format (reading, checking and writing it), and the `route_stops` table that keeps each route version's stops (import, export, copying forward, converting routes saved with stops in their text) |
@@ -156,7 +157,7 @@ from app import app as application
 
 Install `requirements.txt` into the app's virtual environment. If `reportlab` is missing, only PDF downloads are affected; if `pypdf` is missing, only an event's "download selected as one PDF" is affected.
 
-The `instance/` folder next to `app.py` must be writable by the app (it holds the database, photo rally photos, Q&A proof photos and the generated secret key). Back up `instance/rally.sqlite3` and `instance/photos/`. Proof photos (`instance/proof/`) are deleted a set number of days after each event closes, so backups that keep them longer than that keep them past what teams were told.
+The `instance/` folder next to `app.py` must be writable by the app (it holds the database, photo rally photos, Q&A proof photos and the generated secret key). The database runs in SQLite's WAL mode, which adds `rally.sqlite3-wal` and `rally.sqlite3-shm` files beside it while the app runs; back them up together, or copy the database with `sqlite3 rally.sqlite3 ".backup copy.sqlite3"`. Back up `instance/rally.sqlite3` and `instance/photos/`. Proof photos (`instance/proof/`) are deleted a set number of days after each event closes, so backups that keep them longer than that keep them past what teams were told.
 
 ### Settings
 

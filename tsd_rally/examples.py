@@ -152,10 +152,37 @@ Q4 | question | @BRIDGE | pts=5 type=photo | Selfie of your whole team on the st
 Q5 | question | | pts=4 | Bonus: what is painted on the water tower?
 """
 
+POKER = r"""[BEFORE]
+**Start:** Bel Air Market parking lot, Auburn. First car out at 10:00.
+
+Keep this event open on a phone in each car: you get a playing card at each card stop, most of them as you drive past. Best poker hand at the finish wins.
+
+[ROUTE]
+0.00 | RIGHT out of the parking lot onto Grass Valley Hwy
+0.45 | LEFT at signal onto Bell Rd | GRANGE
+3.20 | RIGHT onto Christian Valley Rd
+5.10 | Pass the old mill on the right | MILL
+7.85 | LEFT at STOP onto Sugar Pine Rd
+9.60 | Cross the covered bridge, then park at the turnout | BRIDGE
+11.40 | RIGHT into Bear River park | FINISH
+
+[AFTER]
+Lunch at the park from 12:30, where the best hands win.
+
+[STOPS]
+# key | card | where | options | name | what to look for
+C1 | card | 38.93124,-121.05871 | shown how=auto | Grange hall | By the flagpole
+C2 | card | 38.94310,-121.03130 | shown how=auto | Old mill | The red sign by the water wheel
+C3 | card | 38.94610,-121.02090 | how=auto | Water tower
+C4 | card | 38.95882,-121.00188 | shown how=mark | Covered bridge | Park at the turnout past the bridge
+C5 | card | qr | shown | Finish: Bear River park | A helper at the picnic shelter deals your card
+"""
+
 EXAMPLES = {
     "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
               "kind": "drive"},
     "qa": {"text": QA, "title": "Gold Country Q&A Rally", "subtitle": "", "start_time": "10:00:00", "kind": "hunt"},
+    "poker": {"text": POKER, "title": "Foothills Poker Run", "subtitle": "", "start_time": "10:00:00", "kind": "poker"},
     "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",
               "kind": "photo"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},

@@ -95,7 +95,8 @@ def test_strip_removes_only_the_stops_section():
 
 
 def test_kinds_registry():
-    assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "hunt": "Q&A rally"}
+    assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "hunt": "Q&A rally",
+                                     "poker": "Poker run"}
     assert kinds.label("photo") == "Photo rally" and kinds.is_drive_layout("poker")
     assert kinds.get("nonsense").key == "tsd" and kinds.from_label("Poker run") == "poker"
     assert kinds.in_sentence("tsd") == "TSD rally" and kinds.in_sentence("drive") == "group drive"

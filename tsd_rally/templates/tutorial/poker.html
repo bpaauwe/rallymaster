@@ -1,0 +1,130 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Poker run tutorial{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Poker run: from card stops to the winning hand</h1>
+<p>In a poker run, teams drive a route and pick up a playing card at each card stop. The best poker hand at the finish wins. There are no envelopes or paper cards: each car keeps the event open on a phone, most cards are dealt as the car drives past a stop, and the app deals from a shuffled shoe, keeps every hand, ranks them and settles ties.</p>
+<p>This tutorial follows the <b>Foothills Poker Run</b> example, with five card stops, from the route to the winning hand. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
+
+<nav class="toc"><b>Steps</b><ol>
+ <li><a href="#k1">What you need</a></li>
+ <li><a href="#k2">Write the route</a></li>
+ <li><a href="#k3">Add the card stops, at the places themselves</a></li>
+ <li><a href="#k4">Create the event and choose the poker rules</a></li>
+ <li><a href="#k5">On the day: how cards are dealt</a></li>
+ <li><a href="#k6">What the teams see</a></li>
+ <li><a href="#k7">Watch the live board, and deal missed cards</a></li>
+ <li><a href="#k8">Results, ties and closing the event</a></li>
+ <li><a href="#k9">Positions and privacy</a></li>
+</ol></nav>
+
+<h2 id="k1">1. What you need</h2>
+<ul>
+ <li>An account in a club, as an organizer or admin. Ask your club's admin, or the site's administrator, to add you.</li>
+ <li>A route you've driven, and the places you'll put the card stops.</li>
+ <li>For the teams: one phone per car, with the event open on screen while they drive. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
+ <li>For a staffed stop (the finish, say): a helper with a phone, or a printed QR code there.</li>
+</ul>
+
+<h2 id="k2">2. Write the route</h2>
+<p>Choose <b>New route</b>, then <b>Poker run</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Save the route.</p>
+{{ shot('poker-editor.png', 'The example in the editor') }}
+<p><a class="btn" href="{{ url_for('editor', example='poker') }}" target="_blank">Open this poker run in the app</a></p>
+
+<h2 id="k3">3. Add the card stops, at the places themselves</h2>
+<p>Open <b>Card stops</b> on the route's page (or on the event's page once there is one). It's made for a phone: drive the route, and at each stop open it and press <b>Capture here</b> to record where it is. On a computer, the list and the stop you're editing sit side by side.</p>
+{{ shot('poker-stops.png', 'The Card stops page on a computer') }}
+<div class="phones">
+ {{ phone('poker-stops-phone.png', 'The card stops on a phone') }}
+ {{ phone('poker-stop-phone.png', 'Editing a card stop') }}
+</div>
+<p>Each card stop has:</p>
+<ul>
+ <li><b>Name</b> and an optional <b>description</b>: what teams see on their list ("Old mill", "The red sign by the water wheel").</li>
+ <li><b>How the card is got:</b>
+  <ul>
+   <li><b>Automatic</b>: dealt as the car passes within the radius. The team's phone must be on, with the event open.</li>
+   <li><b>I'm here</b>: the team stops and taps <b>I'm here</b>; it counts only within the radius.</li>
+   <li><b>Staffed</b>: a helper at the stop deals the card, or the team scans the stop's printed QR code. It needs no position.</li>
+  </ul></li>
+ <li><b>Shown on the team's list</b>, or hidden: a hidden stop is a surprise that appears on the team's phone only when its card is dealt. A hidden stop must be automatic or staffed.</li>
+ <li><b>Radius</b>: how close counts, 150 ft unless you change it (50 to 500 ft). More for a wide parking lot, less where two roads run close together. The map shows it as a ring.</li>
+ <li><b>Position</b>: captured standing there, typed or pasted, or a pin dragged on the map, as for photo spots.</li>
+</ul>
+<p>Changes are kept until you press <b>Save version</b> at the bottom, which makes one new version of the route with all of them. If the event already uses an earlier version, you're offered <b>Use version N for the event</b> right there.</p>
+<div class="note"><p><b>No signal out there?</b> Open the Card stops page once with signal before you go. Its pages stay on your phone, and anything you save without signal is sent when you have signal again. <b>Save version</b> needs signal.</p></div>
+<details class="acc"><summary>Typing card stops as <code>[STOPS]</code> lines instead</summary>
+<p>You can also type or paste the card stops into the route text, in a <code>[STOPS]</code> section with one line per stop. When you save, they're added to the route's card stops by key, and route files you download write them back out this way.</p>
+<pre class="code">{{ ex.poker }}</pre>
+<table class="ref">
+ <tr><th>Field</th><th>What it holds</th></tr>
+ <tr><td><code>C1</code></td><td>The stop's key: a letter, then letters or digits.</td></tr>
+ <tr><td><code>card</code></td><td>Always <code>card</code> in a poker run.</td></tr>
+ <tr><td>where</td><td>A position (<code>38.9312,-121.0587</code>), <code>qr</code> for a staffed stop with a code, or blank to capture it later.</td></tr>
+ <tr><td>options</td><td><code>shown</code> (otherwise hidden), <code>how=auto</code>, <code>how=mark</code> (I'm here) or <code>how=staff</code>, and <code>r=200ft</code> for the radius.</td></tr>
+ <tr><td>name</td><td>What teams see on their list.</td></tr>
+ <tr><td>description</td><td>Optional: what to look for.</td></tr>
+</table>
+</details>
+
+<h2 id="k4">4. Create the event and choose the poker rules <span class="stage">Draft</span></h2>
+<p>Create the event from the route, as for any event. Its <b>Poker rules</b> section has the choices that make poker runs differ from club to club:</p>
+{{ shot('poker-rules.png', 'Poker rules on the event page') }}
+<ul>
+ <li><b>Deck:</b> a <b>shared shoe</b>, where every team draws from the same shuffled decks as at a table (enough decks for every team at every stop, unless you set the number), or a <b>fresh deck per team</b>, so a team never gets the same card twice. The shoe is shuffled when the first card is dealt, and the choice is set from then on.</li>
+ <li><b>Cards on the team's phone:</b> face up as they're dealt, or face down until the results are out.</li>
+ <li><b>Missed stops:</b> how many missed stops a team that reaches the finish gets filled in automatically, 1 unless you change it, so poor GPS or a phone problem doesn't cost a card. More than that is your call (step 7).</li>
+ <li><b>Exact ties:</b> a draw-off (step 8), or the teams share the place.</li>
+</ul>
+<p>Then open the event, add teams (or turn on self sign-up), and print their cards, as in the <a href="{{ url_for('tutorial_guide', guide='photo') }}#p5">photo rally</a> tutorial. A pre-run team can drive the course before the day: its cards come from a separate test shoe and are cleared before the event starts.</p>
+
+<h2 id="k5">5. On the day: how cards are dealt <span class="stage">Active</span></h2>
+<p>Make the event active and switch the <b>Live phase</b> to <b>Running</b>. From then on:</p>
+<ul>
+ <li><b>Automatic stops:</b> each team's phone sends where it is every few seconds while the event page is open, and the app works out when the car passed each stop, even at 50 mph with no reading right at the stop. The card is dealt then and shows on the phone.</li>
+ <li><b>I'm here stops:</b> the team stops and taps <b>I'm here</b>. If they're too far away, the phone says how far.</li>
+ <li><b>Staffed stops:</b> a helper opens <b>Staffed stops</b> from the event page on a phone and taps <b>Deal</b> as each car arrives.</li>
+</ul>
+<div class="phones">
+ {{ phone('poker-staffed.png', 'A helper at the staffed finish') }}
+ {{ phone('poker-phone-imhere.png', "A team at an I'm here stop") }}
+</div>
+<p><b>Stop QR codes</b> on the event page prints a code for each staffed stop (or every card stop). A team scans it with the phone that joined the team and taps <b>Get my card</b>: handy at a stop no one can staff all day.</p>
+{{ shot('poker-codes.png', 'Stop QR codes, ready to print') }}
+
+<h2 id="k6">6. What the teams see</h2>
+<p>A team's phone shows its hand so far and its name ("Pair of queens"), and the card stops: dealt ones with their card, the rest with how to get the card. Hidden stops appear once they're dealt. The green bar at the top says the phone is tracking; it asks to keep the screen on. When a card is dealt, it fills the screen for a few seconds.</p>
+<div class="phones">
+ {{ phone('poker-phone-hand.png', 'The hand while the event runs') }}
+ {{ phone('poker-phone-dealt.png', 'A card just dealt') }}
+</div>
+<p>A phone that loses signal keeps recording, and its positions are sent when signal returns; a stop passed in a dead zone still deals its card then. With face-down cards, the phone shows card backs and "3 cards so far" until the results are out.</p>
+
+<h2 id="k7">7. Watch the live board, and deal missed cards</h2>
+<p>The <b>Live board</b> shows each team's cards and best hand, when its phone last sent a position, and the map. It flags:</p>
+<ul>
+ <li><b>No position for 5 minutes</b> while the event runs: the phone may be off, or the event page closed.</li>
+ <li><b>Missed stops</b>: a team that finished with more missed stops than are filled in automatically. Each missed stop shows what the team's track says: "track passed 400 ft away" (a wrong turn, or a short radius), or "no fixes nearby" (a dead zone, or a phone that was off).</li>
+</ul>
+{{ shot('poker-board.png', 'The live board, with a team to decide') }}
+<p><b>Deal missed cards…</b> opens that team's stops. Tick the ones you decide to deal, give a reason (kept with each card), and deal. <b>Deal by hand…</b> does the same for any team, for a phone that failed or a staffed stop no one was at.</p>
+{{ shot('poker-deal-missed.png', 'Dealing missed cards, with what the track shows') }}
+
+<h2 id="k8">8. Results, ties and closing the event <span class="stage">Closed</span></h2>
+<p>Switch the live phase to <b>Scoring</b> when the last car is in. <b>Results</b> ranks the teams by their best five cards, with each hand's name. With more than one deck in the shoe, five of a kind can happen, and beats a straight flush. Suits never break a tie, so two teams with the same five ranks tie ("3=").</p>
+{{ shot('poker-results.png', 'Results, with a tie for 3rd being drawn off') }}
+<p>With the <b>draw-off</b> rule, each tie has a <b>Draw round N</b> button: every team still tied gets one card from a fresh deck kept apart from the shoe, and the highest rank wins. Teams that draw the same rank draw again. It's one round per tap, so it can be part of the awards, and the tied teams see their draws on their phones. If you'd rather draw from a real deck, <b>Set the order by hand</b>. Closing the event with a tie not yet drawn asks first.</p>
+<p>Press <b>Close the event</b> when the results are right. Teams then see their place and every team's hand on their phones (face-down cards are turned over), and the event is read-only. <b>Download CSV</b> has the places, hands and every card.</p>
+<div class="phones">
+ {{ phone('poker-phone-results.png', "A team's results, once the event is closed") }}
+</div>
+
+<h2 id="k9">9. Positions and privacy</h2>
+<p>Automatic stops need to know where the cars are, so:</p>
+<ul>
+ <li>Phones send their position only while the event is running (and between the event's <b>Live from</b> and <b>Live until</b> times, if you set them), and only while the event page is open. Teams are told when they join.</li>
+ <li>Only the event's organizers see positions, on the live board. Helpers, other teams and share links never do.</li>
+ <li>Positions are deleted a set number of days after the event closes: 30 unless you change <b>Keep positions for</b> under Live settings. The cards and results stay.</li>
+</ul>
+{% endblock %}

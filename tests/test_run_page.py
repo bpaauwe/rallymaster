@@ -168,32 +168,33 @@ def test_each_team_gets_its_own_order(app, client, make_club):
     assert len({tuple(o) for o in orders}) > 1                    # not every team in route order
 
 
-def test_preview_types_offer_a_poker_run(tmp_path, client):
+def test_preview_types_offer_a_course_marker_rally(tmp_path, client):
     os.environ["RALLY_DATABASE"] = str(tmp_path / "m.sqlite3")
     import app as app_module
     import routeinfo
     from conftest import Client
     a = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "p.sqlite3"), "SECRET_KEY": "t",
-                               "PREVIEW_TYPES": "poker, nonsense"})
+                               "PREVIEW_TYPES": "markers, nonsense"})
     try:
         assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "hunt": "Q&A rally",
-                                         "poker": "Poker run"}
+                                         "poker": "Poker run", "markers": "Course marker rally"}
         bob = Client(a).signup("Bob", "bob@example.com")
         page = bob.get("/routes/new").data
-        assert b'value="poker" data-layout="drive" data-label="Poker run"' in page
-        rid = make_route(bob, "Card Run", "[ROUTE]\n0.00 | Start | S\n[STOPS]\nC1 | card | @S +0.1\n", kind="poker")
+        assert b'value="markers" data-layout="drive" data-label="Course marker rally"' in page
+        rid = make_route(bob, "Marker Run", "[ROUTE]\n0.00 | Start | S\n[STOPS]\nM1 | marker | @S +0.1\n", kind="markers")
         got = row(a, "SELECT r.kind, v.text FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
                      "WHERE r.id = ?", rid)
-        assert got["kind"] == "poker" and got["text"].startswith("Type: Poker run")
+        assert got["kind"] == "markers" and got["text"].startswith("Type: Course marker rally")
         editor = bob.get(f"/routes/{rid}/edit").data
-        assert b'<body data-kind="drive" data-type="poker">' in editor and b">Poker run</span>" in editor
-        # sheets for a poker run are built with the group drive layout, and check its stops
-        r = bob.post("/generate", {"data": "[ROUTE]\n0.00 | Start\n[STOPS]\nP1 | photo\n", "kind": "poker",
+        assert b'<body data-kind="drive" data-type="markers">' in editor and b">Course marker rally</span>" in editor
+        # sheets for a marker rally are built with the group drive layout, and check its stops
+        r = bob.post("/generate", {"data": "[ROUTE]\n0.00 | Start\n[STOPS]\nP1 | photo\n", "kind": "markers",
                                    "mode": "participant", "title": "T"})
         assert b"&#39;photo&#39; stops aren&#39;t used in this route type" in r.data
     finally:
         app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "q.sqlite3"), "SECRET_KEY": "t"})
-    assert "poker" not in routeinfo.KIND_LABELS                    # the next app without the setting resets it
+    assert "markers" not in routeinfo.KIND_LABELS                  # the next app without the setting resets it
+    assert "poker" in routeinfo.KIND_LABELS                        # poker runs are out of preview
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node isn't installed")

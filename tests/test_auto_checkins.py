@@ -11,7 +11,7 @@ import pytest
 
 import checkins_auto
 from conftest import set_stage
-from test_card_stops import preview_poker  # noqa: F401  (poker runs are in preview)
+from test_card_stops import preview_poker  # noqa: F401  (also keeps the type list as each test expects)
 from test_event_stages import add_team, join
 from test_route_management import make_route, row
 

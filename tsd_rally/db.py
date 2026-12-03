@@ -416,7 +416,7 @@ def get():
     """The request's connection (rows behave like dicts)."""
     if "db" not in g:
         os.makedirs(os.path.dirname(path()) or ".", exist_ok=True)
-        con = sqlite3.connect(path())
+        con = sqlite3.connect(path(), timeout=15)        # wait up to 15 s for another request's write
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys = ON")
         # Route text as entrants see it (no [STOPS] section), so searching can't reveal hidden stops
@@ -484,6 +484,12 @@ def init(app):
     app.teardown_appcontext(close)
     with app.app_context():
         con = get()
+        # WAL: reads (pages, the board) carry on while a phone's post writes; it stays set in the file.
+        # Some shared hosts' file systems can't do it; then SQLite keeps its usual journal.
+        try:
+            con.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.DatabaseError:
+            pass
         con.executescript(SCHEMA)
         for table, col, definition in ADDED_COLUMNS:
             have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}

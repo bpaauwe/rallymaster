@@ -254,6 +254,9 @@ class Camera:
             pg.evaluate("""() => document.querySelectorAll('p, span, div').forEach(el => {
                 if (el.children.length === 0 && /^Offline use (isn't available|needs a secure)/.test(el.textContent))
                     el.textContent = 'Saved for offline use \u2713'; })""")
+            pg.evaluate("""() => { const b = document.getElementById('track-bar');     // and what a tracking phone shows
+                if (b) { b.hidden = false; b.classList.remove('off');
+                         b.querySelector('[data-track-text]').textContent = 'Tracking on \u00b7 keep this screen on'; } }""")
         if before:
             before(pg)
             pg.wait_for_timeout(250)
@@ -366,6 +369,7 @@ def main():
     bob.post(f"/events/{tsd_eid}/stage", {"action": "forward"})
     cam.shoot(bob, f"/events/{tsd_eid}", [ROUTE_DOCS / "5. Event page.png", T / "event-tsd.png"])
     qa_rally(app, bob, cam)
+    poker_run(app, bob, cam)
     cam.close()
 
 
@@ -482,6 +486,125 @@ def qa_rally(app, bob, cam):
     cam.shoot(bob, ev("/results"), [T / "qa-results.png", L / "19b. Q&A results (as built).png"], height=900, full=False)
     bob.post(ev("/stage"), {"action": "forward"})
     cam.shoot(gt, "/team/results", [T / "qa-phone-results.png"], width=390, height=844, full=False)
+
+
+
+# ---------------------------------------------------------------- the poker run
+
+# The cards each team gets, in the order they're dealt (the shoe is stacked to match, so the pictures
+# are the same every time): a tie for 3rd between Gravel Travelers and Sidewinders, and Rally Rookies
+# finishing with three stops missed.
+POKER_DEALS = [("Gravel Travelers", "C1", "QH"), ("Gravel Travelers", "C2", "7S"), ("Gravel Travelers", "C3", "QC"),
+               ("Map Readers", "C1", "AH"), ("Map Readers", "C2", "AD"), ("Map Readers", "C3", "AC"), ("Map Readers", "C4", "9S"),
+               ("Map Readers", "C5", "9D"),
+               ("Dust Devils", "C1", "8D"), ("Dust Devils", "C2", "8S"), ("Dust Devils", "C3", "8C"), ("Dust Devils", "C4", "3C"),
+               ("Dust Devils", "C5", "3H"),
+               ("Sidewinders", "C1", "QD"), ("Sidewinders", "C2", "QS"), ("Sidewinders", "C3", "7C"), ("Sidewinders", "C4", "4H"),
+               ("Sidewinders", "C5", "2H"),
+               ("Rally Rookies", "C1", "KS"), ("Rally Rookies", "C5", "10D"),
+               ("Gravel Travelers", "C4", "4D"), ("Gravel Travelers", "C5", "2D")]
+POKER_SPOTS = {"C1": (38.93124, -121.05871), "C2": (38.94310, -121.03130), "C3": (38.94610, -121.02090),
+               "C4": (38.95882, -121.00188), "C5": (38.9658, -120.9902)}
+
+
+def poker_run(app, bob, cam):
+    import random
+    import db
+    import poker_deal
+    import poker_hands
+    from examples import POKER
+    T, L = TUTORIAL, LIVE_DOCS
+    print("Poker run")
+    r = bob.post("/routes/new", {"title": "Foothills Poker Run", "data": POKER, "kind": "poker", "visibility": "private",
+                                 "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Foothills Poker Run", "event_date": "2027-06-12"})
+    with app.app_context():
+        eid = db.one("SELECT id FROM events WHERE title = 'Foothills Poker Run'")["id"]
+
+    def ev(url=""):
+        return f"/events/{eid}{url}"
+
+    # C2 captured standing at the mill, so the editor shows a capture
+    bob.post(f"/routes/{rid}/card-stops/C2", {"title": "Old mill", "details": "The red sign by the water wheel", "how": "auto",
+                                              "shown": "1", "radius_ft": "150", "lat": "38.9431", "lon": "-121.0313",
+                                              "accuracy_m": "4.2", "spread_m": "1.6", "samples": "21", "then": "list"})
+    bob.post(f"/routes/{rid}/stops/save", {"action": "save"})
+    cam.shoot(bob, "/editor?example=poker", [T / "poker-editor.png"], height=820, full=False)
+    cam.shoot(bob, f"/routes/{rid}/card-stops/C2", [T / "poker-stops.png", L / "26b. Card stop editor on a computer (as built).png"],
+              height=900, full=False)
+    cam.shoot(bob, f"/routes/{rid}/card-stops", [T / "poker-stops-phone.png"], width=390, height=844, full=False)
+    cam.shoot(bob, f"/routes/{rid}/card-stops/C2", [T / "poker-stop-phone.png", L / "26c. Phone, card stop editor (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, ev(), [T / "poker-rules.png", L / "33b. Poker rules (as built).png"], full=False, clip="#scoring",
+              before=lambda pg: pg.evaluate("document.querySelector('#scoring').open = true"))
+
+    bob.post(ev("/stage"), {"action": "forward"})
+    teams = (("Gravel Travelers", "12"), ("Dust Devils", "5"), ("Map Readers", "7"), ("Sidewinders", "33"), ("Rally Rookies", "21"))
+    for name, car in teams:
+        bob.post(ev("/teams"), {"action": "add", "name": name, "car_no": car})
+    with app.app_context():
+        codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
+        tid = {r["name"]: r["id"] for r in db.all("SELECT name, id FROM teams WHERE event_id = ?", eid)}
+    phones = {name: join(app, codes[name]) for name, _ in teams}
+    bob.post(ev("/stage"), {"action": "forward"})
+    bob.post(ev("/phase"), {"phase": "running"})
+    with app.app_context():                     # stack the shoe and the draw-off deck
+        order = [c for _, _, c in POKER_DEALS]
+        rest = [c for c in poker_hands.deck() if c not in order]
+        random.Random(7).shuffle(rest)
+        for i, c in enumerate(order + rest, 1):
+            db.run("INSERT INTO poker_shoe (event_id, deck_key, seq, card) VALUES (?, 'main', ?, ?)", eid, i, c)
+        for i, c in enumerate(["9C", "9H", "KS", "4H"], 1):
+            db.run("INSERT INTO poker_shoe (event_id, deck_key, seq, card) VALUES (?, 'drawoff', ?, ?)", eid, i, c)
+
+    clock = iter(range(len(POKER_DEALS), 0, -1))
+
+    def deal(name, key):
+        ago_s = next(clock) * 40                # each deal a little later than the one before
+        with app.test_request_context():
+            e = db.one("SELECT * FROM events WHERE id = ?", eid)
+            t = db.one("SELECT * FROM teams WHERE id = ?", tid[name])
+            lat, lon = POKER_SPOTS[key]
+            source = {"C4": "mark", "C5": "staff"}.get(key, "auto")
+            poker_deal.deal(e, t, key, source, lat=lat if key != "C5" else None, lon=lon if key != "C5" else None,
+                            user_id=None, finish=False)
+            db.run("INSERT OR IGNORE INTO track_fixes (event_id, team_id, at_ms, lat, lon, accuracy_m, server_ts) "
+                   "VALUES (?, ?, (CAST(strftime('%s','now') AS INTEGER) - ?) * 1000, ?, ?, 5, ?)",
+                   eid, tid[name], ago_s, lat + 0.0003, lon + 0.0004, db.now())
+            from flask import g
+            g.pop("db").close()
+
+    for name, key, _ in POKER_DEALS[:3]:
+        deal(name, key)
+    gt = phones["Gravel Travelers"]
+    cam.shoot(gt, "/team/", [T / "poker-phone-hand.png", L / "27b. Phone, poker run (as built).png"],
+              width=390, height=844, full=False)
+    dealt = json.dumps({"dealt": [{"id": 99, "title": "Water tower", "card": "QC", "name": "queen of clubs"}]})
+    cam.shoot(gt, "/team/", [T / "poker-phone-dealt.png", L / "28b. Phone, card dealt (as built).png"], width=390, height=844,
+              full=False, served=True, wait=900,
+              before=lambda pg: (pg.evaluate("localStorage.setItem('poker-seen-' + document.getElementById('play-config')"
+                                            ".dataset.team, '[]')"),
+                                 pg.evaluate(f"document.dispatchEvent(new CustomEvent('run-fixes-sent', {{detail: {dealt}}}))"),
+                                 pg.wait_for_timeout(500)))
+    tok = re.findall(r'/team/stop/([0-9a-f]{16})', gt.get("/team/").data.decode())[0]
+    cam.shoot(gt, f"/team/stop/{tok}", [T / "poker-phone-imhere.png"], width=390, height=844, full=False)
+    for name, key, _ in POKER_DEALS[3:20]:
+        deal(name, key)
+    cam.shoot(bob, ev("/staffed/C5"), [T / "poker-staffed.png", L / "30b. Phone, staffed stop (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, ev("/stop-codes"), [T / "poker-codes.png"], height=760, full=False)
+    cam.shoot(bob, ev("/board"), [T / "poker-board.png", L / "31b. Live board, poker run (as built).png"], full=False,
+              wait=900, served=True)
+    cam.shoot(bob, ev(f"/poker/team/{tid['Rally Rookies']}"), [T / "poker-deal-missed.png"], height=700, full=False)
+    for name, key, _ in POKER_DEALS[20:]:
+        deal(name, key)
+    bob.post(ev("/phase"), {"phase": "scoring"})
+    bob.post(ev("/results/tie"), {"tie": "0", "action": "draw"})
+    cam.shoot(bob, ev("/results"), [T / "poker-results.png", L / "32b. Results, poker run (as built).png"], height=1000, full=False)
+    bob.post(ev("/results/tie"), {"tie": "0", "action": "draw"})
+    bob.post(ev("/stage"), {"action": "forward"})
+    cam.shoot(gt, "/team/results", [T / "poker-phone-results.png"], width=390, height=844, full=False)
 
 
 if __name__ == "__main__":
