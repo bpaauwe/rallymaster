@@ -761,6 +761,24 @@ Built Dec 2, 2026. Poker runs stay in preview (`RALLY_PREVIEW_TYPES=poker`) unti
   - The list shows each stop's way, shown or hidden, radius and position ("needs a position" for an automatic or I'm here stop without one); saving such a stop says it still needs one.
 - **One table of editors** (`stop_editor.EDITORS`) now drives the route page and event page buttons, the route editor's notes, the QR codes on draft sheets ("Edit card stops") and where Save version returns. The offline service worker keeps the Card stops pages too.
 
+### As built: automatic check-ins (step 3)
+
+Built Dec 3, 2026.
+
+- **The phone** (`static/track.js`, on every run page while the team may check in and the event has automatic stops):
+  - keeps a fix every 20 m or 5 s, and posts up to 300 every 15 s to `/team/fixes`, holding them in `localStorage` without signal (they're sent when it returns, or when the page comes back on screen);
+  - asks for a screen wake lock, and shows the tracking bar: "Tracking on · keep this screen on", or why it isn't (before or after the live times, location turned off, the event no longer taking positions);
+  - collects only between the live times, read as the event date's local time on the phone.
+- **Joining** says what's sent, who sees it, and when it's deleted.
+- **The server** (`checkins_auto.py`):
+  - fixes go into `track_fixes` (not `positions`, which already names the stop positions module), unique on the team and the phone's time, so a resent batch is stored once;
+  - a whole batch is placed first, then its new pairs are checked, so a pass can look ahead along the fixes for its closest point; the check-in notes "came within N m";
+  - an impossible jump (over 150 mph after allowing for both fixes' accuracy) is flagged; three fixes in a row flagged against one fix means that fix was the bad one, and it's flagged instead;
+  - automatic stops are cached per event for a minute.
+- **Check-ins** go into `checkins` with `source = 'auto'` and `client_uuid = auto:<team>:<key>`, which is what makes a stop count once per team. Nothing is dealt yet (step 4).
+- **Deleting:** fixes go with the proof photos' hourly check, on the same keep days (Live settings), for events closed or cancelled that long ago; a pre-run team's fixes go when its results are cleared. The check-ins themselves stay.
+- **Tests** (`tests/test_auto_checkins.py`) drive made-up tracks: a pass at 50 mph with no fix inside the radius, the closest point rather than the first in reach, a batch sent twice, a dead zone, a late batch, a U-turn short of the stop then passing twice, poor accuracy, an impossible jump, a bad first fix, and deleting. A phone in Chrome with simulated GPS and a dead zone past the stop checked in from the batch sent after.
+
 ### Build order
 
 1. This design and the mock-ups.

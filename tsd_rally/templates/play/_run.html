@@ -1,10 +1,13 @@
 {# Shared by the run pages: the offline-queue banner, the offline status line, and the scripts. #}
-{% macro top(cfg) %}<div id="queue-banner" class="flash" role="status" hidden></div>{% endmacro %}
+{% macro top(cfg) %}{% if cfg.track_url %}<div id="track-bar" class="track-bar" role="status" hidden><span class="dot" aria-hidden="true"></span><span data-track-text>Tracking on · keep this screen on</span></div>{% endif %}
+<div id="queue-banner" class="flash" role="status" hidden></div>{% endmacro %}
 {% macro bottom(cfg) %}
 <p id="offline-status" class="note" role="status"></p>
 {% if cfg.distances %}<p class="note">Distances: <button type="button" class="link small" id="units-toggle" data-default="{{ cfg.units }}"></button></p>{% endif %}
 <span id="play-config" hidden data-mark-url="{{ cfg.mark_url }}" data-answer-url="{{ cfg.answer_url }}" data-team="{{ cfg.team }}" data-sw-url="{{ cfg.sw_url }}"
-      data-scope="{{ cfg.scope }}" data-manifest-url="{{ cfg.manifest_url }}" data-units="{{ cfg.units }}"></span>
+      data-scope="{{ cfg.scope }}" data-manifest-url="{{ cfg.manifest_url }}" data-units="{{ cfg.units }}"
+      data-track-url="{{ cfg.track_url }}" data-live-from="{{ cfg.live_from }}" data-live-until="{{ cfg.live_until }}" data-event-date="{{ cfg.event_date }}"></span>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>
 <script src="{{ url_for('static', filename='run.js') }}"></script>
+{% if cfg.track_url %}<script src="{{ url_for('static', filename='track.js') }}"></script>{% endif %}
 {% endmacro %}

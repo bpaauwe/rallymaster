@@ -206,13 +206,32 @@ CREATE TABLE IF NOT EXISTS checkins (
     lon REAL NOT NULL,
     accuracy_m REAL,
     n_samples INTEGER,
-    source TEXT NOT NULL DEFAULT 'mark',      -- mark | staff (by hand, on the live board); later gps, qr, code
+    source TEXT NOT NULL DEFAULT 'mark',      -- mark | staff (by hand, on the live board) | auto (checkins_auto.py); later qr, code
     client_ts TEXT,                           -- when the phone made it (it may send it later)
     server_ts TEXT NOT NULL,
     client_uuid TEXT NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS ix_checkins_team ON checkins(team_id, stop_key);
 CREATE INDEX IF NOT EXISTS ix_checkins_event ON checkins(event_id);
+
+-- Automatic check-ins (checkins_auto.py): a running team's phone sends where it is every 20 m or 5 s.
+-- The server checks the line between each pair of fixes against the event's automatic stops.
+-- Organizers only; deleted a set number of days after the event closes.
+CREATE TABLE IF NOT EXISTS track_fixes (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    at_ms INTEGER NOT NULL,                   -- when the phone took it (ms since 1970, UTC)
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    accuracy_m REAL,
+    speed REAL,                               -- m/s, as the phone reports it
+    heading REAL,
+    flagged INTEGER NOT NULL DEFAULT 0,       -- 1: an impossible jump, ignored; 2: just arrived, not placed yet
+    server_ts TEXT NOT NULL,
+    UNIQUE (team_id, at_ms)
+);
+CREATE INDEX IF NOT EXISTS ix_track_fixes_event ON track_fixes(event_id);
 
 -- A team's answers to a Q&A rally's questions (qa.py). Every answer is kept; the latest by when
 -- it was given (answered_at) counts. Idempotent on client_uuid, as marks are.

@@ -94,6 +94,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `board.py` | The live board: counts, map and check-in feed for organizers and helpers, check-ins by hand, merging duplicate teams |
 | `photo.py` | Photo rallies: photo spots, capture on the phone, scoring rules, results and pin corrections (from photo-rally) |
 | `poker.py`, `templates/card_stops.html`, `static/card-stop.js` | Poker runs (in preview): the Card stops editor (how each card is got, shown or hidden, radius, position) |
+| `checkins_auto.py`, `static/track.js` | Automatic check-ins: the team's phone sends where it is while the event runs, and the server checks the line between each pair of fixes against the automatic stops |
 | `positions.py` | Stop positions and photos (in each stop's `route_stops` row), drafts, and who may see a photo |
 | `photo_scoring.py` | Photo rally scoring and the pin check, pure functions (from photo-rally) |
 | `stops.py`, `stopstore.py` | Stops: the `[STOPS]` text format (reading, checking and writing it), and the `route_stops` table that keeps each route version's stops (import, export, copying forward, converting routes saved with stops in their text) |

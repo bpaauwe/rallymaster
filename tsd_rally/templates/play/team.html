@@ -21,6 +21,7 @@
   {% if stage == 'open' %}Your team is pre-running the event: your {{ 'answers' if questions else 'marks' }} are a test, and are cleared before the event starts.
   {% elif stage == 'closed' %}The event is over. Here are the final results.
   {% elif can_mark and questions %}Answer the questions as you drive. You can change an answer until the event moves to scoring.
+  {% elif can_mark and cfg.track_url %}Drive the route with this page open: card stops count as you pass them.
   {% elif can_mark %}At each stop, park somewhere safe, open it, and press Mark.
   {% elif e.live_status == 'scoring' %}{{ 'Answers are' if questions else 'Marking is' }} closed while the organizers check the results.
   {% else %}You can look over the route and the {{ 'questions' if questions else 'stops' }} now. {{ 'Answering' if questions else 'Marking' }} opens when the event starts.{% endif %}</p>
