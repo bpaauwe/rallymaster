@@ -61,12 +61,15 @@
       const next = d.li.nextElementSibling;
       const body = new FormData();
       body.append('csrf_token', list.dataset.csrf);
+      body.append('_kind', list.dataset.kind || 'questions');
       body.append('key', d.li.dataset.key);
       body.append('before', next ? next.dataset.key : '');
       try {
         const r = await fetch(list.dataset.orderUrl, { method: 'POST', body: body, credentials: 'same-origin',
                                                       headers: { 'Accept': 'application/json' } });
         if (!r.ok) throw new Error(r.status);
+        const r2 = await r.json().catch(() => ({}));
+        if (r2.queued) { location.replace(location.pathname + '?queued=1'); return; }
         location.reload();                                // shows the save bar and the Changed tags
       } catch (err) {
         alert('The new order could not be saved. Check the signal and try again.');

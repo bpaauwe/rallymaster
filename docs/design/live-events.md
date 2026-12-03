@@ -576,13 +576,45 @@ The roads that need checking are often where there's no signal.
   It's never printed on non-draft sheets, in share links, or in the anonymous editor. The code is only the page's address: it doesn't give anyone access. A phone that isn't signed in signs in first, and only the route's editors get in.
 - **Open on your phone:** a QR code on the editor page on a computer (mock-up 25).
 
+### As built: working without signal and the QR codes (step 5)
+
+**Without signal** (`static/editor-sw.js`, a service worker served at `/routes/editor-sw.js` with scope `/routes/`; `static/editor-offline.js` on the editor pages):
+
+- **Keeping the pages.** Opening a route's Questions or Photo spots page with signal keeps that page, every stop's page, the new-stop page, the app files, the spot photos and the map library on the phone. Editor pages are fetched network first, so they're fresh with signal.
+- **Saving without signal.** A Save, Delete or move that can't reach the server (no network, or no answer in 45 seconds) is kept on the phone, photos included (IndexedDB). The page then goes back to the list, or on to the next stop for **Save & next**. A newer save of the same stop replaces one still waiting.
+- **On the list.** A box says "3 changes saved on this phone. They're sent when there's signal", and each such stop is tagged **On this phone**. The list itself shows the change once it's sent.
+- **Sending.** Kept changes are sent in order when the page opens with signal and when the phone comes back online. The list then reloads to show the drafts.
+  - A change the server refuses (a mistake the phone couldn't check) is dropped and named with the server's reason.
+  - If the sign-in has ended, the changes wait and the box asks the organizer to sign in.
+- **Save version needs signal.** Offline, the list says so and keeps everything. With changes still on the phone, they're sent first, then the version is saved.
+- Every other page under `/routes/` goes straight to the network.
+- **Checked in Chrome, offline:**
+  - changed a question;
+  - added one with **Save & add next**;
+  - moved one;
+  - gave a photo spot a new photo and a typed position, with **Save & next spot**;
+  - tried **Save version**.
+
+  The server had nothing until the phone came back online; then all four became drafts, the photo included.
+
+**QR codes** (`stop_editor.editor_qr`, drawn by `qr.py` on the page and in the PDF):
+
+- **On draft sheets.** A **QR code to edit the questions (or photo spots) on a phone** option prints the code in the sheet's header, beside any logo, with "Edit questions on your phone" under it. The option is:
+  - on by default in the route editor (next to "Print Draft under the title");
+  - off by default on the route page's print form;
+  - always on for an event's print list while the event is a draft.
+
+  It's added only when whoever is printing may edit the route, so share links, helpers and anyone signed out never get it.
+- **Open on your phone:** the editor pages show the code at the top right on a computer (not on a phone).
+- The code is the page's address (`RALLY_PUBLIC_URL`, or the request's): the phone signs in, and only the route's editors get in.
+
 ### Build order
 
 1. This design and the mock-ups.
 2. **The table and the conversion:** `route_stops` and the reshaped drafts, copying forward, every reader moved to the rows, `[STOPS]` import and export, Copy and Copy as…, and the route text editor's change. No new pages yet, and every test passes on the rows.
 3. **The shared editor parts and the Questions editor.** Built; see below.
 4. **The Photo spots editor**, rebuilt on them. Built; see below.
-5. **Working without signal, and the QR codes** on draft sheets and the editor page.
+5. **Working without signal, and the QR codes** on draft sheets and the editor page. Built; see below.
 6. **The tutorials' Q&A and photo rally guides,** their screenshots, and the docs.
 
 ### Open questions

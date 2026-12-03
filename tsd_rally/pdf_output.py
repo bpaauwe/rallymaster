@@ -259,29 +259,67 @@ def _canvas_class(left, right):
 LOGO_W, LOGO_GAP = 144, 12     # 2in logo box and 1rem gap, in layout points (scaled by k like everything else)
 
 
-def _header(parts, logo, k):
-    """The title / subtitle / date flowables. With a logo, they go in the left cell of a two-column
-    table and the logo is fitted (aspect kept, right-aligned) into a box as tall as that text."""
+QR_W = 83                       # the editor QR code's cell (1.15in), in layout points
+
+
+def _qr_cell(qr, k):
+    """A draft sheet's QR code to the stop editor (drawn from its matrix) with its caption."""
+    from reportlab.graphics.shapes import Drawing, Rect
+    m = qr["matrix"]
+    quiet, size = 4, 72 * k                                    # 1in square with a 4-module quiet zone
+    cell = size / (len(m) + 2 * quiet)
+    d = Drawing(size, size)
+    for y, row_ in enumerate(m):
+        for x, dark in enumerate(row_):
+            if dark:
+                d.add(Rect((x + quiet) * cell, size - (y + quiet + 1) * cell, cell, cell,
+                           fillColor=colors.black, strokeColor=None, strokeWidth=0))
+    cap = Paragraph(f"<b>{escape(qr['label'])}</b> on your phone", style(9 * k, leading=11 * k, align=1))
+    t = Table([[d], [cap]], colWidths=[QR_W * k])
+    t.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
+    return t
+
+
+def _header(parts, logo, k, qr=None):
+    """The title / subtitle / date flowables. With a logo, they go in the left cell of a table and
+    the logo is fitted (aspect kept, right-aligned) into a box as tall as that text; a draft sheet's
+    editor QR code (model["editor_qr"]) takes a cell of its own at the right."""
     data = sheet.logo_bytes(logo)
-    if not data:
+    if not data and not qr:
         return parts
-    try:
-        box_w, gap = LOGO_W * k, LOGO_GAP * k
-        text_w = PAGE_W - box_w - gap
-        h = sum(p.wrap(text_w, 10000)[1] for p in parts)       # height of the text block
-        iw, ih = ImageReader(io.BytesIO(data)).getSize()
-        s = min(box_w / iw, h / ih)
-        img = Image(io.BytesIO(data), iw * s, ih * s, mask="auto")
-    except Exception:
-        return parts                                           # unreadable image: print without it
-    t = Table([[parts, img]], colWidths=[text_w + gap, box_w], hAlign="LEFT")
+    gap = LOGO_GAP * k
+    cells, widths = [], []
+    if qr:
+        cells.append(_qr_cell(qr, k))
+        widths.append(QR_W * k)
+    img = None
+    if data:
+        try:
+            box_w = LOGO_W * k
+            text_w = PAGE_W - box_w - gap - sum(w + gap for w in widths)
+            h = sum(p.wrap(text_w, 10000)[1] for p in parts)       # height of the text block
+            iw, ih = ImageReader(io.BytesIO(data)).getSize()
+            s = min(box_w / iw, h / ih)
+            img = Image(io.BytesIO(data), iw * s, ih * s, mask="auto")
+            cells.insert(0, img)
+            widths.insert(0, box_w)
+        except Exception:
+            img = None                                         # unreadable image: print without it
+    if not cells:
+        return parts
+    text_w = PAGE_W - sum(widths) - gap * len(widths)
+    t = Table([[parts] + cells], colWidths=[text_w + gap] + [w + (gap if i < len(widths) - 1 else 0)
+                                                           for i, w in enumerate(widths)], hAlign="LEFT")
     t.setStyle(TableStyle([
         ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (0, 0), gap),
+        ("RIGHTPADDING", (0, 0), (-2, 0), gap),
         ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-        ("VALIGN", (0, 0), (0, 0), "TOP"), ("VALIGN", (1, 0), (1, 0), "MIDDLE"),
-        ("ALIGN", (1, 0), (1, 0), "RIGHT")]))
+        ("VALIGN", (0, 0), (0, 0), "TOP"), ("VALIGN", (1, 0), (-1, 0), "MIDDLE"),
+        ("ALIGN", (1, 0), (-1, 0), "RIGHT")]))
     return [t]
+
 
 def build_pdf(model):
     """model = sheet.build_sheet(...). Returns the PDF as bytes.
@@ -298,7 +336,7 @@ def build_pdf(model):
         head += [Spacer(1, 3 * k), Paragraph(escape(model["subtitle"]), style(18 * k, leading=18 * k * LH))]
     meta = (model["date_text"] + " &middot; " if model["date_text"] else "") + escape(model["label"])
     head += [Spacer(1, 4.2 * k), Paragraph(meta, style(14 * k, leading=14 * k * LH))]
-    story = _header(head, model.get("logo"), k) + [
+    story = _header(head, model.get("logo"), k, model.get("editor_qr")) + [
         Spacer(1, 6 * k), HRFlowable(width="100%", thickness=2.25 * k, color=colors.black,
                                      spaceBefore=0, spaceAfter=0)]
 

@@ -274,6 +274,7 @@
 
  {% if mode_ctx == 'route' %}<div class="row">
   <label><input type="checkbox" id="draft-mark" checked> Print &ldquo;Draft&rdquo; under the title</label>
+  {% if route and r.kind in ('hunt', 'photo') %}<label><input type="checkbox" name="editor_qr" value="{{ route.id }}" checked> QR code to edit the {{ 'questions' if r.kind == 'hunt' else 'photo spots' }} on a phone</label>{% endif %}
   <span class="hint" style="margin:0">Event titles, dates and logos are set on the event page.</span>
  </div>{% endif %}
  <div class="row"{% if mode_ctx == 'route' %} hidden style="display:none"{% endif %}>

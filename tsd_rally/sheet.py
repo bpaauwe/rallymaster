@@ -100,6 +100,17 @@ def info_sheet(f):
 
 
 def build_sheet(f):
+    """The sheet model for form-like data. With editor_qr (a route id) and someone who may edit
+    that route printing it, the header also gets a QR code to the route's stop editor (see
+    stop_editor.editor_qr): draft sheets carried along the route open the editor on a phone."""
+    model = _build_sheet(f)
+    if f.get("editor_qr"):
+        import stop_editor
+        model["editor_qr"] = stop_editor.editor_qr(f.get("editor_qr"))
+    return model
+
+
+def _build_sheet(f):
     if f.get("mode") == "info":      # the route's additional information
         return info_sheet(f)
     if kinds.is_drive_layout(f.get("kind")):   # group drive layout: driver or measure sheet, no timing

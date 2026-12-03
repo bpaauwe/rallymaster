@@ -5,11 +5,14 @@
 <div class="se{% if sel %} se-has-sel{% endif %}">
 <nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / questions</nav>
 <div class="se-head">
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
  <h1>Questions</h1>
  <p class="muted small">Version {{ route.version_number }} · {{ items|length }} question{{ 's' if items|length != 1 }} · {{ points }} point{{ 's' if points != 1 }} · teams see them in this order.{% if items|length > 1 %} Drag <b aria-hidden="true">⋮⋮</b> to move one.{% endif %}</p>
 </div>
 
 
+<div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="questions"
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='stop-editor.js') }}" hidden></div>
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Questions">
  {% include '_stop_list.html' %}
@@ -21,6 +24,7 @@
        action="{{ url_for('stopedit.save_question', rid=route.id, key='new' if sel.new else sel.key) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if sel.new %}<input type="hidden" name="key" value="{{ sel.key }}">{% endif %}
+  <input type="hidden" name="_offline_next" value="{{ url_for('stopedit.questions', rid=route.id, q='new') }}">
   <div class="se-formhead"><a href="{{ url_for('stopedit.questions', rid=route.id) }}">&larr; Questions</a><span class="keyc">{{ sel.key }}</span></div>
   <div class="eyebrow">{{ 'New question' if sel.new else 'Question ' ~ sel.n ~ ' of ' ~ items|length }}</div>
   {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
@@ -97,4 +101,5 @@
 </div>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>
 <script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
 {% endblock %}

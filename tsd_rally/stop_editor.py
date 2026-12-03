@@ -15,7 +15,8 @@ so a question saved here and one typed in the route text follow the same rules.
 """
 import json
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory,
+                   url_for)
 
 import auth
 import db
@@ -177,7 +178,8 @@ def questions(rid, form=None, errors=None, status=200):
     return render_template("questions.html", route=route, items=items, summary=summary, sel=sel, v=v,
                            choices=choices,
                            form=form, errors=errors or [], n_drafts=stopstore.n_drafts(rid),
-                           points=sum(s.points or 0 for s, _, _ in items), noun="questions",
+                           points=sum(s.points or 0 for s, _, _ in items), noun="questions", phone_qr=editor_qr(rid),
+                           editor_kind="questions",
                            open_url=lambda key: url_for("stopedit.questions", rid=rid, q=key),
                            meta=lambda s, row: summary(s),
                            thumb=lambda row: photo_url(row.get("ref_photo")),
@@ -348,7 +350,17 @@ def save_question(rid, key):
     return redirect(url_for("stopedit.questions", rid=rid) + f"#{key}")
 
 
-# ---------------------------------------------------------------- shared: order, Save version
+# ---------------------------------------------------------------- shared: order, Save version, offline
+
+@bp.route("/routes/editor-sw.js")
+def service_worker():
+    """The stop editors' service worker (static/editor-sw.js), served here so its scope can be /routes/."""
+    resp = send_from_directory(current_app.static_folder, "editor-sw.js", mimetype="text/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["Service-Worker-Allowed"] = "/routes/"
+    return resp
+
+
 
 @bp.route("/routes/<int:rid>/stops/order", methods=["POST"])
 @auth.login_required
@@ -401,6 +413,26 @@ def save_version(rid):
         number, keys = stopstore.save_version(route, g.user["id"])
         flash(f"Saved as version {number} ({', '.join(keys)})." if number else "There were no changes to save.")
     return redirect(_back(route))
+
+
+def editor_qr(value):
+    """The QR code for a draft sheet's header, to open route `value`'s stop editor on a phone, or
+    None: only for a Q&A or photo rally route that whoever is printing may edit. The code is just
+    the page's address; the phone signs in like any other."""
+    import live
+    import qr
+    try:
+        rid = int(value)
+    except (TypeError, ValueError):
+        return None
+    if g.get("user") is None:
+        return None
+    route = db.one("SELECT * FROM routes WHERE id = ?", rid)
+    if route is None or route["kind"] not in ("hunt", "photo") or not perms.can_edit_route(route, g.user):
+        return None
+    url = live.public_base() + editor_url(route)
+    return {"url": url, "label": "Edit questions" if route["kind"] == "hunt" else "Edit photo spots",
+            "svg": qr.svg(url, "QR code to open this route's stop editor"), "matrix": qr.make_matrix(url)}
 
 
 def editor_url(route):

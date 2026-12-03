@@ -13,6 +13,8 @@
  .title-area.has-logo{display:flex;align-items:stretch;gap:1rem}
  .title-area.has-logo .title-text{flex:1 1 auto}
  .logo-box{flex:0 0 2in;position:relative}
+ .qr-box{flex:0 0 1.15in;font-size:9pt;line-height:1.25;text-align:center;align-self:center}
+ .qr-box svg{display:block;width:1in;height:1in;margin:0 auto 2px}
  .logo-box img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;
   object-fit:contain;object-position:right center}
  .subtitle{font-size:1.3rem;margin-top:.25rem}
@@ -78,13 +80,14 @@
   {% for k, v in fields.items() %}{% if k == 'data' %}<textarea name="data" hidden>{{ v }}</textarea>{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
   <button>Download PDF</button></form>{% endif %}
  <small>Page numbers print in the footer in Chrome and Edge (v131+). In other browsers, turn on &ldquo;Headers and footers&rdquo; in the print dialog. If you get two sets of page numbers, turn that option off. The PDF has its own page numbers.</small></div>{% endif %}
-<header class="title-area{% if logo %} has-logo{% endif %}">
+<header class="title-area{% if logo or editor_qr %} has-logo{% endif %}">
  <div class="title-text">
   <h1>{{ title }}</h1>
   {% if subtitle %}<div class="subtitle">{{ subtitle }}</div>{% endif %}
   <div class="meta">{% if date_text %}{{ date_text }} &middot; {% endif %}{{ label }}</div>
  </div>
  {% if logo %}<div class="logo-box"><img src="{{ logo }}" alt=""></div>{% endif %}
+ {% if editor_qr %}<div class="qr-box">{{ editor_qr.svg|safe }}<b>{{ editor_qr.label }}</b> on your phone</div>{% endif %}
 </header>
 {% for n in notes %}<p>{{ n }}</p>
 {% endfor %}

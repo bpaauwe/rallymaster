@@ -91,7 +91,8 @@
     </div>{% endif %}
     <div class="row"><label><input type="checkbox" name="show_leg"> Show leg distance</label>
      <label><input type="checkbox" name="hide_headings"> Hide section headings</label>
-     {% if route.kind != 'tsd' %}<label><input type="checkbox" name="hide_miles"> Hide mileage column</label>{% endif %}</div>
+     {% if route.kind != 'tsd' %}<label><input type="checkbox" name="hide_miles"> Hide mileage column</label>{% endif %}
+     {% if can_edit and route.kind in ('hunt', 'photo') %}<label><input type="checkbox" name="editor_qr" value="{{ route.id }}"> QR code to edit the {{ 'questions' if route.kind == 'hunt' else 'photo spots' }} on a phone</label>{% endif %}</div>
     <div class="row"><button class="dark">Generate printable output</button>
      <button formaction="{{ url_for('pdf') }}" formtarget="_self">Download PDF</button></div>
    </form>

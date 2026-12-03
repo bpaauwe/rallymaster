@@ -126,3 +126,17 @@
 .se details.nums summary{cursor:pointer;color:var(--muted);margin-top:6px}
 .se details.nums .grid3{margin-top:8px}
 .se details.nums input{font-size:15px!important;min-height:40px!important}
+
+/* "Open this page on your phone": a computer only */
+.se-phoneqr{display:none}
+@media (min-width:900px){
+  .se-head{position:relative;padding-right:200px;min-height:96px}
+  .se-phoneqr{display:flex;gap:10px;align-items:center;position:absolute;right:0;top:0;font-size:13px;color:var(--muted);line-height:1.35}
+  .se-phoneqr svg{width:88px;height:88px;flex:none}
+}
+
+/* Without signal (editor-offline.js) */
+.se-offline{margin:0 0 12px;padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.4}
+.se-offline.waiting{background:#eff6ff;border:1px solid #bfdbfe}
+.se-offline.note{background:#fffbeb;border:1px solid #fde68a}
+.se .tag.phone{background:#dbeafe;color:#1e40af}
