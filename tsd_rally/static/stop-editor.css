@@ -120,6 +120,9 @@
 .se .gpsctl select{min-height:var(--tap);font-size:15px}
 .site .se .gpsctl button{min-height:var(--tap)}
 .se .spot-map{height:220px;border-radius:10px;border:1px solid var(--line)}
+.se .coords{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.se .coords .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.se .coords input{font-size:16px!important}
 .se details.nums summary{cursor:pointer;color:var(--muted);margin-top:6px}
 .se details.nums .grid3{margin-top:8px}
 .se details.nums input{font-size:15px!important;min-height:40px!important}

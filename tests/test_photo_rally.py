@@ -244,3 +244,18 @@ def _rows(app, rid):
     with app.app_context():
         return db.all("SELECT s.* FROM route_stops s JOIN routes r ON r.current_version_id = s.route_version_id "
                       "WHERE r.id = ? ORDER BY s.seq", rid)
+
+
+def test_typing_a_spots_position(app, client, photo_route):
+    bob, rid = photo_route
+    page = bob.get(f"/routes/{rid}/photo-spots/P3").data.decode()
+    assert 'name="lat"' in page and 'name="lon"' in page and "Or type it" in page
+    assert '<details class="nums"' in page and page.index('name="lat"') < page.index('<details class="nums"')
+    r = bob.post(f"/routes/{rid}/photo-spots/P3", {"title": "Never placed", "lat": "38.7431, -120.7962", "lon": "",
+                                                   "adj_lat": "38.7432 -120.7963", "then": "list"})
+    assert r.status_code == 302
+    d = row(app, "SELECT lat, lon, adj_lat, adj_lon, samples FROM stop_drafts WHERE stop_key = 'P3'")
+    assert (d["lat"], d["lon"], d["adj_lat"], d["adj_lon"], d["samples"]) == (38.7431, -120.7962, 38.7432, -120.7963, None)
+    page = bob.get(f"/routes/{rid}/photo-spots").data.decode()
+    assert "Position typed in · pin adjusted" in page
+    assert "<b>Typed in</b> · 38.74310, -120.79620" in bob.get(f"/routes/{rid}/photo-spots/P3").data.decode()

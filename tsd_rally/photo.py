@@ -97,7 +97,9 @@ def spot_rows(route):
 def spot_meta(r):
     """'Captured · ±4 m · 14 readings · pin adjusted' for a spot's card."""
     p = r["pos"]
-    if p.get("lat") is not None:
+    if p.get("lat") is not None and not p.get("samples"):
+        bits = ["Position typed in"]
+    elif p.get("lat") is not None:
         bits = ["Captured" + (f" · ±{units.fmt_distance(p['accuracy_m'])}" if p.get("accuracy_m") is not None else "")
                 + (f" · {p['samples']} readings" if p.get("samples") else "")]
     elif r["ref"] is not None:
@@ -191,6 +193,11 @@ def spot(rid, key):
             problems.append("The name can't contain |.")
         values["title"] = title[:120]
         values["details"] = " ".join((f.get("details") or "").split())[:400]
+    f = f.copy()
+    for a, b in (("lat", "lon"), ("adj_lat", "adj_lon")):     # "38.7421, -120.7987" pasted into one field
+        m = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*", f.get(a) or "")
+        if m and not (f.get(b) or "").strip():
+            f[a], f[b] = m.group(1), m.group(2)
     values["lat"], values["lon"] = num("lat", -90, 90, "Latitude"), num("lon", -180, 180, "Longitude")
     values["adj_lat"], values["adj_lon"] = num("adj_lat", -90, 90, "Pin latitude"), num("adj_lon", -180, 180, "Pin longitude")
     values["accuracy_m"] = num("accuracy_m", 0, 100000, "Accuracy")

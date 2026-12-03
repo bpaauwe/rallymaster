@@ -551,8 +551,9 @@ An event is pinned to one version, so its answers and marks always mean that ver
   - name and description;
   - the photo (**Take photo** / **Choose…**, made smaller on the phone);
   - **Position:** a summary box with **Capture here** or **Capture again** (15 to 60 seconds of GPS);
-  - the map with **Adjust pin**;
-  - the position numbers, folded away;
+  - **Or type it:** latitude and longitude, always shown. A pair pasted into Latitude as a map copies it ("38.7421, -120.7987") is split, and typing by hand clears the old capture's accuracy and readings. Cards then say "Position typed in";
+  - the map, with the adjusted pin's latitude and longitude, **Adjust pin** and **Clear pin**;
+  - the capture details (accuracy, scatter, readings), folded away;
   - where exactly to stop;
   - **Save** and **Save & next spot**, which goes down the list and then on to a new spot.
 - **Checking:** the capture script (`photo-spot.js`) is unchanged apart from updating the summary box. A spot's name is checked, then the spot is read back through the `[STOPS]` rules, as questions are.
