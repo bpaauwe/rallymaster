@@ -80,6 +80,17 @@ As built (stop editors, taken by `tsd_rally/tools/screenshots.py`):
 - [25b. Question editor on a computer](live-events/25b.%20Question%20editor%20on%20a%20computer%20%28as%20built%29.png)
 - The Photo spots editor: [2c. Photo spots page](live-events/2c.%20Photo%20spots%20page%20%28as%20built%29.png) and [2b. Organizer phone, capture a photo spot](live-events/2b.%20Organizer%20phone%2C%20capture%20a%20photo%20spot.png), now showing the rebuilt page.
 
+Poker runs (design, Dec 2, 2026; drawn with the app's own styles by `live-events/sources/poker_mockups.py`):
+
+- [26. Phone, card stop editor](live-events/26.%20Phone%2C%20card%20stop%20editor.png)
+- [27. Phone, poker run, cards face up](live-events/27.%20Phone%2C%20poker%20run%2C%20cards%20face%20up.png)
+- [28. Phone, card dealt](live-events/28.%20Phone%2C%20card%20dealt.png)
+- [29. Phone, poker run, cards face down](live-events/29.%20Phone%2C%20poker%20run%2C%20cards%20face%20down.png)
+- [30. Phone, staffed stop](live-events/30.%20Phone%2C%20staffed%20stop.png)
+- [31. Live board, poker run](live-events/31.%20Live%20board%2C%20poker%20run.png)
+- [32. Results, poker run](live-events/32.%20Results%2C%20poker%20run.png)
+- [33. Poker rules](live-events/33.%20Poker%20rules.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -87,7 +98,7 @@ Names, places, photos and numbers on the screens are placeholders.
 1. **Move photo-rally in as the engine.** Its team codes and QR cards, offline pages, mark queue, GPS sampling and scoring become shared code, and photo rally is the first plug-in. Its own sign-in gives way to Route Sheets accounts, clubs and events.
 2. **Scavenger hunt / Q&A.** A question page works like a photo spot page, with an answer box in place of the Mark button. Paper answers can be typed in afterwards.
 2½. **Stop editors** (designed Dec 2, 2026, before Phase 3 so its types build on them). Stops move from the route text into a table, with a phone-first editor page per route type. See [Stop editors](#stop-editors).
-3. **Automatic check-ins + poker run.** The piece neither existing app has: noticing that a moving car passed a point. Poker run is its simplest use.
+3. **Automatic check-ins + poker run.** The piece neither existing app has: noticing that a moving car passed a point. Poker run is its simplest use. Designed Dec 2, 2026: see [Phase 3](#phase-3-poker-runs-and-automatic-check-ins).
 4. **Course marker rally.** Hidden markers, messages and branches on the same automatic check-ins, following vcm's design.
 
 ![Roadmap: four phases, each gated by a real event or test](live-events/Roadmap.png)
@@ -249,6 +260,9 @@ As built (step 4):
 5. The tutorial's Q&A guide and its screenshots. Built; the Q&A rally is no longer behind `RALLY_PREVIEW_TYPES`.
 
 ### Poker run (Phase 3)
+
+Designed in full on Dec 2, 2026: see [Phase 3: poker runs and automatic check-ins](#phase-3-poker-runs-and-automatic-check-ins). The sketch below is the starting point.
+
 
 - **Stops:** `card` stops by GPS, by mileage, or a staffed QR stop, each **shown** on the sheet or **hidden** until arrival.
 - **Dealing:** the server deals from a cryptographically random shuffle: a **shared shoe** of one or more decks, or a **fresh deck per team**.
@@ -632,9 +646,116 @@ The roads that need checking are often where there's no signal.
 - [x] **Drafts from a phone without signal:** last sent wins (decided Dec 2: editing the same stop at once is for the people to sort out).
 - [x] **Reusing a deleted stop's key:** allowed (decided Dec 2); see Keys above.
 
+## Phase 3: poker runs and automatic check-ins
+
+Designed Dec 2, 2026. A poker run is a drive where each team collects a card at each **card stop**; the best poker hand wins. It's the first type that needs **automatic check-ins**: noticing that a moving car passed a point, with no one pressing anything.
+
+**Decided (Dec 2, 2026):**
+
+- **The deck:** the organizer chooses per event. A **shared shoe** is the default: every team draws from the same shuffled decks, as at a real table. The other choice is a **fresh deck per team**.
+- **Getting a card:** all three ways, chosen per stop:
+  - **automatic**, as the car passes;
+  - **I'm here**, which the team taps when stopped at the stop, like a photo rally's Mark;
+  - **staffed**, where a helper at the stop deals the card, or the team scans the stop's QR code.
+- **Showing cards:** the organizer chooses per event. **Face up** (the default) shows each card as it's dealt. **Face down** shows only how many cards a team has, and the hands are turned over when the results are published.
+- **Hosting:** stay on GoDaddy. Phones poll and post small batches, SQLite runs in WAL mode, and a 60-car load test comes before the first real event.
+
+### Card stops
+
+A poker run route is a group drive plus card stops. Card stops are kept in `route_stops` (`kind = card`) and edited on a **Card stops** page, built from the stop editors' shared parts (mock-up 26). Each card stop has:
+
+- **Name** (for the team's list and the board) and an optional **description** (what to look for).
+- **How the card is got:** Automatic, I'm here, or Staffed (`how=auto|mark|staff` on a `[STOPS]` line).
+- **Shown or hidden.** A shown stop is listed on the team's phone with its name and where it is. A hidden stop appears only once the card is dealt. A hidden stop must be automatic or staffed, since a team can't tap "I'm here" at a stop it doesn't know about.
+- **Where:** captured standing at the stop (**Capture here**), typed or pasted, or dragged on the map, as for photo spots. Automatic and I'm here stops need a position. A staffed stop doesn't: the helper is there.
+- **Radius:** how close counts, 150 ft (46 m) by default, from 50 to 500 ft.
+
+A `[STOPS]` line: `C1 | card | 38.9312,-121.0587 | shown how=auto r=150ft | Old mill | The red sign by the water wheel`.
+
+### Automatic check-ins
+
+The server decides every check-in. Stop positions never reach the phone.
+
+**On the phone** (the team's run page, while the event is running):
+
+- **Collecting fixes:** `watchPosition` with high accuracy. A fix is kept every 20 m or 5 s, whichever comes first, with its time, accuracy, speed and heading.
+- **Sending:** kept fixes are sent every 15 s in one small post, through the run page's offline queue. Without signal they wait on the phone and go later, and the server judges them by their own time.
+- **Staying on:** a browser only gets location while the page is on screen. The run page asks for a screen wake lock and shows a bar: "Tracking on · keep this screen on". If the page is hidden, the bar says tracking paused, and the board flags the team after 5 minutes without fixes.
+- **Privacy:** fixes are sent only while the event is running and only between the event's live times, and the phone says so when the team joins. They're deleted a set number of days after the event closes (Live settings, 30 by default, as for proof photos).
+
+**On the server** (`checkins_auto.py`):
+
+- **Breadcrumbs:** fixes are stored in `positions` (`event_id`, `team_id`, `at`, `lat`, `lon`, `accuracy_m`, `speed`, `heading`, `client_uuid`).
+- **Closest approach.** A car at 50 mph covers 110 m in 5 s, so a fix may never land inside a 46 m radius even though the car drove right past. So the server checks the **line between each pair of consecutive fixes** and finds the closest point on it to each automatic stop the team hasn't been dealt at.
+- **When a pass counts:**
+  - the closest point is within the radius;
+  - the two fixes are at most 60 s apart;
+  - their accuracy is no worse than the radius (or 30 m, whichever is larger).
+
+  The check-in's time and position are those of the closest point, interpolated.
+- **Repeats:** a pass counts once per team per stop, and later passes do nothing. Fixes that arrive late are slotted in by time, and each pair is checked once.
+- **Implausible fixes:** a jump that would need more than 150 mph is ignored, and logged for the organizer.
+- **Load:** 60 cars posting every 15 s is 4 posts a second, each a few rows. Only automatic stops near the latest fixes are checked: a cheap distance test first, then the line test.
+
+**I'm here** uses the photo rally's Mark (8 s of fixes, the median, refused if the car is moving), counting it if it's within the stop's radius. **Staffed**: a helper opens the event's **Staffed stops** page on their phone, picks the stop, and taps the team (mock-up 30). A team can also scan the stop's printed QR code. Its token names the stop, and the scan is accepted only while the event is running.
+
+Every check-in is kept in `checkins` with its `source` (`auto`, `mark`, `staff` or `qr`), and organizers can deal by hand from the live board, with a reason.
+
+### Dealing
+
+- **Shared shoe (default).**
+  - The shoe holds enough decks for every team at every stop: decks = ⌈teams × card stops ÷ 52⌉, at least 1, with the organizer able to set more.
+  - It's shuffled with a cryptographically random shuffle when the event goes active, and kept on the server (`poker_shoe`: `event_id`, `seq`, `card`, `dealt_to`, `dealt_at`).
+  - A deal takes the next card inside one write transaction, so two teams can't get the same card at the same moment.
+  - If the shoe runs out (teams added late), a freshly shuffled deck is added and the board says so.
+- **Fresh deck per team.** Each team's deck is shuffled on its first deal. A team never gets the same card twice.
+- **What a card is:** rank and suit (`QH`, `10S`), stored as the check-in's award (`awards`: `checkin_id`, `value_json`, `points`).
+- **Pre-run teams** deal from a separate test shoe, so testing never uses up the event's cards. Clearing test results clears their cards.
+- **Later, not in the first version:** wild cards, buying an extra card, and discarding and redrawing at the finish. They're event settings, added when someone asks for them.
+
+### Hands and results
+
+- **The best five:** with five or more cards, the best five count, so a sixth stop gives a better chance. With fewer than five, the hand is what it is: a pair still beats a high card.
+- **Ranking:** the standard order, high card up to straight flush. With more than one deck, **five of a kind** ranks above a straight flush. A tie is broken by kickers. Hands that are exactly equal share the place, and the organizer can break that tie by hand (a high-card draw at the finish, say).
+- **Results:** results and the team's phone show each hand with its cards, its name ("Full house, queens over sevens") and its place. Face-down events show the hands only once the results are published.
+
+### Screens (mock-ups 26 to 33)
+
+- **26. Card stop editor (phone).** Name and description, the three-way **How** control, **Shown on the team's list** as a switch, the radius, and the position capture and map shared with photo spots.
+- **27. Team phone, running.** The tracking bar ("Tracking on · keep this screen on"). The hand so far (face up) with its name ("Pair of queens"). The shown stops (with **I'm here** where that's how), and "2 hidden stops along the way".
+- **28. Card dealt.** A full-screen card for a few seconds: "Old mill: queen of hearts". Then back to the hand.
+- **29. Face-down event.** Card backs, "3 cards so far · turned over at the finish".
+- **30. Staffed stop (helper's phone).** The stop's name, then the teams by car number, each with **Deal**, or ✓ and the card already dealt.
+- **31. Live board, poker run.** The map with each team's last position and the stops. Each team row shows its cards and best hand. A team not heard from for 5 minutes is flagged.
+- **32. Results, poker run.** Ranked hands with their cards and names, with ties marked.
+- **33. Poker rules (event page, Live settings).**
+  - **Deck:** shared shoe (decks: auto or a number) or a fresh deck per team.
+  - **Cards:** face up as dealt, or face down until the finish.
+  - **Positions:** keep for N days.
+
+### Build order
+
+1. This design and the mock-ups.
+2. **Card stops:** the `poker` route type (in preview), card stop lines (`how=`), and the Card stops editor on the shared parts.
+3. **Automatic check-ins:**
+   - the phone's fixes, through the offline queue, with the tracking bar and wake lock;
+   - `positions`, closest approach on each pair of fixes, and deleting positions after the event;
+   - tests with recorded tracks (a pass at 50 mph, a dead zone, a late batch, a wrong-way U-turn).
+4. **Dealing:**
+   - the shoe and fresh decks, and deals from all three ways of checking in;
+   - the team's phone (face up or down), the staffed stops page and stop QR codes;
+   - pre-run test shoes.
+5. **Hands, results and the live board** for poker runs.
+6. **A 60-car load test** (simulated phones posting fixes), then the poker run tutorial guide and screenshots, and the type out of preview.
+
+### Open questions
+
+- [ ] **A team that never passes a hidden stop** (a wrong turn) gets no card there. Should the organizer be able to deal it a card at the finish (a "missed stop" card), or does it play the hand it has?
+- [ ] **Ties:** is "share the place, organizer breaks it by hand" right, or should a tie go to the team that finished first?
+
 ## Open questions
 
-- [ ] **Poker deck:** shared shoe or a fresh deck per team as the default?
+- [x] **Poker deck:** the organizer chooses per event; a shared shoe is the default (decided Dec 2, 2026).
 - [ ] **Course marker rules:** count once per team, cancel off-course on return, order required?
-- [ ] **Hosting for automatic check-ins:** stay on GoDaddy, or move live events to a small VPS where WebSockets and background jobs work?
+- [x] **Hosting for automatic check-ins:** stay on GoDaddy, with polling and a load test (decided Dec 2, 2026).
 - [ ] **Native app:** acceptable to start as a web page, given tracking pauses when the screen locks?
