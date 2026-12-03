@@ -10,6 +10,7 @@ Teams are placed on the map where they last checked in: a photo rally's phones s
 marks. A phone's visits to its run pages update teams.last_seen_at, so a team that goes quiet while
 the event runs is flagged.
 """
+import json
 import uuid
 from datetime import datetime, timezone
 
@@ -39,7 +40,7 @@ def live_tabs(e):
     """The tabs across a live event's board, results and grading pages (_live_tabs.html)."""
     route = live.event_and_route(e["id"])[1]
     tabs = {"board": url_for("board.board", eid=e["id"]), "results": None, "grading": None, "pending": 0}
-    if route["kind"] in ("photo", "hunt"):
+    if route["kind"] in ("photo", "hunt", "poker"):
         tabs["results"] = url_for("photo.results", eid=e["id"])
     if route["kind"] == "hunt" and perms.can_edit_event(e, g.user):
         import qa_views
@@ -122,7 +123,8 @@ def board_data(e, route):
                "joined": t["joined_at"] is not None, "last_seen": _iso(seen),
                "idle_min": None if idle is None else int(idle), "stale": is_stale,
                "reached": len(reached.get(t["id"], set()) & placed_keys),
-               "lat": lc["lat"] if lc else None, "lon": lc["lon"] if lc else None,
+               "lat": lc["lat"] if lc and (lc["lat"], lc["lon"]) != (0.0, 0.0) else None,      # 0,0: dealt with
+               "lon": lc["lon"] if lc and (lc["lat"], lc["lon"]) != (0.0, 0.0) else None,      # no position known
                "last_stop": lc["stop_key"] if lc else None, "last_time": _iso(lc["server_ts"]) if lc else None}
         team_rows.append(row)
         if is_stale:
@@ -150,6 +152,12 @@ def board_data(e, route):
         if t["source"] == "self":
             feed.append({"type": "signup", "time": _iso(t["created_at"]), "team_id": t["id"], "team": _team_label(t)})
     qa_part = _qa_board(e, teams, team_by_id, can_edit) if route["kind"] == "hunt" else None
+    poker_part = _poker_board(e, teams, can_edit, running) if route["kind"] == "poker" else None
+    if poker_part:
+        for r in team_rows:
+            r.update(poker_part["per_team"][r["id"]])
+        stale = [r for r in team_rows if r["stale"]]
+        stale.sort(key=lambda r: -(r["idle_min"] or 0))
     if qa_part:
         feed += qa_part["feed"]
         for r in team_rows:
@@ -161,6 +169,10 @@ def board_data(e, route):
     counts = {"teams": len(teams), "joined": sum(1 for r in team_rows if r["joined"]),
               "reached": sum(r["reached"] for r in team_rows), "possible": len(teams) * len(placed),
               "finished": finished, "stale": len(stale)}
+    if poker_part:
+        counts.update(reached=poker_part["dealt"], possible=len(teams) * poker_part["n_stops"],
+                      finished=sum(1 for r in team_rows if r["finished"]), stale=len(stale),
+                      flagged=sum(1 for r in team_rows if r["missed_flag"]))
     if qa_part:
         n_q = qa_part["questions"]
         counts.update(possible=len(teams) * n_q, pending=qa_part["pending"],
@@ -172,8 +184,9 @@ def board_data(e, route):
         "now": _iso(now), "poll_s": POLL_S, "stale_min": STALE_MIN, "units": u,
         "unit_label": "m" if u == "metric" else "ft",
         "can_edit": can_edit and stages.teams_open(e),
-        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] != "hunt",
-        "stop_word": {"photo": "spot", "hunt": "question"}.get(route["kind"], "stop"),
+        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] not in ("hunt", "poker"),
+        "stop_word": {"photo": "spot", "hunt": "question", "poker": "card stop"}.get(route["kind"], "stop"),
+        "shoe": poker_part["shoe"] if poker_part else None, "no_fix_min": NO_FIX_MIN,
         "kind": route["kind"], "map": route["kind"] != "hunt",       # a Q&A rally places nothing
         "questions": qa_part["questions"] if qa_part else 0,
         "grading_url": url_for("qa.grading", eid=e["id"]) if qa_part and can_edit else "",
@@ -181,6 +194,67 @@ def board_data(e, route):
         "counts": counts,
         "stops": stops, "teams": team_rows, "stale": stale, "feed": feed,
     }
+
+
+NO_FIX_MIN = 5          # a poker run team whose phone sent no position this long while running is flagged
+
+
+def _poker_board(e, teams, can_edit, running):
+    """A poker run's part of the board: each team's cards and best hand, where its phone last was,
+    teams gone quiet (no positions for 5 minutes while the event runs and stops are automatic),
+    finished teams over the missed-stop allowance with what their track shows, and the shoe."""
+    import checkins_auto
+    import poker_deal
+    import poker_hands
+    u = live.units_of(e)
+    stops_ = poker_deal.card_stops(e)
+    tracks = checkins_auto.tracks(e)
+    allowance = poker_deal.rules(e)["missed"]
+    pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
+    cards = {}
+    for a in db.all("SELECT a.team_id, a.value_json, a.stop_key, c.source FROM awards a JOIN checkins c ON c.id = a.checkin_id "
+                    "WHERE a.event_id = ? ORDER BY a.id", e["id"]):
+        cards.setdefault(a["team_id"], []).append({"card": json.loads(a["value_json"])["card"], "stop": a["stop_key"],
+                                                   "source": a["source"]})
+    now_ms = datetime.now(timezone.utc).timestamp() * 1000
+    per_team, dealt = {}, 0
+    for t in teams:
+        mine = cards.get(t["id"], [])
+        dealt += len(mine)
+        values = [c["card"] for c in mine]
+        fix = checkins_auto.last_fix(t["id"])
+        quiet = None if fix is None else int((now_ms - fix["at_ms"]) / 60000)
+        finished = poker_deal.finished(e, t)
+        gone = poker_deal.missed(e, t) if finished else []
+        evidence = []
+        if len(gone) > allowance:
+            for s in gone:
+                k = s.key.upper()
+                ref = positions.reference_point(pos.get(k), over.get(k), s) if s.how != "staff" else None
+                d = checkins_auto.evidence(t["id"], *ref) if ref else None
+                evidence.append({"key": k, "name": s.text or k,
+                                 "what": "staffed" if s.how == "staff" else "no fixes nearby" if d is None
+                                 else "track passed " + units.fmt_distance(d, u) + " away"})
+        row = {"cards": [{"card": c["card"], "short": poker_hands.short(c["card"]), "red": poker_hands.is_red(c["card"]),
+                          "stop": c["stop"], "source": c["source"]} for c in mine],
+               "hand": poker_hands.describe(values) if values else "No cards yet",
+               "finished": finished, "missed": len(gone), "missed_flag": len(gone) > allowance, "evidence": evidence,
+               "last_fix": _iso(datetime.fromtimestamp(fix["at_ms"] / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")) if fix else None,
+               "deal_url": url_for("poker.deal_by_hand", eid=e["id"], tid=t["id"]) if can_edit else ""}
+        if fix is not None:
+            row.update(lat=fix["lat"], lon=fix["lon"])
+        if tracks and running and t["joined_at"] is not None and not finished:
+            idle = quiet if quiet is not None else (int(db.seconds_between(t["joined_at"], db.now()) // 60))
+            row.update(stale=idle >= NO_FIX_MIN, idle_min=idle)
+        else:
+            row["stale"] = False
+        per_team[t["id"]] = row
+    left = db.one("SELECT COUNT(*) n FROM poker_shoe WHERE event_id = ? AND deck_key = 'main' "
+                  "AND dealt_at IS NULL", e["id"])["n"]
+    size = db.one("SELECT COUNT(*) n FROM poker_shoe WHERE event_id = ? AND deck_key = 'main'", e["id"])["n"]
+    shoe = (f"shoe: {size // 52} deck{'s' if size // 52 != 1 else ''}, {left} cards left" if size
+            else "shoe: shuffled at the first card") if poker_deal.rules(e)["deck"] == "shared" else "a fresh deck per team"
+    return {"per_team": per_team, "dealt": dealt, "n_stops": len(stops_), "shoe": shoe}
 
 
 def _qa_board(e, teams, team_by_id, can_edit):
@@ -232,7 +306,7 @@ def board(eid):
     e, route = board_event(eid)
     data = board_data(e, route)
     return render_template("board.html", e=e, route=route, data=data,
-                           results_url=url_for("photo.results", eid=eid) if route["kind"] in ("photo", "hunt") else None)
+                           results_url=url_for("photo.results", eid=eid) if route["kind"] in ("photo", "hunt", "poker") else None)
 
 
 @bp.route("/events/<int:eid>/board.json")

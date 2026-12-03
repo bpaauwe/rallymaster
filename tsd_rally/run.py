@@ -188,7 +188,10 @@ def home():
     stops = team_stops(e, team) if sees and kind != "hunt" else []
     questions = team_questions(e, team) if sees and kind == "hunt" else []
     poker = poker_deal.team_view(e, team) if kind == "poker" and (sees or stages.results_public(e)) else None
-    results_url = url_for("photo.team_results") if stages.results_public(e) and kind in ("photo", "hunt") else None
+    if poker and stages.status(e) in ("active", "closed"):
+        import poker_results                     # its place once results are out; its draw-off cards in a tie
+        poker["standing"] = poker_results.team_place(e, team)
+    results_url = url_for("photo.team_results") if stages.results_public(e) and kind in ("photo", "hunt", "poker") else None
     return render_template("play/team.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
                            svg=svg, new=new, stops=stops, questions=questions, sees_route=sees, poker=poker,
                            cards=poker_hands,
@@ -271,7 +274,7 @@ def offline_manifest():
         else:
             pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
             media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
-    if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt"):
+    if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt", "poker"):
         pages.append(url_for("photo.team_results"))
     assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js",
                                                                  "apple-touch-icon.png")]

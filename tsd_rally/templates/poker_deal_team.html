@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% from 'play/_cards.html' import pc with context %}
+{% block title %}Cards - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> /
+ <a href="{{ url_for('board.board', eid=e.id) }}">live board</a> / cards</nav>
+<h1 style="margin:8px 0 4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</h1>
+<p class="muted" style="margin:0 0 14px">{{ hand }} · {{ rows|selectattr('card')|list|length }} of {{ rows|length }} cards
+ {% if finished %}· finished{% endif %}{% if team.prerun %} · <span class="badge warn">Test</span>{% endif %}</p>
+{% if finished and rows|rejectattr('card')|list %}<p class="notice warn">Finished with {{ rows|rejectattr('card')|list|length }} stop{{ 's' if rows|rejectattr('card')|list|length != 1 }} missed,
+ more than the {{ allowance }} filled in automatically. Deal the ones you decide to, below.</p>{% endif %}
+<form method="post" class="card stack" style="gap:0;padding:0">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <table class="list"><thead><tr><th></th><th>Card stop</th><th>Card</th><th>How</th></tr></thead><tbody>
+ {% for r in rows %}<tr>
+  <td>{% if not r.card and can_deal %}<input type="checkbox" name="stop" value="{{ r.key }}" aria-label="Deal {{ r.stop.text or r.key }}">{% endif %}</td>
+  <td><b>{{ r.stop.text or r.key }}</b> <span class="small muted">{{ r.key }}{% if not r.stop.shown %} · hidden{% endif %}</span></td>
+  <td>{% if r.card %}{{ pc(r.card, 'sm') }}{% else %}<span class="muted">none</span>{% endif %}</td>
+  <td class="small">{% if r.card %}{{ r.how }}{% if r.note %} · <span class="muted">{{ r.note }}</span>{% endif %}
+   {% elif r.evidence %}<span{% if r.evidence.startswith('no fixes') %} class="muted"{% endif %}>{{ r.evidence|capitalize }}</span>{% else %}<span class="muted">staffed</span>{% endif %}</td>
+ </tr>{% endfor %}</tbody></table>
+ {% if can_deal and rows|rejectattr('card')|list %}<div class="stack" style="gap:8px;padding:14px">
+  <label class="f"><span>Reason <span class="muted">(kept with each card and shown on the board)</span></span><input name="reason" maxlength="160" placeholder="e.g. phone battery died between the mill and the bridge"></label>
+  <div><button class="primary">Deal the ticked cards</button></div></div>
+ {% elif not can_deal %}<p class="small muted" style="padding:14px;margin:0">Cards are dealt while the event is active (or to a pre-run team while it's open).</p>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% from 'play/_cards.html' import pc with context %}
+{% block title %}Results - {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+{% set active = 'results' %}{% include '_live_tabs.html' %}
+<div class="row between top" style="margin:10px 0 16px">
+ <div><h1>Results</h1>
+  <p class="muted" style="margin:6px 0 0">Best five cards from {{ n_stops }} card stop{{ 's' if n_stops != 1 }} · {{ d.rows|length }} team{{ 's' if d.rows|length != 1 }}
+   · exact ties: {{ 'draw-off' if d.rule == 'drawoff' else 'share the place' }}
+   {% if stage == 'open' %}· <strong>test results</strong> from pre-run teams{% elif stage != 'closed' %}· <strong>not final</strong>: teams see results when you close the event{% endif %}</p></div>
+ <a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a>
+</div>
+{% if d.open_ties %}<p class="notice warn" id="ties">{{ d.open_ties }} exact tie{{ 's' if d.open_ties != 1 }} to draw off{% if can_edit %} below{% endif %}. Until then {{ 'they share their places' if d.open_ties != 1 else 'it shares its place' }}.</p>{% endif %}
+
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th>Place</th><th>Car</th><th>Team</th><th>Best five</th><th>Hand</th><th>Other cards</th><th></th></tr></thead>
+ <tbody>{% for r in d.rows %}<tr{% if r.tie is not none and d.ties[r.tie].open %} style="background:#fffbeb"{% endif %}>
+  <td><strong>{{ r.place_label }}</strong></td><td>{{ r.team.car_no or '' }}</td>
+  <td>{{ r.team.name }}{% if r.team.prerun %} <span class="badge warn">Test</span>{% endif %}</td>
+  <td><span class="cards-row">{% for c in r.five %}{{ pc(c, 'sm') }}{% endfor %}</span></td>
+  <td>{{ r.name }}{% if r.draws %}<div class="small muted">draw-off: {% for c in r.draws %}{{ cards.short(c) }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}</td>
+  <td><span class="cards-row">{% set extra = r.cards|list %}{% for c in r.five %}{% if c in extra %}{% set _ = extra.remove(c) %}{% endif %}{% endfor %}{% for c in extra %}{{ pc(c, 'sm dim') }}{% endfor %}</span></td>
+  <td>{% if can_edit %}<a class="small" href="{{ url_for('poker.deal_by_hand', eid=e.id, tid=r.team.id) }}">Cards…</a>{% endif %}</td>
+ </tr>{% else %}<tr><td colspan="7" class="muted">No teams yet.</td></tr>{% endfor %}</tbody></table></div></section>
+
+{% if d.ties %}<h2 style="margin:22px 0 8px" id="{{ 'ties' if not d.open_ties else 'tie-list' }}">Exact ties</h2>{% endif %}
+{% for t in d.ties %}{% set ti = loop.index0 %}
+<section class="card stack" style="gap:10px;margin-bottom:12px{% if t.open %};border-color:#fcd34d;background:#fffbeb{% endif %}">
+ <div class="row between"><b>Tie for {{ t.label }}: {% for r in t.teams %}{% if r.team.car_no %}Car {{ r.team.car_no }}{% else %}{{ r.team.name }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %} ({{ t.teams[0].name }})</b>
+  <span class="small muted">{% if t.manual %}Order set by hand{% elif t.shared %}They share the place{% elif t.open %}Draw-off: round {{ t.next_round }} next{% else %}Settled by the draw-off{% endif %}</span></div>
+ {% if t.rounds %}<table class="list"><thead><tr><th>Team</th>{% for k in t.rounds %}<th>Round {{ loop.index }}</th>{% endfor %}<th>Place</th></tr></thead><tbody>
+  {% for r in t.teams %}<tr><td>{% if r.team.car_no %}Car {{ r.team.car_no }} · {% endif %}{{ r.team.name }}</td>
+   {% for k in t.rounds %}<td>{% set c = r.draws[loop.index0] if loop.index0 < r.draws|length else none %}{% if c %}{{ pc(c, 'sm') }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+   <td>{{ r.place_label }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+ {% if can_edit %}<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:wrap">
+  {% if t.open %}<form method="post" action="{{ url_for('poker.tie', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <input type="hidden" name="tie" value="{{ ti }}"><button class="primary" name="action" value="draw">Draw round {{ t.next_round }}</button>
+   <span class="small muted">One card each for {{ t.still|length }} team{{ 's' if t.still|length != 1 }}, from a fresh deck kept apart from the shoe. Highest rank wins; suits don't count.</span></form>{% endif %}
+  {% if t.manual %}<form method="post" action="{{ url_for('poker.tie', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <input type="hidden" name="tie" value="{{ ti }}"><button class="small" name="action" value="unset">Clear the order set by hand</button></form>
+  {% else %}<details><summary class="small">Set the order by hand</summary>
+   <form method="post" action="{{ url_for('poker.tie', eid=e.id) }}" class="stack" style="gap:6px;margin-top:8px"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tie" value="{{ ti }}"><span class="small muted">If you'd rather draw with a real deck at the awards. Number them 1 (best) to {{ t.teams|length }}.</span>
+    {% for r in t.teams %}<label class="small"><input type="number" name="pos_{{ r.team.id }}" min="1" max="{{ t.teams|length }}" value="{{ loop.index }}" style="width:60px"> {% if r.team.car_no %}Car {{ r.team.car_no }} · {% endif %}{{ r.team.name }}</label>{% endfor %}
+    <div><button class="small" name="action" value="order">Set the order</button></div></form></details>{% endif %}
+ </div>{% endif %}
+</section>{% endfor %}
+{% endblock %}

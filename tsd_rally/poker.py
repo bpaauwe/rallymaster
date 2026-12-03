@@ -212,7 +212,8 @@ def rules_context(e):
     return {"r": r, "decks": deal.DECKS, "faces": deal.FACES, "ties": deal.TIES, "deck_locked": deal.shoe_started(e),
             "auto_decks": deal.decks_needed(dict(e, settings_json=json.dumps({"poker": dict(r, decks=0)}))),
             "editable": stages.status(e) not in ("closed", "cancelled"),
-            "n_staffed": sum(1 for s in deal.card_stops(e) if s.how == "staff")}
+            "n_staffed": sum(1 for s in deal.card_stops(e) if s.how == "staff"),
+            "open_ties": __import__("poker_results").standings(e)["open_ties"] if stages.status(e) == "active" else 0}
 
 
 @bp.route("/events/<int:eid>/poker-rules", methods=["POST"])
@@ -320,3 +321,131 @@ def stop_codes(eid):
         url = live.public_base() + url_for("run.qr_stop", token=run.qr_token(e["id"], s.key))
         items.append({"stop": s, "url": url, "svg": qr.svg(url, f"QR code for the card at {s.text or s.key}")})
     return render_template("stop_codes.html", e=e, items=items, all=bool(request.args.get("all")))
+
+
+# ---------------------------------------------------------------- results, the draw-off, dealing by hand
+
+def results_view(e, route):
+    """The poker run's results for organizers and helpers (photo.results hands poker runs here)."""
+    import perms
+    import poker_hands
+    import poker_results
+    import stages
+    d = poker_results.standings(e)
+    can_edit = perms.can_edit_event(e, g.user) and stages.status(e) in ("open", "active")
+    return render_template("poker_results.html", e=e, d=d, cards=poker_hands, stage=stages.status(e), can_edit=can_edit,
+                           n_stops=len(__import__("poker_deal").card_stops(e)))
+
+
+@bp.route("/events/<int:eid>/results/tie", methods=["POST"])
+@auth.login_required
+def tie(eid):
+    """A tie: draw the next round, set the order by hand, or go back to the draw."""
+    import poker_results
+    import stages
+    e, _ = poker_event(eid, edit=True)
+    if stages.status(e) not in ("open", "active"):
+        abort(403)
+    d = poker_results.standings(e)
+    f = request.form
+    try:
+        t = d["ties"][int(f.get("tie", ""))]
+    except (ValueError, IndexError):
+        abort(400)
+    ids = [r["team"]["id"] for r in t["teams"]]
+    back = redirect(url_for("photo.results", eid=eid) + "#ties")
+    if f.get("action") == "draw":
+        if not t["open"]:
+            flash("That tie is already settled.")
+            return back
+        got = poker_results.draw_round(e, t["still"], g.user["id"])
+        flash(f"Round {t['next_round']}: " + ", ".join(
+            f"{_label(r['team'])} {__import__('poker_hands').short(got[r['team']['id']])}" for r in t["teams"]
+            if r["team"]["id"] in got) + ".")
+    elif f.get("action") == "order":
+        try:
+            pos = {tid: int(f.get(f"pos_{tid}", "")) for tid in ids}
+        except ValueError:
+            pos = {}
+        if sorted(pos.values()) != list(range(1, len(ids) + 1)):
+            flash(f"Number the teams 1 to {len(ids)}, each once.")
+            return back
+        poker_results.set_order(e, sorted(ids, key=lambda i: pos[i]), g.user["id"])
+        flash("The order is set by hand.")
+    elif f.get("action") == "unset":
+        poker_results.clear_order(e, ids)
+        flash("The order set by hand is cleared.")
+    return back
+
+
+def _label(t):
+    return f"Car {t['car_no']}" if t["car_no"] else t["name"]
+
+
+@bp.route("/events/<int:eid>/poker/team/<int:tid>", methods=["GET", "POST"])
+@auth.login_required
+def deal_by_hand(eid, tid):
+    """An organizer deals a team cards by hand: missed stops (with what its track shows), a phone
+    that failed, a staffed stop with no helper. Each with a reason."""
+    import checkins_auto
+    import poker_deal as deal
+    import poker_hands
+    import positions as pos_
+    import stages
+    import units as units_
+    e, _ = poker_event(eid, edit=True)
+    team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", tid, eid)
+    if team is None:
+        abort(404)
+    can_deal = stages.status(e) == "active" or (stages.status(e) == "open" and team["prerun"])
+    if request.method == "POST":
+        if not can_deal:
+            abort(403)
+        keys = [k.upper() for k in request.form.getlist("stop")]
+        reason = " ".join((request.form.get("reason") or "").split())[:160]
+        if not keys:
+            flash("Tick the stops to deal.")
+        elif not reason:
+            flash("Give a reason: it's kept with each card and shown on the board.")
+        else:
+            got = [deal.deal(e, team, k, "staff", user_id=g.user["id"], note=f"by hand: {reason}", finish=False)
+                   for k in keys if k in {s.key.upper() for s in deal.card_stops(e)}]
+            flash(f"Dealt {_label(team)} {sum(1 for a in got if a)} card{'s' if sum(1 for a in got if a) != 1 else ''}.")
+        return redirect(url_for("poker.deal_by_hand", eid=eid, tid=tid))
+    have = {a["stop_key"]: a for a in db.all("SELECT a.*, c.source, c.note, c.server_ts FROM awards a JOIN checkins c "
+                                              "ON c.id = a.checkin_id WHERE a.team_id = ?", tid)}
+    p, over = pos_.for_version(e["route_version_id"]), pos_.overrides(e["id"])
+    u = __import__("live").units_of(e)
+    rows = []
+    for s in deal.card_stops(e):
+        k = s.key.upper()
+        a = have.get(k)
+        ev = None
+        if a is None and (s.how or "auto") != "staff":
+            ref = pos_.reference_point(p.get(k), over.get(k), s)
+            d = checkins_auto.evidence(tid, *ref) if ref else None
+            ev = ("no fixes nearby" if d is None else f"track passed {units_.fmt_distance(d, u)} away")
+        rows.append({"stop": s, "key": k, "card": json.loads(a["value_json"])["card"] if a else None,
+                     "how": deal.SOURCES.get(a["source"], a["source"]) if a else None, "note": a["note"] if a else "",
+                     "evidence": ev})
+    return render_template("poker_deal_team.html", e=e, team=team, rows=rows, cards=poker_hands, can_deal=can_deal,
+                           finished=deal.finished(e, team), allowance=deal.rules(e)["missed"],
+                           hand=poker_hands.describe([r["card"] for r in rows if r["card"]]))
+
+
+def results_csv(e):
+    import csv
+    import io
+    import poker_results
+    import routeinfo
+    from flask import Response
+    d = poker_results.standings(e)
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(["Place", "Car", "Team", "Hand", "Best five", "All cards", "Draw-off"])
+    for r in d["rows"]:
+        w.writerow([r["place_label"], r["team"]["car_no"] or "", r["team"]["name"], r["name"], " ".join(r["five"]),
+                    " ".join(r["cards"]), " ".join(r["draws"])])
+    name = routeinfo.file_name(e["title"], "_results.csv")
+    return Response("﻿" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})

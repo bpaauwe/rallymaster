@@ -126,3 +126,14 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
 .live-tabs a:hover{color:var(--ink)}
 .live-tabs a[aria-current]{background:var(--card);border-color:var(--line);color:var(--accent-ink)}
 .live-tabs .to-event{margin-left:auto;font-weight:400}
+
+/* Playing cards (poker runs; templates/play/_cards.html), on any page */
+.pc{display:inline-block;position:relative;flex:none;width:58px;height:82px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;
+ box-shadow:0 1px 3px #0002;font:700 17px/1 Georgia,'Times New Roman',serif;color:#111;vertical-align:middle}
+.pc.red{color:#c0262d} .pc .tl{position:absolute;left:6px;top:6px;text-align:center;line-height:1.05}
+.pc .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px}
+.pc.back{background:repeating-linear-gradient(45deg,#1d4ed8 0 6px,#1e40af 6px 12px);border:3px solid #fff;box-shadow:0 0 0 1px #cbd5e1}
+.pc.empty{border-style:dashed;box-shadow:none;background:transparent}
+.pc.sm{width:34px;height:48px;font-size:12px;border-radius:5px} .pc.sm .mid{font-size:17px} .pc.sm .tl{left:3px;top:3px}
+.pc.dim{opacity:.4}
+.cards-row{display:inline-flex;gap:4px;flex-wrap:wrap;vertical-align:middle}

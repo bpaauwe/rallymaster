@@ -351,6 +351,11 @@ def _results_summary(e, route):
         d = qa_views.scored(e)[2]
         return [dict(r, total_text=f"{r['total']} point{'s' if r['total'] != 1 else ''}", missing=r["right"])
                 for r in d["ranked"][:10]]
+    if route["kind"] == "poker":
+        import poker_results
+        return [{"rank": r["place_label"], "tied": False, "team": r["team"], "total_text": r["name"],
+                 "missing": " ".join(__import__("poker_hands").short(c) for c in r["five"])}
+                for r in poker_results.standings(e)["rows"][:10]]
     if route["kind"] != "photo":
         return None
     import photo

@@ -796,6 +796,18 @@ Built Dec 3, 2026.
 - **The team's phone:** the hand and its name, the card stops (I'm here where that's how, staffed ones marked, hidden ones once dealt), and a full-screen card when one is dealt (`static/poker-hand.js`, asking `/team/hand` every 20 s and reading the fixes and I'm here replies). Face down shows card backs and "3 cards so far" until the event closes. After it closes, the phone shows the hand face up.
 - **Poker rules** on the event page: deck (locked once cards are dealt), cards face up or down, missed stops filled in, exact ties; and Keep positions for N days in Live settings.
 
+### As built: results, the board and ties (step 5)
+
+Built Dec 3, 2026.
+
+- **Results** (`poker_results.py`, the Results tab): places, each team's best five and hand, its other cards, and a CSV. Exact ties show as "3=" until settled. The event page's closed summary, the team's phone ("1st place") and the teams' results page (`/team/results`) use the same standings.
+- **The draw-off:** each tie gets a box with **Draw round N**: one card each for the teams still tied, from a draw-off deck (`poker_shoe` key `drawoff`) kept apart from the shoe. Highest rank wins, suits don't count; teams still level draw again, so a three-way tie can settle 1st with one card and draw again for 2nd and 3rd. Draws are kept in `tiebreaks` and shown under the hands. **Set the order by hand** numbers the teams instead (and can be cleared). With **Share the place**, ties stay "3=". Closing the event with a tie not drawn off asks first. Tied teams' phones show their draw-off cards.
+- **The live board** for poker runs lists the teams like a Q&A rally's: their cards, best hand, when their phone last sent a position, and flags.
+  - **No position for 5 minutes** while the event runs (with automatic stops) flags a team, instead of the 20 minutes not seen.
+  - **Missed stops to decide:** a team that finished over the missed-stop allowance is flagged, with each missed stop and what its track shows ("track passed 33 ft away", or "no fixes nearby").
+  - The map places teams where their phone last sent a position. The shoe's state (decks, cards left) heads the list.
+- **Dealing by hand** (`/events/<id>/poker/team/<team>`, from **Deal missed cards…** or **Deal by hand…** on the board, and **Cards…** on the results): every card stop with the card or what the track shows; tick the ones to deal and give a reason, kept with each card.
+
 ### Build order
 
 1. This design and the mock-ups.

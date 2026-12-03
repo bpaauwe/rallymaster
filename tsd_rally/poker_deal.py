@@ -60,7 +60,7 @@ def card_stops(e):
 
 
 def shoe_started(e):
-    return db.one("SELECT 1 FROM poker_shoe WHERE event_id = ? AND deck_key NOT LIKE 'test%' LIMIT 1", e["id"]) is not None
+    return db.one("SELECT 1 FROM poker_shoe WHERE event_id = ? AND deck_key NOT LIKE 'test%' AND deck_key != 'drawoff' LIMIT 1", e["id"]) is not None
 
 
 def deck_key(e, team):

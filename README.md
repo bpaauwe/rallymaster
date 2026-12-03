@@ -96,6 +96,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `poker.py`, `templates/card_stops.html`, `static/card-stop.js` | Poker runs (in preview): the Card stops editor (how each card is got, shown or hidden, radius, position) |
 | `checkins_auto.py`, `static/track.js` | Automatic check-ins: the team's phone sends where it is while the event runs, and the server checks the line between each pair of fixes against the automatic stops |
 | `poker_hands.py`, `poker_deal.py`, `templates/staffed.html`, `templates/stop_codes.html`, `static/poker-hand.js` | Poker runs: hands and their names, the shoe and dealing from every way of checking in, finishing, the staffed stops page, stop QR codes, and the team's cards on the phone |
+| `poker_results.py`, `templates/poker_results.html`, `templates/poker_deal_team.html` | Poker run results, exact ties (the draw-off or an order set by hand), and dealing missed cards by hand |
 | `positions.py` | Stop positions and photos (in each stop's `route_stops` row), drafts, and who may see a photo |
 | `photo_scoring.py` | Photo rally scoring and the pin check, pure functions (from photo-rally) |
 | `stops.py`, `stopstore.py` | Stops: the `[STOPS]` text format (reading, checking and writing it), and the `route_stops` table that keeps each route version's stops (import, export, copying forward, converting routes saved with stops in their text) |
