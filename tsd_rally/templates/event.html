@@ -59,7 +59,9 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="vh" for="other-route">Choose a different route</label>
     <select id="other-route" name="route_id">{% for r in other_routes %}<option value="{{ r.id }}"{% if r.id == route.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
-    <button class="small" name="action" value="change">Use this route</button></form>{% endif %}
+    <button class="small" name="action" value="change">Use this route</button></form>
+   <span class="small">Need a different kind of event? <a href="{{ url_for('events.route_type', eid=e.id) }}">Change route type…</a>
+    <span class="muted">(change this route, or copy it as the new type for this event)</span></span>{% endif %}
    
    </div>
   </details>

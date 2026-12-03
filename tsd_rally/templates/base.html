@@ -9,7 +9,7 @@
 </head><body class="site">
 {% include '_nav.html' %}
 <main>
-{% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
+{% include '_flashes.html' %}
 {% block main %}{% endblock %}
 </main>
 <script src="{{ url_for('static', filename='logo.js') }}"></script>

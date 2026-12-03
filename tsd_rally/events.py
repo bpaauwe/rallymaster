@@ -487,19 +487,100 @@ def change_route(eid):
         vid = route["current_version_id"]
         new_kind, old_kind = route["kind"], route_for_version(e["route_version_id"])["kind"]
         if new_kind != old_kind:
-            flash("Choose a route of the same type (TSD rally or group drive) as the event's current route.")
+            flash(f"Choose a route of the same type ({route_kinds.label(old_kind)}) as the event's current route, "
+                  f"or use Change route type.")
             return redirect(url_for("events.event", eid=eid) + "#route")
         flash(f"The event now uses \"{route['name']}\".")
-    db.update("events", "id = ?", [eid], route_version_id=vid, updated_at=db.now())
-    if vid != e["route_version_id"]:
-        # test marks and answers were made on the old route
-        stages.clear_results([t["id"] for t in db.all("SELECT id FROM teams WHERE event_id = ? AND prerun = 1", eid)])
-        # a key that names a different stop now (a deleted stop's key used again) starts over
-        for key in stopstore.changed_keys(e["route_version_id"], vid):
-            db.run("DELETE FROM qa_rulings WHERE event_id = ? AND question_key = ?", eid, key)
-            db.run("DELETE FROM event_stop_overrides WHERE event_id = ? AND stop_key = ?", eid, key)
+    _switch_to(e, vid)
     bump_public_after(route["id"], e["event_date"])
     return redirect(url_for("events.event", eid=eid) + "#route")
+
+
+def _switch_to(e, vid, fresh=False):
+    """Point the event at route version vid. Pre-run teams' marks and answers were made on the old
+    route, so they're cleared; so are grading decisions and corrected pins for keys that now name a
+    different stop, or all of them when the route type changed (fresh)."""
+    eid = e["id"]
+    db.update("events", "id = ?", [eid], route_version_id=vid, updated_at=db.now())
+    if vid == e["route_version_id"]:
+        return
+    stages.clear_results([t["id"] for t in db.all("SELECT id FROM teams WHERE event_id = ? AND prerun = 1", eid)])
+    if fresh:
+        db.run("DELETE FROM qa_rulings WHERE event_id = ?", eid)
+        db.run("DELETE FROM event_stop_overrides WHERE event_id = ?", eid)
+        return
+    for key in stopstore.changed_keys(e["route_version_id"], vid):
+        db.run("DELETE FROM qa_rulings WHERE event_id = ? AND question_key = ?", eid, key)
+        db.run("DELETE FROM event_stop_overrides WHERE event_id = ? AND stop_key = ?", eid, key)
+
+
+def type_change_blocks(e, route, kind):
+    """(why the event can't change to route type kind at all, why the route itself can't be changed
+    in place); None where it can."""
+    if stages.setup_locked(e):
+        return "The route is locked once the event is active.", None
+    n_teams = db.one("SELECT COUNT(*) n FROM teams WHERE event_id = ?", e["id"])["n"]
+    if n_teams and not live.is_live(kind):
+        return (f"The event has {n_teams} team{'s' if n_teams != 1 else ''}, and a "
+                f"{route_kinds.in_sentence(kind)} doesn't run from phones. Remove the teams first."), None
+    if not perms.can_manage_route(route, g.user):
+        return None, "Only the route's owner or managers can change its type; you can make a copy."
+    others = db.one("SELECT COUNT(DISTINCT e.id) n FROM events e JOIN route_versions v ON v.id = e.route_version_id "
+                    "WHERE v.route_id = ? AND e.id != ?", route["id"], e["id"])["n"]
+    if others:
+        return None, (f"{others} other event{'s use' if others != 1 else ' uses'} this route and would change "
+                      f"type too; make a copy for this event instead.")
+    return None, None
+
+
+@bp.route("/events/<int:eid>/route-type", methods=["GET", "POST"])
+@auth.login_required
+def route_type(eid):
+    """Change the event's route to another type: change the route itself (a new version, converted
+    as Copy as… does) or copy it as the new type, and switch the event to the result. Before the
+    event is active only."""
+    import bulk
+    import library
+    e = editable_event(eid)
+    route = route_for_version(e["route_version_id"])
+    choices = {k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"]}
+    kind = request.values.get("kind")
+    if kind not in choices:
+        kind = next(iter(choices))
+    blocked, no_change = type_change_blocks(e, route, kind)
+    full = db.one("SELECT * FROM routes WHERE id = ?", route["id"])
+    v = library.version_of(full)
+    label = route_kinds.in_sentence(kind)
+    copy_name = f"{route['name']} ({label})"
+    if request.method == "POST":
+        if blocked:
+            flash(blocked)
+            return redirect(url_for("events.event", eid=eid) + "#route")
+        if request.form.get("action") == "change":
+            if no_change:
+                flash(no_change)
+                return redirect(url_for("events.route_type", eid=eid, kind=kind))
+            n_bad = bulk.change_kind(full, kind)
+            vid = db.one("SELECT current_version_id v FROM routes WHERE id = ?", route["id"])["v"]
+            msg = f"\"{route['name']}\" is now a {label}, and the event uses its new version."
+            if n_bad:
+                msg += f" {n_bad} line{'s' if n_bad != 1 else ''} need{'s' if n_bad == 1 else ''} checking in the route editor."
+        else:
+            body = library.converted(full, v, kind)[0]
+            new = library.save_copy(full, v, kind, copy_name, body,
+                                    f"Copied from {route['name']} v{v['number']} as a {label} for {e['title']}")
+            vid = db.one("SELECT current_version_id v FROM routes WHERE id = ?", new)["v"]
+            msg = (f"Copied to your routes as \"{copy_name}\", and the event uses the copy. "
+                   f"\"{route['name']}\" isn't changed.")
+        _switch_to(e, vid, fresh=True)
+        bump_public_after(route["id"], e["event_date"])
+        flash(msg)
+        return redirect(url_for("events.event", eid=eid) + "#route")
+    body, changes, problems = library.converted(full, v, kind)
+    return render_template("event_route_type.html", e=e, route=route, v=v, kind=kind, label=label, choices=choices,
+                           from_label=route_kinds.in_sentence(route["kind"]), blocked=blocked, no_change=no_change,
+                           copy_name=copy_name, body=body, changes=changes, problems=problems,
+                           older=e["route_version_id"] != full["current_version_id"])
 
 
 def save_print_list(e):
