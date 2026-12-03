@@ -1,0 +1,50 @@
+{% extends 'base.html' %}{% set nav = 'events' %}
+{% block title %}Change route type - {{ e.title }} - Route Sheets{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> /
+ <a href="{{ url_for('events.event', eid=e.id) }}#route">{{ e.title }}</a> / change route type</nav>
+<h1 style="margin:10px 0 6px">Change the route type</h1>
+<p class="muted" style="margin:0 0 14px">This event uses <b>{{ route.name }}</b>, a {{ from_label }}. Pick the type the event should be,
+ then change the route itself or make a copy of it for this event.</p>
+
+<form method="get" class="row" style="gap:8px;align-items:center;margin-bottom:14px">
+ <label for="rt-kind"><b>New type</b></label>
+ <select id="rt-kind" name="kind" onchange="this.form.submit()">{% for k, l in choices.items() %}<option value="{{ k }}"{% if k == kind %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+ <noscript><button class="small">Show</button></noscript>
+</form>
+
+{% if blocked %}<p class="notice">{{ blocked }}</p>
+{% else %}
+<div class="rt-choices">
+ <form method="post" class="card rt-choice"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}">
+  <h2>Change this route</h2>
+  <p class="small">Saves a new version of <b>{{ route.name }}</b> as a {{ label }}, converted as shown below, and the event uses it.
+   The route keeps its history{% if route.kind != kind %}, though its older versions are read as a {{ label }} from then on{% endif %}.</p>
+  {% if no_change %}<p class="small notice">{{ no_change }}</p><button class="primary" disabled>Change this route</button>
+  {% else %}<button class="primary" name="action" value="change">Change this route to a {{ label }}</button>{% endif %}
+ </form>
+ <form method="post" class="card rt-choice"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}">
+  <h2>Make a copy</h2>
+  <p class="small">A new private route in your routes, <b>{{ copy_name }}</b>, and the event uses it. <b>{{ route.name }}</b> isn't changed,
+   so other clubs and events keep it as a {{ from_label }}.</p>
+  <button{% if no_change %} class="primary"{% endif %} name="action" value="copy">Copy as a {{ label }}</button>
+ </form>
+</div>
+<p class="small muted">Either way: test marks and answers by pre-run teams, grading decisions and corrected pins start over.
+ {% if older %}Both start from the route's latest version, version {{ v.number }}, not the older one the event uses now.{% endif %}</p>
+{% endif %}
+
+<section class="card" style="margin-top:16px">
+ <h2>What changes in the text</h2>
+ {% if changes %}<ul>{% for c in changes %}<li>{{ c }}</li>{% endfor %}</ul>
+ {% else %}<p class="muted">Nothing: every line carries over as it is.</p>{% endif %}
+ {% if problems %}<h3 style="margin-top:14px">To check afterwards</h3>
+ <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+</section>
+<section class="card" style="margin-top:16px">
+ <h2>The route as a {{ label }}</h2>
+ <pre class="route">{{ body }}</pre>
+</section>
+<style>.rt-choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px}
+ .rt-choice h2{margin-top:0} @media (max-width:700px){.rt-choices{grid-template-columns:1fr}}</style>
+{% endblock %}

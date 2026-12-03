@@ -89,7 +89,7 @@
 </style></head><body data-kind="{{ layout }}" data-type="{{ kind }}">
 {% include '_nav.html' with context %}
 <div class="page">
-{% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
+{% include '_flashes.html' %}
 {% if mode_ctx == 'route' %}{% include '_route_details.html' %}{% endif %}
 <div class="top"><div class="brand"><h1>{{ 'Route text' if mode_ctx == 'route' else 'Route Sheets' }}</h1>
  {# one option per route type people can pick; the route's own type is always there #}

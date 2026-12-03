@@ -143,7 +143,7 @@ def bulk():
                 skipped.append((name, f"it is already a {routeinfo.KIND_LABELS[kind]}"))
                 continue
             if used_by_event(rid):
-                skipped.append((name, "an event uses it"))
+                skipped.append((name, "an event uses it: use Change route type on the event's page"))
                 continue
             if change_kind(r, kind):
                 to_check += 1
