@@ -15,6 +15,7 @@
   document.querySelectorAll('[data-logo-picker]').forEach(box => {
     const file = box.querySelector('input[type=file]'), field = box.querySelector('input[type=hidden]'),
           name = box.querySelector('[data-name]');
+    if (!file) return;                  // a locked event shows its logo with no picker
     file.addEventListener('change', () => {
       const f = file.files[0];
       file.value = '';

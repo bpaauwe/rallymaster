@@ -930,6 +930,17 @@ Built Dec 3, 2026.
 - **The team's phone:** the home page lists **Markers found**, newest first, each as a small yellow sign with its message and the time the car passed. `marker-found.js` shows a new marker full screen (the sign, its message, and its points when shown) for 8 s or until tapped. It learns of markers from the replies to fixes and by asking `/team/markers` every 30 s (which will also catch markers awarded by hand in step 4). A phone that joins late isn't shown every old marker again.
 - **Marker rules** on the event page (Scoring): show points to teams **with the results** (default) or **as they're found**, and exact ties (fewer off-course markers first, then shared; or shared). Points and the running total are hidden from teams until the results are public unless the event shows them as found. Saved to the event settings as `markers`.
 
+### As built: the board, by hand, results and warnings (step 4)
+
+Built Dec 3, 2026.
+
+- **The live board:** for a course marker rally, one row per team: on-course and off-course counts, the total so far, when its phone last sent a position (flagged after 5 minutes without one while running), and each marker found as a small sign (off course underlined in red, message only pale, by hand dashed). The map shows markers green, red or grey. Tiles: teams, phones joined, markers found, off course, no position.
+- **A team's markers** (`/events/<id>/markers/team/<team>`, from the board and the results): every marker, found or not, with how it was found, what the track shows for one not found ("track passed 33 ft away") and whether it counts in one direction only. **Award** ticked markers by hand with a reason (a staff check-in), or **Remove** one found by mistake with a reason. A removal is kept (`award_removals`) and shown on the page; the automatic check-in stays, so the marker isn't found again on a later pass. Taking back an award made by hand deletes its check-in. While the event is active, or for a pre-run team while it's open.
+- **Results** (`markers_results.html`, CSV, and the teams' page once the event closes): places by total, with on-course and off-course counts and the markers found. Exact ties: fewer off-course markers first, then shared ("fewer off course" shows under a place it decided), or shared. The **trap report** lists each trap (off-course markers grouped by trap name, or a marker on its own) with the cars it caught, and each on-course marker some car missed, with those cars (teams count once their phones joined or they found a marker); markers every car found are listed in one line. A team's markers page, opened from the results, links back to them.
+- **Warnings** (`markers_play.overlaps`, `prerun_traps`): in the Markers editor (above the list, and on the form of a marker it names) and in Marker rules on the event page (with a count in the fold's summary):
+  - two markers whose rings overlap, unless both have directions more than 120° apart;
+  - an off-course marker a pre-run team found, in an event using the route that's open or active. Pre-run finds are cleared when the event goes active, so this warning is for the days before.
+
 ### Build order
 
 1. **This design and the mock-ups.**

@@ -1,0 +1,21 @@
+{% extends 'play/base.html' %}
+{% block title %}Results - {{ e.title }}{% endblock %}
+{% block main %}
+<p><a href="{{ url_for('run.home') }}">&larr; Your markers</a></p>
+<h1>Results</h1>
+{% if mine %}<div class="card stack" style="gap:6px;margin-top:12px">
+ <span class="small muted">Your team</span>
+ <strong style="font-size:22px">{{ mine.place_label }} place · {{ signed(mine.total) }} points</strong>
+ <span class="small muted">{{ mine.on }} on course · {{ mine.off }} off course</span>
+</div>{% endif %}
+<div class="card" style="margin-top:12px;padding:0"><table class="list">
+ <thead><tr><th>Place</th><th>Team</th><th>Points</th></tr></thead>
+ <tbody>{% for r in d.rows %}<tr{% if r.team.id == team.id %} class="hl"{% endif %}><td>{{ r.place_label }}</td>
+  <td>{% if r.team.car_no %}{{ r.team.car_no }} · {% endif %}{{ r.team.name }}<div class="small muted">{{ r.on }} on · {{ r.off }} off course</div></td>
+  <td><b>{{ signed(r.total) }}</b></td></tr>{% endfor %}</tbody>
+</table></div>
+{% if found %}<h2 class="list-head">Your markers</h2>
+{% for f in found %}<div class="mkf"><span class="sign">{{ f.name }}</span>
+ <span class="mkf-b"><span class="msg">{% if f.message %}{{ f.message }}{% else %}<span class="muted">No message</span>{% endif %}</span>
+  <span class="w"><b class="{{ 'pos' if f.points > 0 else 'neg' if f.points < 0 else '' }}">{{ signed(f.points) }}</b></span></span></div>{% endfor %}{% endif %}
+{% endblock %}

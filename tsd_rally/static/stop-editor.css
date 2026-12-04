@@ -151,3 +151,7 @@
 .se .radrow{display:flex;align-items:center;gap:10px}
 /* markers (markers.html): an off-course marker stands out */
 .se #kind-seg input[value=off]:checked+span{background:#b91c1c}
+
+/* markers a car can find together, traps the pre-run found (markers.py warnings) */
+.se-warns{background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:14px;color:#7c2d12}
+.se-warns p{margin:4px 0} .se-warns p::before{content:"\26A0\FE0E  ";font-weight:700}

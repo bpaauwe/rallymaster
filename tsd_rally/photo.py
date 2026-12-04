@@ -333,6 +333,9 @@ def results(eid):
     if route["kind"] == "poker":                # a poker run's in poker.py
         import poker
         return poker.results_view(e, route)
+    if route["kind"] == "markers":              # a course marker rally's in markers.py
+        import markers
+        return markers.results_view(e, route)
     e, _ = photo_event(eid)
     d = compute(e)
     u = live.units_of(e)
@@ -391,6 +394,9 @@ def results_csv(eid):
     if route["kind"] == "poker":
         import poker
         return poker.results_csv(e)
+    if route["kind"] == "markers":
+        import markers
+        return markers.results_csv(e)
     e, _ = photo_event(eid)
     d = compute(e)
     buf = io.StringIO()
@@ -412,7 +418,7 @@ def team_results():
     team, e = live.current_team()
     if team is None:
         return redirect(url_for("live.join"))
-    if not stages.results_public(e) or event_route(e)["kind"] not in ("photo", "hunt", "poker"):
+    if not stages.results_public(e) or event_route(e)["kind"] not in ("photo", "hunt", "poker", "markers"):
         return redirect(url_for("run.home"))
     if event_route(e)["kind"] == "poker":
         import poker_hands
@@ -423,6 +429,9 @@ def team_results():
     if event_route(e)["kind"] == "hunt":
         import qa_views
         return qa_views.team_results(team, e)
+    if event_route(e)["kind"] == "markers":
+        import markers
+        return markers.team_results(team, e)
     d = compute(e)
     u = live.units_of(e)
     return render_template("play/results.html", team=team, e=e, d=d, mine=d["results"].get(team["id"]),

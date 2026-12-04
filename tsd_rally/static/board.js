@@ -24,6 +24,12 @@
     const tile = (label, value, extra, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') },
       el('span', { text: label }), el('strong', {}, String(value), extra ? el('small', { text: ' ' + extra }) : ''));
     const qa = data.kind === 'hunt', poker = data.kind === 'poker';
+    if (data.kind === 'markers') {
+      box.replaceChildren(tile('Teams', c.teams), tile('Phones joined', c.joined, 'of ' + c.teams),
+        tile('Markers found', c.reached), tile('Off course', c.off, '', false),
+        tile('No position ' + data.no_fix_min + '+ min', c.stale, '', c.stale > 0));
+      return;
+    }
     box.replaceChildren(...[
       tile('Teams', c.teams),
       tile('Phones joined', c.joined, 'of ' + c.teams),
@@ -217,9 +223,39 @@
     return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
   }
 
+  // ---------- course marker rallies: one row per team, with its markers found and total ----------
+  const signed = p => p > 0 ? '+' + p : p < 0 ? '\u2212' + (-p) : '0';
+  function markerChip(m) {
+    return el('span', { class: 'mk-chip ' + m.kind + (m.by_hand ? ' hand' : ''),
+                        title: m.key + ' · ' + signed(m.points) + (m.by_hand ? ' · by hand' : ''), text: m.name });
+  }
+  function markersList() {
+    const rows = data.teams.map(t => {
+      const head = el('div', { class: 'team-head' },
+        el('strong', { class: 'who', text: t.label }),
+        t.test ? el('span', { class: 'badge warn', text: 'Test' }) : '',
+        el('span', { class: 'count', text: t.n_on + ' on' }),
+        t.n_off ? el('span', { class: 'count off', text: t.n_off + ' off' }) : '',
+        el('span', { class: 'mk-total', text: signed(t.total) + ' pts' }),
+        el('span', { class: 'muted small', text: t.last_fix ? 'heard ' + clock(t.last_fix) : '' }),
+        el('span', { class: 'flags' }, t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : ''),
+        el('span', { class: 'acts' }, t.award_url ? el('a', { class: 'small', href: t.award_url, text: 'Markers\u2026' }) : ''));
+      const li = el('li', { class: 'team-row' }, head);
+      if (t.found.length) li.append(el('div', { class: 'mk-chips' }, ...t.found.map(markerChip)));
+      return li;
+    });
+    return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
+  }
+
   function feed() {
     toGrade();
     const list = $('feed');
+    if (data.kind === 'markers') {
+      list.className = 'teams-list';
+      list.replaceChildren(...markersList());
+      $('alerts').replaceChildren();
+      return;
+    }
     if (data.kind === 'poker') {
       list.className = 'teams-list';
       list.replaceChildren(...pokerList());
@@ -297,7 +333,8 @@
     const pts = [];
     // stops: a dark label on the point; teams: a pin standing above the point, so both stay visible
     data.stops.filter(s => s.lat !== null).forEach(s => {
-      const icon = L.divIcon({ className: '', html: '<div class="stop-pin"></div>', iconSize: null, iconAnchor: [0, 0] });
+      const tone = s.points === null || s.points === undefined ? '' : s.points > 0 ? ' on' : s.points < 0 ? ' off' : ' msg';
+      const icon = L.divIcon({ className: '', html: '<div class="stop-pin' + tone + '"></div>', iconSize: null, iconAnchor: [0, 0] });
       const m = L.marker([s.lat, s.lon], { icon, keyboard: false, zIndexOffset: -1000 }).addTo(layer);
       m.getElement().firstChild.textContent = s.key;
       m.bindTooltip(s.key + (s.name !== s.key ? ' · ' + s.name : ''));

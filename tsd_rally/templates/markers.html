@@ -19,6 +19,7 @@
      data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='marker-stop.js') }} {{ url_for('static', filename='stop-editor.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Markers">
+ {% if warns %}<div class="se-warns" role="status">{% for keys, t in warns %}<p>{{ t }}</p>{% endfor %}</div>{% endif %}
  {% include '_stop_list.html' %}
  <p class="small muted">Teams never see this list: a marker shows on their phone, with its name and message, when they pass it. Points, traps, positions and notes are for organizers only.
   Changes are kept as drafts until you save a version; you can also type <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>.</p>
@@ -30,6 +31,7 @@
   <input type="hidden" name="_offline_next" value="{{ url_for('markers.marker', rid=route.id, key=next_key or 'new') }}">
   <div class="se-formhead"><a href="{{ url_for('markers.markers', rid=route.id) }}">&larr; Markers</a><span class="keyc">{{ sel.key }}</span></div>
   <div class="eyebrow">{{ 'New marker' if sel.new else 'Marker ' ~ sel.n ~ ' of ' ~ sel.total }}</div>
+  {% if sel_warns %}<div class="se-warns" role="status">{% for t in sel_warns %}<p>{{ t }}</p>{% endfor %}</div>{% endif %}
   {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
   <label class="fld"><b>Name teams see</b><input name="title" value="{{ form.get('title', '') if form else (p.title if p else '') }}" maxlength="60" required placeholder="CM 7">
