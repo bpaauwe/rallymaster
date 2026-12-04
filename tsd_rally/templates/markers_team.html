@@ -9,7 +9,8 @@
  .rm summary{cursor:pointer;color:var(--accent);font-size:13px} .rm form{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 </style>
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> /
- <a href="{{ url_for('board.board', eid=e.id) }}">live board</a> / markers</nav>
+ <a href="{{ back[0] }}">{{ back[1] }}</a> / markers</nav>
+<p style="margin:10px 0 0"><a class="btn small" href="{{ back[0] }}">&larr; Back to the {{ back[1] }}</a></p>
 <h1 style="margin:8px 0 4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</h1>
 <p class="muted" style="margin:0 0 14px">{{ signed(total) }} points · {{ rows|selectattr('found')|list|length }} of {{ rows|length }} markers found{% if team.prerun %} · <span class="badge warn">Test</span>{% endif %}</p>
 <form method="post" class="card stack" style="gap:0;padding:0" id="award-form">

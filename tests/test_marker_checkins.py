@@ -157,9 +157,18 @@ def test_results_ties_and_the_trap_report(app, mrun, client):
         assert [(r["team"]["car_no"], r["place_label"], r["total"]) for r in d["rows"]] == [(7, "1=", 2), (12, "1=", 2), (5, "3rd", 0)]
         rep = markers_play.trap_report(e, d)
         assert rep["traps"][0]["name"] == "CM 2" and {r["team"]["car_no"] for r, _ in rep["traps"][0]["teams"]} == {7, 12}
-        assert [r["team"]["car_no"] for r in rep["missed"][0]["teams"]] == [5]     # car 7 never joined: not counted
+        assert [r["team"]["car_no"] for r in rep["missed"][0]["teams"]] == [5]     # car 7 has M1 by hand; 12 passed it
+        assert {r["team"]["car_no"] for r in rep["missed"][1]["teams"]} == {5, 7, 12}   # M4: no one
     page = bob.get(f"/events/{eid}/results").get_data(as_text=True)
     assert "Trap report" in page and "Caught no one" not in page and "missed by 1" in page
+    assert "Every team found" not in page and "Found by every team" not in page
+    assert f"/events/{eid}/markers/team/{ids[5]}?from=results" in page
+    back = bob.get(f"/events/{eid}/markers/team/{ids[5]}?from=results").get_data(as_text=True)
+    assert f'href="/events/{eid}/results">&larr; Back to the results' in back
+    r = bob.post(f"/events/{eid}/markers/team/{ids[5]}?from=results", {"stop": ["M4"], "reason": "test"})
+    assert r.headers["Location"].endswith("?from=results")
+    bob.post(f"/events/{eid}/markers/team/{ids[5]}?from=results", {"action": "remove", "key": "M4", "reason": "test"})
+    assert "Back to the live board" in bob.get(f"/events/{eid}/markers/team/{ids[5]}").get_data(as_text=True)
     csv = bob.get(f"/events/{eid}/results.csv").get_data(as_text=True)
     assert "Place,Car,Team,Total,On course,Off course,Message only,M1 CM 1" in csv
     # a team with fewer off-course markers wins a tie on points

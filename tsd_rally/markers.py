@@ -292,7 +292,8 @@ def team_markers(eid, tid):
         abort(404)
     st = stages_status(e)
     can_change = st == "active" or (st == "open" and team["prerun"])
-    here = url_for("markers.team_markers", eid=eid, tid=tid)
+    came = "results" if request.values.get("from") == "results" else "board"
+    here = url_for("markers.team_markers", eid=eid, tid=tid, **({"from": "results"} if came == "results" else {}))
     if request.method == "POST":
         if not can_change:
             abort(403)
@@ -337,7 +338,8 @@ def team_markers(eid, tid):
                      "note": (a["note"] or "").removeprefix("by hand: ") if a and a["source"] == "staff" else "",
                      "evidence": ev, "removed": r, "direction": s.direction})
     total = sum(r["points"] for r in rows if r["found"])
-    return render_template("markers_team.html", e=e, team=team, rows=rows, total=total, can_change=can_change,
+    back = (url_for("photo.results", eid=eid), "results") if came == "results" else (url_for("board.board", eid=eid), "live board")
+    return render_template("markers_team.html", e=e, team=team, rows=rows, total=total, can_change=can_change, back=back,
                            compass=compass, signed=_signed)
 
 

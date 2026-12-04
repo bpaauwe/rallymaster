@@ -192,7 +192,8 @@ def standings(e):
 def trap_report(e, d=None):
     """{"traps": [{name, markers: [(key, name)], teams: [(row, [keys])]}], "missed": [{key, name,
     teams: [row]}]}. Traps are off-course markers grouped by trap name (branch), or each on its own;
-    missed are on-course markers and the teams with phones joined that didn't find them."""
+    missed are on-course markers and the teams taking part (phones joined, or a marker found) that
+    didn't find them."""
     d = d or standings(e)
     traps = {}
     for st in d["markers"]:
@@ -209,7 +210,7 @@ def trap_report(e, d=None):
         if (st.points or 0) > 0:
             k = st.key.upper()
             missed.append({"key": k, "name": st.text or k,
-                           "teams": [r for r in d["rows"] if r["team"]["joined_at"] is not None and k not in r["found"]]})
+                           "teams": [r for r in d["rows"] if (r["team"]["joined_at"] is not None or r["found"]) and k not in r["found"]]})
     return {"traps": out, "missed": missed}
 
 

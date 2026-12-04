@@ -6,7 +6,7 @@
  .mk-sign{display:inline-block;font:800 12px/1 Inter,system-ui,sans-serif;border:1.5px solid #111;border-radius:4px;padding:3px 5px;background:#fde047;color:#111;margin:1px}
  .mk-sign.off{box-shadow:inset 0 -3px 0 #dc2626}
  .trap{display:grid;grid-template-columns:minmax(10rem,16rem) 1fr;gap:6px 16px;padding:10px 0;border-top:1px solid var(--line)}
- .trap:first-of-type{border-top:0}
+ .trap:first-of-type{border-top:0} .trap>div:first-child{white-space:nowrap}
 </style>
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
 {% set active = 'results' %}{% include '_live_tabs.html' %}
@@ -26,21 +26,23 @@
   <td>{{ r.on }}</td><td{% if r.off %} class="mk-off"{% endif %}>{{ r.off }}</td>
   <td><span class="mk-pts">{{ signed(r.total) }}</span></td>
   <td>{% for s in d.markers %}{% set k = s.key|upper %}{% if k in r.found %}<span class="mk-sign{{ ' off' if r.found[k] < 0 }}" title="{{ k }} · {{ signed(r.found[k]) }}">{{ s.text or k }}</span>{% endif %}{% endfor %}</td>
-  <td>{% if can_edit %}<a class="small" href="{{ url_for('markers.team_markers', eid=e.id, tid=r.team.id) }}">Markers…</a>{% endif %}</td>
+  <td>{% if can_edit %}<a class="small" href="{{ url_for('markers.team_markers', eid=e.id, tid=r.team.id, **{'from': 'results'}) }}">Markers…</a>{% endif %}</td>
  </tr>{% else %}<tr><td colspan="8" class="muted">No teams yet.</td></tr>{% endfor %}</tbody></table></div></section>
 
 <h2 style="margin:24px 0 8px" id="traps">Trap report</h2>
 <section class="card">
  <h3 style="margin:0 0 6px">Traps</h3>
- {% for t in rep.traps %}<div class="trap"><div><b>{{ t.name }}</b><div class="small muted">{% if t.markers|length == 1 and t.name == t.markers[0][1] %}{{ t.markers[0][0] }}{% else %}{% for k, n in t.markers %}{{ n }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</div></div>
+ {% for t in rep.traps %}<div class="trap"><div><b>{{ t.name }}</b>{% if t.markers|length == 1 and t.name == t.markers[0][1] %} <span class="small muted">{{ t.markers[0][0] }}</span>{% else %} <span class="small muted">({% for k, n in t.markers %}{{ n }}{{ ', ' if not loop.last }}{% endfor %})</span>{% endif %}</div>
   <div>{% if t.teams %}{% for r, ks in t.teams %}{% if r.team.car_no %}Car {{ r.team.car_no }}{% else %}{{ r.team.name }}{% endif %}{% if t.markers|length > 1 %} <span class="small muted">({{ ks|join(', ') }})</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}
    <span class="small muted">· caught {{ t.teams|length }}</span>{% else %}<span class="muted">Caught no one</span>{% endif %}</div></div>
  {% else %}<p class="muted" style="margin:0">No off-course markers.</p>{% endfor %}
+ {% set missed = rep.missed|selectattr('teams')|list %}{% set all_found = rep.missed|rejectattr('teams')|list %}
  <h3 style="margin:18px 0 6px">On-course markers missed</h3>
- {% for m in rep.missed %}<div class="trap"><div><b>{{ m.name }}</b> <span class="small muted">{{ m.key }}</span></div>
-  <div>{% if m.teams %}{% for r in m.teams %}{% if r.team.car_no %}Car {{ r.team.car_no }}{% else %}{{ r.team.name }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}
-   <span class="small muted">· missed by {{ m.teams|length }}</span>{% else %}<span class="muted">Every team found it</span>{% endif %}</div></div>
- {% else %}<p class="muted" style="margin:0">No on-course markers.</p>{% endfor %}
- <p class="small muted" style="margin:12px 0 0">Missed counts teams whose phones joined. A marker many teams missed may be placed badly: check it on the board's map.</p>
+ {% for m in missed %}<div class="trap"><div><b>{{ m.name }}</b> <span class="small muted">{{ m.key }}</span></div>
+  <div>{% for r in m.teams %}{% if r.team.car_no %}Car {{ r.team.car_no }}{% else %}{{ r.team.name }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}
+   <span class="small muted">· missed by {{ m.teams|length }}</span></div></div>
+ {% else %}<p class="muted" style="margin:0">{{ 'None: every team found every on-course marker.' if rep.missed else 'No on-course markers.' }}</p>{% endfor %}
+ {% if missed and all_found %}<p class="small muted" style="margin:10px 0 0">Found by every team: {% for m in all_found %}{{ m.name }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+ <p class="small muted" style="margin:12px 0 0">Teams count once their phones have joined or they've found a marker. A marker many teams missed may be placed badly: check it on the board's map.</p>
 </section>
 {% endblock %}
