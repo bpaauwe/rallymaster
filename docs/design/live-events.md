@@ -936,6 +936,8 @@ Built Dec 3, 2026.
 2. **Markers and their editor:** `dir=` in `[STOPS]`, the Markers editor with points, trap, radius and direction (including Use my direction of travel).
 3. **Check-ins and the team's phone:** direction on closest approach; points into awards; the markers found list and the full-screen marker; a running total hidden from teams unless the event shows it.
 4. **The board, award by hand and remove, results and the trap report.**
+   - **Warnings for markers a car can find together** (asked for Dec 3): in the Markers editor's list and on the marker's form, and on the event page beside Marker rules. Two markers whose rings overlap can both be found from one spot. That's a mistake unless their directions rule it out: both set, and more than 120° apart (no direction of travel is within 60° of both). Example: "CM 2 and CM 3 can both be found on one pass. Give them opposite directions or move them apart." Saving still works; it's a warning, not a refusal.
+   - **A trap marker that an on-course car can find:** the route has no road shapes, so the editor can't see that a ring reaches across a road. The pre-run catches it instead: if a pre-run team (who drives the course correctly) finds an off-course marker, the event page and the Markers editor warn: "The pre-run found CM 4, an off-course marker. Make its radius smaller or give it a direction." The pre-run team's test finds don't count toward any results.
 5. **Tutorial and screenshots**, and course marker rallies out of preview.
 
 ### Open questions
