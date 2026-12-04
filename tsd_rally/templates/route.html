@@ -25,7 +25,7 @@
   {% if can_edit %}<a class="btn primary" href="{{ url_for('library.edit_route', rid=route.id) }}">Open in editor</a>{% endif %}
   {% set ed = stop_editor(route.kind) %}{% if can_edit and ed %}<a class="btn" href="{{ url_for(ed.endpoint, rid=route.id) }}">{{ ed.title }}</a>{% endif %}
   {% if can_share %}{{ route_share_menu(route, is_public) }}{% endif %}
-  {% if organizer_clubs and not from_event %}<a class="btn" href="{{ url_for('events.dashboard', new_event=1, route=route.id) }}#new-event">Create an event</a>{% endif %}
+  {% if organizer_clubs and not from_event %}<a class="btn" href="{{ url_for('events.new_event', route=route.id) }}">Create an event</a>{% endif %}
   {% if g.user %}
   <form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Copy to my routes</button></form>
   {% if copy_kinds %}<details class="menu"><summary class="btn">Copy as ▾</summary><div>
