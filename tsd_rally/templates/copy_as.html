@@ -1,8 +1,8 @@
-{% extends 'base.html' %}{% set nav = 'library' %}
+{% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
 {% block title %}Copy {{ route.name }} as a {{ label }} - Route Sheets{% endblock %}
+{% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.index') }}">Route library</a> /
- <a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / copy as a {{ label }}</nav>
+{{ route_crumbs(route, 'copy as a ' ~ label) }}
 <div class="row between top" style="margin:10px 0 16px">
  <div><h1>Copy as a {{ label }}</h1>
   <p class="muted" style="margin:6px 0 0">A new private route, <b>{{ name }}</b>, from version {{ v.number }} of this {{ from_label }}.

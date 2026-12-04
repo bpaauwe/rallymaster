@@ -1,13 +1,14 @@
-{% extends 'base.html' %}{% set nav = 'library' %}
+{% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
 {% set p = sel.row.pos if sel else None %}
 {% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
 {% block title %}{% if sel %}{{ sel.key }} - {% endif %}Card stops - {{ route.name }} - Route Sheets{% endblock %}
+{% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
 <link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
 {% if sel %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
 <div class="se{% if sel %} se-has-sel{% endif %}">
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
-<nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / card stops</nav>
+{{ route_crumbs(route, 'card stops', 'se-crumbs') }}
 <div class="se-head">
  {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
  <h1>Card stops</h1>

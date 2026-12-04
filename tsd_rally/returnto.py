@@ -5,6 +5,10 @@ carry ?event=<id>. The route's pages (the route page, the route text editor, the
 the pages within them) then show "Back to the event" while you work there. Arriving at the library
 or the dashboard means you've moved on, so it's forgotten; a route reached any other way shows only
 its own way back (the route page), as before.
+
+Reached from the event, the route's pages also show the event in their breadcrumbs and the top bar
+(_route_crumbs.html), and the route page leaves out what the event page does itself: Create an event,
+Download and Print-ready sheets.
 """
 from flask import g, request, session, url_for
 

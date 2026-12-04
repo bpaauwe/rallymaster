@@ -178,7 +178,7 @@ def _build_sheet(f):
         if seg.kind != "rally":
             if headings:
                 blocks.append({"type": "heading", "text": seg.heading + (" (not timed)" if master else "")})
-            if not seg.rows and not seg.ends_route:
+            if not seg.rows:
                 continue
             head = [{"t": RI_HEADING, "cls": "c"}, {"t": "Mileage"}, {"t": "Instruction"}] + ([{"t": "Notes"}] if master else [])
             rows = []
@@ -188,9 +188,7 @@ def _build_sheet(f):
                 if master:
                     cells.append({"t": r.general, "rich": True})
                 rows.append({"cls": "", "cells": cells})
-            if seg.ends_route:      # the route ends inside a transit zone, so say where the zone ends
-                cells = [{"t": "", "cls": "c"}, {"t": "", "cls": "n"}, {"lines": ["**End of transit zone**"]}]
-                rows.append({"cls": "end", "cells": cells + ([{"t": "", "rich": True}] if master else [])})
+            # A route that ends inside a transit zone just ends: its last instruction is the finish.
             blocks.append({"type": "table", "head": head, "rows": rows})
             continue
         first = seg.rows[0]
