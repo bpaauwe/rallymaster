@@ -178,11 +178,42 @@ C4 | card | 38.95882,-121.00188 | shown how=mark | Covered bridge | Park at the 
 C5 | card | qr | shown | Finish: Bear River park | A helper at the picnic shelter deals your card
 """
 
+MARKERS = r"""[BEFORE]
+**Start:** Bel Air Market parking lot, Auburn. First car out at 10:00.
+
+Keep this event open on a phone in each car. Follow the instructions: course markers on the right roads add points, and markers on the wrong roads take them away. Your phone shows each marker as you pass it. Highest total wins.
+
+[ROUTE]
+0.00 | RIGHT out of the parking lot onto Grass Valley Hwy
+0.45 | LEFT at signal onto Bell Rd | GRANGE
+3.20 | RIGHT onto Christian Valley Rd
+5.10 | Pass the old mill on the right | MILL
+7.85 | LEFT at STOP onto Sugar Pine Rd
+9.60 | Cross the covered bridge | BRIDGE
+11.40 | RIGHT into Bear River park | FINISH
+
+[AFTER]
+Lunch at the park from 12:30. Results at 1:00.
+
+[STOPS]
+# key | marker | where | options | name teams see | message
+M1 | marker | 38.93124,-121.05871 | dir=40 | CM 1
+M2 | marker | 38.93690,-121.04720 | pts=-3 branch=Bell-Rd | CM 2 | Keep going
+M3 | marker | 38.94310,-121.03130 | | CM 3 | Count the water wheels at the mill
+M4 | marker | 38.94450,-121.03460 | pts=-3 branch=Mill-Rd | CM 4
+M5 | marker | 38.95100,-121.01500 | pts=0 | CM 5 | Halfway there
+M6 | marker | 38.95882,-121.00188 | dir=60 | CM 6
+M7 | marker | 38.96020,-121.00610 | pts=-3 branch=Sugar-Pine dir=300 | CM 7
+M8 | marker | 38.96580,-120.99020 | | CM 8 | Welcome to the finish
+"""
+
 EXAMPLES = {
     "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
               "kind": "drive"},
     "qa": {"text": QA, "title": "Gold Country Q&A Rally", "subtitle": "", "start_time": "10:00:00", "kind": "hunt"},
     "poker": {"text": POKER, "title": "Foothills Poker Run", "subtitle": "", "start_time": "10:00:00", "kind": "poker"},
+    "markers": {"text": MARKERS, "title": "Gold Country Markers", "subtitle": "", "start_time": "10:00:00",
+                "kind": "markers"},
     "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",
               "kind": "photo"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},

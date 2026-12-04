@@ -271,7 +271,7 @@ def test_old_statuses_are_migrated(app):
 def test_tutorials(app, client):
     c = client()
     hub = c.get("/tutorial").data.decode()
-    for guide in ("tsd", "drive", "photo", "qa", "poker", "events"):
+    for guide in ("tsd", "drive", "photo", "qa", "poker", "markers", "events"):
         assert f'href="/tutorial/{guide}"' in hub
         page = c.get(f"/tutorial/{guide}")
         assert page.status_code == 200, guide
@@ -283,5 +283,8 @@ def test_tutorials(app, client):
     assert b"C4 | card | 38.95882,-121.00188 | shown how=mark | Covered bridge" in c.get("/tutorial/poker").data
     editor = c.get("/editor?example=poker").data
     assert b"Foothills Poker Run" in editor and b'data-type="poker"' in editor
+    assert b"M4 | marker | 38.94450,-121.03460 | pts=-3 branch=Mill-Rd | CM 4" in c.get("/tutorial/markers").data
+    editor = c.get("/editor?example=markers").data
+    assert b"Gold Country Markers" in editor and b'data-type="markers"' in editor
     assert b"checkpoint" in c.get("/tutorial/tsd").data and b"[BEFORE]" in c.get("/tutorial/drive").data
     assert c.get("/tutorial/nope").status_code == 404

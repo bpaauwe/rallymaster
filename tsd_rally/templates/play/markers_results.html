@@ -16,6 +16,6 @@
 </table></div>
 {% if found %}<h2 class="list-head">Your markers</h2>
 {% for f in found %}<div class="mkf"><span class="sign">{{ f.name }}</span>
- <span class="mkf-b"><span class="msg">{% if f.message %}{{ f.message }}{% else %}<span class="muted">No message</span>{% endif %}</span>
+ <span class="mkf-b">{% if f.message %}<span class="msg">{{ f.message }}</span>{% endif %}
   <span class="w"><b class="{{ 'pos' if f.points > 0 else 'neg' if f.points < 0 else '' }}">{{ signed(f.points) }}</b></span></span></div>{% endfor %}{% endif %}
 {% endblock %}

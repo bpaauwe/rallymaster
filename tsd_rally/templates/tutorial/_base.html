@@ -46,7 +46,7 @@
 <figure class="preview"><figcaption>{{ caption }}</figcaption>
  <iframe srcdoc="{{ previews[key] }}" style="height:{{ h }}px" title="{{ caption }}"></iframe></figure>
 {% endmacro %}
-{% set guides = [('tsd', 'TSD rally'), ('drive', 'Group drive'), ('photo', 'Photo rally'), ('qa', 'Q&A rally'), ('poker', 'Poker run'), ('events', 'Events')] %}
+{% set guides = [('tsd', 'TSD rally'), ('drive', 'Group drive'), ('photo', 'Photo rally'), ('qa', 'Q&A rally'), ('poker', 'Poker run'), ('markers', 'Course markers'), ('events', 'Events')] %}
 <div class="crumbs"><a href="{{ url_for('editor') }}">&larr; Back to the app</a>
  {% if g.user %}<a href="{{ url_for('events.dashboard') }}">My routes &amp; events</a>{% endif %}</div>
 {% if guide %}<nav class="guides" aria-label="Tutorials"><a href="{{ url_for('tutorial') }}">All tutorials</a>

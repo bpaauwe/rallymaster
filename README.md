@@ -93,8 +93,8 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `stages.py` | Event stages (draft, open, active, closed, cancelled), the live phase, what each allows, and moving between them |
 | `board.py` | The live board: counts, map and check-in feed for organizers and helpers, check-ins by hand, merging duplicate teams |
 | `photo.py` | Photo rallies: photo spots, capture on the phone, scoring rules, results and pin corrections (from photo-rally) |
-| `poker.py`, `templates/card_stops.html`, `static/card-stop.js` | Poker runs (in preview): the Card stops editor (how each card is got, shown or hidden, radius, position) |
-| `markers.py`, `templates/markers.html`, `static/marker-stop.js` | Course marker rallies (in preview): the Markers editor (kind and points, trap, radius, direction including the phone's own direction of travel) |
+| `poker.py`, `templates/card_stops.html`, `static/card-stop.js` | Poker runs: the Card stops editor (how each card is got, shown or hidden, radius, position) |
+| `markers.py`, `templates/markers.html`, `static/marker-stop.js` | Course marker rallies: the Markers editor (kind and points, trap, radius, direction including the phone's own direction of travel) |
 | `markers_play.py`, `static/marker-found.js` | Course marker rallies on the day: markers found become awards with their points; the team's phone lists them and shows each new one full screen; the event's Marker rules; award by hand and remove; results, ties and the trap report; warnings for markers found together and traps the pre-run found |
 | `checkins_auto.py`, `static/track.js` | Automatic check-ins: the team's phone sends where it is while the event runs, and the server checks the line between each pair of fixes against the automatic stops |
 | `poker_hands.py`, `poker_deal.py`, `templates/staffed.html`, `templates/stop_codes.html`, `static/poker-hand.js` | Poker runs: hands and their names, the shoe and dealing from every way of checking in, finishing, the staffed stops page, stop QR codes, and the team's cards on the phone |
@@ -173,7 +173,7 @@ Set these as environment variables (in cPanel's "Setup Python App", under Enviro
 | `RALLY_PUBLIC_URL` | The https address printed in team card QR codes, e.g. `https://example.com/rally` (blank: the address each request came in on). Phone GPS needs https. |
 | `RALLY_PHOTOS` | Folder for photo rally photos (default `instance/photos`). Back it up with the database. |
 | `RALLY_PROOF` | Folder for Q&A rally proof photos (default `instance/proof`). Only a team and its event's organizers see them; they're deleted after each event (Live settings). |
-| `RALLY_PREVIEW_TYPES` | Live route types to offer before they're finished, for a test site, e.g. `poker` (comma separated). Leave unset on the live site. |
+| `RALLY_PREVIEW_TYPES` | Live route types to offer before they're finished, for a test site (comma separated). Every type is finished now, so it has nothing to offer until a new one is being built. Leave unset on the live site. |
 | `RALLY_TRUST_PROXY` (0) | `1` only if exactly one proxy in front of the app sets `X-Forwarded-For`. Sign-in pauses after 5 wrong passwords from one address, or 10 against one account, for up to 15 minutes; behind a proxy every visitor can look like the same address. |
 
 On GoDaddy cPanel hosting, outgoing connections to other mail servers (ports 587 and 465) may be blocked. Use GoDaddy's local relay instead: `RALLY_MAIL_SERVER=localhost`, `RALLY_MAIL_PORT=25`, `RALLY_MAIL_TLS=0`, no username or password, and a `RALLY_MAIL_FROM` address on your own domain. Add `include:secureserver.net` to the domain's existing SPF record (one SPF record only) so the emails aren't marked as spam.
