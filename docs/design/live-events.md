@@ -911,7 +911,7 @@ A course marker rally is the paper course marker rally without the signs. The or
 
 ### As built: markers and the Markers editor (step 2)
 
-Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=markers`) until check-ins and results are built.
+Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=markers`) until the results are built (step 5).
 
 - **`[STOPS]` lines:** `dir=` (degrees from north), and the message after the name, as a card stop's description. A marker is +5 unless `pts=` says otherwise, and its radius is 120 ft unless `r=` says otherwise (`stops.MARKER_POINTS`, `MARKER_RADIUS_M`). A marker marked `shown`, or placed `qr`, is refused. A trap name (`branch=`) is one word; the editor turns spaces into hyphens ("Mill Rd" becomes `Mill-Rd`).
 - **The Markers editor** at `/routes/<id>/markers` (`markers.py`, `markers.html`, `marker-stop.js`), on the stop editors' parts:
@@ -921,12 +921,23 @@ Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=m
   - the list shows each marker's kind, points, trap, radius, direction and position.
 - `stop_editor.EDITORS` has the Markers editor, so the route page, the event page's links, the QR codes on draft sheets and Save version all find it, and the offline worker keeps its pages.
 
+### As built: check-ins and the team's phone (step 3)
+
+Built Dec 3, 2026.
+
+- **Finding markers** uses the poker run's automatic check-ins (`checkins_auto.py`): markers are automatic stops, so an event with markers tracks its phones, and closest approach on the segment between fixes decides a pass. A marker with a direction counts only when the car's travel between those two fixes (`bearing`) is within 60° of it (`heading_ok`); a segment under 5 m (stopped or creeping) has no heading to judge, so it doesn't count. Following the fixes to the closest point stops where the heading turns wrong, so a U-turn at a marker doesn't count the way back.
+- **Awards** (`markers_play.py`): a marker found becomes an award with its points and its name and message as they were then; each marker counts once per team (the awards table is unique on team and stop).
+- **The team's phone:** the home page lists **Markers found**, newest first, each as a small yellow sign with its message and the time the car passed. `marker-found.js` shows a new marker full screen (the sign, its message, and its points when shown) for 8 s or until tapped. It learns of markers from the replies to fixes and by asking `/team/markers` every 30 s (which will also catch markers awarded by hand in step 4). A phone that joins late isn't shown every old marker again.
+- **Marker rules** on the event page (Scoring): show points to teams **with the results** (default) or **as they're found**, and exact ties (fewer off-course markers first, then shared; or shared). Points and the running total are hidden from teams until the results are public unless the event shows them as found. Saved to the event settings as `markers`.
+
 ### Build order
 
 1. **This design and the mock-ups.**
 2. **Markers and their editor:** `dir=` in `[STOPS]`, the Markers editor with points, trap, radius and direction (including Use my direction of travel).
 3. **Check-ins and the team's phone:** direction on closest approach; points into awards; the markers found list and the full-screen marker; a running total hidden from teams unless the event shows it.
 4. **The board, award by hand and remove, results and the trap report.**
+   - **Warnings for markers a car can find together** (asked for Dec 3): in the Markers editor's list and on the marker's form, and on the event page beside Marker rules. Two markers whose rings overlap can both be found from one spot. That's a mistake unless their directions rule it out: both set, and more than 120° apart (no direction of travel is within 60° of both). Example: "CM 2 and CM 3 can both be found on one pass. Give them opposite directions or move them apart." Saving still works; it's a warning, not a refusal.
+   - **A trap marker that an on-course car can find:** the route has no road shapes, so the editor can't see that a ring reaches across a road. The pre-run catches it instead: if a pre-run team (who drives the course correctly) finds an off-course marker, the event page and the Markers editor warn: "The pre-run found CM 4, an off-course marker. Make its radius smaller or give it a direction." The pre-run team's test finds don't count toward any results.
 5. **Tutorial and screenshots**, and course marker rallies out of preview.
 
 ### Open questions

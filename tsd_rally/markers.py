@@ -210,3 +210,38 @@ def marker(rid, key):
         later = [r["key"] for r in rows[n:]] if not new else []
         return redirect(url_for("markers.marker", rid=rid, key=later[0] if later else "new"))
     return redirect(url_for("markers.markers", rid=rid) + f"#{row['key']}")
+
+
+# ---------------------------------------------------------------- the event: marker rules
+
+def rules_context(e):
+    import markers_play as play
+    return {"r": play.rules(e), "shows": play.SHOW, "ties": play.TIES,
+            "editable": stages_status(e) not in ("closed", "cancelled"),
+            "n_on": sum(1 for s in play.marker_stops(e) if (s.points or 0) > 0),
+            "n_off": sum(1 for s in play.marker_stops(e) if (s.points or 0) < 0)}
+
+
+def stages_status(e):
+    import stages
+    return stages.status(e)
+
+
+@bp.route("/events/<int:eid>/marker-rules", methods=["POST"])
+@auth.login_required
+def save_rules(eid):
+    import live
+    import markers_play as play
+    e, route = live.organizer_event(eid, edit=True)
+    if route["kind"] != "markers" or stages_status(e) in ("closed", "cancelled"):
+        abort(404 if route["kind"] != "markers" else 403)
+    s = live.settings(e)
+    r = play.rules(e)
+    if request.form.get("show") in play.SHOW:
+        r["show"] = request.form["show"]
+    if request.form.get("ties") in play.TIES:
+        r["ties"] = request.form["ties"]
+    s["markers"] = r
+    db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
+    flash("Marker rules saved.")
+    return redirect(url_for("events.event", eid=eid) + "#scoring")
