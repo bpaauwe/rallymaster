@@ -167,8 +167,11 @@
   let map = null, origMk = null, adjMk = null, ring = null;
 
   function drawRing() {                         // a card stop's radius, round the pin that counts
-    if (!radiusIn || !map) return;
+    if (!map) return;
     const at = adjMk ? adjMk.getLatLng() : (origMk ? origMk.getLatLng() : null);
+    // the pin that counts, for others drawing on the map (a marker's direction, marker-stop.js)
+    document.dispatchEvent(new CustomEvent('spot-pin', { detail: { map: map, at: at } }));
+    if (!radiusIn) return;
     const ft = num(radiusIn.value);
     if (!at || ft === null || ft <= 0) { if (ring) { map.removeLayer(ring); ring = null; } return; }
     const m = ft * 0.3048;

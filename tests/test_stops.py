@@ -127,9 +127,9 @@ def test_photo_spot_name_and_description():
     got, errors = stops.parse([(1, "P1 | photo | | | Red barn | A red barn with a quilt block | on the end wall"),
                                (2, "P2 | photo | | shown | Water tower"),
                                (3, "C1 | card | | | Fruit stand | the one with the flag"),
-                               (4, "M1 | marker | | | Marker A | then B")], ["photo", "card", "marker"])
+                               (4, "M1 | marker | 38.9,-121.0 | | Marker A | then B")], ["photo", "card", "marker"])
     assert errors == []
     assert (got[0].text, got[0].details) == ("Red barn", "A red barn with a quilt block | on the end wall")
     assert (got[1].text, got[1].details) == ("Water tower", "")
     assert (got[2].text, got[2].details) == ("Fruit stand", "the one with the flag")      # card stops too
-    assert (got[3].text, got[3].details) == ("Marker A | then B", "")                     # other kinds keep the |
+    assert (got[3].text, got[3].details) == ("Marker A", "then B")                       # and markers (the message)

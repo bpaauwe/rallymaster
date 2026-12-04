@@ -149,3 +149,5 @@
 .se .switch input:checked~.tog{background:var(--accent)} .se .switch input:checked~.tog:after{left:21px}
 .se .switch input:focus-visible~.tog{outline:3px solid #93c5fd;outline-offset:2px}
 .se .radrow{display:flex;align-items:center;gap:10px}
+/* markers (markers.html): an off-course marker stands out */
+.se #kind-seg input[value=off]:checked+span{background:#b91c1c}
