@@ -29,3 +29,11 @@ def test_only_organizers_get_the_page(app, client, make_club):
     amy = client().signup("Amy", "amy@example.com")
     r = amy.get("/events/new")
     assert r.status_code == 302 and "+ New event" not in amy.get("/dashboard").get_data(as_text=True)
+
+
+def test_tutorials_have_the_top_menu(app, client):
+    page = client().get("/tutorial/markers").get_data(as_text=True)
+    assert '<header class="sn-bar">' in page and 'aria-current="page">Tutorial</a>' in page and "Back to the app" not in page
+    assert '<a href="/tutorial">&larr; All tutorials</a>' in page
+    bob = client().signup("Bob", "bob@example.com")
+    assert '>My routes &amp; events</a>' in bob.get("/tutorial").get_data(as_text=True)

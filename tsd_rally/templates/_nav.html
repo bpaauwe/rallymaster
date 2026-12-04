@@ -5,7 +5,7 @@
   {# Signed in, a new route starts from My routes & events (+ New route), so the route editor sits under it #}
   {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'editor') %} aria-current="page"{% endif %}>My routes &amp; events</a>
   {% else %}<a href="{{ url_for('editor') }}"{% if nav == 'editor' %} aria-current="page"{% endif %}>Make sheets</a>{% endif %}
-  <a href="{{ url_for('tutorial') }}">Tutorial</a>
+  <a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>Tutorial</a>
   {% if g.user and g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
  </nav>
  <div class="sn-user">
