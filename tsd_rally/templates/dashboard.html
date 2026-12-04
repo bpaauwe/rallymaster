@@ -6,29 +6,12 @@
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
  <div><h1>Hi, {{ g.user.name }}</h1><p class="muted" style="margin:6px 0 0">Your routes, the events you organize, and your clubs.</p></div>
  <div class="row" style="gap:8px">
-  <a class="btn" href="{{ url_for('library.new_route') }}">+ New route</a>
-  {% if org_clubs %}<a class="btn primary" href="#new-event" onclick="document.getElementById('new-event').open = true">+ New event</a>{% endif %}
+  <a class="btn primary" href="{{ url_for('library.new_route') }}">+ New route</a>
+  {% if org_clubs %}<a class="btn primary" href="{{ url_for('events.new_event') }}">+ New event</a>{% endif %}
  </div>
 </div>
 
 <div class="stack">
- {% if org_clubs %}<details class="card" id="new-event"{% if open_new %} open{% endif %}>
-  <summary style="cursor:pointer;font-weight:600;font-size:18px">New event</summary>
-  <form method="post" action="{{ url_for('events.new_event') }}" class="stack" style="gap:14px;margin-top:14px">
-   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-   <div class="grid3">
-    <label class="f"><span>Event title</span><input name="title" placeholder="Leave blank to use the route name"></label>
-    <label class="f"><span>Club <span class="muted" style="font-weight:400">(where you organize)</span></span><select name="club_id">{% for c in org_clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
-    <label class="f"><span>Route</span><select name="route_id" required><option value="">Choose a route…</option>
-     {% for r in event_routes %}<option value="{{ r.id }}"{% if r.id == new_route_id %} selected{% endif %}>{{ r.name }} (v{{ r.number }}{{ ', group drive' if r.kind == 'drive' }})</option>{% endfor %}</select></label>
-    <label class="f"><span>Date</span><input type="date" name="event_date"></label>
-    <label class="f"><span>First car out</span><input type="time" step="1" name="start_time" value="09:00:00"></label>
-    <label class="f"><span>Number of cars</span><input type="number" name="car_count" min="1" value="20"></label>
-   </div>
-   <p class="muted small" style="margin:0">The event keeps the route version it starts with. Later edits to the route don't change the event's sheets until you switch versions on the event page.</p>
-   <div><button class="primary">Create event</button></div>
-  </form>
- </details>{% endif %}
 
  <section class="card" id="my-events">
   <h2>My events</h2>

@@ -141,10 +141,6 @@ def dashboard():
         "WHERE m.status = 'pending' AND m.club_id IN (SELECT club_id FROM club_members WHERE user_id = ? "
         "AND role = 'admin' AND status = 'active') GROUP BY c.id ORDER BY c.name", uid)
     org_clubs = perms.organizer_clubs(g.user)
-    vis_sql, vis_args = perms.visible_sql(g.user)
-    event_routes = db.all("SELECT r.id, r.name, r.kind, v.number FROM routes r JOIN route_versions v ON "
-                          "v.id = r.current_version_id WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500",
-                          *vis_args) if org_clubs else []
     all_clubs = db.all("SELECT name FROM clubs ORDER BY name")
     try:
         prefs = json.loads(g.user["prefs"] or "{}")
@@ -164,8 +160,7 @@ def dashboard():
                            bulk_back=url_for("events.dashboard") + "#my-routes",
                            route_headers=sort_headers("routes", ROUTE_SORTS, rk, rd),
                            route_requests=route_requests, join_requests=join_requests, org_clubs=org_clubs,
-                           event_routes=event_routes, all_clubs=all_clubs, new_route_id=request.args.get("route", type=int),
-                           open_new=bool(request.args.get("new_event")))
+                           all_clubs=all_clubs)
 
 
 # ---------------------------------------------------------------- creating and loading
@@ -241,18 +236,32 @@ def _clean_time(s):
         return "09:00:00"
 
 
-@bp.route("/events/new", methods=["POST"])
+def _new_event_page(form, error=None, status=200):
+    """The New event page: like New route, a page of its own (from My routes & events, or a route's
+    Create an event with ?route=)."""
+    org_clubs = perms.organizer_clubs(g.user)
+    vis_sql, vis_args = perms.visible_sql(g.user)
+    routes = db.all("SELECT r.id, r.name, r.kind, v.number FROM routes r JOIN route_versions v ON "
+                    "v.id = r.current_version_id WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500", *vis_args)
+    routes = [dict(r, kind_label=route_kinds.label(r["kind"]), live=live.is_live(r["kind"])) for r in routes]
+    return render_template("new_event.html", org_clubs=org_clubs, routes=routes, f=form, error=error), status
+
+
+@bp.route("/events/new", methods=["GET", "POST"])
 @auth.login_required
 def new_event():
+    if not perms.organizer_clubs(g.user):
+        flash("Only a club's organizers and admins create events.")
+        return redirect(url_for("events.dashboard"))
+    if request.method == "GET":
+        return _new_event_page({"route_id": request.args.get("route", type=int)})
     f = request.form
     club_id = f.get("club_id", type=int)
     if not perms.is_organizer(g.user, club_id):
-        flash("Only a club's organizers and admins can create its events.")
-        return redirect(url_for("events.dashboard"))
+        return _new_event_page(f, "Only a club's organizers and admins can create its events.", 403)
     route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
     if route is None or not perms.can_view_route(route, g.user):
-        flash("Choose a route for the event.")
-        return redirect(url_for("events.dashboard", new_event=1))
+        return _new_event_page(f, "Choose a route for the event.", 400)
     title = f.get("title", "").strip() or route["name"]
     event_date = _clean_date(f.get("event_date"))
     stamp = db.now()

@@ -1,0 +1,33 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}New event - Route Sheets{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My routes and events</a> / New event</nav>
+<h1 style="margin:10px 0 6px">New event</h1>
+<p class="muted" style="margin:0 0 18px">An event is one running of a route on a date, for one of your clubs. You'll fill in the rest (cover page, print list, teams) on the event's page.</p>
+{% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+<form method="post" action="{{ url_for('events.new_event') }}" class="card stack" style="gap:14px;max-width:760px">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <div class="grid3">
+  <label class="f" style="grid-column:1 / -1"><span>Route</span><select name="route_id" id="ne-route" required><option value="">Choose a route…</option>
+   {% for r in routes %}<option value="{{ r.id }}" data-live="{{ 1 if r.live else 0 }}"{% if r.id|string == (f.route_id or '')|string %} selected{% endif %}>{{ r.name }} (v{{ r.number }}, {{ r.kind_label }})</option>{% endfor %}</select></label>
+  <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the route name"></label>
+  <label class="f"><span>Club <span class="muted" style="font-weight:400">(where you organize)</span></span><select name="club_id">{% for c in org_clubs %}<option value="{{ c.id }}"{% if c.id|string == (f.club_id or '')|string %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+  <label class="f"><span>Date</span><input type="date" name="event_date" value="{{ f.event_date or '' }}"></label>
+  <label class="f"><span>First car out</span><input type="time" step="1" name="start_time" value="{{ f.start_time or '09:00:00' }}"></label>
+  <label class="f" id="ne-cars"><span>Number of cars</span><input type="number" name="car_count" min="1" value="{{ f.car_count or 20 }}"></label>
+ </div>
+ <p class="muted small" id="ne-live-note" hidden style="margin:0">A live event's number of cars follows its teams, so there's nothing to set here.</p>
+ <p class="muted small" style="margin:0">The event keeps the route version it starts with. Later edits to the route don't change the event's sheets until you switch versions on the event page.</p>
+ <div class="row" style="gap:8px"><button class="primary">Create event</button><a class="btn" href="{{ url_for('events.dashboard') }}">Cancel</a></div>
+</form>
+<script>
+(function () {   // a live event (photo, Q&A, poker, markers) counts its teams instead of a number of cars
+  const sel = document.getElementById('ne-route'), cars = document.getElementById('ne-cars'), note = document.getElementById('ne-live-note');
+  function sync() {
+    const o = sel.options[sel.selectedIndex], live = !!(o && o.dataset.live === '1');
+    cars.hidden = live; note.hidden = !live;
+  }
+  sel.addEventListener('change', sync); sync();
+})();
+</script>
+{% endblock %}
