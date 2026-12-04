@@ -168,7 +168,12 @@ def test_each_team_gets_its_own_order(app, client, make_club):
     assert len({tuple(o) for o in orders}) > 1                    # not every team in route order
 
 
-def test_preview_types_offer_a_course_marker_rally(tmp_path, client):
+def test_preview_types_offer_a_course_marker_rally(tmp_path, client, monkeypatch):
+    """Every type is finished now, so this treats course marker rallies as not yet finished to check
+    RALLY_PREVIEW_TYPES still offers such a type."""
+    import dataclasses
+    import kinds
+    monkeypatch.setitem(kinds.KINDS, "markers", dataclasses.replace(kinds.KINDS["markers"], enabled=False))
     os.environ["RALLY_DATABASE"] = str(tmp_path / "m.sqlite3")
     import app as app_module
     import routeinfo
@@ -195,6 +200,9 @@ def test_preview_types_offer_a_course_marker_rally(tmp_path, client):
         app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "q.sqlite3"), "SECRET_KEY": "t"})
     assert "markers" not in routeinfo.KIND_LABELS                  # the next app without the setting resets it
     assert "poker" in routeinfo.KIND_LABELS                        # poker runs are out of preview
+    monkeypatch.undo()                                             # course marker rallies are finished after all
+    app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "r.sqlite3"), "SECRET_KEY": "t"})
+    assert "markers" in routeinfo.KIND_LABELS
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node isn't installed")

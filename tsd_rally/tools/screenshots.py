@@ -279,10 +279,15 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
+    ap.add_argument("--only", choices=["markers"], help="take only this event type's pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
     cam = Camera(app, args, tmp)
+    if args.only == "markers":
+        marker_rally(app, bob, cam)
+        cam.close()
+        return
     T, L = TUTORIAL, LIVE_DOCS
     import db
 
@@ -370,6 +375,7 @@ def main():
     cam.shoot(bob, f"/events/{tsd_eid}", [ROUTE_DOCS / "5. Event page.png", T / "event-tsd.png"])
     qa_rally(app, bob, cam)
     poker_run(app, bob, cam)
+    marker_rally(app, bob, cam)
     cam.close()
 
 
@@ -605,6 +611,119 @@ def poker_run(app, bob, cam):
     bob.post(ev("/results/tie"), {"tie": "0", "action": "draw"})
     bob.post(ev("/stage"), {"action": "forward"})
     cam.shoot(gt, "/team/results", [T / "poker-phone-results.png"], width=390, height=844, full=False)
+
+
+
+# ---------------------------------------------------------------- the course marker rally
+
+# Which markers each team finds, in order. Gravel Travelers make no mistakes; Dust Devils and Map
+# Readers each take one wrong road (tied for 2nd); Sidewinders miss CM 6; Rally Rookies' phone dies
+# after CM 7, and CM 8 is awarded by hand.
+MARKER_FINDS = [("Gravel Travelers", "M1"), ("Gravel Travelers", "M3"), ("Gravel Travelers", "M5"),
+                ("Dust Devils", "M1"), ("Dust Devils", "M2"), ("Dust Devils", "M3"), ("Dust Devils", "M5"),
+                ("Map Readers", "M1"), ("Map Readers", "M3"), ("Map Readers", "M4"), ("Map Readers", "M5"),
+                ("Sidewinders", "M1"), ("Sidewinders", "M2"), ("Sidewinders", "M3"), ("Sidewinders", "M4"),
+                ("Rally Rookies", "M1"), ("Rally Rookies", "M3"), ("Rally Rookies", "M5"), ("Rally Rookies", "M7"),
+                ("Dust Devils", "M6"), ("Map Readers", "M6"), ("Sidewinders", "M5"),
+                ("Gravel Travelers", "M6"), ("Gravel Travelers", "M8"), ("Dust Devils", "M8"), ("Map Readers", "M8"),
+                ("Sidewinders", "M8")]
+
+
+def marker_rally(app, bob, cam):
+    import uuid
+    import db
+    import markers_play
+    import stops as fmt
+    from examples import MARKERS
+    T, L = TUTORIAL, LIVE_DOCS
+    print("Course marker rally")
+    where = {}
+    for line in MARKERS.split("[STOPS]")[1].splitlines():
+        f = [x.strip() for x in line.split("|")]
+        if len(f) > 2 and f[1] == "marker" and not f[0].startswith("#"):
+            where[f[0]] = tuple(float(v) for v in f[2].split(","))
+    r = bob.post("/routes/new", {"title": "Gold Country Markers", "data": MARKERS, "kind": "markers", "visibility": "private",
+                                 "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Gold Country Markers", "event_date": "2027-06-19"})
+    with app.app_context():
+        eid = db.one("SELECT id FROM events WHERE title = 'Gold Country Markers'")["id"]
+
+    def ev(url=""):
+        return f"/events/{eid}{url}"
+
+    # CM 4 captured standing on Mill Rd, so the editor shows a capture
+    bob.post(f"/routes/{rid}/markers/M4", {"title": "CM 4", "details": "", "kind": "off", "points": "-3", "branch": "Mill Rd",
+                                           "radius_ft": "100", "dir_mode": "set", "direction": "315", "lat": "38.9445",
+                                           "lon": "-121.0346", "accuracy_m": "3.8", "spread_m": "1.2", "samples": "24",
+                                           "then": "list"})
+    bob.post(f"/routes/{rid}/stops/save", {"action": "save"})
+    cam.shoot(bob, "/editor?example=markers", [T / "markers-editor.png"], height=820, full=False)
+    cam.shoot(bob, f"/routes/{rid}/markers/M4", [T / "markers-stops.png", L / "34b. Markers editor on a computer (as built).png"],
+              height=900, full=False)
+    cam.shoot(bob, f"/routes/{rid}/markers", [T / "markers-list-phone.png"], width=390, height=844, full=False)
+    cam.shoot(bob, f"/routes/{rid}/markers/M4", [T / "markers-marker-phone.png", L / "34c. Phone, marker editor (as built).png"],
+              width=390, height=844, full=False, wait=900,
+              before=lambda pg: pg.evaluate("document.querySelector('[name=kind]').closest('fieldset').scrollIntoView({block: 'start'})"))
+    cam.shoot(bob, ev(), [T / "markers-rules.png", L / "39b. Marker rules (as built).png"], full=False, clip="#scoring",
+              before=lambda pg: pg.evaluate("document.querySelector('#scoring').open = true"))
+
+    bob.post(ev("/stage"), {"action": "forward"})
+    teams = (("Gravel Travelers", "12"), ("Dust Devils", "5"), ("Map Readers", "7"), ("Sidewinders", "33"), ("Rally Rookies", "21"))
+    for name, car in teams:
+        bob.post(ev("/teams"), {"action": "add", "name": name, "car_no": car})
+    with app.app_context():
+        codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
+        tid = {r["name"]: r["id"] for r in db.all("SELECT name, id FROM teams WHERE event_id = ?", eid)}
+    phones = {name: join(app, codes[name]) for name, _ in teams}
+    bob.post(ev("/stage"), {"action": "forward"})
+    bob.post(ev("/phase"), {"phase": "running"})
+    clock = iter(range(len(MARKER_FINDS) + 2, 0, -1))
+
+    def find(name, key):
+        ago_s = next(clock) * 10                # each find a little later than the one before
+        lat, lon = where[key]
+        with app.test_request_context():
+            e = db.one("SELECT * FROM events WHERE id = ?", eid)
+            t = db.one("SELECT * FROM teams WHERE id = ?", tid[name])
+            at = db.one("SELECT datetime('now', ?) AS t", f"-{ago_s} seconds")["t"]
+            cid = db.run("INSERT INTO checkins (event_id, team_id, stop_key, lat, lon, accuracy_m, n_samples, source, client_ts, "
+                         "server_ts, client_uuid, note) VALUES (?, ?, ?, ?, ?, 5, 2, 'auto', ?, ?, ?, 'came within 9 m')",
+                         eid, t["id"], key, lat, lon, at.replace(" ", "T") + "Z", at, f"auto:{t['id']}:{key}")
+            markers_play.award(e, t, key, cid)
+            db.run("INSERT OR IGNORE INTO track_fixes (event_id, team_id, at_ms, lat, lon, accuracy_m, server_ts) "
+                   "VALUES (?, ?, (CAST(strftime('%s','now') AS INTEGER) - ?) * 1000, ?, ?, 5, ?)",
+                   eid, t["id"], ago_s, lat + 0.0002, lon + 0.0003, db.now())
+            from flask import g
+            g.pop("db").close()
+
+    for name, key in MARKER_FINDS[:3]:
+        find(name, key)
+    gt = phones["Gravel Travelers"]
+    cam.shoot(gt, "/team/", [T / "markers-phone-found.png", L / "35b. Phone, course marker rally (as built).png"],
+              width=390, height=844, full=False)
+    found = json.dumps({"dealt": [{"id": 999, "kind": "marker", "title": "CM 5", "message": "Halfway there", "points": None}]})
+    cam.shoot(gt, "/team/", [T / "markers-phone-marker.png", L / "36b. Phone, marker found (as built).png"], width=390,
+              height=844, full=False, served=True, wait=1200,
+              before=lambda pg: (pg.wait_for_timeout(600),
+                                 pg.evaluate(f"document.dispatchEvent(new CustomEvent('run-fixes-sent', {{detail: {found}}}))"),
+                                 pg.wait_for_timeout(500)))
+    for name, key in MARKER_FINDS[3:22]:
+        find(name, key)
+    cam.shoot(bob, ev("/board"), [T / "markers-board.png", L / "37b. Live board, course marker rally (as built).png"],
+              full=False, wait=900, served=True)
+    for name, key in MARKER_FINDS[22:]:
+        find(name, key)
+    rr = f"/markers/team/{tid['Rally Rookies']}"
+    cam.shoot(bob, ev(rr), [T / "markers-by-hand.png"], height=760, full=False,
+              before=lambda pg: (pg.check("input[name=stop][value=M8]"),
+                                 pg.fill("#award-form label.f input[name=reason]", "Phone battery died after CM 7; seen at the finish")))
+    bob.post(ev(rr), {"stop": ["M8"], "reason": "Phone battery died after CM 7; seen at the finish"})
+    bob.post(ev("/phase"), {"phase": "scoring"})
+    cam.shoot(bob, ev("/results"), [T / "markers-results.png", L / "38b. Results, course marker rally (as built).png"],
+              height=1180, full=False)
+    bob.post(ev("/stage"), {"action": "forward"})
+    cam.shoot(gt, "/team/results", [T / "markers-phone-results.png"], width=390, height=844, full=False)
 
 
 if __name__ == "__main__":

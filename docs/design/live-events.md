@@ -100,6 +100,16 @@ Course marker rallies (design, Dec 3, 2026; drawn with the app's own styles by `
 - [38. Results, course marker rally](live-events/38.%20Results%2C%20course%20marker%20rally.png)
 - [39. Marker rules](live-events/39.%20Marker%20rules.png)
 
+As built (Dec 4, 2026, from `tools/screenshots.py`):
+
+- [34b. Markers editor on a computer (as built)](live-events/34b.%20Markers%20editor%20on%20a%20computer%20%28as%20built%29.png)
+- [34c. Phone, marker editor (as built)](live-events/34c.%20Phone%2C%20marker%20editor%20%28as%20built%29.png)
+- [35b. Phone, course marker rally (as built)](live-events/35b.%20Phone%2C%20course%20marker%20rally%20%28as%20built%29.png)
+- [36b. Phone, marker found (as built)](live-events/36b.%20Phone%2C%20marker%20found%20%28as%20built%29.png)
+- [37b. Live board, course marker rally (as built)](live-events/37b.%20Live%20board%2C%20course%20marker%20rally%20%28as%20built%29.png)
+- [38b. Results, course marker rally (as built)](live-events/38b.%20Results%2C%20course%20marker%20rally%20%28as%20built%29.png)
+- [39b. Marker rules (as built)](live-events/39b.%20Marker%20rules%20%28as%20built%29.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -911,7 +921,7 @@ A course marker rally is the paper course marker rally without the signs. The or
 
 ### As built: markers and the Markers editor (step 2)
 
-Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=markers`) until the results are built (step 5).
+Built Dec 3, 2026. Course marker rallies stayed in preview (`RALLY_PREVIEW_TYPES=markers`) until step 5.
 
 - **`[STOPS]` lines:** `dir=` (degrees from north), and the message after the name, as a card stop's description. A marker is +5 unless `pts=` says otherwise, and its radius is 120 ft unless `r=` says otherwise (`stops.MARKER_POINTS`, `MARKER_RADIUS_M`). A marker marked `shown`, or placed `qr`, is refused. A trap name (`branch=`) is one word; the editor turns spaces into hyphens ("Mill Rd" becomes `Mill-Rd`).
 - **The Markers editor** at `/routes/<id>/markers` (`markers.py`, `markers.html`, `marker-stop.js`), on the stop editors' parts:
@@ -940,6 +950,15 @@ Built Dec 3, 2026.
 - **Warnings** (`markers_play.overlaps`, `prerun_traps`): in the Markers editor (above the list, and on the form of a marker it names) and in Marker rules on the event page (with a count in the fold's summary):
   - two markers whose rings overlap, unless both have directions more than 120° apart;
   - an off-course marker a pre-run team found, in an event using the route that's open or active. Pre-run finds are cleared when the event goes active, so this warning is for the days before.
+
+### As built: tutorial, screenshots, out of preview (step 5)
+
+Built Dec 4, 2026. Course marker rallies are offered without `RALLY_PREVIEW_TYPES`.
+
+- **Tutorial:** `/tutorial/markers`, nine steps on the **Gold Country Markers** example (`examples.MARKERS`: eight markers, three traps, one message only), listed on the tutorial hub. `/editor?example=markers` opens the example.
+- **Screenshots:** `tools/screenshots.py` builds a demo course marker rally with five teams (a clean run, two tied on one wrong road each, one that missed a marker, one whose phone died and got a marker by hand) and takes its pictures. `--only markers` takes just these. As-built pictures 34b to 39b are listed with the mock-ups at the top.
+- The join page says "markers are found as you drive past them" for a course marker rally.
+- The board's team rows always show the off-course count, so the rows line up.
 
 ### Build order
 

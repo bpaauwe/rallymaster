@@ -1,0 +1,114 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Course marker rally tutorial{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Course marker rally: from markers to the trap report</h1>
+<p>In a course marker rally, teams follow the route instructions, and markers along the way tell them whether they're on course. Markers on the right roads add points; markers a little way down the wrong roads (traps) take them away. Here the markers are virtual: no signs to put out and collect. Each car keeps the event open on a phone, and the phone shows a marker as the car passes it, just as a sign by the road would.</p>
+<p>This tutorial follows the <b>Gold Country Markers</b> example, with eight markers, from the route to the results. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
+
+<nav class="toc"><b>Steps</b><ol>
+ <li><a href="#m1">What you need</a></li>
+ <li><a href="#m2">Write the route</a></li>
+ <li><a href="#m3">Place the markers, at the places themselves</a></li>
+ <li><a href="#m4">Create the event and choose the marker rules</a></li>
+ <li><a href="#m5">On the day: how markers are found</a></li>
+ <li><a href="#m6">What the teams see</a></li>
+ <li><a href="#m7">Watch the live board, and award or remove markers</a></li>
+ <li><a href="#m8">Results, the trap report and closing the event</a></li>
+ <li><a href="#m9">Positions and privacy</a></li>
+</ol></nav>
+
+<h2 id="m1">1. What you need</h2>
+<ul>
+ <li>An account in a club, as an organizer or admin. Ask your club's admin, or the site's administrator, to add you.</li>
+ <li>A route you've driven, with its wrong turns in mind: where a team that misreads an instruction would end up.</li>
+ <li>For the teams: one phone per car, with the event open on screen while they drive. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
+ <li>Ideally, a pre-run: someone who drives the course correctly with the event open before the day, to check no trap can be found from the right road.</li>
+</ul>
+
+<h2 id="m2">2. Write the route</h2>
+<p>Choose <b>New route</b>, then <b>Course marker rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. The instructions are what teams follow; the markers check them. Save the route.</p>
+{{ shot('markers-editor.png', 'The example in the editor') }}
+<p><a class="btn" href="{{ url_for('editor', example='markers') }}" target="_blank">Open this course marker rally in the app</a></p>
+
+<h2 id="m3">3. Place the markers, at the places themselves</h2>
+<p>Open <b>Markers</b> on the route's page (or on the event's page once there is one). It's made for a phone: drive the route, and at each marker's place open it and press <b>Capture here</b> to record where it is. On a computer, the list and the marker you're editing sit side by side.</p>
+{{ shot('markers-stops.png', 'The Markers page on a computer') }}
+<div class="phones">
+ {{ phone('markers-list-phone.png', 'The markers on a phone') }}
+ {{ phone('markers-marker-phone.png', 'A trap marker: kind, points, radius and direction') }}
+</div>
+<p>Each marker has:</p>
+<ul>
+ <li><b>Name teams see</b>, as the sign would show it ("CM 4"), and an optional <b>message</b> shown when it's found ("Count the water wheels at the mill"). Teams see the same for every kind of marker, so a name gives nothing away.</li>
+ <li><b>Kind:</b> <b>On course</b> (+5), <b>Off course</b> (−3, shown in red) or <b>Message only</b> (0, for a note along the way). Change the <b>points</b> if you like; any whole number works.</li>
+ <li><b>Trap</b>, for an off-course marker: a name for the wrong road it's on ("Mill Rd"). Markers with the same trap name are reported together.</li>
+ <li><b>Radius</b>: how close counts, 120 ft unless you change it (50 to 300 ft). Use less where a trap road runs close to the right one.</li>
+ <li><b>Direction</b>: <b>Any</b>, or <b>Set</b> to count only for a car heading that way (give or take 60°): type degrees, drag the arrow on the map, or press <b>Use my travel</b> while driving past slowly and the phone reads the direction itself. A direction lets a marker count for cars going one way and not the other, and keeps a trap from catching a car that only drives across the end of its road.</li>
+ <li><b>Position</b>: captured standing there, typed or pasted, or a pin dragged on the map, as for photo spots.</li>
+</ul>
+<p>Changes are kept until you press <b>Save version</b> at the bottom, which makes one new version of the route with all of them. If the event already uses an earlier version, you're offered <b>Use version N for the event</b> right there.</p>
+<div class="note"><p><b>Warnings to watch for.</b> The Markers page warns when two markers are close enough that a car could find both on one pass, unless their directions rule it out: "CM 2 and CM 3 can both be found on one pass." And once a pre-run team has driven the course, it warns about any off-course marker they found: "The pre-run found CM 4, an off-course marker. Make its radius smaller or give it a direction." The same warnings show in the event's Marker rules.</p></div>
+<div class="note"><p><b>No signal out there?</b> Open the Markers page once with signal before you go. Its pages stay on your phone, and anything you save without signal is sent when you have signal again. <b>Save version</b> needs signal.</p></div>
+<details class="acc"><summary>Typing markers as <code>[STOPS]</code> lines instead</summary>
+<p>You can also type or paste the markers into the route text, in a <code>[STOPS]</code> section with one line per marker. When you save, they're added to the route's markers by key, and route files you download write them back out this way.</p>
+<pre class="code">{{ ex.markers }}</pre>
+<table class="ref">
+ <tr><th>Field</th><th>What it holds</th></tr>
+ <tr><td><code>M1</code></td><td>The marker's key: a letter, then letters or digits.</td></tr>
+ <tr><td><code>marker</code></td><td>Always <code>marker</code> in a course marker rally.</td></tr>
+ <tr><td>where</td><td>A position (<code>38.9312,-121.0587</code>), or blank to capture it later.</td></tr>
+ <tr><td>options</td><td><code>pts=-3</code> for the points (+5 if left out), <code>branch=Mill-Rd</code> for the trap name (one word), <code>dir=85</code> for the direction in degrees from north, and <code>r=200ft</code> for the radius.</td></tr>
+ <tr><td>name</td><td>What teams see, as the sign would show it.</td></tr>
+ <tr><td>message</td><td>Optional: shown when the marker is found.</td></tr>
+</table>
+</details>
+
+<h2 id="m4">4. Create the event and choose the marker rules <span class="stage">Draft</span></h2>
+<p>Create the event from the route, as for any event. Its <b>Marker rules</b> section has two choices:</p>
+{{ shot('markers-rules.png', 'Marker rules on the event page') }}
+<ul>
+ <li><b>Show points to teams:</b> <b>with the results</b> (teams see each marker and its message as they find it, and the points at the end, as with paper signs), or <b>as they're found</b>, so a team knows at once it has gone off course.</li>
+ <li><b>Exact ties:</b> fewer off-course markers first, then the teams share the place; or they simply share it.</li>
+</ul>
+<p>Each marker counts once per team, in any order, and an off-course penalty stands once found. Then open the event, add teams (or turn on self sign-up), and print their cards, as in the <a href="{{ url_for('tutorial_guide', guide='photo') }}#p5">photo rally</a> tutorial. A pre-run team can drive the course before the day: what it finds is cleared before the event starts, but any trap it found is flagged (step 3).</p>
+
+<h2 id="m5">5. On the day: how markers are found <span class="stage">Active</span></h2>
+<p>Make the event active and switch the <b>Live phase</b> to <b>Running</b>. From then on each team's phone sends where it is every few seconds while the event page is open, and the app works out when the car passed each marker, even at 50 mph with no reading right at the marker. A marker with a direction counts only if the car was heading that way as it passed. There's nothing for teams to tap.</p>
+<p>A phone that loses signal keeps recording, and its positions are sent when signal returns; a marker passed in a dead zone is still found then. Missed markers aren't filled in automatically, since missing one is usually the team's mistake: you decide on the board (step 7).</p>
+
+<h2 id="m6">6. What the teams see</h2>
+<p>A team's phone lists the <b>markers found</b>, newest first: each as a small sign, with its message and the time. It shows nothing about markers not yet found, and no points until the results (unless you chose to show them as found). The green bar at the top says the phone is tracking; it asks to keep the screen on. When the car passes a marker, the marker fills the screen for a few seconds.</p>
+<div class="phones">
+ {{ phone('markers-phone-found.png', 'Markers found while the event runs') }}
+ {{ phone('markers-phone-marker.png', 'A marker just found') }}
+</div>
+
+<h2 id="m7">7. Watch the live board, and award or remove markers</h2>
+<p>The <b>Live board</b> shows each team's markers found (off-course ones underlined in red), its on-course and off-course counts, its total so far, and when its phone last sent a position. The map shows the markers in green (on course), red (off course) and grey (message only), and each team where its phone last was. A team whose phone has sent no position for 5 minutes while the event runs is flagged.</p>
+{{ shot('markers-board.png', 'The live board') }}
+<p><b>Markers…</b> on a team's row opens all of its markers, found or not. For each one not found it shows what the team's track says ("track passed 1,253 ft away" means the car never came near it; "no positions nearby", a dead zone or a phone that was off).</p>
+<ul>
+ <li><b>Award</b> markers by hand: tick them, give a reason (kept with each marker and shown on the board), and award. For a phone that died partway, say.</li>
+ <li><b>Remove</b> a marker found by mistake, with a reason: a car parked beside a trap at lunch, for example. The removal and its reason stay on the page, and passing the marker again won't find it again.</li>
+</ul>
+{{ shot('markers-by-hand.png', 'Awarding a marker by hand, with what the track shows') }}
+
+<h2 id="m8">8. Results, the trap report and closing the event <span class="stage">Closed</span></h2>
+<p>Switch the live phase to <b>Scoring</b> when the last car is in. <b>Results</b> places the teams by total, with their on-course and off-course counts and the markers each found. Ties follow your rule.</p>
+<p>The <b>trap report</b> underneath shows how the course played: each trap with the cars it caught, and each on-course marker some car missed, with those cars. A marker many teams missed may be badly placed; check it on the board's map before you close.</p>
+{{ shot('markers-results.png', 'Results and the trap report') }}
+<p>Press <b>Close the event</b> when the results are right. Teams then see their place, every team's total, and the points for each marker they found. <b>Download CSV</b> has the places, totals and every marker.</p>
+<div class="phones">
+ {{ phone('markers-phone-results.png', "A team's results, once the event is closed") }}
+</div>
+
+<h2 id="m9">9. Positions and privacy</h2>
+<p>Markers are found from where the cars are, so:</p>
+<ul>
+ <li>Phones send their position only while the event is running (and between the event's <b>Live from</b> and <b>Live until</b> times, if you set them), and only while the event page is open. Teams are told when they join.</li>
+ <li>Only the event's organizers see positions, on the live board. Helpers, other teams and share links never do.</li>
+ <li>Positions are deleted a set number of days after the event closes: 30 unless you change <b>Keep positions for</b> under Live settings. The markers found and the results stay.</li>
+</ul>
+{% endblock %}

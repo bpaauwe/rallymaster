@@ -235,7 +235,7 @@
         el('strong', { class: 'who', text: t.label }),
         t.test ? el('span', { class: 'badge warn', text: 'Test' }) : '',
         el('span', { class: 'count', text: t.n_on + ' on' }),
-        t.n_off ? el('span', { class: 'count off', text: t.n_off + ' off' }) : '',
+        el('span', { class: 'count' + (t.n_off ? ' off' : ''), text: t.n_off + ' off' }),
         el('span', { class: 'mk-total', text: signed(t.total) + ' pts' }),
         el('span', { class: 'muted small', text: t.last_fix ? 'heard ' + clock(t.last_fix) : '' }),
         el('span', { class: 'flags' }, t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : ''),

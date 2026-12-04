@@ -33,7 +33,7 @@ KINDS = {k.key: k for k in (
     Kind("photo", "Photo rally", "drive", DRIVE_COLUMNS, ("photo",)),
     Kind("hunt", "Q&A rally", "drive", DRIVE_COLUMNS, ("question",)),
     Kind("poker", "Poker run", "drive", DRIVE_COLUMNS, ("card",), enabled=True),
-    Kind("markers", "Course marker rally", "drive", DRIVE_COLUMNS, ("marker",), enabled=False),
+    Kind("markers", "Course marker rally", "drive", DRIVE_COLUMNS, ("marker",), enabled=True),
 )}
 
 
