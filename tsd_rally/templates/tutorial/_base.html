@@ -6,9 +6,11 @@
 <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 <link rel="manifest" href="{{ url_for('webmanifest') }}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">{# the top menu only: no body.site here #}
 <style>
  :root{color-scheme:light dark}
- body{font-family:system-ui,sans-serif;max-width:920px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+ body{margin:0;font-family:system-ui,sans-serif;line-height:1.5}
+ .tut{max-width:920px;margin:1.6rem auto 2rem;padding:0 1rem}
  h1{font-size:1.6rem;margin:.4rem 0} h2{font-size:1.25rem;margin:2.2rem 0 .4rem;border-bottom:2px solid #8886;padding-bottom:.2rem}
  h3{font-size:1.05rem;margin:1.2rem 0 .3rem}
  code{font-family:ui-monospace,monospace;background:#8882;padding:0 .25em;border-radius:3px}
@@ -23,7 +25,6 @@
  figure.preview{margin:1rem 0} figure.preview figcaption{font-size:13px;opacity:.75;margin-bottom:.2rem}
  figure.preview iframe{width:100%;border:1px solid #8886;border-radius:6px;background:#fff}
  .tip{opacity:.8;font-size:14px}
- .crumbs{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-size:14px;margin:0 0 .6rem}
  .guides{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 1.4rem}
  .guides a{padding:.3rem .75rem;border:1px solid #8886;border-radius:999px;text-decoration:none;font-size:14px}
  .guides a[aria-current]{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:600}
@@ -42,15 +43,16 @@
  .cards img{width:100%;height:150px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid #8884;margin-bottom:.6rem}
  .stage{display:inline-block;font-size:12px;font-weight:700;padding:0 .5em;border-radius:4px;background:#8883;margin-right:.3rem}
 </style></head><body>
+{% set nav = 'tutorial' %}{% include '_nav.html' %}
+<div class="tut">
 {% macro preview(key, caption, h=330) %}
 <figure class="preview"><figcaption>{{ caption }}</figcaption>
  <iframe srcdoc="{{ previews[key] }}" style="height:{{ h }}px" title="{{ caption }}"></iframe></figure>
 {% endmacro %}
 {% set guides = [('tsd', 'TSD rally'), ('drive', 'Group drive'), ('photo', 'Photo rally'), ('qa', 'Q&A rally'), ('poker', 'Poker run'), ('markers', 'Course markers'), ('events', 'Events')] %}
-<div class="crumbs"><a href="{{ url_for('editor') }}">&larr; Back to the app</a>
- {% if g.user %}<a href="{{ url_for('events.dashboard') }}">My routes &amp; events</a>{% endif %}</div>
 {% if guide %}<nav class="guides" aria-label="Tutorials"><a href="{{ url_for('tutorial') }}">All tutorials</a>
  {% for k, l in guides %}<a href="{{ url_for('tutorial_guide', guide=k) }}"{% if k == guide %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</nav>{% endif %}
 {% block body %}{% endblock %}
-<p><a href="{{ url_for('editor') }}">&larr; Back to the app</a>{% if guide %} &middot; <a href="{{ url_for('tutorial') }}">All tutorials</a>{% endif %}</p>
+{% if guide %}<p><a href="{{ url_for('tutorial') }}">&larr; All tutorials</a></p>{% endif %}
+</div>
 </body></html>
