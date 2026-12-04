@@ -262,6 +262,21 @@ CREATE TABLE IF NOT EXISTS awards (
 );
 CREATE INDEX IF NOT EXISTS ix_awards_event ON awards(event_id);
 
+-- A course marker rally's markers removed by an organizer (a car parked by a trap at lunch, say): the
+-- award is deleted and this keeps what it was and why (markers_play.py). The automatic check-in
+-- stays, so the marker isn't found again.
+CREATE TABLE IF NOT EXISTS award_removals (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,
+    points REAL,
+    reason TEXT NOT NULL,
+    by_user INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_award_removals_team ON award_removals(team_id, stop_key);
+
 -- Exact ties in a poker run (poker_results.py): each draw-off card (round 1, 2, ...), or the order an
 -- organizer set by hand (card NULL, pos 1, 2, ...).
 CREATE TABLE IF NOT EXISTS tiebreaks (

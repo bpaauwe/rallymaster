@@ -156,8 +156,10 @@
 {% macro sec_scoring(open=false) %}
 {% if live and live.markers %}{% set mk = live.markers %}{% set mro = '' if mk.editable and can_edit else ' disabled' %}
 <details class="card fold" id="scoring"{% if open %} open{% endif %}>
- <summary><h2>Marker rules</h2><span class="peek">{{ mk.n_on }} on course · {{ mk.n_off }} off course · points shown {{ 'as found' if mk.r.show == 'found' else 'with the results' }}</span></summary>
+ <summary><h2>Marker rules</h2><span class="peek">{{ mk.n_on }} on course · {{ mk.n_off }} off course · points shown {{ 'as found' if mk.r.show == 'found' else 'with the results' }}{% if mk.warns %} · <b style="color:#9a3412">{{ mk.warns|length }} warning{{ 's' if mk.warns|length != 1 }}</b>{% endif %}</span></summary>
  <div class="stack fold-body" style="gap:12px">
+ {% if mk.warns %}<div class="notice warn" role="status">{% for t in mk.warns %}<p style="margin:2px 0">{{ t }}</p>{% endfor %}
+  <p class="small" style="margin:6px 0 0"><a href="{{ url_for('markers.markers', rid=route.id, event=e.id) }}">Open the Markers editor</a></p></div>{% endif %}
  <form method="post" action="{{ url_for('markers.save_rules', eid=e.id) }}" class="stack" style="gap:12px">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <fieldset style="border:0;padding:0;margin:0"><legend><b>Show points to teams</b></legend>

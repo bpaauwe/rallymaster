@@ -34,6 +34,11 @@
  .team-head .stale{color:#9a3412;font-size:13px}
  .team-head .card-chips{display:inline-flex;gap:3px;min-width:12rem} .team-head .hand{min-width:11rem;font-size:14px}
  .team-head .acts{margin-left:auto}
+ .team-head .count.off{background:#fee2e2;color:#991b1b} .team-head .mk-total{font-weight:700;font-variant-numeric:tabular-nums;min-width:4.5rem}
+ .mk-chips{display:flex;flex-wrap:wrap;gap:4px;padding:0 16px 12px}
+ .mk-chip{font:700 12px/1 Inter,system-ui,sans-serif;border:1.5px solid #111;border-radius:4px;padding:3px 5px;background:#fde047;color:#111}
+ .mk-chip.off{box-shadow:inset 0 -3px 0 #dc2626} .mk-chip.msg{background:#fef9c3;border-color:#a3a3a3;color:#525252} .mk-chip.hand{border-style:dashed}
+ .stop-pin.on{background:#15803d} .stop-pin.off{background:#dc2626} .stop-pin.msg{background:#737373}
  .card-chip{font:700 13px Georgia,serif;border:1px solid #cbd5e1;border-radius:4px;padding:2px 4px;background:#fff;color:#111;min-width:24px;text-align:center}
  .card-chip.red{color:#c0262d}
  .team-answers .ev{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:4px 10px;padding:6px 0;border-top:1px solid #f1f5f9;font-size:14px}
@@ -80,12 +85,12 @@
 
 <div class="board-grid">
  {% if data.map %}<div>
-  <div class="legend"><span><i style="background:#1d4ed8"></i>Team</span><span><i style="background:#c2410c"></i>Not seen {{ data.stale_min }}+ min</span><span><i style="background:#111827"></i>{{ data.stop_word|capitalize }}</span></div>
+  <div class="legend"><span><i style="background:#1d4ed8"></i>Team</span><span><i style="background:#c2410c"></i>Not seen {{ data.stale_min }}+ min</span>{% if data.kind == 'markers' %}<span><i style="background:#15803d"></i>On course</span><span><i style="background:#dc2626"></i>Off course</span><span><i style="background:#737373"></i>Message only</span>{% else %}<span><i style="background:#111827"></i>{{ data.stop_word|capitalize }}</span>{% endif %}</div>
   <div id="map" role="img" aria-label="Map of the {{ data.stop_word }}s and where each team last checked in"></div>
-  <p class="map-note">{% if data.kind == 'poker' %}Teams are shown where their phones last sent a position (or their last check-in). Phones send positions only while the event runs.{% else %}Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.{% endif %}</p>
+  <p class="map-note">{% if data.kind in ('poker', 'markers') %}Teams are shown where their phones last sent a position (or their last check-in). Phones send positions only while the event runs.{% else %}Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.{% endif %}</p>
  </div>{% endif %}
  <section class="card feed" aria-labelledby="feed-title"{% if not data.map %} style="grid-column:1/-1"{% endif %}>
-  <h2 id="feed-title">{{ 'Teams' if data.kind in ('hunt', 'poker') else 'Check-ins' }}{% if data.kind == 'poker' %} <span class="small muted" style="font-weight:400" id="shoe-line">· {{ data.shoe }}</span>{% endif %}{% if data.kind == 'hunt' %} <span class="small muted" style="font-weight:400">· answers received of {{ data.questions }} · open a team to see its answers</span>{% endif %}</h2>
+  <h2 id="feed-title">{{ 'Teams' if data.kind in ('hunt', 'poker', 'markers') else 'Check-ins' }}{% if data.kind == 'poker' %} <span class="small muted" style="font-weight:400" id="shoe-line">· {{ data.shoe }}</span>{% endif %}{% if data.kind == 'hunt' %} <span class="small muted" style="font-weight:400">· answers received of {{ data.questions }} · open a team to see its answers</span>{% endif %}</h2>
   <div id="to-grade"></div>
   <div id="alerts"></div>
   <ol id="feed"></ol>

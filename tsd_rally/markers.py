@@ -75,6 +75,20 @@ def marker_meta(r):
     return " · ".join(bits)
 
 
+def warnings(route, rows):
+    """[(key or None, text)]: markers a car can find together, and off-course markers a pre-run
+    found in an event using this route."""
+    import markers_play as play
+    items = [{"key": r["key"], "name": r["stop"].text or r["key"], "lat": r["ref"][0], "lon": r["ref"][1],
+              "radius_m": r["stop"].radius_m if r["stop"].radius_m is not None else fmt.MARKER_RADIUS_M,
+              "direction": r["stop"].direction} for r in rows if r["stop"] is not None and r["ref"] is not None]
+    out = [((a["key"], b["key"]), play.overlap_text(a, b)) for a, b in play.overlaps(items)]
+    eids = [x["id"] for x in db.all("SELECT e.id FROM events e JOIN route_versions v ON v.id = e.route_version_id "
+                                     "WHERE v.route_id = ? AND e.status IN ('open', 'active')", route["id"])]
+    out += [((w["key"],), play.prerun_text(w)) for w in play.prerun_traps(eids)]
+    return out
+
+
 def _page(route, rows, sel=None, form=None, errors=(), status=200):
     rid = route["id"]
     by_key = {r["key"]: r for r in rows}
@@ -97,11 +111,13 @@ def _page(route, rows, sel=None, form=None, errors=(), status=200):
         else:
             v = {"kind": "on", "points": fmt.MARKER_POINTS, "branch": "", "radius_ft": DEFAULT_RADIUS_FT, "dir_mode": "any",
                  "direction": ""}
+    warns = warnings(route, rows)
     n_on = sum(1 for r in rows if (r["stop"].points or 0) > 0)
     n_off = sum(1 for r in rows if (r["stop"].points or 0) < 0)
     return render_template("markers.html", route=route, rows=rows, sel=sel, form=form, v=v, errors=list(errors),
                            next_key=nxt, n_drafts=stopstore.n_drafts(rid), noun="markers", n_on=n_on, n_off=n_off,
-                           phone_qr=stop_editor.editor_qr(rid), editor_kind="markers", KINDS=KINDS, radius_range=RADIUS_FT,
+                           phone_qr=stop_editor.editor_qr(rid), editor_kind="markers", warns=warns,
+                           sel_warns=[t for keys, t in warns if sel and sel["key"] in keys], KINDS=KINDS, radius_range=RADIUS_FT,
                            items=[(r["stop"], r["draft"], r["pos"]) for r in rows],
                            open_url=lambda key: url_for("markers.marker", rid=rid, key=key),
                            meta=lambda st, row: marker_meta(by_key[st.key.upper()]),
@@ -216,7 +232,8 @@ def marker(rid, key):
 
 def rules_context(e):
     import markers_play as play
-    return {"r": play.rules(e), "shows": play.SHOW, "ties": play.TIES,
+    return {"warns": [play.overlap_text(a, b) for a, b in play.event_overlaps(e)] +
+                     [play.prerun_text(w) for w in play.prerun_traps([e["id"]])],"r": play.rules(e), "shows": play.SHOW, "ties": play.TIES,
             "editable": stages_status(e) not in ("closed", "cancelled"),
             "n_on": sum(1 for s in play.marker_stops(e) if (s.points or 0) > 0),
             "n_off": sum(1 for s in play.marker_stops(e) if (s.points or 0) < 0)}
@@ -245,3 +262,124 @@ def save_rules(eid):
     db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
     flash("Marker rules saved.")
     return redirect(url_for("events.event", eid=eid) + "#scoring")
+
+
+# ---------------------------------------------------------------- the event: by hand, and results
+
+def _label(t):
+    return f"Car {t['car_no']}" if t["car_no"] is not None else t["name"]
+
+
+def markers_event(eid, edit=False):
+    import live
+    e, route = live.organizer_event(eid, edit=edit)
+    if route["kind"] != "markers":
+        abort(404)
+    return e, route
+
+
+@bp.route("/events/<int:eid>/markers/team/<int:tid>", methods=["GET", "POST"])
+@auth.login_required
+def team_markers(eid, tid):
+    """An organizer's view of one team's markers: found (how, and any reason), not found (with what
+    its track shows), removed. Award markers by hand, or remove one found by mistake, with a reason."""
+    import checkins_auto
+    import live
+    import markers_play as play
+    e, _ = markers_event(eid, edit=True)
+    team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", tid, eid)
+    if team is None:
+        abort(404)
+    st = stages_status(e)
+    can_change = st == "active" or (st == "open" and team["prerun"])
+    here = url_for("markers.team_markers", eid=eid, tid=tid)
+    if request.method == "POST":
+        if not can_change:
+            abort(403)
+        reason = " ".join((request.form.get("reason") or "").split())[:160]
+        keys = {s.key.upper() for s in play.marker_stops(e)}
+        if request.form.get("action") == "remove":
+            key = (request.form.get("key") or "").upper()
+            if key not in keys:
+                abort(400)
+            if not reason:
+                flash("Give a reason for removing it: it's kept with the team's results.")
+            elif play.remove(e, team, key, g.user["id"], reason):
+                flash(f"Removed {key} from {_label(team)}.")
+            return redirect(here)
+        ticked = [k.upper() for k in request.form.getlist("stop") if k.upper() in keys]
+        if not ticked:
+            flash("Tick the markers to award.")
+        elif not reason:
+            flash("Give a reason: it's kept with each marker and shown on the board.")
+        else:
+            n = sum(1 for k in ticked if play.award_by_hand(e, team, k, g.user["id"], reason))
+            flash(f"Awarded {_label(team)} {n} marker{'s' if n != 1 else ''}.")
+        return redirect(here)
+    have = {a["stop_key"]: a for a in db.all("SELECT a.*, c.source, c.note, u.name AS by_name FROM awards a "
+                                              "JOIN checkins c ON c.id = a.checkin_id LEFT JOIN users u ON u.id = c.recorded_by "
+                                              "WHERE a.team_id = ?", tid)}
+    gone = play.removals(tid)
+    where = {x.key: x for x in checkins_auto.auto_stops(e) if x.kind == "marker"}
+    u = live.units_of(e)
+    rows = []
+    for s in play.marker_stops(e):
+        k = s.key.upper()
+        a = have.get(k)
+        pts = s.points if s.points is not None else fmt.MARKER_POINTS
+        ev = None
+        if a is None and k in where:
+            d = checkins_auto.evidence(tid, where[k].lat, where[k].lon)
+            ev = "no positions nearby" if d is None else f"track passed {units.fmt_distance(d, u)} away"
+        r = gone.get(k)
+        rows.append({"stop": s, "key": k, "points": play._num(a["points"]) if a else pts, "kind": kind_of(pts), "found": a is not None,
+                     "how": ("by hand" + (f" ({a['by_name']})" if a["by_name"] else "") if a["source"] == "staff" else "passed it") if a else "",
+                     "note": (a["note"] or "").removeprefix("by hand: ") if a and a["source"] == "staff" else "",
+                     "evidence": ev, "removed": r, "direction": s.direction})
+    total = sum(r["points"] for r in rows if r["found"])
+    return render_template("markers_team.html", e=e, team=team, rows=rows, total=total, can_change=can_change,
+                           compass=compass, signed=_signed)
+
+
+def _signed(p):
+    p = int(p) if float(p).is_integer() else p
+    return f"+{p}" if p > 0 else f"−{-p}" if p < 0 else "0"
+
+
+def results_view(e, route):
+    """A course marker rally's results for organizers and helpers (photo.results hands them here)."""
+    import markers_play as play
+    import perms
+    d = play.standings(e)
+    return render_template("markers_results.html", e=e, d=d, rep=play.trap_report(e, d), stage=stages_status(e),
+                           can_edit=perms.can_edit_event(e, g.user) and stages_status(e) in ("open", "active"),
+                           signed=_signed, n_on=sum(1 for s in d["markers"] if (s.points or 0) > 0))
+
+
+def results_csv(e):
+    import csv
+    import io
+
+    import markers_play as play
+    import routeinfo
+    from flask import Response
+    d = play.standings(e)
+    keys = [s.key.upper() for s in d["markers"]]
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(["Place", "Car", "Team", "Total", "On course", "Off course", "Message only"] +
+               [f"{k} {s.text}".strip() for k, s in zip(keys, d["markers"])])
+    for r in d["rows"]:
+        w.writerow([r["place_label"], r["team"]["car_no"] or "", r["team"]["name"], r["total"], r["on"], r["off"], r["msg"]] +
+                   [r["found"].get(k, "") for k in keys])
+    name = routeinfo.file_name(e["title"], "_results.csv")
+    return Response("﻿" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+def team_results(team, e):
+    import markers_play as play
+    d = play.standings(e)
+    return render_template("play/markers_results.html", team=team, e=e, d=d, signed=_signed,
+                           mine=next((r for r in d["rows"] if r["team"]["id"] == team["id"]), None),
+                           found=play.found(e, team))

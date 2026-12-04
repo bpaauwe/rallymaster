@@ -1,0 +1,37 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Markers - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
+{% block main %}
+<style>
+ .mk-sign{display:inline-block;min-width:2.6rem;text-align:center;font:800 12px/1 Inter,system-ui,sans-serif;border:1.5px solid #111;border-radius:4px;padding:4px 5px;background:#fde047;color:#111}
+ .mk-sign.msg{background:#fef9c3;border-color:#a3a3a3;color:#525252}
+ .mk-pts{font-weight:700;font-variant-numeric:tabular-nums} .mk-pts.on{color:#15803d} .mk-pts.off{color:#b91c1c}
+ tr.mk-off td:first-child{box-shadow:inset 4px 0 0 #dc2626} tr.mk-not td{color:var(--muted)} tr.mk-not td b{color:var(--ink,#111)}
+ .rm summary{cursor:pointer;color:var(--accent);font-size:13px} .rm form{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+</style>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> /
+ <a href="{{ url_for('board.board', eid=e.id) }}">live board</a> / markers</nav>
+<h1 style="margin:8px 0 4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</h1>
+<p class="muted" style="margin:0 0 14px">{{ signed(total) }} points · {{ rows|selectattr('found')|list|length }} of {{ rows|length }} markers found{% if team.prerun %} · <span class="badge warn">Test</span>{% endif %}</p>
+<form method="post" class="card stack" style="gap:0;padding:0" id="award-form">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <div class="scroll"><table class="list"><thead><tr><th></th><th>Marker</th><th>Points</th><th>Found</th><th></th></tr></thead><tbody>
+ {% for r in rows %}<tr class="{{ 'mk-off' if r.kind == 'off' }}{{ ' mk-not' if not r.found }}">
+  <td>{% if not r.found and can_change %}<input type="checkbox" name="stop" value="{{ r.key }}" aria-label="Award {{ r.stop.text or r.key }}">{% endif %}</td>
+  <td><span class="mk-sign{{ ' msg' if r.kind == 'msg' }}">{{ r.stop.text or r.key }}</span> <span class="small muted">{{ r.key }}{% if r.stop.branch %} · {{ r.stop.branch }}{% endif %}{% if r.direction is not none %} · heading {{ compass(r.direction) }} only{% endif %}</span></td>
+  <td><span class="mk-pts {{ r.kind }}">{{ signed(r.points) }}</span></td>
+  <td class="small">{% if r.found %}{{ r.how }}{% if r.note %} · <span class="muted">{{ r.note }}</span>{% endif %}
+   {% elif r.evidence %}<span{% if r.evidence.startswith('no ') %} class="muted"{% endif %}>{{ r.evidence|capitalize }}</span>{% else %}<span class="muted">no position on the route</span>{% endif %}
+   {% if r.removed and not r.found %}<div class="muted">Removed{% if r.removed.by_name %} by {{ r.removed.by_name }}{% endif %}: {{ r.removed.reason }}</div>{% endif %}</td>
+  <td>{% if r.found and can_change %}<details class="rm"><summary>Remove…</summary>
+   <div><input form="rm-{{ r.key }}" name="reason" maxlength="160" placeholder="Reason, e.g. parked by it at lunch" aria-label="Reason for removing {{ r.key }}" style="min-width:16rem">
+    <button form="rm-{{ r.key }}" class="small">Remove</button></div></details>{% endif %}</td>
+ </tr>{% endfor %}</tbody></table></div>
+ {% if can_change and rows|rejectattr('found')|list %}<div class="stack" style="gap:8px;padding:14px">
+  <label class="f"><span>Reason <span class="muted">(kept with each marker and shown on the board)</span></span><input name="reason" maxlength="160" placeholder="e.g. phone battery died before the mill"></label>
+  <div><button class="primary">Award the ticked markers</button></div></div>
+ {% elif not can_change %}<p class="small muted" style="padding:14px;margin:0">Markers are awarded or removed while the event is active (or for a pre-run team while it's open).</p>{% endif %}
+</form>
+{% for r in rows if r.found and can_change %}<form id="rm-{{ r.key }}" method="post" hidden><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <input type="hidden" name="action" value="remove"><input type="hidden" name="key" value="{{ r.key }}"></form>{% endfor %}
+<p class="small muted" style="margin-top:10px">An off-course marker's penalty stands once found. Remove one only when the team didn't really take the wrong road, for example a car parked beside it.</p>
+{% endblock %}
