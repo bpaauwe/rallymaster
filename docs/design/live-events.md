@@ -909,6 +909,18 @@ A course marker rally is the paper course marker rally without the signs. The or
 - **38. Results, course marker rally.** Places, totals and the trap report.
 - **39. Marker rules.**
 
+### As built: markers and the Markers editor (step 2)
+
+Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=markers`) until check-ins and results are built.
+
+- **`[STOPS]` lines:** `dir=` (degrees from north), and the message after the name, as a card stop's description. A marker is +5 unless `pts=` says otherwise, and its radius is 120 ft unless `r=` says otherwise (`stops.MARKER_POINTS`, `MARKER_RADIUS_M`). A marker marked `shown`, or placed `qr`, is refused. A trap name (`branch=`) is one word; the editor turns spaces into hyphens ("Mill Rd" becomes `Mill-Rd`).
+- **The Markers editor** at `/routes/<id>/markers` (`markers.py`, `markers.html`, `marker-stop.js`), on the stop editors' parts:
+  - name and message; **Kind** (On course, Off course in red, Message only) setting +5, −3 or 0; a points stepper (a sign the other way switches the kind; a message-only marker always saves 0); the trap name, for off-course markers only (an on-course marker drops it);
+  - the radius stepper (50 to 300 ft), drawn as a ring;
+  - **Direction:** Any, Set (type degrees, or drag the arrow on the map) or **Use my travel**, which averages the phone's course over five readings while it moves (its GPS heading, or the bearing between positions 10 m apart) and then switches to Set for checking. `photo-spot.js` now announces its map and the pin that counts (`spot-pin`), which is what the arrow is drawn from.
+  - the list shows each marker's kind, points, trap, radius, direction and position.
+- `stop_editor.EDITORS` has the Markers editor, so the route page, the event page's links, the QR codes on draft sheets and Save version all find it, and the offline worker keeps its pages.
+
 ### Build order
 
 1. **This design and the mock-ups.**
@@ -919,8 +931,8 @@ A course marker rally is the paper course marker rally without the signs. The or
 
 ### Open questions
 
-- [ ] **Ties:** is "fewer off-course markers first, then shared" a good default?
-- [ ] **Message only markers (0 points):** are they useful (a route instruction given by a marker), or should every marker score?
+- [x] **Ties:** decided Dec 3: fewer off-course markers first, then shared.
+- [x] **Message only markers (0 points):** decided Dec 3: kept.
 
 ## Open questions
 

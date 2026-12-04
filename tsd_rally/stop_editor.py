@@ -33,7 +33,8 @@ KIND_OF_ROUTE = {"hunt": "question"}
 # Each route type's stop editor: its endpoint, and what its stops are called
 EDITORS = {"hunt": {"endpoint": "stopedit.questions", "noun": "questions", "title": "Questions"},
            "photo": {"endpoint": "photo.spots", "noun": "photo spots", "title": "Photo spots"},
-           "poker": {"endpoint": "poker.card_stops", "noun": "card stops", "title": "Card stops"}}
+           "poker": {"endpoint": "poker.card_stops", "noun": "card stops", "title": "Card stops"},
+           "markers": {"endpoint": "markers.markers", "noun": "markers", "title": "Markers"}}
 
 
 def editor_of(kind):

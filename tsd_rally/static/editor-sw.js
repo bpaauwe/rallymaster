@@ -1,6 +1,6 @@
 // The stop editors' service worker (scope /routes/; served at /routes/editor-sw.js by stop_editor.py).
 //
-// It lets an organizer keep working on a route's questions, photo spots or card stops where there's no signal:
+// It lets an organizer keep working on a route's questions, photo spots, card stops or markers where there's no signal:
 //  - Editor pages (the list and each stop's form), their app files and photos are kept in a cache
 //    and served from it when the network can't be reached (network first, so they're fresh online).
 //  - A Save, Delete or move that can't reach the server is kept here, in IndexedDB (photos too), and
@@ -11,7 +11,7 @@
 'use strict';
 const CACHE = 'stop-editor-v1';
 const DB = 'stop-editor-queue';
-const EDITOR = /^\/routes\/(\d+)\/(questions|photo-spots|card-stops)(?:\/([^/]+))?$/;   // pages (GET) and saves (POST)
+const EDITOR = /^\/routes\/(\d+)\/(questions|photo-spots|card-stops|markers)(?:\/([^/]+))?$/;   // pages (GET) and saves (POST)
 const ORDER = /^\/routes\/(\d+)\/stops\/order$/;
 const SAVE = /^\/routes\/(\d+)\/stops\/save$/;
 const SAVE_SPOTS = /^\/routes\/(\d+)\/photo-spots\/save$/;
@@ -93,7 +93,7 @@ async function asset(req) {
 function offlinePage() {
   return new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>No signal</title><body style="font:17px system-ui;padding:24px"><h1>No signal</h1>' +
-    '<p>This page wasn\'t saved on this phone. Open the route\'s Questions, Photo spots or Card stops page once with ' +
+    '<p>This page wasn\'t saved on this phone. Open the route\'s Questions, Photo spots, Card stops or Markers page once with ' +
     'signal and its pages are kept for working offline.</p><p><a href="javascript:history.back()">Back</a></p>',
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

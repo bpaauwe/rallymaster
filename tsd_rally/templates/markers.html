@@ -1,0 +1,80 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% set p = sel.row.pos if sel else None %}
+{% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
+{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Markers - {{ route.name }} - Route Sheets{% endblock %}
+{% block main %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+{% if sel %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
+<div class="se{% if sel %} se-has-sel{% endif %}">
+{% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
+<nav aria-label="Breadcrumb" class="small muted se-crumbs"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / markers</nav>
+<div class="se-head">
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ <h1>Markers</h1>
+ <p class="muted small">Version {{ route.version_number }} · {{ n_on }} on course · {{ n_off }} off course{% if rows|length - n_on - n_off %} · {{ rows|length - n_on - n_off }} message only{% endif %}.
+  Markers are always hidden: teams see one when they pass it. Open a marker on your phone at the place itself to capture where it is.</p>
+</div>
+
+<div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="markers"
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='marker-stop.js') }} {{ url_for('static', filename='stop-editor.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
+<div class="se-grid">
+<section class="se-listwrap" aria-label="Markers">
+ {% include '_stop_list.html' %}
+ <p class="small muted">Teams never see this list: a marker shows on their phone, with its name and message, when they pass it. Points, traps, positions and notes are for organizers only.
+  Changes are kept as drafts until you save a version; you can also type <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>.</p>
+</section>
+
+{% if sel %}<section class="se-formwrap" aria-label="{{ 'New marker' if sel.new else 'Marker ' ~ sel.key }}">
+ <form id="marker-form" class="se-form" method="post" action="{{ url_for('markers.marker', rid=route.id, key='new' if sel.new else sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="_offline_next" value="{{ url_for('markers.marker', rid=route.id, key=next_key or 'new') }}">
+  <div class="se-formhead"><a href="{{ url_for('markers.markers', rid=route.id) }}">&larr; Markers</a><span class="keyc">{{ sel.key }}</span></div>
+  <div class="eyebrow">{{ 'New marker' if sel.new else 'Marker ' ~ sel.n ~ ' of ' ~ sel.total }}</div>
+  {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <label class="fld"><b>Name teams see</b><input name="title" value="{{ form.get('title', '') if form else (p.title if p else '') }}" maxlength="60" required placeholder="CM 7">
+   <span class="hint">As the sign would show it. Teams see it whichever kind of marker it is.</span></label>
+  <label class="fld"><b>Message <span class="muted" style="font-weight:400">(optional, shown when found)</span></b>
+   <textarea name="details" rows="2" maxlength="300" placeholder="Turn left at the next stop sign">{{ form.get('details', '') if form else (p.details if p else '') }}</textarea></label>
+
+  <fieldset class="fld"><legend><b>Kind</b></legend>
+   <div class="seg three" id="kind-seg">{% for k, (label, pts) in KINDS.items() %}
+    <label><input type="radio" name="kind" value="{{ k }}" data-points="{{ pts }}"{% if v.kind == k %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+   <span class="hint" id="kind-hint"></span></fieldset>
+
+  <div class="fld" id="points-fld"><b id="pts-l">Points</b>
+   <div class="radrow"><span class="stepper"><button type="button" data-pstep="-1" aria-label="1 point less">−</button><input id="points" name="points" type="number" min="-100" max="100" step="1" value="{{ v.points }}" inputmode="numeric" aria-labelledby="pts-l"><button type="button" data-pstep="1" aria-label="1 point more">+</button></span>
+    <label class="small" id="trap-l" style="display:flex;gap:6px;align-items:center;flex:1;min-width:0"><span class="muted">Trap</span><input name="branch" value="{{ v.branch }}" maxlength="40" placeholder="Mill-Rd" style="flex:1;min-width:0"></label></div>
+   <span class="hint" id="trap-hint">The trap groups off-course markers on the same wrong road, for the trap report.</span></div>
+
+  <div class="fld" id="radius-fld"><b id="rad-l">Radius</b>
+   <div class="radrow"><span class="stepper"><button type="button" data-rstep="-10" aria-label="10 ft less">−</button><input id="radius_ft" name="radius_ft" type="number" min="{{ radius_range[0] }}" max="{{ radius_range[1] }}" step="1" value="{{ v.radius_ft }}" inputmode="numeric" aria-labelledby="rad-l"><button type="button" data-rstep="10" aria-label="10 ft more">+</button></span>
+    <span class="small muted">ft · {{ radius_range[0] }} to {{ radius_range[1] }}</span></div>
+   <span class="hint">How close counts. 120 ft suits most; less where a trap road runs close to the right one.</span></div>
+
+  <fieldset class="fld"><legend><b>Direction</b></legend>
+   <div class="seg three" id="dir-seg">{% for k, label in (('any', 'Any'), ('set', 'Set'), ('travel', 'Use my travel')) %}
+    <label><input type="radio" name="dir_mode" value="{{ k }}"{% if v.dir_mode == k %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+   <div class="radrow" id="dir-row" style="margin-top:8px"><input id="direction" name="direction" type="number" min="0" max="359" step="1" value="{{ v.direction }}" inputmode="numeric" aria-label="Direction, degrees from north" style="width:6.5rem">
+    <span class="small muted" id="dir-word"></span></div>
+   <span class="hint" id="dir-hint"></span></fieldset>
+
+  {% include '_stop_position.html' %}
+
+  <div class="foot"><button class="primary" name="then" value="list">Save</button>
+   <button name="then" value="next">{{ 'Save & next marker' if next_key or sel.new else 'Save & add a marker' }}</button></div>
+  {% if not sel.new %}<p class="center"><button type="submit" form="del-form" class="linkish danger" data-confirm="Delete {{ sel.key }}? It goes when you save the version.">Delete this marker</button></p>{% endif %}
+ </form>
+ {% if not sel.new %}<form id="del-form" method="post" action="{{ url_for('markers.marker', rid=route.id, key=sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"></form>{% endif %}
+</section>{% endif %}
+</div>
+{% include '_stop_savebar.html' %}
+</div>
+<script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
+{% if sel %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='photo-spot.js') }}"></script>
+<script src="{{ url_for('static', filename='marker-stop.js') }}"></script>{% endif %}
+{% endblock %}

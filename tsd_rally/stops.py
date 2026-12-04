@@ -16,7 +16,9 @@ One stop per line:
   options  shown | hidden (default hidden: teams learn of the stop only when they reach it)
            r=200ft or r=60m: the check-in radius; a bare number is feet
            pts=5 or pts=-3: points (markers and questions)
-           branch=NAME: the trap a marker belongs to
+           branch=NAME: the trap a marker belongs to (one word: Mill-Rd)
+           dir=85: a marker counts only for a car heading this way (degrees from north, give or
+                  take 60); left out, from any direction
            unlock=KEY: a question opens when the team reaches that stop
            type=text | number | photo: a question's kind (text if left out; multiple choice when
                   it has choices)
@@ -29,7 +31,7 @@ One stop per line:
   text     the marker message, the question, or a photo spot's name: short, for the
            team's list of spots
   details  photo spots and card stops: an optional description (under the photo when a team opens
-           the spot; what to look for at a card stop). Questions: the choices of a multiple-choice question, separated by ;
+           the spot; what to look for at a card stop). Markers: the message shown when it's found. Questions: the choices of a multiple-choice question, separated by ;
            (For other kinds a | in the text is kept as part of it.)
 
 A question placed @LABEL is shown to teams as "Near instruction N" (no mileage needed); a
@@ -60,12 +62,15 @@ HEADER_RE = re.compile(r"^\s*\[.*\]\s*$")
 MAX_RADIUS_M = 2000
 HOWS = ("auto", "mark", "staff")          # card stops: automatic, I'm here, staffed
 CARD_RADIUS_M = 45.7                      # a card stop's radius when none is given (150 ft)
+MARKER_RADIUS_M = 36.6                    # a course marker's (120 ft)
+MARKER_POINTS = 5                         # a marker's points when none are given (on course)
+DIR_TOLERANCE = 60                        # a marker's direction counts give or take this many degrees
 
 # Which options each stop kind takes (shown/hidden and r= are for every kind)
 KIND_OPTIONS = {
     "photo": set(),
     "card": {"how"},
-    "marker": {"pts", "branch"},
+    "marker": {"pts", "branch", "dir"},
     "question": {"pts", "unlock", "ans", "type", "within"},
 }
 
@@ -95,6 +100,7 @@ class Stop:
     choices: list = field(default_factory=list)   # multiple-choice questions
     near: int | None = None       # @LABEL: the instruction number of the labeled line
     how: str = ""                 # card stops: auto | mark | staff
+    direction: float | None = None   # markers: the direction of travel that counts, degrees from north
 
 
 def parse_distance(text):
@@ -173,6 +179,14 @@ def _options(stop, text, errors):
                 if value.lower() not in ("text", "number", "photo"):
                     raise ValueError(f"type must be text, number or photo, not '{value}'")
                 stop.qtype = value.lower()
+            elif name == "dir":
+                try:
+                    d = float(value)
+                except ValueError:
+                    raise ValueError(f"dir must be degrees from north (0 to 359), not '{value}'") from None
+                if not 0 <= d <= 360:
+                    raise ValueError(f"dir must be degrees from north (0 to 359), not '{value}'")
+                stop.direction = round(d % 360, 1)
             elif name == "how":
                 if value.lower() not in HOWS:
                     raise ValueError(f"how must be auto, mark or staff, not '{value}'")
@@ -244,6 +258,16 @@ def _card(stop, errors):
                       f"they don't know about (make it shown, or auto or staff)")
 
 
+def _marker(stop, errors):
+    """A course marker: always hidden, +5 unless its points are given."""
+    if stop.shown:
+        errors.append(f"Line {stop.line_no}: a course marker is always hidden: teams learn of it when they pass it")
+    if stop.place in ("qr", "code"):
+        errors.append(f"Line {stop.line_no}: a course marker needs a position, not {stop.place}")
+    if stop.points is None:
+        stop.points = MARKER_POINTS
+
+
 def parse(lines, stop_kinds, route_rows=()):
     """[STOPS] section lines -> (stops, errors).
 
@@ -267,7 +291,7 @@ def parse_lines(lines, stop_kinds):
         parts += [""] * (5 - len(parts))
         key, kind = parts[0], parts[1].lower()
         details = ""
-        if kind in ("photo", "question", "card") and len(parts) > 5:
+        if kind in ("photo", "question", "card", "marker") and len(parts) > 5:
             details, parts = " | ".join(parts[5:]), parts[:5]   # name | description, or the choices
         elif len(parts) > 5:
             parts = parts[:4] + [" | ".join(parts[4:])]         # a | in the text is kept
@@ -294,6 +318,8 @@ def parse_lines(lines, stop_kinds):
             _question(stop, mine)
         elif kind == "card":
             _card(stop, mine)
+        elif kind == "marker":
+            _marker(stop, mine)
         if mine:
             bad.add(n)
             errors += mine
@@ -338,7 +364,7 @@ def options_of(stop):
     o = {}
     if stop.shown:
         o["shown"] = True
-    for name in ("radius_m", "points", "within"):
+    for name in ("radius_m", "points", "within", "direction"):
         if getattr(stop, name) is not None:
             o[name] = getattr(stop, name)
     for name in ("branch", "unlock", "qtype", "how"):
@@ -357,7 +383,7 @@ def stop_from(row, n=None):
     _where(stop, row["place"] or "", [])
     o = json.loads(row["options_json"] or "{}")
     stop.shown = bool(o.get("shown"))
-    for name in ("radius_m", "points", "within", "branch", "unlock", "qtype", "how"):
+    for name in ("radius_m", "points", "within", "branch", "unlock", "qtype", "how", "direction"):
         if name in o:
             setattr(stop, name, o[name])
     stop.answers, stop.choices = list(o.get("answers") or []), list(o.get("choices") or [])
@@ -366,6 +392,8 @@ def stop_from(row, n=None):
         stop.points = 1 if stop.points is None else stop.points
     if stop.kind == "card":
         stop.how = stop.how or ("staff" if stop.place in ("qr", "code") else "auto")
+    if stop.kind == "marker":
+        stop.points = MARKER_POINTS if stop.points is None else stop.points
     return stop
 
 
@@ -382,6 +410,8 @@ def to_line(stop):
         opts.append(f"pts={stop.points}")
     if stop.branch:
         opts.append(f"branch={stop.branch}")
+    if stop.direction is not None:
+        opts.append(f"dir={_num(stop.direction)}")
     if stop.unlock:
         opts.append(f"unlock={stop.unlock}")
     if stop.qtype in ("number", "photo"):
@@ -395,7 +425,7 @@ def to_line(stop):
     parts = [stop.key, stop.kind, stop.where or "", " ".join(opts), stop.text or ""]
     if stop.choices:
         parts.append("; ".join(stop.choices))
-    elif stop.kind in ("photo", "card") and stop.details:
+    elif stop.kind in ("photo", "card", "marker") and stop.details:
         parts.append(stop.details)
     while len(parts) > 2 and not parts[-1]:
         parts.pop()
