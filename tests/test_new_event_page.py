@@ -8,6 +8,8 @@ def test_new_event_page(app, client, make_club):
     rid = make_route(bob, "Autumn Classic")
     dash = bob.get("/dashboard").get_data(as_text=True)
     assert '<a class="btn primary" href="/routes/new">+ New route</a>' in dash
+    assert '>New route</a>' not in dash.split('<nav class="sn-links"')[1].split("</nav>")[0]     # not in the top menu
+    assert "Find a route, run it again or copy it and adapt to your own event." in bob.get("/").get_data(as_text=True)
     assert '<a class="btn primary" href="/events/new">+ New event</a>' in dash and 'id="new-event"' not in dash
     page = bob.get("/events/new").get_data(as_text=True)
     assert "<h1" in page and "New event" in page and f'<option value="{rid}" data-live="0">Autumn Classic (v1, TSD rally)' in page
