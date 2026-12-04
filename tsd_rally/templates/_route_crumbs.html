@@ -1,0 +1,7 @@
+{# Breadcrumbs for a route's pages. Reached from an event (returnto.py), they lead back through the
+   event; otherwise through the route library. tail: the page within the route, if any. #}
+{% macro route_crumbs(route, tail='', cls='') %}{% set back = back_to_event(route.id) %}
+<nav aria-label="Breadcrumb" class="small muted{{ ' ' + cls if cls }}">{% if back %}<a href="{{ url_for('events.dashboard') }}">My events</a> /
+ <a href="{{ back.url }}">{{ back.title }}</a> /{% else %}<a href="{{ url_for('library.index') }}">Route library</a> /{% endif %}
+ {% if tail %}<a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / {{ tail }}{% else %}{{ route.name }}{% endif %}</nav>
+{% endmacro %}

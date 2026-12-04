@@ -223,4 +223,4 @@ The dry run lists every route and anything to check (checkpoint or rally-master-
 
 ## License
 
-Add a license file before publishing. The bundled fonts keep their own license in `fonts/`.
+MIT: see [LICENSE](LICENSE). The bundled fonts keep their own license in `fonts/`.
