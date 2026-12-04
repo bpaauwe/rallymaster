@@ -91,6 +91,15 @@ Poker runs (design, Dec 2, 2026; drawn with the app's own styles by `live-events
 - [32. Results, poker run](live-events/32.%20Results%2C%20poker%20run.png)
 - [33. Poker rules](live-events/33.%20Poker%20rules.png)
 
+Course marker rallies (design, Dec 3, 2026; drawn with the app's own styles by `live-events/sources/marker_mockups.py`):
+
+- [34. Phone, marker editor](live-events/34.%20Phone%2C%20marker%20editor.png)
+- [35. Phone, course marker rally](live-events/35.%20Phone%2C%20course%20marker%20rally.png)
+- [36. Phone, marker found](live-events/36.%20Phone%2C%20marker%20found.png)
+- [37. Live board, course marker rally](live-events/37.%20Live%20board%2C%20course%20marker%20rally.png)
+- [38. Results, course marker rally](live-events/38.%20Results%2C%20course%20marker%20rally.png)
+- [39. Marker rules](live-events/39.%20Marker%20rules.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -99,7 +108,7 @@ Names, places, photos and numbers on the screens are placeholders.
 2. **Scavenger hunt / Q&A.** A question page works like a photo spot page, with an answer box in place of the Mark button. Paper answers can be typed in afterwards.
 2½. **Stop editors** (designed Dec 2, 2026, before Phase 3 so its types build on them). Stops move from the route text into a table, with a phone-first editor page per route type. See [Stop editors](#stop-editors).
 3. **Automatic check-ins + poker run.** The piece neither existing app has: noticing that a moving car passed a point. Poker run is its simplest use. Designed Dec 2, 2026: see [Phase 3](#phase-3-poker-runs-and-automatic-check-ins).
-4. **Course marker rally.** Hidden markers, messages and branches on the same automatic check-ins, following vcm's design.
+4. **Course marker rally.** Hidden markers, messages and branches on the same automatic check-ins, following vcm's design. Designed Dec 3, 2026: see [Phase 4](#phase-4-course-marker-rallies).
 
 ![Roadmap: four phases, each gated by a real event or test](live-events/Roadmap.png)
 
@@ -275,6 +284,8 @@ Designed in full on Dec 2, 2026: see [Phase 3: poker runs and automatic check-in
 - **Radius:** 100 to 160 ft rather than vcm's 15 ft, with closest-approach detection.
 - **Rules to choose:** whether a marker counts once per team (the default), whether off-course points are cancelled by returning, and whether order matters.
 - **Scoring:** the sum of points, with a breakdown by marker and a trap report.
+
+Designed in detail Dec 3, 2026: see [Phase 4](#phase-4-course-marker-rallies).
 
 ## Route text format
 
@@ -840,9 +851,80 @@ Built Dec 3, 2026. **Poker runs are done**: offered like any route type, without
 - [x] **Missed stops:** decided Dec 2. Filled in at the finish up to an allowance (1); more is up to the organizer. See Dealing.
 - [x] **Ties:** decided Dec 2. A draw-off, highest card wins, equal ranks draw again. See Hands and results.
 
+## Phase 4: course marker rallies
+
+Designed Dec 3, 2026. Phase 3's automatic check-ins, stop editors and board carry most of it; this section is what a course marker rally adds. Mock-ups 34 to 39 are listed under Screens below.
+
+### Decided (Dec 3)
+
+- **Scoring:** points per marker. Each marker carries its own points: +5 on course and −3 off course are the defaults, and a marker can have any whole number, including 0 for a marker that only shows a message. The highest total wins.
+- **Off course:** the penalty stands. Finding an off-course marker always costs its points, whatever the team does next.
+- **Order:** any order. A marker counts whenever the team passes it; order mistakes show up as off-course markers instead.
+- **Direction:** optional, per marker. A marker with a direction counts only when the car is travelling within 60° of it; one without counts from any direction.
+
+### How it plays
+
+A course marker rally is the paper course marker rally without the signs. The organizer drives the route and places virtual markers: on-course ones along the right roads, and off-course ones (traps) a little way down the roads a team takes by mistake. Each car keeps the event open on a phone, as in a poker run. When the car passes a marker, the phone shows it full screen: the marker's name as a sign would show it ("CM 7") and its message, if any ("Turn left at the next stop sign"). It doesn't say whether the marker was on or off course, as a paper marker wouldn't. Teams don't see points until the results.
+
+### Markers
+
+- **Always hidden**, and always automatic: no list on the team's phone, no I'm here, no staffed markers.
+- **`[STOPS]` lines** keep the format there is: `M7 | marker | 38.9312,-121.0587 | pts=-3 r=120ft dir=85 branch=Mill Rd | CM 7 | Turn left at the next stop sign`. `pts` is the points (+5 if left out), `branch` names the trap a marker belongs to (for the trap report), and `dir` is the direction of travel that counts, in degrees from north (left out: any direction). The text is the name teams see; the description after it is the message.
+- **Radius:** 120 ft by default, 50 to 300 ft. Smaller than a card stop's, since a trap is usually close to the right road; closest approach on the line between fixes still catches a car at speed.
+- **The Markers editor** (`/routes/<id>/markers`, mock-up 34) is the stop editors' page again, with: the name teams see, the message, **On course / Off course / Message only** (setting +5, −3 or 0, which can then be changed), the points, the trap name for an off-course marker, the radius, the position, and the **direction**:
+  - **Any direction** (the default);
+  - **Drag the arrow** on the map, or type degrees;
+  - **Use my direction of travel:** drive past slowly with the page open, and the phone takes the direction from its GPS course over a few seconds of movement.
+
+  The list shows on-course and off-course markers in different colors, with their points.
+
+### Check-ins
+
+- The same as automatic card stops (Phase 3), with two additions:
+  - **Direction:** a pair of fixes counts for a marker with a direction only when the car's travel between them (the bearing from one fix to the next, which a car going 50 mph makes reliable) is within 60° of it.
+  - **Points:** the check-in's award holds the marker's points (`awards.points`) and its message (`value_json`).
+- **Once per team:** a marker counts once per team (as a card stop does). Passing an off-course marker twice costs its points once.
+- **No filling in:** a missed on-course marker isn't filled in at the finish, as a missed card stop is, since missing one is often the team's mistake. The organizer can award it by hand (below), with what the team's track shows beside it.
+
+### The team's phone (mock-ups 35 and 36)
+
+- The tracking bar, as in a poker run.
+- **Markers found**, newest first: each one's name, message and time. No points, and nothing about markers not yet found.
+- A marker found fills the screen for a few seconds with its name and message, then joins the list.
+- After the results are out: the team's total and place, and each marker found with its points.
+
+### Organizers
+
+- **Marker rules** in the event page's scoring section (mock-up 39): **Show points to teams** after the results (default) or as they're found; and **Exact ties**: fewer off-course markers first, then shared (default), or shared.
+- **The live board** (mock-up 37): each team's markers found, its total so far (on course and off), and when its phone last sent a position, with the same "no position for 5 minutes" flag. The map shows on-course markers in green and off-course in red.
+- **Award by hand** (as Deal by hand): a team's markers, found or not, with what its track shows beside each one not found; tick, give a reason, award. Also **Remove** for a marker found by mistake (a car parked next to a trap at lunch, say), with a reason.
+- **Results** (mock-up 38): places by total; each team's on-course found, off-course found and total; a breakdown per team; and the **trap report**: each trap (by branch) with the teams it caught, and each on-course marker with the teams that missed it.
+
+### Screens (mock-ups 34 to 39)
+
+- **34. Phone, marker editor.** Name, message, On course / Off course / Message only, points, trap, radius, direction (arrow on the map, Use my direction of travel), and the position.
+- **35. Phone, course marker rally.** The tracking bar and the markers found, newest first.
+- **36. Phone, marker found.** The name and message full screen.
+- **37. Live board, course marker rally.** Teams with markers found, total and last heard; markers green and red on the map.
+- **38. Results, course marker rally.** Places, totals and the trap report.
+- **39. Marker rules.**
+
+### Build order
+
+1. **This design and the mock-ups.**
+2. **Markers and their editor:** `dir=` in `[STOPS]`, the Markers editor with points, trap, radius and direction (including Use my direction of travel).
+3. **Check-ins and the team's phone:** direction on closest approach; points into awards; the markers found list and the full-screen marker; a running total hidden from teams unless the event shows it.
+4. **The board, award by hand and remove, results and the trap report.**
+5. **Tutorial and screenshots**, and course marker rallies out of preview.
+
+### Open questions
+
+- [ ] **Ties:** is "fewer off-course markers first, then shared" a good default?
+- [ ] **Message only markers (0 points):** are they useful (a route instruction given by a marker), or should every marker score?
+
 ## Open questions
 
 - [x] **Poker deck:** the organizer chooses per event; a shared shoe is the default (decided Dec 2, 2026).
-- [ ] **Course marker rules:** count once per team, cancel off-course on return, order required?
+- [x] **Course marker rules:** decided Dec 3, 2026: points per marker, once per team, off-course penalties stand, any order, an optional direction per marker. See [Phase 4](#phase-4-course-marker-rallies).
 - [x] **Hosting for automatic check-ins:** stay on GoDaddy, with polling and a load test (decided Dec 2, 2026).
 - [ ] **Native app:** acceptable to start as a web page, given tracking pauses when the screen locks?
