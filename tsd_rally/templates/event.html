@@ -140,7 +140,7 @@
    <label class="f"><span>Live until</span><input type="time" name="live_until" value="{{ e.live_until or '' }}"{{ lro }}></label>
   </div>
   <span class="tiny muted">Phones record positions only between the live times on the event date.</span>
-  {% if live.kind in ('hunt', 'poker') %}<label class="f" style="max-width:340px"><span>Keep {{ 'proof photos' if live.kind == 'hunt' else 'positions' }} for</span>
+  {% if live.kind in ('hunt', 'poker', 'markers') %}<label class="f" style="max-width:340px"><span>Keep {{ 'proof photos' if live.kind == 'hunt' else 'positions' }} for</span>
    <span class="row" style="gap:8px;flex-wrap:nowrap"><input type="number" name="proof_keep_days" min="1" max="365" value="{{ live.keep_days }}" style="width:90px"{{ lro }}> days after the event closes</span></label>
   <span class="tiny muted" style="margin-top:-6px">{% if live.kind == 'hunt' %}Teams' photo answers are often selfies: only the team and the event's organizers see them, and they're deleted after this.{% else %}Where teams' phones drove: only the event's organizers see it, and it's deleted after this. The check-ins stay.{% endif %}</span>{% endif %}
   {% if not lro %}<div><button class="primary">Save live settings</button></div>{% endif %}
@@ -154,7 +154,23 @@
 {% endmacro %}
 
 {% macro sec_scoring(open=false) %}
-{% if live and live.poker %}{% set pk = live.poker %}{% set pro = '' if pk.editable and can_edit else ' disabled' %}
+{% if live and live.markers %}{% set mk = live.markers %}{% set mro = '' if mk.editable and can_edit else ' disabled' %}
+<details class="card fold" id="scoring"{% if open %} open{% endif %}>
+ <summary><h2>Marker rules</h2><span class="peek">{{ mk.n_on }} on course · {{ mk.n_off }} off course · points shown {{ 'as found' if mk.r.show == 'found' else 'with the results' }}</span></summary>
+ <div class="stack fold-body" style="gap:12px">
+ <form method="post" action="{{ url_for('markers.save_rules', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset style="border:0;padding:0;margin:0"><legend><b>Show points to teams</b></legend>
+   <label style="display:block;margin:6px 0"><input type="radio" name="show" value="results"{% if mk.r.show == 'results' %} checked{% endif %}{{ mro }}> <b>With the results</b>: teams see each marker and its message as they find it, and the points at the end</label>
+   <label style="display:block;margin:6px 0"><input type="radio" name="show" value="found"{% if mk.r.show == 'found' %} checked{% endif %}{{ mro }}> <b>As they're found</b>: each marker shows its points, so teams know when they've gone off course</label></fieldset>
+  <fieldset style="border:0;padding:0;margin:0"><legend><b>Exact ties</b></legend>
+   {% for k, l in mk.ties.items() %}<label style="display:block;margin:6px 0"><input type="radio" name="ties" value="{{ k }}"{% if mk.r.ties == k %} checked{% endif %}{{ mro }}> {{ l }}</label>{% endfor %}</fieldset>
+  <span class="tiny muted">Each marker counts once per team. Off-course penalties stand. Markers count in any order. Points, radius and direction are set on each marker in the Markers editor.</span>
+  {% if not mro %}<div><button>Save marker rules</button></div>{% endif %}
+ </form>
+ </div>
+</details>
+{% elif live and live.poker %}{% set pk = live.poker %}{% set pro = '' if pk.editable and can_edit else ' disabled' %}
 <details class="card fold" id="scoring"{% if open %} open{% endif %}>
  <summary><h2>Poker rules</h2><span class="peek">{{ pk.decks[pk.r.deck]|lower }} · face {{ pk.r.face }} · {{ pk.r.missed }} missed stop{{ 's' if pk.r.missed != 1 }} filled in · ties: {{ pk.ties[pk.r.ties]|lower }}</span></summary>
  <div class="stack fold-body" style="gap:12px">

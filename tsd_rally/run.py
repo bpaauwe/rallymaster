@@ -7,6 +7,7 @@
   /team/q/<token>      a Q&A rally's question, with the answer field while the team may answer
   /team/fixes          POST: a batch of where the phone has been (automatic check-ins, checkins_auto.py)
   /team/hand           a poker run team's cards, as JSON, for the phone to show new ones as they're dealt
+  /team/markers        a course marker rally team's markers found, as JSON (markers_play.py)
   /team/qr/<token>     a poker run stop's printed QR code: the team gets its card there
   /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts.
                        A photo answer comes as a data: URL in JSON (so the JSON-only rule still keeps
@@ -37,6 +38,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, rend
 import checkins_auto
 import db
 import live
+import markers_play
 import poker_deal
 import poker_hands
 import positions
@@ -53,7 +55,8 @@ bp = Blueprint("run", __name__, url_prefix="/team")
 @bp.app_template_global()
 def spots_label(e):
     """What the team's home page lists: "Photo spots" for a photo rally, "Questions" for a Q&A rally."""
-    return {"photo": "Photo spots", "hunt": "Questions", "poker": "Card stops"}.get(route_of(e)["kind"], "Stops")
+    return {"photo": "Photo spots", "hunt": "Questions", "poker": "Card stops", "markers": "Markers found"}.get(
+        route_of(e)["kind"], "Stops")
 
 
 @bp.app_template_filter("long_date")
@@ -168,6 +171,8 @@ def page_config(e, team):
             "live_from": (e["live_from"] or "") if track else "", "live_until": (e["live_until"] or "") if track else "",
             "event_date": e["event_date"] or "",
             "hand_url": url_for("run.hand") if route_of(e)["kind"] == "poker" and stages.team_sees_route(e, team) else "",
+            "found_url": url_for("run.markers_found") if route_of(e)["kind"] == "markers" and stages.team_sees_route(e, team)
+            else "",
             "sw_url": url_for("run.service_worker"),
             "scope": url_for("run.home"), "manifest_url": url_for("run.offline_manifest"), "units": live.units_of(e),
             "distances": route_of(e)["kind"] != "hunt"}          # a Q&A rally shows none
@@ -188,12 +193,13 @@ def home():
     stops = team_stops(e, team) if sees and kind != "hunt" else []
     questions = team_questions(e, team) if sees and kind == "hunt" else []
     poker = poker_deal.team_view(e, team) if kind == "poker" and (sees or stages.results_public(e)) else None
+    marks = markers_play.team_view(e, team) if kind == "markers" and (sees or stages.results_public(e)) else None
     if poker and stages.status(e) in ("active", "closed"):
         import poker_results                     # its place once results are out; its draw-off cards in a tie
         poker["standing"] = poker_results.team_place(e, team)
     results_url = url_for("photo.team_results") if stages.results_public(e) and kind in ("photo", "hunt", "poker") else None
     return render_template("play/team.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
-                           svg=svg, new=new, stops=stops, questions=questions, sees_route=sees, poker=poker,
+                           svg=svg, new=new, stops=stops, questions=questions, sees_route=sees, poker=poker, marks=marks,
                            cards=poker_hands,
                            can_mark=can_mark(e, team), cfg=page_config(e, team), results_url=results_url,
                            points=sum(q["points"] for q in questions),
@@ -276,7 +282,7 @@ def offline_manifest():
             media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
     if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt", "poker"):
         pages.append(url_for("photo.team_results"))
-    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js",
+    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js", "marker-found.js",
                                                                  "apple-touch-icon.png")]
     resp = jsonify(ok=True, pages=pages, media=media, assets=assets)
     resp.headers["Cache-Control"] = "no-store"
@@ -367,11 +373,29 @@ def fixes():
 
 
 def _dealt(e, award):
-    """A card just dealt, as the phone shows it."""
+    """A card just dealt, or a marker just found, as the phone shows it."""
+    if award.get("kind") == "marker":
+        return markers_play.as_phone_sees(e, award)
     s = next((x for x in poker_deal.card_stops(e) if x.key.upper() == award["stop_key"]), None)
     card = poker_deal.shown_card(e, award)
     return {"id": award["id"], "title": (s.text if s else "") or award["stop_key"], "card": card,
             "name": poker_hands.card_name(card) if card != "back" else ""}
+
+
+@bp.route("/markers")
+def markers_found():
+    """A course marker rally team's markers found, newest first (points only when the event shows them)."""
+    team, e = live.current_team()
+    if team is None:
+        return _fail("Join your team first.", 401)
+    if route_of(e)["kind"] != "markers" or not (stages.team_sees_route(e, team) or stages.results_public(e)):
+        return _fail("No markers here.", 404)
+    v = markers_play.team_view(e, team)
+    resp = jsonify(ok=True, n=v["n"], total=v["total"],
+                   found=[{"id": f["id"], "kind": "marker", "title": f["name"], "message": f["message"], "points": f["points"],
+                           "at": f["at"]} for f in v["found"]])
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @bp.route("/hand")

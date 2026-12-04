@@ -16,6 +16,9 @@ while there's no signal. Here (add_fixes):
   radius (or 30 m if that's larger). The check-in gets the closest point's place and time.
 - A stop counts once per team (checkins, source 'auto', client_uuid auto:<team>:<key>); later passes
   do nothing.
+- Course markers (Phase 4) are automatic stops too. A marker with a direction counts only for a pair
+  of fixes whose travel (the bearing from one to the next, at least 5 m apart) is within 60 degrees
+  of it. A card stop deals a card (poker_deal); a marker awards its points (markers_play).
 
 Fixes are deleted a set number of days after the event closes (purge, with the proof photos).
 Design: docs/design/live-events.md, "Phase 3".
@@ -28,6 +31,7 @@ from datetime import datetime, timedelta, timezone
 import db
 import positions
 import stops as fmt
+from collections import namedtuple
 
 R = 6371000.0
 MAX_GAP_S = 60                 # two fixes further apart than this don't make a line
@@ -35,11 +39,15 @@ MAX_SPEED = 150 * 0.44704      # 150 mph in m/s: faster than this between fixes 
 MIN_ACCURACY_LIMIT = 30.0      # a fix may be this inaccurate (m) even at a stop with a smaller radius
 MAX_BATCH = 300                # fixes in one post (15 s of fixes is about 3; a phone back in signal more)
 _cache = {}                    # (event id, version id) -> (time, auto stops)
+MIN_DIR_SEG_M = 5              # fixes closer than this give no reliable direction of travel
+
+AutoStop = namedtuple("AutoStop", "key lat lon radius kind direction")
 
 
 def auto_stops(e):
-    """The event's automatic stops: [(key, lat, lon, radius_m)], placed ones only. Cached for a minute,
-    since 60 phones post every 15 s and a pin correction can wait that long."""
+    """The event's automatic stops: [AutoStop(key, lat, lon, radius_m, kind, direction)]: card stops
+    with how=auto, and course markers; placed ones only. Cached for a minute, since 60 phones post
+    every 15 s and a pin correction can wait that long."""
     import run
     k = (e["id"], e["route_version_id"])
     hit = _cache.get(k)
@@ -48,11 +56,13 @@ def auto_stops(e):
     pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
     out = []
     for s in run.event_stops(e):
-        if s.kind != "card" or (s.how or "auto") != "auto":
+        if not (s.kind == "marker" or (s.kind == "card" and (s.how or "auto") == "auto")):
             continue
         ref = positions.reference_point(pos.get(s.key.upper()), over.get(s.key.upper()), s)
         if ref is not None:
-            out.append((s.key.upper(), ref[0], ref[1], s.radius_m if s.radius_m is not None else fmt.CARD_RADIUS_M))
+            dflt = fmt.MARKER_RADIUS_M if s.kind == "marker" else fmt.CARD_RADIUS_M
+            out.append(AutoStop(s.key.upper(), ref[0], ref[1], s.radius_m if s.radius_m is not None else dflt, s.kind,
+                                s.direction if s.kind == "marker" else None))
     _cache[k] = (time.time(), out)
     return out
 
@@ -123,7 +133,8 @@ def _neighbor(team_id, at_ms, before):
 
 def add_fixes(e, team, raw):
     """Store a phone's batch of fixes and check the new pairs; each stop passed deals a card
-    (poker_deal). Returns (fixes stored, [the awards dealt now])."""
+    (poker_deal) or awards a marker (markers_play). Returns (fixes stored, [the awards made now])."""
+    import markers_play
     import poker_deal
     fixes = clean(raw)
     con, stamp, new = db.get(), db.now(), []
@@ -146,9 +157,10 @@ def add_fixes(e, team, raw):
     pairs = [pair for f in new for pair in _place(team["id"], f)]     # the whole batch placed first,
     found = []                                                         # so a pass can look ahead in it
     for a, b in sorted(pairs, key=lambda p: p[0]["at_ms"]):
-        for key, cid in _check_pair(e, team, a, b, stops_, done):
-            done.add(key)
-            award = poker_deal.deal(e, team, key, "auto", checkin_id=cid)
+        for st, cid in _check_pair(e, team, a, b, stops_, done):
+            done.add(st.key)
+            award = (markers_play.award(e, team, st.key, cid) if st.kind == "marker"
+                     else poker_deal.deal(e, team, st.key, "auto", checkin_id=cid))
             if award:
                 found.append(award)
     return len(new), found
@@ -180,12 +192,14 @@ def _recover(team_id, anchor, f):
 
 
 def _check_pair(e, team, a, b, stops_, done):
-    """Stops the line a-b passes within reach of, checked in. Yields (key, check-in id)."""
+    """Stops the line a-b passes within reach of (heading the right way, for a marker with a
+    direction), checked in. Yields (AutoStop, check-in id)."""
     dt = abs(b["at_ms"] - a["at_ms"]) / 1000
     if dt > MAX_GAP_S:
         return
     seg = distance_m(a["lat"], a["lon"], b["lat"], b["lon"])
-    for key, lat, lon, radius in stops_:
+    for st in stops_:
+        key, lat, lon, radius, direction = st.key, st.lat, st.lon, st.radius, st.direction
         if key in done:
             continue
         limit = max(radius, MIN_ACCURACY_LIMIT)
@@ -193,10 +207,12 @@ def _check_pair(e, team, a, b, stops_, done):
             continue
         if distance_m(a["lat"], a["lon"], lat, lon) > seg + radius:      # cheap test first
             continue
+        if direction is not None and not heading_ok(a, b, direction):
+            continue
         d, t = closest_approach((a["lat"], a["lon"]), (b["lat"], b["lon"]), lat, lon)
         if d > radius:
             continue
-        d, t, a, b = _closest_along(team["id"], a, b, d, t, lat, lon, radius)
+        d, t, a, b = _closest_along(team["id"], a, b, d, t, lat, lon, radius, direction)
         at = a["at_ms"] + t * (b["at_ms"] - a["at_ms"])
         acc = max(f["accuracy_m"] or 0 for f in (a, b)) or None
         try:
@@ -207,10 +223,30 @@ def _check_pair(e, team, a, b, stops_, done):
                    f"auto:{team['id']}:{key}", f"came within {round(d)} m")
         except sqlite3.IntegrityError:          # already checked in (another request got there first)
             continue
-        yield key, cid
+        yield st, cid
 
 
-def _closest_along(team_id, a, b, d, t, lat, lon, radius):
+def bearing(a, b):
+    """Degrees from north of travel from fix a to fix b."""
+    p1, p2 = math.radians(a["lat"]), math.radians(b["lat"])
+    dl = math.radians(b["lon"] - a["lon"])
+    y = math.sin(dl) * math.cos(p2)
+    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return (math.degrees(math.atan2(y, x)) + 360) % 360
+
+
+def heading_ok(a, b, direction):
+    """Was the car travelling within 60 degrees of direction between fixes a and b? Fixes too close
+    together to tell (stopped, or creeping) don't count. No direction: any way counts."""
+    if direction is None:
+        return True
+    if distance_m(a["lat"], a["lon"], b["lat"], b["lon"]) < MIN_DIR_SEG_M:
+        return False
+    diff = abs((bearing(a, b) - direction + 180) % 360 - 180)
+    return diff <= fmt.DIR_TOLERANCE
+
+
+def _closest_along(team_id, a, b, d, t, lat, lon, radius, direction=None):
     """The first pair to come within reach may only touch the edge: follow the fixes after it (those
     already here) while they stay within reach, and keep the closest point. (d, t, a, b) of it."""
     best = (d, t, a, b)
@@ -218,6 +254,8 @@ def _closest_along(team_id, a, b, d, t, lat, lon, radius):
                    team_id, b["at_ms"])
     for x, y in zip([b] + list(later), later):
         if abs(y["at_ms"] - x["at_ms"]) / 1000 > MAX_GAP_S:
+            break
+        if direction is not None and not heading_ok(x, y, direction):
             break
         d2, t2 = closest_approach((x["lat"], x["lon"]), (y["lat"], y["lon"]), lat, lon)
         if d2 > radius:

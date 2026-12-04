@@ -19,9 +19,10 @@
 {% else %}
 <div class="card stack" style="gap:8px;margin-top:14px">
  <p class="small muted" style="margin:0">
-  {% if stage == 'open' %}Your team is pre-running the event: your {{ 'answers' if questions else ('cards' if poker else 'marks') }} are a test, and are cleared before the event starts.
+  {% if stage == 'open' %}Your team is pre-running the event: your {{ 'answers' if questions else ('cards' if poker else 'markers found' if marks else 'marks') }} are a test, and are cleared before the event starts.
   {% elif stage == 'closed' %}The event is over. Here are the final results.
   {% elif can_mark and questions %}Answer the questions as you drive. You can change an answer until the event moves to scoring.
+  {% elif can_mark and marks %}Drive the route with this page open. Markers show here as you pass them{{ '; points are revealed with the results' if not marks.show_points }}.
   {% elif can_mark and poker %}Drive the route with this page open: you get a card at each card stop{{ ', most of them as you pass' if cfg.track_url }}.
   {% elif can_mark %}At each stop, park somewhere safe, open it, and press Mark.
   {% elif e.live_status == 'scoring' %}{{ 'Answers are' if questions else 'Marking is' }} closed while the organizers check the results.
@@ -73,6 +74,18 @@
  {% elif st.how == 'staff' %}<span class="pill">Staffed</span>{% endif %}
 </li>{% endfor %}</ul>
 {% if poker.hidden_left and not poker.finished %}<p class="note" style="margin-top:10px">There may be more hidden stops along the way: they appear here when you pass them.</p>{% endif %}
+{% elif marks %}
+<div id="markers-found">
+ {% if marks.show_points %}<div class="handname">{{ marks.total }} point{{ 's' if marks.total not in (1, -1) }}</div>{% endif %}
+ <h2 class="list-head">Markers found · {{ marks.n }}</h2>
+ {% for f in marks.found %}<div class="mkf">
+  <span class="sign">{{ f.name }}</span>
+  <span class="mkf-b"><span class="msg">{% if f.message %}{{ f.message }}{% else %}<span class="muted">No message</span>{% endif %}</span>
+   <span class="w"><time datetime="{{ f.at }}">{{ f.at[11:16] }}</time>{% if f.points is not none %} · <b class="{{ 'pos' if f.points > 0 else 'neg' if f.points < 0 else '' }}">{{ '%+d'|format(f.points) if f.points else '0' }}</b>{% endif %}</span></span>
+ </div>{% else %}<p class="muted">None yet. Drive the route with this page open: markers show here as you pass them.</p>{% endfor %}
+</div>
+<script>document.querySelectorAll('#markers-found time').forEach(t => { const d = new Date(t.dateTime);   // this phone's own clock
+  if (!isNaN(d)) t.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); });</script>
 {% elif stops %}<h2 class="list-head">{{ spots_label(e) }}</h2>
  <ul class="stops">{% for s in stops %}<li><a href="{{ url_for('run.stop', token=s.token) }}">
   {% if s.photo %}<img class="thumb" src="{{ s.photo }}" alt="">{% else %}<span class="thumb"></span>{% endif %}

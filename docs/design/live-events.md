@@ -911,7 +911,7 @@ A course marker rally is the paper course marker rally without the signs. The or
 
 ### As built: markers and the Markers editor (step 2)
 
-Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=markers`) until check-ins and results are built.
+Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=markers`) until the results are built (step 5).
 
 - **`[STOPS]` lines:** `dir=` (degrees from north), and the message after the name, as a card stop's description. A marker is +5 unless `pts=` says otherwise, and its radius is 120 ft unless `r=` says otherwise (`stops.MARKER_POINTS`, `MARKER_RADIUS_M`). A marker marked `shown`, or placed `qr`, is refused. A trap name (`branch=`) is one word; the editor turns spaces into hyphens ("Mill Rd" becomes `Mill-Rd`).
 - **The Markers editor** at `/routes/<id>/markers` (`markers.py`, `markers.html`, `marker-stop.js`), on the stop editors' parts:
@@ -920,6 +920,15 @@ Built Dec 3, 2026. Course marker rallies stay in preview (`RALLY_PREVIEW_TYPES=m
   - **Direction:** Any, Set (type degrees, or drag the arrow on the map) or **Use my travel**, which averages the phone's course over five readings while it moves (its GPS heading, or the bearing between positions 10 m apart) and then switches to Set for checking. `photo-spot.js` now announces its map and the pin that counts (`spot-pin`), which is what the arrow is drawn from.
   - the list shows each marker's kind, points, trap, radius, direction and position.
 - `stop_editor.EDITORS` has the Markers editor, so the route page, the event page's links, the QR codes on draft sheets and Save version all find it, and the offline worker keeps its pages.
+
+### As built: check-ins and the team's phone (step 3)
+
+Built Dec 3, 2026.
+
+- **Finding markers** uses the poker run's automatic check-ins (`checkins_auto.py`): markers are automatic stops, so an event with markers tracks its phones, and closest approach on the segment between fixes decides a pass. A marker with a direction counts only when the car's travel between those two fixes (`bearing`) is within 60° of it (`heading_ok`); a segment under 5 m (stopped or creeping) has no heading to judge, so it doesn't count. Following the fixes to the closest point stops where the heading turns wrong, so a U-turn at a marker doesn't count the way back.
+- **Awards** (`markers_play.py`): a marker found becomes an award with its points and its name and message as they were then; each marker counts once per team (the awards table is unique on team and stop).
+- **The team's phone:** the home page lists **Markers found**, newest first, each as a small yellow sign with its message and the time the car passed. `marker-found.js` shows a new marker full screen (the sign, its message, and its points when shown) for 8 s or until tapped. It learns of markers from the replies to fixes and by asking `/team/markers` every 30 s (which will also catch markers awarded by hand in step 4). A phone that joins late isn't shown every old marker again.
+- **Marker rules** on the event page (Scoring): show points to teams **with the results** (default) or **as they're found**, and exact ties (fewer off-course markers first, then shared; or shared). Points and the running total are hidden from teams until the results are public unless the event shows them as found. Saved to the event settings as `markers`.
 
 ### Build order
 
