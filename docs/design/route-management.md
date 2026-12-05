@@ -237,7 +237,7 @@ Designed Dec 4, 2026. Mock-ups 12b to 16 (`docs/design/sources/dashboard_mockups
 - **C. Upcoming first, the rest folded (15).** Events still to run (draft, open, active) are always listed; closed events fold into one line ("42 past events") with their own search. Routes show the 12 changed most recently, with a search over all of them and **Show all 120**. No boxes inside the page, but a route that's neither recent nor searched for is behind a click.
 - **On a phone (16).** A box that scrolls inside a page that scrolls is awkward with a thumb: the page and the list fight over the swipe. On a phone, the lists show a few rows (6 events, 8 routes) as cards, with **Show more**, and the same search and filters.
 
-**Recommended: A on a computer, with the phone behavior from 16.**
+**Decided Dec 5, 2026: A on a computer, with the phone behavior from 16.**
 
 - **Search** filters the rows already on the page as you type (the name, the club, the route), so it needs no server change and is instant up to several hundred rows. It matches any part of a word and ignores case.
 - **Filters** combine with the search. Events: Upcoming (draft, open and active), Past (closed and cancelled) or All, and a club when you're in more than one. Routes: the type, the visibility, and your role when it isn't always Owner. Each filter shows its count.
@@ -248,7 +248,7 @@ Designed Dec 4, 2026. Mock-ups 12b to 16 (`docs/design/sources/dashboard_mockups
 
 **Open questions.**
 
-- [ ] Which option: A (recommended), B, C, or a mix (for example, A with the past events folded as in C)?
+- [x] Which option: **A** (decided Dec 5, 2026).
 - [ ] Should events default to **Upcoming** rather than **All**, so closed events are out of the way until asked for?
 
 ## Data model
