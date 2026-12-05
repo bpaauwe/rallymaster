@@ -9,6 +9,9 @@
   /team/hand           a poker run team's cards, as JSON, for the phone to show new ones as they're dealt
   /team/markers        a course marker rally team's markers found, as JSON (markers_play.py)
   /team/qr/<token>     a poker run stop's printed QR code: the team gets its card there
+  /team/trail/start    POST: a clue trail team starts its trail (trail_play.py)
+  /team/trail/found    POST: We've found it: where the phone is, and the check question's answer
+  /team/trail/lost     POST: Lost? Show us the way to the finish (ends the team's trail)
   /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts.
                        A photo answer comes as a data: URL in JSON (so the JSON-only rule still keeps
                        other sites from posting); the phone has shrunk it, which also drops its EXIF
@@ -48,6 +51,7 @@ import routeinfo
 import sheet
 import stages
 import stopstore
+import trail_play
 
 bp = Blueprint("run", __name__, url_prefix="/team")
 
@@ -175,7 +179,7 @@ def page_config(e, team):
             else "",
             "sw_url": url_for("run.service_worker"),
             "scope": url_for("run.home"), "manifest_url": url_for("run.offline_manifest"), "units": live.units_of(e),
-            "distances": route_of(e)["kind"] != "hunt"}          # a Q&A rally shows none
+            "distances": route_of(e)["kind"] not in ("hunt", "trail")}   # a Q&A rally and a clue trail show none
 
 
 # ---------------------------------------------------------------- pages
@@ -194,6 +198,8 @@ def home():
     questions = team_questions(e, team) if sees and kind == "hunt" else []
     poker = poker_deal.team_view(e, team) if kind == "poker" and (sees or stages.results_public(e)) else None
     marks = markers_play.team_view(e, team) if kind == "markers" and (sees or stages.results_public(e)) else None
+    if kind == "trail" and sees:
+        return trail_page(e, team, svg, new)
     if poker and stages.status(e) in ("active", "closed"):
         import poker_results                     # its place once results are out; its draw-off cards in a tie
         poker["standing"] = poker_results.team_place(e, team)
@@ -204,6 +210,87 @@ def home():
                            can_mark=can_mark(e, team), cfg=page_config(e, team), results_url=results_url,
                            points=sum(q["points"] for q in questions),
                            answered=sum(1 for q in questions if q["answer"]))
+
+
+def trail_page(e, team, svg=None, new=False):
+    """A clue trail team's page: the start, then one clue at a time, then the finish."""
+    tv = trail_play.view(e, team)
+    last = None
+    if tv["found"]:
+        a = max(tv["found"].values(), key=lambda a: a["id"])
+        last = next((s for s in tv["order"] if s.key.upper() == a["stop_key"]), None)
+    pos = positions.for_version(e["route_version_id"])
+    pics = {k: {"photo": r["photo"], "story_photo": r["story_photo"]} for k, r in pos.items()}
+    times = {}
+    for a in tv["found"].values():
+        c = db.one("SELECT COALESCE(client_ts, server_ts) AS t FROM checkins WHERE id = ?", a["checkin_id"])
+        times[a["stop_key"]] = c["t"] if c else None
+    return render_template("play/trail.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
+                           svg=svg, new=new, tv=tv, last=last, pics=pics, times=times, can_mark=can_mark(e, team),
+                           cfg=page_config(e, team), sees_route=True,
+                           results_url=url_for("photo.team_results") if stages.results_public(e) else None)
+
+
+def _trail_request():
+    """(team, event, data) for a clue trail POST, or (None, None, error response)."""
+    team, e = live.current_team()
+    if team is None:
+        return None, None, _fail("Join your team first.", 401)
+    if route_of(e)["kind"] != "trail":
+        return None, None, _fail("This event isn't a clue trail.", 404)
+    if not can_mark(e, team):
+        return None, None, _fail("The trail isn't open now.", 403)
+    if not request.is_json:          # also what keeps other sites from posting here (no CSRF token)
+        return None, None, _fail("Bad request.")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None, None, _fail("Bad request.")
+    live.seen(team)
+    return team, e, data
+
+
+@bp.route("/trail/start", methods=["POST"])
+def trail_start():
+    team, e, data = _trail_request()
+    if team is None:
+        return data
+    trail_play.start(e, team)
+    return jsonify(ok=True)
+
+
+@bp.route("/trail/found", methods=["POST"])
+def trail_found():
+    """We've found it: {lat, lon, accuracy_m, client_uuid, client_ts, key, answer (optional)}."""
+    team, e, data = _trail_request()
+    if team is None:
+        return data
+    try:
+        lat = _number(data, "lat", -90, 90)
+        lon = _number(data, "lon", -180, 180)
+        acc = _number(data, "accuracy_m", 0, 100000, required=False)
+    except ValueError as err:
+        return _fail(f"Invalid {err}.")
+    uuid = data.get("client_uuid")
+    if not isinstance(uuid, str) or not UUID_RE.match(uuid):
+        return _fail("Invalid client_uuid.")
+    client_ts = data.get("client_ts")
+    client_ts = client_ts[:40] if isinstance(client_ts, str) else None
+    answer = data.get("answer")
+    answer = answer[:200] if isinstance(answer, str) else None
+    key = data.get("key") if isinstance(data.get("key"), str) else None
+    if not trail_play.state(team["id"]):
+        return _fail("Press Start first.", 409)
+    return jsonify(ok=True, **trail_play.claim(e, team, lat, lon, acc, answer, client_ts, uuid, key))
+
+
+@bp.route("/trail/lost", methods=["POST"])
+def trail_lost():
+    team, e, data = _trail_request()
+    if team is None:
+        return data
+    if not trail_play.lost(e, team):
+        return _fail("This event doesn't show the way to the finish.", 403)
+    return jsonify(ok=True)
 
 
 @bp.route("/route")
@@ -376,6 +463,8 @@ def _dealt(e, award):
     """A card just dealt, or a marker just found, as the phone shows it."""
     if award.get("kind") == "marker":
         return markers_play.as_phone_sees(e, award)
+    if award.get("kind") == "place":                  # a clue trail place found automatically
+        return {"id": award["id"], "kind": "place", "title": award.get("name") or award["stop_key"]}
     s = next((x for x in poker_deal.card_stops(e) if x.key.upper() == award["stop_key"]), None)
     card = poker_deal.shown_card(e, award)
     return {"id": award["id"], "title": (s.text if s else "") or award["stop_key"], "card": card,

@@ -56,11 +56,12 @@ def auto_stops(e):
     pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
     out = []
     for s in run.event_stops(e):
-        if not (s.kind == "marker" or (s.kind == "card" and (s.how or "auto") == "auto")):
+        if not (s.kind == "marker" or (s.kind == "card" and (s.how or "auto") == "auto")
+                or (s.kind == "place" and s.found == "auto")):
             continue
         ref = positions.reference_point(pos.get(s.key.upper()), over.get(s.key.upper()), s)
         if ref is not None:
-            dflt = fmt.MARKER_RADIUS_M if s.kind == "marker" else fmt.CARD_RADIUS_M
+            dflt = {"marker": fmt.MARKER_RADIUS_M, "place": fmt.PLACE_RADIUS_M}.get(s.kind, fmt.CARD_RADIUS_M)
             out.append(AutoStop(s.key.upper(), ref[0], ref[1], s.radius_m if s.radius_m is not None else dflt, s.kind,
                                 s.direction if s.kind == "marker" else None))
     _cache[k] = (time.time(), out)
@@ -136,6 +137,7 @@ def add_fixes(e, team, raw):
     (poker_deal) or awards a marker (markers_play). Returns (fixes stored, [the awards made now])."""
     import markers_play
     import poker_deal
+    import trail_play
     fixes = clean(raw)
     con, stamp, new = db.get(), db.now(), []
     for f in fixes:
@@ -152,6 +154,8 @@ def add_fixes(e, team, raw):
     new = sorted(new + [dict(r) for r in db.all("SELECT * FROM track_fixes WHERE team_id = ? AND flagged = 2",
                                                  team["id"]) if r["id"] not in ids], key=lambda f: f["at_ms"])
     stops_ = auto_stops(e)
+    if any(s.kind == "place" for s in stops_):     # a clue trail: only the team's current place
+        stops_ = [s for s in stops_ if s.kind != "place"] + trail_play.auto_targets(e, team, stops_)
     done = {r["stop_key"] for r in db.all("SELECT stop_key FROM checkins WHERE team_id = ? AND source = 'auto'",
                                           team["id"])}
     pairs = [pair for f in new for pair in _place(team["id"], f)]     # the whole batch placed first,
@@ -160,9 +164,12 @@ def add_fixes(e, team, raw):
         for st, cid in _check_pair(e, team, a, b, stops_, done):
             done.add(st.key)
             award = (markers_play.award(e, team, st.key, cid) if st.kind == "marker"
+                     else trail_play.auto_found(e, team, st.key, cid) if st.kind == "place"
                      else poker_deal.deal(e, team, st.key, "auto", checkin_id=cid))
             if award:
                 found.append(award)
+            if st.kind == "place":
+                break                              # the next place is a new current place: next batch
     return len(new), found
 
 
@@ -309,5 +316,7 @@ def purge(now=None):
 
 
 def tracks(e):
-    """Whether this event's phones should send where they are: it has automatic stops."""
-    return bool(auto_stops(e))
+    """Whether this event's phones should send where they are: it has automatic stops, or it's a
+    clue trail (the board shows where teams are)."""
+    import run
+    return bool(auto_stops(e)) or run.route_of(e)["kind"] == "trail"

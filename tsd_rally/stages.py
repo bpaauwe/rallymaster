@@ -141,6 +141,8 @@ def clear_results(team_ids):
     db.run(f"DELETE FROM award_removals WHERE team_id IN ({marks})", *team_ids)
     import poker_deal
     poker_deal.clear(team_ids)                                                    # and their test cards
+    import trail_play
+    trail_play.clear(team_ids)                                                    # and their trail
     return n
 
 

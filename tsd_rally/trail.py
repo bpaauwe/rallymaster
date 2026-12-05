@@ -225,3 +225,53 @@ def place(rid, key):
         later = [r["key"] for r in rows[n:]] if not new else []
         return redirect(url_for("trail.place", rid=rid, key=later[0] if later else "new"))
     return redirect(url_for("trail.places", rid=rid) + f"#{row['key']}")
+
+
+# ---------------------------------------------------------------- the event: clue trail rules
+
+def stages_status(e):
+    import stages
+    return stages.status(e)
+
+
+def rules_context(e):
+    import trail_play as play
+    ps = play.places(e)
+    keys = [s.key.upper() for s in ps]
+    teams = db.all("SELECT * FROM teams WHERE event_id = ? ORDER BY id", e["id"])[:3]
+    sample = []
+    for t in teams:                    # what the first teams' orders are (or will be, when they start)
+        st = play.state(t["id"])
+        order = json.loads(st["order_json"]) if st else play._order(e, t, keys)
+        sample.append((f"Car {t['car_no']}" if t["car_no"] is not None else t["name"], order, bool(st)))
+    return {"r": play.rules(e), "orders": play.ORDERS, "n_places": max(0, len(ps) - 2), "sample": sample,
+            "start": keys[0] if keys else None, "finish": keys[-1] if len(keys) > 1 else None,
+            "editable": stages_status(e) not in ("closed", "cancelled"),
+            "started": db.one("SELECT COUNT(*) AS n FROM trail_teams WHERE event_id = ?", e["id"])["n"]}
+
+
+@bp.route("/events/<int:eid>/trail-rules", methods=["POST"])
+@auth.login_required
+def save_rules(eid):
+    import live
+    import trail_play as play
+    e, route = live.organizer_event(eid, edit=True)
+    if route["kind"] != "trail":
+        abort(404)
+    if stages_status(e) in ("closed", "cancelled"):
+        abort(403)
+    s = live.settings(e)
+    r = play.rules(e)
+    f = request.form
+    if f.get("order") in play.ORDERS:
+        r["order"] = f["order"]
+    r["lost"] = f.get("lost") == "1"
+    head = (f.get("head_at") or "").strip()[:5]
+    if head and not play.TIME_RE.match(head):
+        flash("Head to the finish at: a time like 12:30, or blank.")
+        return redirect(url_for("events.event", eid=eid) + "#scoring")
+    r["head_at"] = head
+    s["trail"] = r
+    db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
+    flash("Clue trail rules saved.")
+    return redirect(url_for("events.event", eid=eid) + "#scoring")

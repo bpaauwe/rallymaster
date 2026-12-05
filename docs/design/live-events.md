@@ -1064,6 +1064,21 @@ Built Dec 4, 2026. Clue trails are in preview (`RALLY_PREVIEW_TYPES=trail`) unti
   - With more than two places, the list reminds organizers to write clues that work from anywhere.
 - **Photos** are made smaller on the phone (1,600 px), as photo spots' are. The photo when found is a new column, `story_photo` (in `route_stops` and `stop_drafts`), and teams may see it as they may see the clue photo.
 
+### As built: the team's phone (step 3)
+
+Built Dec 5, 2026 (`trail_play.py`, `run.py`'s `/team/trail/...`, `templates/play/trail.html`, `static/trail.js`).
+
+- **Start:** the team's page shows the start place and its text, and **Start**. Starting records the team's **order** in `trail_teams` (start, the places between, finish), which is then fixed. Rotated orders follow the order teams were added, so each of the first teams starts at a different place; shuffled orders are random per team. Start works anywhere: the organizers decide when the event runs.
+- **One clue at a time:** the clue's photo and text, **Clue N of M**, the team's points and a progress bar. Above it, the place just found: its name, points, story and photo when found.
+- **We've found it:** the phone takes about 5 seconds of GPS (or its latest fresh reading) and posts it. The server counts the place if it is the team's current place and the reading is within the radius, allowing up to 20 m for the reading's accuracy. Otherwise the reply is "Not here yet. Keep looking.", never a distance. A check question is asked then, and the answer is checked ignoring case, spaces and punctuation, and as a number when it is one (1,831 = 1831). Wrong answers can be tried again.
+- **Automatic places** are found from the track (`checkins_auto.py`), but only the team's current place; a place passed out of turn isn't checked in, so it can still be found when its turn comes. Clue trails always track while running (for the board).
+- **Points:** a place found is a check-in and an award with its points; the start isn't an award, and the finish is one with 0 points. Finding the finish ends the trail (`end_reason 'finish'`).
+- **Lost? Show us the way to the finish** (when the event allows it) asks to confirm, then ends the trail (`'lost'`): the places found still count. The page shows **Directions to the finish** (a map link); the finish's position is on the page from the start, so this works without signal.
+- **Head to the finish at** (a time of day): from then, the phone shows a banner with the directions.
+- **Without signal:** a claim is kept on the phone (with the position and time) and sent when signal returns, and its next clue appears then. If the reply is the check question, it is asked then.
+- **Clue trail rules** on the event page: the order (with the first three teams' orders shown), whether teams can ask the way to the finish, and the time to head to the finish. Positions are kept and deleted as for poker runs.
+- A pre-run team's trail is cleared when the event starts.
+
 ### Build order
 
 1. This design and the mock-ups.
