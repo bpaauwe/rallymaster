@@ -118,6 +118,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `export.py` | Spreadsheet CSV with formulas |
 | `templates/` | Editor, printable output, the tutorials (`templates/tutorial/`), and the library, route, event, club and account pages |
 | `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops, route conversion, live events and the run page; `tests/js/sw_test.js` tests the service worker with Node (run by pytest when Node is installed) |
+| `static/lists.js` | My routes & events: search, filters and the scrolling box for long event and route lists (the filters are remembered per account) |
 | `version.py` | The site's version (`VERSION`), shown only on the Site admin pages; raise it with each release you deploy |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
 | `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from a demo photo rally and Q&A rally: `python tsd_rally/tools/screenshots.py`. It needs Playwright and Pillow. |

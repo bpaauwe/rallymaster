@@ -246,6 +246,15 @@ Designed Dec 4, 2026. Mock-ups 12b to 16 (`docs/design/sources/dashboard_mockups
 - **Bulk actions** on routes work on the ticked rows, whether or not they're filtered out of view; the bar says so when some are hidden ("3 selected, 1 hidden by the search").
 - **Later**, if lists reach thousands of rows, the search and paging can move to the server without changing how the page looks.
 
+**As built (Dec 4, 2026).** `static/lists.js` and the `lt-` styles in `site.css`; the filters are saved by `POST /dashboard/lists` (`events.save_list_filters`) into the user's prefs as `filter_events` and `filter_routes`, beside the sort order.
+
+- The search box and filters appear once a list is longer than its box (6 events, 12 routes). Search matches every word typed, in any order, in the name, the club and the route (or the type).
+- Events start on **Upcoming**; the chips count what the search and the club leave. The club list appears when your events are in more than one club; the route filters appear only when your routes differ in that way (more than one type, visibility or role).
+- **Show all on the page** (and **Scroll the list in a box** to undo it) is remembered too.
+- On a phone (640 px or narrower) a list shows 6 events or 8 routes, with **Show 8 more**; the table itself is as before.
+- **Select all** ticks only the routes shown, and the bulk bar says when ticked routes are hidden by the search or filters ("2 selected, 1 hidden by the search or filters"); they're still acted on.
+- When nothing matches: "No routes match", with **Show all routes**.
+
 **Open questions.**
 
 - [x] Which option: **A** (decided Dec 5, 2026).
