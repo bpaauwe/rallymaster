@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}{{ e.title }} - Route Sheets{% endblock %}
+{% block title %}{{ e.title }} - Car Rallys{% endblock %}
 {% set ro = '' if can_edit else ' disabled' %}
 {% set dedit = can_edit and not stage.locked %}{% set dro = '' if dedit else ' disabled' %}
 {% set redit = dedit %}

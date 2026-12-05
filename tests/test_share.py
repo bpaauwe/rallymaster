@@ -26,7 +26,7 @@ def test_share_private_route_by_email(app, client):
     assert b"Sent a link to pat@example.com, lee@example.com" in r.data
     mail = app.extensions["outbox"][-1]
     assert mail["to"] == "lee@example.com" and mail["reply_to"] is None
-    assert mail["subject"] == "Route Sheets: Secret Loop" and "For Saturday." in mail["body"]
+    assert mail["subject"] == "Car Rallys: Secret Loop" and "For Saturday." in mail["body"]
     assert "write to Bob at bob@example.com" in mail["body"]
     assert row(app, "SELECT COUNT(*) n FROM share_links WHERE kind = 'route'")["n"] == 2
 

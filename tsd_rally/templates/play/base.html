@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{% block title %}Route Sheets · Live{% endblock %}</title>
+<html lang="en"><head><meta charset="utf-8"><title>{% block title %}Car Rallys · Live{% endblock %}</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,7 +79,7 @@
 </style>
 </head><body class="site play">
 <main>
-<div class="brand"><span>Route Sheets · Live</span>{% if team is defined and team and e is defined %}<span class="who">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</span>{% endif %}</div>
+<div class="brand"><span>Car Rallys · Live</span>{% if team is defined and team and e is defined %}<span class="who">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</span>{% endif %}</div>
 {% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash" role="status">{{ m }}</p>{% endfor %}{% endwith %}
 {% block main %}{% endblock %}
 </main>

@@ -1,7 +1,7 @@
 {% extends 'play/base.html' %}
 {% from 'play/_run.html' import top, bottom %}
 {% from 'play/_cards.html' import pc, empty with context %}
-{% block title %}{{ team.name }} - Route Sheets{% endblock %}
+{% block title %}{{ team.name }} - Car Rallys{% endblock %}
 {% block main %}
 {{ top(cfg) }}
 {% if new %}<div class="flash" role="status" style="margin-bottom:14px">You're signed up as {% if team.car_no %}car {{ team.car_no }}, {% endif %}{{ team.name }}.</div>{% endif %}

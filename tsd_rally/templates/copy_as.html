@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
-{% block title %}Copy {{ route.name }} as a {{ label }} - Route Sheets{% endblock %}
+{% block title %}Copy {{ route.name }} as a {{ label }} - Car Rallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
 {{ route_crumbs(route, 'copy as a ' ~ label) }}

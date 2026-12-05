@@ -1,5 +1,5 @@
 <header class="sn-bar">
- <a class="sn-brand" href="{{ url_for('library.index') }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>Route Sheets</a>
+ <a class="sn-brand" href="{{ url_for('library.index') }}"><img src="{{ url_for('static', filename='brand-logo.png') }}" alt="Car Rallys" width="149" height="44"></a>
  <nav class="sn-links" aria-label="Main">
   <a href="{{ url_for('library.index') }}"{% if nav == 'library' %} aria-current="page"{% endif %}>Route library</a>
   {# Signed in, a new route starts from My routes & events (+ New route), so the route editor sits under it #}

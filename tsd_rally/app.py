@@ -1,4 +1,4 @@
-"""TSD Route Sheets: the Flask app.
+"""Car Rallys: the Flask app.
 
 Pages:
   /                 the route library (search)            library.py
@@ -91,7 +91,7 @@ def create_app(config=None):
         DATABASE=env("RALLY_DATABASE") or os.path.join(app.instance_path, "rally.sqlite3"),
         MAIL_SERVER=env("RALLY_MAIL_SERVER", ""), MAIL_PORT=int(env("RALLY_MAIL_PORT", "587")),
         MAIL_USERNAME=env("RALLY_MAIL_USERNAME", ""), MAIL_PASSWORD=env("RALLY_MAIL_PASSWORD", ""),
-        MAIL_FROM=env("RALLY_MAIL_FROM", "Route Sheets <noreply@localhost>"),
+        MAIL_FROM=env("RALLY_MAIL_FROM", "Car Rallys <noreply@localhost>"),
         MAIL_TLS=env("RALLY_MAIL_TLS", "1") == "1",
         MAIL_SHARE_REPLY_TO=env("RALLY_MAIL_SHARE_REPLY_TO", "0") == "1",
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
@@ -300,7 +300,7 @@ def register_sheet_routes(app):
     def webmanifest():
         icon = lambda size: {"src": url_for("static", filename=f"android-chrome-{size}x{size}.png"),
                              "sizes": f"{size}x{size}", "type": "image/png"}
-        return jsonify({"name": "TSD Route Sheets", "short_name": "Route Sheets",
+        return jsonify({"name": "Car Rallys", "short_name": "Car Rallys",
                         "icons": [icon(192), icon(512)], "theme_color": "#ffffff",
                         "background_color": "#ffffff", "display": "browser"})
 

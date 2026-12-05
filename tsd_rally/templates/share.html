@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Share {{ name }} - Route Sheets{% endblock %}
+{% block title %}Share {{ name }} - Car Rallys{% endblock %}
 {% macro scope_choice(prefix) %}{% if kind == 'event' %}
 <fieldset class="scopes"><legend>What the link opens</legend>
  {% for key, s in scopes.items() %}<label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="scope" value="{{ key }}"{% if key == 'entrant' %} checked{% endif %}> <span>{{ s[0] }}</span></label>{% endfor %}
@@ -26,7 +26,7 @@ Each email gets its own link, and you can turn any link off below.</p>
    <label class="f"><span>Message <span class="muted" style="font-weight:400">(optional)</span></span>
     <textarea name="message" rows="3" maxlength="2000" placeholder="Here's the route for Saturday's drive."></textarea></label>
    {{ scope_choice('send') }}
-   <p class="small muted" style="margin:0">The email comes from Route Sheets, with your name and your address to reply to. {{ left if left > 0 else 0 }} of your 50 emails a day are left.</p>
+   <p class="small muted" style="margin:0">The email comes from Car Rallys, with your name and your address to reply to. {{ left if left > 0 else 0 }} of your 50 emails a day are left.</p>
    <div><button class="primary" name="action" value="send"{% if not g.user.email_verified_at %} disabled{% endif %}>Send</button></div>
   </form>
  </section>

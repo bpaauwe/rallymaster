@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}My routes and events - Route Sheets{% endblock %}
+{% block title %}My routes and events - Car Rallys{% endblock %}
 {% macro sort_head(headers) %}{% for h in headers %}<th{% if h.aria %} aria-sort="{{ h.aria }}"{% endif %}><a class="sorter" href="{{ h.url }}">{{ h.label }}<span aria-hidden="true">{{ h.arrow }}</span></a></th>{% endfor %}<th><span class="vh">Actions</span></th>{% endmacro %}
 {% from '_share_menu.html' import route_share_menu %}
 {% block main %}

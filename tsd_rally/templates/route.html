@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
-{% block title %}{{ route.name }} - Route Sheets{% endblock %}
+{% block title %}{{ route.name }} - Car Rallys{% endblock %}
 {% macro cell(c) %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.lines %}{% for l in c.lines %}<div>{{ l|rich }}</div>{% endfor %}{% elif c.rich %}{{ c.t|rich }}{% else %}{{ c.t }}{% endif %}</td>{% endmacro %}
 {% from '_share_menu.html' import route_share_menu %}
 {% from '_route_crumbs.html' import route_crumbs %}

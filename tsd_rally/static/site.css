@@ -69,6 +69,7 @@ pre.route{margin:0;max-height:480px;overflow:auto;border:1px solid var(--line);b
 .sn-bar{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0f172a;background:#fff;border-bottom:1px solid #e2e8f0;
  display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:10px 24px}
 .sn-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#0f172a!important;text-decoration:none}
+.sn-brand img{display:block;height:44px;width:auto}
 .sn-links{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
 .sn-links a{padding:8px 12px;border-radius:8px;color:#334155!important;text-decoration:none;font-size:15px}
 .sn-links a[aria-current]{background:#eff6ff;color:#1d4ed8!important;font-weight:600}
