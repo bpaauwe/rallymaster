@@ -3,7 +3,7 @@
 <form method="post" action="{{ url_for('bulk.bulk') }}" id="bulk-form" class="bulk-bar"
       onsubmit="if (this.action.value === 'delete') return confirm('Delete the ticked routes? Routes an event uses are kept.'); return true;">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ bulk_back }}">
- <span class="small"><strong data-bulk-count>0</strong> selected</span>
+ <span class="small"><strong data-bulk-count>0</strong> selected<span data-bulk-hidden hidden></span></span>
  <label class="vh" for="bulk-action">Action</label>
  <select id="bulk-action" name="action">
   <option value="">With the selected routes…</option>
@@ -30,21 +30,28 @@
   const form = document.getElementById('bulk-form'), action = form.querySelector('[name=action]');
   const vis = form.querySelector('[name=visibility]');
   const boxes = () => document.querySelectorAll('input[form=bulk-form][name=route_ids]');
+  // a list's search and filters (static/lists.js) hide rows: Select all ticks only the rows shown,
+  // and the bar says when ticked routes are hidden (they're still acted on)
+  const hiddenRow = b => { const tr = b.closest('tr'); return !!(tr && tr.hidden); };
+  const shownBoxes = () => [...boxes()].filter(b => !hiddenRow(b));
   function sync() {
     form.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== action.value; });
     form.querySelectorAll('[data-for-vis]').forEach(el => { el.hidden = el.dataset.forVis !== vis.value; });
     const n = [...boxes()].filter(b => b.checked).length;
     form.querySelector('[data-bulk-count]').textContent = n;
-    const all = document.querySelector('[data-bulk-all]');
-    if (all) { all.checked = n && n === boxes().length; all.indeterminate = n && n < boxes().length; }
+    const hid = [...boxes()].filter(b => b.checked && hiddenRow(b)).length, note = form.querySelector('[data-bulk-hidden]');
+    note.hidden = !hid; note.textContent = hid ? ', ' + hid + ' hidden by the search or filters' : '';
+    const all = document.querySelector('[data-bulk-all]'), shown = shownBoxes(), on = shown.filter(b => b.checked).length;
+    if (all) { all.checked = on && on === shown.length; all.indeterminate = on && on < shown.length; }
   }
   action.addEventListener('change', sync); vis.addEventListener('change', sync);
   // The table comes after this bar, so listen on the document rather than on its boxes
   document.addEventListener('change', e => {
-    if (e.target.matches('[data-bulk-all]')) boxes().forEach(b => { b.checked = e.target.checked; });
+    if (e.target.matches('[data-bulk-all]')) shownBoxes().forEach(b => { b.checked = e.target.checked; });
     if (e.target.matches('[data-bulk-all], input[form=bulk-form]')) sync();
   });
   document.addEventListener('DOMContentLoaded', sync);
+  document.addEventListener('lists-filtered', sync);
   sync();
 })();
 </script>

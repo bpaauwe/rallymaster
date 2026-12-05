@@ -67,6 +67,7 @@ ROUTE_SORTS = {
     "updated": ("Updated", lambda r: r["updated_at"]),
 }
 SORT_DEFAULTS = {"events": ("date", "desc"), "routes": ("updated", "desc")}
+VIS_FILTER = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
 
 
 def table_sort(table, keys, prefs):
@@ -102,6 +103,46 @@ def sort_headers(table, keys, key, direction):
     return out
 
 
+# Long lists (design 1.1.0): each list can be searched and filtered in the browser (static/lists.js).
+# The filters (not the search) are kept in the user's prefs, as the sort order is.
+LIST_FILTERS = {"events": {"when": ("upcoming", "past", "all"), "club": None},
+                "routes": {"kind": None, "vis": None, "role": ("", "Owner", "Editor")}}
+LIST_DEFAULTS = {"events": {"when": "upcoming", "club": ""}, "routes": {"kind": "", "vis": "", "role": ""}}
+LIST_BOX = {"events": 6, "routes": 12}          # past this many rows, a list scrolls in its own box
+
+
+def list_filters(prefs):
+    """{table: {filter: value}} from the prefs, each value checked, falling back to the default."""
+    out = {}
+    for table, allowed in LIST_FILTERS.items():
+        saved = prefs.get(f"filter_{table}") if isinstance(prefs.get(f"filter_{table}"), dict) else {}
+        f = dict(LIST_DEFAULTS[table])
+        for k, ok in allowed.items():
+            v = saved.get(k)
+            if isinstance(v, str) and len(v) <= 40 and (ok is None or v in ok):
+                f[k] = v
+        f["all_rows"] = bool(saved.get("all_rows"))
+        out[table] = f
+    return out
+
+
+@bp.route("/dashboard/lists", methods=["POST"])
+@auth.login_required
+def save_list_filters():
+    """Remember a list's filters (static/lists.js sends them as they change)."""
+    table = request.form.get("table")
+    if table not in LIST_FILTERS:
+        abort(400)
+    try:
+        prefs = json.loads(g.user["prefs"] or "{}")
+    except ValueError:
+        prefs = {}
+    prefs[f"filter_{table}"] = {k: request.form.get(k, "") for k in LIST_FILTERS[table]} | {"all_rows": request.form.get("all_rows") == "1"}
+    prefs = dict(prefs, **{f"filter_{table}": list_filters(prefs)[table]})
+    db.update("users", "id = ?", [g.user["id"]], prefs=json.dumps(prefs))
+    return ("", 204)
+
+
 @bp.route("/dashboard")
 @auth.login_required
 def dashboard():
@@ -113,7 +154,8 @@ def dashboard():
         "WHERE e.id IN (SELECT event_id FROM event_organizers WHERE user_id = ?) "
         "OR e.club_id IN (SELECT club_id FROM club_members WHERE user_id = ? AND role = 'admin' AND status = 'active') "
         "ORDER BY e.event_date IS NULL, e.event_date DESC", uid, uid)
-    events = [dict(e, role=perms.event_role(e, g.user), stage_label=stages.label(e), stage_badge=stages.BADGES[stages.status(e)])
+    events = [dict(e, role=perms.event_role(e, g.user), stage_label=stages.label(e), stage_badge=stages.BADGES[stages.status(e)],
+                   upcoming=stages.status(e) in ("draft", "open", "active"))
               for e in events if perms.can_view_event(e, g.user)]
     routes = db.all(
         f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, v.number AS version_number, c.name AS club_name, "
@@ -152,7 +194,13 @@ def dashboard():
         db.update("users", "id = ?", [uid], prefs=json.dumps(prefs))
     events = sorted_rows(events, EVENT_SORTS, ek, ed)
     routes = sorted_rows(routes, ROUTE_SORTS, rk, rd)
-    return render_template("dashboard.html", events=events, routes=routes, my_clubs=my_clubs,
+    filters = list_filters(prefs)
+    return render_template("dashboard.html", events=events, routes=routes, my_clubs=my_clubs, filters=filters, box=LIST_BOX,
+                           event_clubs=sorted({e["club_name"] for e in events}, key=str.lower),
+                           route_kinds_here=sorted({(r["kind"], r["kind_label"]) for r in routes}, key=lambda kv: kv[1]),
+                           route_vis_here=sorted({(r["visibility"], VIS_FILTER.get(r["visibility"], r["visibility"])) for r in routes},
+                                                 key=lambda kv: list(VIS_FILTER).index(kv[0]) if kv[0] in VIS_FILTER else 9),
+                           route_roles_here=sorted({r["my_role"] for r in routes}),
                            event_headers=sort_headers("events", EVENT_SORTS, ek, ed),
                            bulk_clubs=db.all("SELECT id, name FROM clubs ORDER BY name") if perms.is_site_admin(g.user) else
                            db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? "

@@ -138,3 +138,17 @@ details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offse
 .pc.sm{width:34px;height:48px;font-size:12px;border-radius:5px} .pc.sm .mid{font-size:17px} .pc.sm .tl{left:3px;top:3px}
 .pc.dim{opacity:.4}
 .cards-row{display:inline-flex;gap:4px;flex-wrap:wrap;vertical-align:middle}
+/* Long lists on My routes & events (static/lists.js): search, filters, a box that scrolls past a threshold */
+.lt-count{font-size:15px;font-weight:500;color:var(--muted);margin-left:6px}
+.lt-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.site .lt-tools input[type=search]{flex:1 1 220px;max-width:340px}
+.lt-chips{display:inline-flex;flex-wrap:wrap;gap:6px}
+.site button.lt-chip{padding:6px 12px;border-radius:99px;font-size:14px;font-weight:600;color:#334155;background:#fff}
+.site button.lt-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.lt-chip .n{font-weight:500;opacity:.75;margin-left:5px}
+.site select.lt-sel{width:auto;padding:7px 9px;font-size:14px}
+.lt-box.boxed{overflow:auto;border:1px solid var(--line);border-radius:10px}
+.lt-box.boxed thead th{position:sticky;top:0;background:#fff;z-index:1;box-shadow:0 1px 0 var(--line)}
+.lt-foot{margin-top:8px} .lt-foot:empty{display:none}
+.lt-none{margin:12px 0 0}
+table.list tr.lt-more{display:none}
