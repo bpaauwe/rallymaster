@@ -80,7 +80,7 @@ def test_rotated_orders_spread_teams_out(app, trail, client):
     assert {o[1] for o in orders} == {"P2", "P3", "P4"}                     # each starts at a different place
     assert all(o[0] == "P1" and o[-1] == "P5" and sorted(o[1:-1]) == ["P2", "P3", "P4"] for o in orders)
     page = bob.get(f"/events/{eid}").data.decode()
-    assert "Clue trail rules" in page and "3 places between the start and the finish · rotated · 3 teams started" in page
+    assert "Clue trail rules" in page and "3 places between the start and the finish · rotated · points (hint −2, map −6) · 3 teams started" in page
 
 
 def same_order(bob, eid):

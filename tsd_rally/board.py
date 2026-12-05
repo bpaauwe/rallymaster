@@ -40,7 +40,7 @@ def live_tabs(e):
     """The tabs across a live event's board, results and grading pages (_live_tabs.html)."""
     route = live.event_and_route(e["id"])[1]
     tabs = {"board": url_for("board.board", eid=e["id"]), "results": None, "grading": None, "pending": 0}
-    if route["kind"] in ("photo", "hunt", "poker", "markers"):
+    if route["kind"] in ("photo", "hunt", "poker", "markers", "trail"):
         tabs["results"] = url_for("photo.results", eid=e["id"])
     if route["kind"] == "hunt" and perms.can_edit_event(e, g.user):
         import qa_views
@@ -154,7 +154,8 @@ def board_data(e, route):
             feed.append({"type": "signup", "time": _iso(t["created_at"]), "team_id": t["id"], "team": _team_label(t)})
     qa_part = _qa_board(e, teams, team_by_id, can_edit) if route["kind"] == "hunt" else None
     poker_part = (_poker_board(e, teams, can_edit, running) if route["kind"] == "poker"
-                  else _markers_board(e, teams, can_edit, running) if route["kind"] == "markers" else None)
+                  else _markers_board(e, teams, can_edit, running) if route["kind"] == "markers"
+                  else _trail_board(e, teams, can_edit, running) if route["kind"] == "trail" else None)
     if poker_part:
         for r in team_rows:
             r.update(poker_part["per_team"][r["id"]])
@@ -177,6 +178,9 @@ def board_data(e, route):
                       flagged=sum(1 for r in team_rows if r["missed_flag"]))
         if route["kind"] == "markers":
             counts.update(possible=0, off=poker_part["off"])
+        if route["kind"] == "trail":
+            counts.update(possible=0, started=poker_part["started"], finished=poker_part["finished"],
+                          lost=poker_part["lost"], stuck=poker_part["stuck"])
     if qa_part:
         n_q = qa_part["questions"]
         counts.update(possible=len(teams) * n_q, pending=qa_part["pending"],
@@ -188,8 +192,8 @@ def board_data(e, route):
         "now": _iso(now), "poll_s": POLL_S, "stale_min": STALE_MIN, "units": u,
         "unit_label": "m" if u == "metric" else "ft",
         "can_edit": can_edit and stages.teams_open(e),
-        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] not in ("hunt", "poker", "markers"),
-        "stop_word": {"photo": "spot", "hunt": "question", "poker": "card stop", "markers": "marker"}.get(route["kind"], "stop"),
+        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] not in ("hunt", "poker", "markers", "trail"),
+        "stop_word": {"photo": "spot", "hunt": "question", "poker": "card stop", "markers": "marker", "trail": "place"}.get(route["kind"], "stop"),
         "shoe": poker_part.get("shoe") if poker_part else None, "no_fix_min": NO_FIX_MIN,
         "kind": route["kind"], "map": route["kind"] != "hunt",       # a Q&A rally places nothing
         "questions": qa_part["questions"] if qa_part else 0,
@@ -307,6 +311,49 @@ def _markers_board(e, teams, can_edit, running):
     return {"per_team": per_team, "dealt": found, "n_stops": len(names), "off": off}
 
 
+def _trail_board(e, teams, can_edit, running):
+    """A clue trail's part of the board: each team's places in its own order (found, found with
+    help, looking now), the place it's looking for, its points, where its phone last was, and flags
+    for a team stuck on one clue a long time or that asked the way to the finish."""
+    import checkins_auto
+    import trail_play
+    r = trail_play.rules(e)
+    tracks = checkins_auto.tracks(e)
+    per_team, started, finished, lost, stuck = {}, 0, 0, 0, 0
+    now = datetime.now(timezone.utc).timestamp()
+    for t in teams:
+        v = trail_play.view(e, t)
+        dots = []
+        for s in v["order"][1:]:
+            k = s.key.upper()
+            a = v["found"].get(k)
+            state = ("help" if v["help"].get(k) else "found") if a else ("current" if s is v["current"] else
+                                                                           "lost" if v["reason"] == "lost" else "todo")
+            dots.append({"key": k, "name": s.text, "state": state, "help": sorted(v["help"].get(k, ()))})
+        since = None
+        if v["started"] and not v["ended"] and running:
+            last = max([trail_play._ts(v["started_at"])] + [trail_play._ts(a["created_at"]) for a in v["found"].values()],
+                       key=lambda x: x or 0)
+            since = int((now - last) / 60) if last else None
+        is_stuck = since is not None and since >= trail_play.STUCK_MIN
+        started += v["started"]
+        finished += v["reason"] == "finish"
+        lost += v["reason"] == "lost"
+        stuck += is_stuck
+        row = {"trail": dots, "points": v["points"], "show_points": r["scoring"] == "points", "n_found": v["n_found"],
+               "n_places": v["n_places"], "started": v["started"], "reason": v["reason"],
+               "looking_for": (v["current"].text if v["current"] is not None else
+                               "Finished" if v["reason"] == "finish" else "Heading to the finish" if v["reason"] == "lost"
+                               else "Not started"),
+               "since_min": since, "stuck": is_stuck, "finished": v["reason"] == "finish", "missed": 0, "missed_flag": False,
+               "evidence": [],
+               "award_url": url_for("trail.team_places", eid=e["id"], tid=t["id"]) if can_edit else ""}
+        row.update(_last_fix_row(e, t, tracks, running, finished=v["ended"]))
+        per_team[t["id"]] = row
+    return {"per_team": per_team, "dealt": sum(r["n_found"] for r in per_team.values()), "n_stops": 0,
+            "started": started, "finished": finished, "lost": lost, "stuck": stuck}
+
+
 def _qa_board(e, teams, team_by_id, can_edit):
     """A Q&A rally's part of the board: every answer as it came in, how many questions each team has
     answered, and how many answers wait to be graded."""
@@ -356,7 +403,7 @@ def board(eid):
     e, route = board_event(eid)
     data = board_data(e, route)
     return render_template("board.html", e=e, route=route, data=data,
-                           results_url=url_for("photo.results", eid=eid) if route["kind"] in ("photo", "hunt", "poker", "markers") else None)
+                           results_url=url_for("photo.results", eid=eid) if route["kind"] in ("photo", "hunt", "poker", "markers", "trail") else None)
 
 
 @bp.route("/events/<int:eid>/board.json")

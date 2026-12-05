@@ -8,7 +8,8 @@ the place, an optional hint, its points (10) and radius (60 ft, for searching on
 position. Like the other stop editors (stop_editor.py), it's phone first and works on drafts until
 Save version.
 
-Teams' phones, points, the board and results come in later steps.
+It also has the organizer's view of one team's places (mark found by hand, take back) and the
+results; teams' phones are in run.py and trail_play.py.
 """
 import json
 
@@ -244,7 +245,8 @@ def rules_context(e):
         st = play.state(t["id"])
         order = json.loads(st["order_json"]) if st else play._order(e, t, keys)
         sample.append((f"Car {t['car_no']}" if t["car_no"] is not None else t["name"], order, bool(st)))
-    return {"r": play.rules(e), "orders": play.ORDERS, "n_places": max(0, len(ps) - 2), "sample": sample,
+    return {"r": play.rules(e), "orders": play.ORDERS, "scorings": play.SCORING, "n_places": max(0, len(ps) - 2), "sample": sample,
+            "n_hints": sum(1 for s in ps[1:-1] if s.hint),
             "start": keys[0] if keys else None, "finish": keys[-1] if len(keys) > 1 else None,
             "editable": stages_status(e) not in ("closed", "cancelled"),
             "started": db.one("SELECT COUNT(*) AS n FROM trail_teams WHERE event_id = ?", e["id"])["n"]}
@@ -266,6 +268,18 @@ def save_rules(eid):
     if f.get("order") in play.ORDERS:
         r["order"] = f["order"]
     r["lost"] = f.get("lost") == "1"
+    if f.get("scoring") in play.SCORING:
+        r["scoring"] = f["scoring"]
+    r["hints"], r["maps"] = f.get("hints") == "1", f.get("maps") == "1"
+    for k in ("hint_cost", "map_cost"):
+        try:
+            v = int(f.get(k, r[k]))
+            if not 0 <= v <= 100:
+                raise ValueError
+            r[k] = v
+        except (TypeError, ValueError):
+            flash("What help costs: a whole number of points from 0 to 100.")
+            return redirect(url_for("events.event", eid=eid) + "#scoring")
     head = (f.get("head_at") or "").strip()[:5]
     if head and not play.TIME_RE.match(head):
         flash("Head to the finish at: a time like 12:30, or blank.")
@@ -275,3 +289,102 @@ def save_rules(eid):
     db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
     flash("Clue trail rules saved.")
     return redirect(url_for("events.event", eid=eid) + "#scoring")
+
+
+# ---------------------------------------------------------------- the event: by hand, and results
+
+def _label(t):
+    return f"Car {t['car_no']}" if t["car_no"] is not None else t["name"]
+
+
+@bp.route("/events/<int:eid>/trail/team/<int:tid>", methods=["GET", "POST"])
+@auth.login_required
+def team_places(eid, tid):
+    """An organizer's view of one team's trail: its places in its order, found or not (how, and
+    the help used), what its track shows for the place it's looking for. Mark a place found by hand
+    with a reason, or take a find back."""
+    import checkins_auto
+    import live
+    import trail_play as play
+    e, route = live.organizer_event(eid, edit=True)
+    if route["kind"] != "trail":
+        abort(404)
+    team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", tid, eid)
+    if team is None:
+        abort(404)
+    st = stages_status(e)
+    can_change = st == "active" or (st == "open" and team["prerun"])
+    came = "results" if request.values.get("from") == "results" else "board"
+    here = url_for("trail.team_places", eid=eid, tid=tid, **({"from": "results"} if came == "results" else {}))
+    if request.method == "POST":
+        if not can_change:
+            abort(403)
+        key = (request.form.get("key") or "").upper()
+        reason = " ".join((request.form.get("reason") or "").split())[:160]
+        if key not in {s.key.upper() for s in play.places(e)}:
+            abort(400)
+        if request.form.get("action") == "unmark":
+            if play.unmark(e, team, key):
+                flash(f"Took back {key} for {_label(team)}.")
+        elif not reason:
+            flash("Give a reason: it's kept with the find and shown on the board.")
+        elif play.mark_found(e, team, key, g.user["id"], reason):
+            flash(f"Marked {key} found for {_label(team)}.")
+        return redirect(here)
+    v = play.view(e, team)
+    rows = []
+    for i, s in enumerate(v["order"]):
+        k = s.key.upper()
+        a = v["found"].get(k)
+        c = db.one("SELECT c.*, u.name AS by_name FROM checkins c LEFT JOIN users u ON u.id = c.recorded_by WHERE c.id = ?",
+                   a["checkin_id"]) if a else None
+        ev = None
+        if a is None and s is v["current"]:
+            ref = play.ref_of(e, k)
+            if ref:
+                d = checkins_auto.evidence(tid, ref[0], ref[1])
+                ev = "no positions nearby" if d is None else f"track passed {units.fmt_distance(d, live.units_of(e))} away"
+        rows.append({"stop": s, "key": k, "role": "start" if i == 0 else "finish" if i == len(v["order"]) - 1 else "",
+                     "award": a, "checkin": c, "help": sorted(v["help"].get(k, ())), "current": s is v["current"],
+                     "evidence": ev})
+    return render_template("trail_team.html", e=e, team=team, v=v, rows=rows, can_change=can_change,
+                           back=(url_for("photo.results", eid=eid), "results") if came == "results"
+                           else (url_for("board.board", eid=eid), "live board"))
+
+
+def results_view(e, route):
+    """A clue trail's results for organizers and helpers (photo.results hands them here)."""
+    import perms
+    import trail_play as play
+    d = play.standings(e)
+    return render_template("trail_results.html", e=e, d=d, stage=stages_status(e),
+                           can_edit=perms.can_edit_event(e, g.user) and stages_status(e) in ("open", "active"))
+
+
+def results_csv(e):
+    import csv
+    import io
+
+    import routeinfo
+    import trail_play as play
+    from flask import Response
+    d = play.standings(e)
+    keys = [s.key.upper() for s in d["places"]]
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(["Place", "Car", "Team"] + (["Points"] if d["points"] else []) + ["Places found", "Hints", "Maps", "Ended"] +
+               [f"{k} {s.text}".strip() for k, s in zip(keys, d["places"])])
+    for r in d["rows"]:
+        w.writerow([r["place_label"], r["team"]["car_no"] or "", r["team"]["name"]] + ([r["points"]] if d["points"] else []) +
+                   [r["found"], r["hints"], r["maps"], {"finish": "finished", "lost": "asked the way"}.get(r["reason"] or "", "")] +
+                   [(int(r["finds"][k]["points"]) if d["points"] else "found") if k in r["finds"] else "" for k in keys])
+    name = routeinfo.file_name(e["title"], "_results.csv")
+    return Response("﻿" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+def team_results(team, e):
+    import trail_play as play
+    d = play.standings(e)
+    return render_template("play/trail_results.html", team=team, e=e, d=d, tv=play.view(e, team),
+                           mine=next((r for r in d["rows"] if r["team"]["id"] == team["id"]), None))

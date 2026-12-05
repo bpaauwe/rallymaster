@@ -24,6 +24,12 @@
     const tile = (label, value, extra, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') },
       el('span', { text: label }), el('strong', {}, String(value), extra ? el('small', { text: ' ' + extra }) : ''));
     const qa = data.kind === 'hunt', poker = data.kind === 'poker';
+    if (data.kind === 'trail') {
+      box.replaceChildren(tile('Teams', c.teams), tile('Started', c.started, 'of ' + c.teams),
+        tile('Finished', c.finished), tile('Asked the way to the finish', c.lost, '', c.lost > 0),
+        tile('On one clue ' + 30 + '+ min', c.stuck, '', c.stuck > 0));
+      return;
+    }
     if (data.kind === 'markers') {
       box.replaceChildren(tile('Teams', c.teams), tile('Phones joined', c.joined, 'of ' + c.teams),
         tile('Markers found', c.reached), tile('Off course', c.off, '', false),
@@ -247,9 +253,35 @@
     return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
   }
 
+  // ---------- clue trails: one row per team, a dot per place in its own order ----------
+  function trailList() {
+    const rows = data.teams.map(t => {
+      const head = el('div', { class: 'team-head' },
+        el('strong', { class: 'who', text: t.label }),
+        t.test ? el('span', { class: 'badge warn', text: 'Test' }) : '',
+        el('span', { class: 'tr-dots' }, ...t.trail.map(p => el('i', { class: p.state, title: p.name + (p.help.length ? ' · ' + p.help.join(', ') : '') }))),
+        el('span', { class: 'tr-look small', text: t.looking_for }),
+        t.show_points ? el('span', { class: 'mk-total', text: t.points + ' pts' }) : el('span', { class: 'small muted', text: t.n_found + ' of ' + t.n_places }),
+        el('span', { class: 'muted small', text: t.last_fix ? 'heard ' + clock(t.last_fix) : '' }),
+        el('span', { class: 'flags' },
+          t.stuck ? el('span', { class: 'stale', text: 'on this clue ' + t.since_min + ' min' }) : '',
+          t.reason === 'lost' ? el('span', { class: 'stale', text: 'asked the way to the finish' }) : '',
+          t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : ''),
+        el('span', { class: 'acts' }, t.award_url ? el('a', { class: 'small', href: t.award_url, text: 'Places\u2026' }) : ''));
+      return el('li', { class: 'team-row' }, head);
+    });
+    return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
+  }
+
   function feed() {
     toGrade();
     const list = $('feed');
+    if (data.kind === 'trail') {
+      list.className = 'teams-list';
+      list.replaceChildren(...trailList());
+      $('alerts').replaceChildren();
+      return;
+    }
     if (data.kind === 'markers') {
       list.className = 'teams-list';
       list.replaceChildren(...markersList());

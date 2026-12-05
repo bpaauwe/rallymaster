@@ -12,6 +12,7 @@
   /team/trail/start    POST: a clue trail team starts its trail (trail_play.py)
   /team/trail/found    POST: We've found it: where the phone is, and the check question's answer
   /team/trail/lost     POST: Lost? Show us the way to the finish (ends the team's trail)
+  /team/trail/help     POST: the current place's hint, or the place on a map (costs points)
   /team/answer         POST: one answer (Q&A rallies), idempotent on client_uuid; the latest counts.
                        A photo answer comes as a data: URL in JSON (so the JSON-only rule still keeps
                        other sites from posting); the phone has shrunk it, which also drops its EXIF
@@ -203,7 +204,7 @@ def home():
     if poker and stages.status(e) in ("active", "closed"):
         import poker_results                     # its place once results are out; its draw-off cards in a tie
         poker["standing"] = poker_results.team_place(e, team)
-    results_url = url_for("photo.team_results") if stages.results_public(e) and kind in ("photo", "hunt", "poker", "markers") else None
+    results_url = url_for("photo.team_results") if stages.results_public(e) and kind in ("photo", "hunt", "poker", "markers", "trail") else None
     return render_template("play/team.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
                            svg=svg, new=new, stops=stops, questions=questions, sees_route=sees, poker=poker, marks=marks,
                            cards=poker_hands,
@@ -225,8 +226,11 @@ def trail_page(e, team, svg=None, new=False):
     for a in tv["found"].values():
         c = db.one("SELECT COALESCE(client_ts, server_ts) AS t FROM checkins WHERE id = ?", a["checkin_id"])
         times[a["stop_key"]] = c["t"] if c else None
+    cur_ref = None
+    if tv["current"] is not None and "map" in tv["help"].get(tv["current"].key.upper(), ()):
+        cur_ref = trail_play.ref_of(e, tv["current"].key.upper())
     return render_template("play/trail.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
-                           svg=svg, new=new, tv=tv, last=last, pics=pics, times=times, can_mark=can_mark(e, team),
+                           svg=svg, new=new, tv=tv, last=last, pics=pics, times=times, can_mark=can_mark(e, team), cur_ref=cur_ref,
                            cfg=page_config(e, team), sees_route=True,
                            results_url=url_for("photo.team_results") if stages.results_public(e) else None)
 
@@ -281,6 +285,18 @@ def trail_found():
     if not trail_play.state(team["id"]):
         return _fail("Press Start first.", 409)
     return jsonify(ok=True, **trail_play.claim(e, team, lat, lon, acc, answer, client_ts, uuid, key))
+
+
+@bp.route("/trail/help", methods=["POST"])
+def trail_help():
+    """{kind: "hint" | "map"}: the current place's hint or position; it costs points when found."""
+    team, e, data = _trail_request()
+    if team is None:
+        return data
+    got = trail_play.ask_help(e, team, data.get("kind"))
+    if got is None:
+        return _fail("That help isn't offered here.", 403)
+    return jsonify(ok=True, **got)
 
 
 @bp.route("/trail/lost", methods=["POST"])
@@ -367,7 +383,7 @@ def offline_manifest():
         else:
             pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
             media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
-    if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt", "poker", "markers"):
+    if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt", "poker", "markers", "trail"):
         pages.append(url_for("photo.team_results"))
     assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js", "marker-found.js",
                                                                  "apple-touch-icon.png")]

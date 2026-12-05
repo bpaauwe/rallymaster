@@ -139,6 +139,22 @@
     if (((e.detail && e.detail.dealt) || []).some(x => x.kind === 'place')) location.reload();
   });
 
+  // Help: the hint, or the place on a map (a second tap confirms; it costs points when found)
+  document.querySelectorAll('[data-help]').forEach(b => {
+    const label = b.textContent;
+    b.addEventListener('click', async () => {
+      if (!b.classList.contains('armed')) {
+        document.querySelectorAll('[data-help].armed').forEach(x => { x.classList.remove('armed'); x.textContent = x.dataset.label; });
+        b.dataset.label = label; b.classList.add('armed'); b.textContent = b.dataset.confirm;
+        return;
+      }
+      b.disabled = true;
+      try { await post(d.helpUrl, { kind: b.dataset.help }); location.reload(); }
+      catch (e) { b.disabled = false; b.classList.remove('armed'); b.textContent = label;
+                  say(e.server ? e.message : 'No signal: help needs signal. Try again in a moment.', 'tr-bad'); }
+    });
+  });
+
   // Lost? Show us the way to the finish
   const lostOpen = $('lost-open'), lostBox = $('lost-confirm');
   if (lostOpen) {

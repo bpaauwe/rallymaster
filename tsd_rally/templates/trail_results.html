@@ -1,0 +1,42 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Results - {{ e.title }} - Car Rallys{% endblock %}
+{% block main %}
+<style>
+ .tr-dots{display:inline-flex;gap:3px;flex-wrap:wrap} .tr-dots i{width:13px;height:13px;border-radius:50%;background:#e2e8f0;display:inline-block}
+ .tr-dots i.found{background:#16a34a} .tr-dots i.help{background:#f59e0b}
+ .num{font-variant-numeric:tabular-nums}
+</style>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+{% set active = 'results' %}{% include '_live_tabs.html' %}
+<div class="row between top" style="margin:10px 0 16px">
+ <div><h1>Results</h1>
+  <p class="muted" style="margin:6px 0 0">{% if d.points %}Most points{% else %}Most places found{% endif %} first; time doesn't count · {{ d.places|length }} place{{ 's' if d.places|length != 1 }} · {{ d.rows|length }} team{{ 's' if d.rows|length != 1 }} · ties share the place
+   {% if stage == 'open' %}· <strong>test results</strong> from pre-run teams{% elif stage != 'closed' %}· <strong>not final</strong>: teams see results when you close the event{% endif %}</p></div>
+ <a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a>
+</div>
+
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th>Place</th><th>Car</th><th>Team</th>{% if d.points %}<th>Points</th>{% endif %}<th>Found</th><th>Hints</th><th>Maps</th><th>Places</th><th></th></tr></thead>
+ <tbody>{% for r in d.rows %}<tr>
+  <td><strong>{{ r.place_label }}</strong></td><td>{{ r.team.car_no or '' }}</td>
+  <td>{{ r.team.name }}{% if r.team.prerun %} <span class="badge warn">Test</span>{% endif %}
+   {% if r.reason == 'lost' %}<div class="small muted">asked the way to the finish</div>{% elif not r.started %}<div class="small muted">didn't start</div>{% endif %}</td>
+  {% if d.points %}<td class="num"><b>{{ r.points }}</b></td>{% endif %}
+  <td class="num">{{ r.found }} of {{ d.places|length }}</td><td class="num">{{ r.hints or '' }}</td><td class="num">{{ r.maps or '' }}</td>
+  <td><span class="tr-dots">{% for s in d.places %}{% set k = s.key|upper %}{% set a = r.finds.get(k) %}<i class="{{ ('help' if k in r.helped else 'found') if a else '' }}" title="{{ s.text or k }}{{ ' · found' if a }}"></i>{% endfor %}</span></td>
+  <td>{% if can_edit %}<a class="small" href="{{ url_for('trail.team_places', eid=e.id, tid=r.team.id, **{'from': 'results'}) }}">Places…</a>{% endif %}</td>
+ </tr>{% else %}<tr><td colspan="9" class="muted">No teams yet.</td></tr>{% endfor %}</tbody></table></div></section>
+
+<h2 style="margin:24px 0 8px" id="places">The places</h2>
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th>Place</th><th>Found by</th><th>Average time</th><th>Hints</th><th>Maps</th></tr></thead>
+ <tbody>{% for p in d.summary %}<tr>
+  <td><b>{{ p.stop.text or p.stop.key }}</b> <span class="small muted">{{ p.stop.key|upper }}</span></td>
+  <td class="num">{{ p.found }} of {{ d.n_teams }}</td>
+  <td class="num">{% if p.avg is not none %}{{ p.avg }} min{% else %}<span class="muted">—</span>{% endif %}</td>
+  <td class="num">{{ p.hints or '' }}</td><td class="num">{{ p.maps or '' }}</td>
+ </tr>{% else %}<tr><td colspan="5" class="muted">No places between the start and the finish.</td></tr>{% endfor %}</tbody></table></div>
+ <p class="small muted" style="margin:0;padding:12px 14px">Teams count once they've started. The average time is from the team's start or its previous find. A place that took long or needed a lot of help may want a clearer clue.</p>
+</section>
+<p class="small muted" style="margin-top:10px">Places: green found · amber found with help.</p>
+{% endblock %}
