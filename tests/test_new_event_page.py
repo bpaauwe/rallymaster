@@ -37,3 +37,13 @@ def test_tutorials_have_the_top_menu(app, client):
     assert '<a href="/tutorial">&larr; All tutorials</a>' in page
     bob = client().signup("Bob", "bob@example.com")
     assert '>My routes &amp; events</a>' in bob.get("/tutorial").get_data(as_text=True)
+
+
+def test_the_site_version_shows_only_on_site_admin(app, client, master):
+    import version
+    for url in ("/admin/users", "/admin/clubs", "/admin/routes"):
+        assert f"Car Rallys version {version.VERSION}" in master.get(url).get_data(as_text=True)
+    assert version.VERSION not in master.get("/dashboard").get_data(as_text=True)
+    bob = client().signup("Bob", "bob@example.com")
+    assert version.VERSION not in bob.get("/dashboard").get_data(as_text=True)
+    assert version.VERSION not in client().get("/").get_data(as_text=True)
