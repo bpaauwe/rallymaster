@@ -1,51 +1,58 @@
-"""Builds the favicon set in ../static from checkpoint_logo_no_text.png.
+"""Builds the favicon set in ../static from pin_logo.png (the map pin with a mountain road and a
+checkered flag).
 
     python tools/make_icons.py
 
-The source logo is black on a transparent background. Browser tabs can be dark, so each icon puts the
-logo on a white tile. At small sizes the logo's thin lines are thickened so they stay visible.
+The source is a full-color logo on a near-white background. The background around the pin is made
+transparent (the pin's orange outline closes it off, so the white inside stays), and the pin is
+trimmed and centered:
+
+- browser tab icons (16, 32 and favicon.ico with 16/32/48): the pin on a transparent background, as
+  large as it fits; its orange outline shows on light and dark tabs alike;
+- home screen icons (Apple 180, Android 192 and 512): the pin on an opaque white square with a margin,
+  since iOS fills transparency with black and launchers crop to their own shapes.
 """
 import io
 import os
 import struct
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "static")
-SOURCE = os.path.join(HERE, "checkpoint_logo_no_text.png")
-BASE_STROKE = 5          # approximate line width of the circle in the source image, in pixels
-SUPER = 4                # draw 4x larger, then shrink, for smooth edges
+SOURCE = os.path.join(HERE, "pin_logo.png")
+BG_TOLERANCE = 28        # how far from white a background pixel may be (the source's white is a little noisy)
 
 
 def load_logo():
-    """The logo's alpha channel, cropped to the drawn part."""
-    alpha = Image.open(SOURCE).convert("RGBA").getchannel("A")
-    return alpha.crop(alpha.getbbox())
+    """The pin, RGBA, with the background around it transparent and trimmed to the pin."""
+    im = Image.open(SOURCE).convert("RGB")
+    w, h = im.size
+    # flood the background from every edge pixel that is near white, marking it with a key color
+    key = (255, 0, 255)
+    flood = im.copy()
+    for x, y in [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)] + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]:
+        r, g, b = flood.getpixel((x, y))
+        if min(r, g, b) >= 255 - BG_TOLERANCE:
+            ImageDraw.floodfill(flood, (x, y), key, thresh=BG_TOLERANCE)
+    bg = Image.eval(ImageChops.difference(flood, Image.new("RGB", (w, h), key)).convert("L"), lambda v: 255 if v == 0 else 0)
+    # a soft edge: a pixel just outside the pin takes the alpha of how far it is from white
+    alpha = Image.eval(bg, lambda v: 255 - v)
+    edge = ImageChops.multiply(bg, alpha.filter(ImageFilter.MaxFilter(3)))      # background pixels touching the pin
+    whiteness = Image.eval(im.convert("L"), lambda v: max(0, min(255, (255 - v) * 255 // (BG_TOLERANCE * 3))))
+    alpha = ImageChops.lighter(alpha, ImageChops.multiply(whiteness, edge))
+    out = im.convert("RGBA")
+    out.putalpha(alpha)
+    return out.crop(alpha.getbbox())
 
 
-def make_icon(logo, size, shape="tile", fill=0.74, min_stroke=1.5):
-    """shape: 'tile' = white rounded square with transparent corners, 'square' = opaque white square."""
-    s = size * SUPER
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    if shape == "tile":
-        d.rounded_rectangle((0, 0, s - 1, s - 1), radius=int(s * 0.2), fill=(255, 255, 255, 255))
-    else:
-        d.rectangle((0, 0, s, s), fill=(255, 255, 255, 255))
-    scale = s * fill / max(logo.size)                      # fit the longer side
-    grow = max(0, int(round((min_stroke * SUPER / scale - BASE_STROKE) / 2)))   # thicken thin lines
-    mask = logo
-    if grow:
-        pad = grow * 2 + 2
-        padded = Image.new("L", (logo.width + 2 * pad, logo.height + 2 * pad), 0)
-        padded.paste(logo, (pad, pad))
-        mask = padded.filter(ImageFilter.MaxFilter(2 * grow + 1))
-        mask = mask.crop(mask.getbbox())
-        scale = s * fill / max(mask.size)
-    mask = mask.resize((max(1, round(mask.width * scale)), max(1, round(mask.height * scale))), Image.LANCZOS)
-    black = Image.new("RGBA", mask.size, (0, 0, 0, 255))
-    img.paste(black, ((s - mask.width) // 2, (s - mask.height) // 2), mask)
+def place(logo, size, fill, background=None):
+    """The logo scaled so its longer side is `fill` of `size`, centered on a size x size image."""
+    s = size * 4                                              # draw larger, then shrink, for smooth edges
+    img = Image.new("RGBA", (s, s), background or (0, 0, 0, 0))
+    scale = s * fill / max(logo.size)
+    lg = logo.resize((max(1, round(logo.width * scale)), max(1, round(logo.height * scale))), Image.LANCZOS)
+    img.alpha_composite(lg, ((s - lg.width) // 2, (s - lg.height) // 2))
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -69,15 +76,14 @@ def write_ico(path, images):
 def main():
     os.makedirs(OUT, exist_ok=True)
     logo = load_logo()
-    small = {16: make_icon(logo, 16, fill=0.88, min_stroke=0.9),
-             32: make_icon(logo, 32, fill=0.82, min_stroke=1.4),
-             48: make_icon(logo, 48, fill=0.78, min_stroke=1.8)}
+    small = {n: place(logo, n, fill=1.0) for n in (16, 32, 48)}
     small[16].save(os.path.join(OUT, "favicon-16x16.png"))
     small[32].save(os.path.join(OUT, "favicon-32x32.png"))
     write_ico(os.path.join(OUT, "favicon.ico"), [small[16], small[32], small[48]])
-    make_icon(logo, 180, shape="square", fill=0.62, min_stroke=3).save(os.path.join(OUT, "apple-touch-icon.png"))
-    make_icon(logo, 192, fill=0.7, min_stroke=3).save(os.path.join(OUT, "android-chrome-192x192.png"))
-    make_icon(logo, 512, fill=0.7, min_stroke=4).save(os.path.join(OUT, "android-chrome-512x512.png"))
+    white = (255, 255, 255, 255)
+    place(logo, 180, 0.8, white).convert("RGB").save(os.path.join(OUT, "apple-touch-icon.png"))
+    place(logo, 192, 0.78, white).save(os.path.join(OUT, "android-chrome-192x192.png"))
+    place(logo, 512, 0.78, white).save(os.path.join(OUT, "android-chrome-512x512.png"))
     print("wrote icons to", OUT)
 
 
