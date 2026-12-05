@@ -1,0 +1,227 @@
+"""Clue trails (design: docs/design/live-events.md, Phase 5): the Places editor.
+
+A clue trail's stops are places, in order: the first is the start and the last the finish. Each
+place has the name teams see once they find it, the clue to it (text and/or a photo), what's shown
+when it's found (its story, text and/or a photo), how it's found (the team presses We've found it,
+or automatically as the phone comes near), an optional check question answered from something at
+the place, an optional hint, its points (10) and radius (60 ft, for searching on foot), and its
+position. Like the other stop editors (stop_editor.py), it's phone first and works on drafts until
+Save version.
+
+Teams' phones, points, the board and results come in later steps.
+"""
+import json
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+import auth
+import db
+import positions
+import stop_editor
+import stopstore
+import stops as fmt
+import units
+
+bp = Blueprint("trail", __name__)
+
+FT = fmt.FT
+RADIUS_FT = (20, 300)
+DEFAULT_RADIUS_FT = 60
+FOUND = {"button": "We've found it", "auto": "Automatic"}
+TEXT_MAX = {"title": 120, "details": 600, "story": 1200, "check": 200, "hint": 300}
+
+
+def radius_ft(stop):
+    m = stop.radius_m if stop is not None and stop.radius_m is not None else fmt.PLACE_RADIUS_M
+    return int(round(m / FT))
+
+
+def place_rows(route):
+    """Each place as it will be once the drafts are saved: {stop, key, pos, draft, ref, role}, with
+    role 'start' for the first, 'finish' for the last (with at least two), else ''."""
+    items = stopstore.working_stops(route)
+    found = [fmt.stop_from(r, n) for n, (r, _) in enumerate(items, 1)]
+    fmt.resolve(found, stopstore.route_lines(route["version_text"], route["kind"]))
+    rows = [{"stop": s, "key": s.key.upper(), "pos": row, "draft": state, "ref": positions.reference_point(row, None, s)}
+            for s, (row, state) in zip(found, items) if s.kind == "place"]
+    for i, r in enumerate(rows):
+        r["role"] = "start" if i == 0 else "finish" if i == len(rows) - 1 and len(rows) > 1 else ""
+    return rows
+
+
+def role_label(role, n):
+    return {"start": "Start", "finish": "Finish"}.get(role) or f"Place {n}"
+
+
+def place_meta(r):
+    """'Start · 60 ft · We've found it · check question · hint · captured ±4 m' for the list."""
+    s, p = r["stop"], r["pos"]
+    bits = [{"start": "Start", "finish": "Finish"}.get(r["role"]) or f"{s.points} pts"]
+    bits.append(f"{radius_ft(s)} ft")
+    bits.append(FOUND[s.found or "button"])
+    if s.check:
+        bits.append("check question")
+    if s.hint:
+        bits.append("hint")
+    if not (s.details or p.get("photo")) and r["role"] != "start":
+        bits.append("no clue yet")
+    if p.get("lat") is not None and p.get("samples"):
+        bits.append("captured" + (f" ±{units.fmt_distance(p['accuracy_m'])}" if p.get("accuracy_m") is not None else ""))
+    elif p.get("lat") is not None or r["ref"] is not None:
+        bits.append("position typed in")
+    else:
+        bits.append("needs a position")
+    return " · ".join(bits)
+
+
+def photo_url(name):
+    return url_for("photo.get", name=name) if name else None
+
+
+def _page(route, rows, sel=None, form=None, errors=(), status=200):
+    rid = route["id"]
+    by_key = {r["key"]: r for r in rows}
+    nxt = None
+    if sel and not sel.get("new"):
+        keys = [r["key"] for r in rows]
+        i = keys.index(sel["key"])
+        nxt = keys[i + 1] if i + 1 < len(keys) else None
+    v = None
+    if sel:
+        s = sel["row"]["stop"]
+        if form is not None:
+            v = {k: form.get(k, "") for k in ("title", "details", "story", "check", "answers", "hint", "points")}
+            v.update(found=form.get("found") if form.get("found") in FOUND else "button",
+                     radius_ft=form.get("radius_ft") or DEFAULT_RADIUS_FT)
+        elif s is not None:
+            v = {"title": s.text, "details": s.details, "story": s.story, "check": s.check, "answers": "; ".join(s.answers),
+                 "hint": s.hint, "points": s.points, "found": s.found or "button", "radius_ft": radius_ft(s)}
+        else:
+            v = {"title": "", "details": "", "story": "", "check": "", "answers": "", "hint": "", "points": fmt.PLACE_POINTS,
+                 "found": "button", "radius_ft": DEFAULT_RADIUS_FT}
+    ordered = len(rows) > 2
+    return render_template("places.html", route=route, rows=rows, sel=sel, form=form, v=v, errors=list(errors),
+                           next_key=nxt, n_drafts=stopstore.n_drafts(rid), noun="places", FOUND=FOUND, radius_range=RADIUS_FT,
+                           phone_qr=stop_editor.editor_qr(rid), editor_kind="places", role_label=role_label,
+                           items=[(r["stop"], r["draft"], r["pos"]) for r in rows], ordered=ordered,
+                           open_url=lambda key: url_for("trail.place", rid=rid, key=key),
+                           meta=lambda st, row: place_meta(by_key[st.key.upper()]),
+                           thumb=lambda row: photo_url(row.get("photo")), photo_url=photo_url,
+                           add_url=url_for("trail.place", rid=rid, key="new"), add_label="+ Add a place",
+                           empty="No places yet. Add the start first, standing there, then each place in order, "
+                                 "and the finish last.",
+                           stand_hint="Stand at the place itself (the headstone, the plaque) and hold still.",
+                           pin_use="finding it", fmt=units.fmt_distance), status
+
+
+@bp.route("/routes/<int:rid>/places")
+@auth.login_required
+def places(rid):
+    route = stop_editor.editable(rid, "trail")
+    return _page(route, place_rows(route))
+
+
+def _photo(f, values, col, field, remove, problems):
+    if f.get(remove):
+        values[col] = None
+    upload = request.files.get(field)
+    if upload and upload.filename:
+        try:
+            values[col] = positions.save_photo(upload.read())
+        except ValueError as err:
+            problems.append(str(err))
+
+
+@bp.route("/routes/<int:rid>/places/<key>", methods=["GET", "POST"])
+@auth.login_required
+def place(rid, key):
+    """One place, saved as a draft; key 'new' adds one (at the end)."""
+    route = stop_editor.editable(rid, "trail")
+    rows = place_rows(route)
+    new = key.lower() == "new"
+    if new:
+        n = len(rows) + 1
+        key = stopstore.next_key(route, "P")
+        seq = max((r["pos"]["seq"] or 0 for r in rows), default=0) + 1
+        pos = dict({c: None for c in stopstore.COLS}, seq=seq, uid=stopstore.new_uid(), kind="place", place="",
+                   options_json="{}", title="", details="", note="")
+        row = {"stop": None, "key": key, "pos": pos, "draft": "new", "ref": None,
+               "role": "start" if not rows else "finish"}
+    else:
+        n = next((i for i, r in enumerate(rows, 1) if r["key"] == key.upper()), None)
+        if n is None:
+            abort(404)
+        row = rows[n - 1]
+    sel = {"key": row["key"], "new": new, "n": n, "total": len(rows) + (1 if new else 0), "row": row}
+    if request.method == "GET":
+        return _page(route, rows, sel)
+    f = request.form
+    if f.get("action") == "delete" and not new:
+        if row["draft"] == "new":
+            db.run("DELETE FROM stop_drafts WHERE route_id = ? AND stop_key = ?", rid, row["key"])
+        else:
+            stopstore.put_draft(rid, row["key"], row["pos"], g.user["id"], deleted=True)
+        flash(f"Deleted {row['key']}. Save version to make it final.")
+        return redirect(url_for("trail.places", rid=rid))
+    values, problems = dict(row["pos"]), []
+    text = {}
+    for name, most in TEXT_MAX.items():
+        raw = f.get(name) or ""
+        t = " ".join(raw.split()) if name in ("title", "check", "hint") else "\n".join(" ".join(x.split()) for x in raw.splitlines()).strip()
+        if "|" in t:
+            problems.append(f"The {'name' if name == 'title' else 'clue' if name == 'details' else name} can't contain |.")
+        text[name] = t[:most]
+    if not text["title"]:
+        problems.append("Give the place a name (teams see it once they find it): Eliza Wren's headstone.")
+    values["title"], values["details"] = text["title"], text["details"]
+    opts = {}
+    for name in ("story", "check", "hint"):
+        if text[name]:
+            opts[name] = text[name]
+    answers = [a.strip() for a in (f.get("answers") or "").split(";") if a.strip()]
+    if text["check"] and not answers:
+        problems.append("Give the check question's answer (or several, separated by ;).")
+    if answers and not text["check"]:
+        problems.append("An answer needs its check question.")
+    if answers:
+        opts["answers"] = answers[:10]
+    opts["found"] = f.get("found") if f.get("found") in FOUND else "button"
+    if opts["found"] == "auto" and text["check"]:
+        problems.append("A check question is asked when the team presses We've found it, so this place needs the button, "
+                        "not Automatic.")
+    try:
+        pts = int((f.get("points") or "").strip())
+        if not 1 <= pts <= 100:
+            raise ValueError
+        opts["points"] = pts
+    except ValueError:
+        problems.append("Points must be a whole number from 1 to 100.")
+    raw = (f.get("radius_ft") or "").strip()
+    try:
+        ft = int(round(float(raw))) if raw else DEFAULT_RADIUS_FT
+        if not RADIUS_FT[0] <= ft <= RADIUS_FT[1]:
+            raise ValueError
+        opts["radius_m"] = round(ft * FT, 1)
+    except ValueError:
+        problems.append(f"The radius must be {RADIUS_FT[0]} to {RADIUS_FT[1]} ft.")
+    values["options_json"] = json.dumps(opts)
+    _photo(f, values, "photo", "photo", "remove_photo", problems)
+    _photo(f, values, "story_photo", "story_photo", "remove_story_photo", problems)
+    f = stop_editor.read_position(f, values, problems)
+    if not problems:                         # the same rules as a typed line
+        s = fmt.stop_from(dict(values, stop_key=row["key"], kind="place"), 1)
+        _, perrs, _ = fmt.parse_lines([(1, fmt.to_line(s))], ["place"])
+        problems += [e.split(": ", 1)[1] if e.startswith("Line 1: ") else e for e in perrs]
+    if problems:
+        for p in problems:
+            flash(p)
+        return _page(route, rows, sel, form=f, errors=problems, status=400)
+    stopstore.put_draft(rid, row["key"], values, g.user["id"])
+    note = ""
+    if values["lat"] is None and values["adj_lat"] is None and row["ref"] is None:
+        note = " It still needs a position before the event."
+    flash(f"Saved {row['key']} as a change. Save version when you're done.{note}")
+    if f.get("then") == "next":
+        later = [r["key"] for r in rows[n:]] if not new else []
+        return redirect(url_for("trail.place", rid=rid, key=later[0] if later else "new"))
+    return redirect(url_for("trail.places", rid=rid) + f"#{row['key']}")

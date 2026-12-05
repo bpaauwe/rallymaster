@@ -162,8 +162,10 @@ def can_view_photo(name, user, team=None, team_event=None):
     import stages
     if can_view_ref_photo(name, user, team, team_event):
         return True
-    versions = {r["route_version_id"] for r in db.all("SELECT route_version_id FROM route_stops WHERE photo = ?", name)}
-    route_ids = {r["route_id"] for r in db.all("SELECT route_id FROM stop_drafts WHERE photo = ?", name)}
+    # (a clue trail place's story photo is a team's as its clue photo is: shown once it's found)
+    versions = {r["route_version_id"] for r in db.all("SELECT route_version_id FROM route_stops WHERE photo = ? OR story_photo = ?",
+                                                      name, name)}
+    route_ids = {r["route_id"] for r in db.all("SELECT route_id FROM stop_drafts WHERE photo = ? OR story_photo = ?", name, name)}
     if versions:
         route_ids |= {r["route_id"] for r in db.all(
             "SELECT DISTINCT route_id FROM route_versions WHERE id IN (%s)" % ",".join("?" * len(versions)), *versions)}

@@ -383,6 +383,7 @@ CREATE TABLE IF NOT EXISTS route_stops (
     adj_lat REAL, adj_lon REAL,               -- an adjusted pin: used for scoring when set
     photo TEXT,                               -- the photo teams see (instance/photos, content hash)
     ref_photo TEXT,                           -- organizers' reference photo (a question's sign, say)
+    story_photo TEXT,                         -- a clue trail place's photo shown once it's found
     note TEXT NOT NULL DEFAULT '',            -- organizer-only: where exactly to stop
     PRIMARY KEY (route_version_id, stop_key)
 );
@@ -485,6 +486,9 @@ ADDED_COLUMNS = [
     # a stop's identity across versions, so a key can be reused for a different stop (stopstore.py)
     ("route_stops", "uid", "TEXT"),
     ("stop_drafts", "uid", "TEXT"),
+    # clue trail places (trail.py): a second photo, shown once the place is found
+    ("route_stops", "story_photo", "TEXT"),
+    ("stop_drafts", "story_photo", "TEXT"),
 ]
 
 # Indexes on added columns (made after the columns exist)

@@ -28,13 +28,14 @@ import stopstore
 
 bp = Blueprint("stopedit", __name__)
 
-PREFIX = {"question": "Q", "photo": "P", "card": "C", "marker": "M"}
+PREFIX = {"question": "Q", "photo": "P", "card": "C", "marker": "M", "place": "P"}
 KIND_OF_ROUTE = {"hunt": "question"}
 # Each route type's stop editor: its endpoint, and what its stops are called
 EDITORS = {"hunt": {"endpoint": "stopedit.questions", "noun": "questions", "title": "Questions"},
            "photo": {"endpoint": "photo.spots", "noun": "photo spots", "title": "Photo spots"},
            "poker": {"endpoint": "poker.card_stops", "noun": "card stops", "title": "Card stops"},
-           "markers": {"endpoint": "markers.markers", "noun": "markers", "title": "Markers"}}
+           "markers": {"endpoint": "markers.markers", "noun": "markers", "title": "Markers"},
+           "trail": {"endpoint": "trail.places", "noun": "places", "title": "Places"}}
 
 
 def editor_of(kind):

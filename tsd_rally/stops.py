@@ -6,7 +6,7 @@ One stop per line:
 
   key      a name for the stop, unique in the route: C1, P4, Q12 (a letter, then letters,
            digits, _ or -)
-  kind     what the route type uses: photo, question, card or marker
+  kind     what the route type uses: photo, question, card, marker or place
   where    blank (no position yet; captured positions are kept outside the text),
            a position:  38.7421,-120.7987
            a mileage:   18.40
@@ -25,6 +25,8 @@ One stop per line:
            within=1: a number question also accepts answers this far either side
            ans=red; maroon: accepted answers (questions). It must come last: it takes the rest
                   of the field.
+           found=button | auto: how a clue trail place is found (button if left out): the team
+                  presses We've found it at the place, or the phone finds it as it comes near
            how=auto | mark | staff: how a card stop's card is got (auto if left out; staff for a
                   stop placed qr or code): automatic as the car passes, the team taps "I'm here"
                   at the stop, or a helper there deals it. A hidden card stop can't be mark.
@@ -33,6 +35,17 @@ One stop per line:
   details  photo spots and card stops: an optional description (under the photo when a team opens
            the spot; what to look for at a card stop). Markers: the message shown when it's found. Questions: the choices of a multiple-choice question, separated by ;
            (For other kinds a | in the text is kept as part of it.)
+
+A clue trail place takes more fields after its name:
+
+    P4 | place | where | options | name | clue | when found | check question | hint
+
+  clue            what teams read to find this place (shown on finding the place before it)
+  when found      shown once they find it: the place's story
+  check question  asked at the place; its answer is ans= (any of several, separated by ;)
+  hint            for a team that's stuck
+A line break in the clue or the story is written \n, so each place stays on one line.
+The first place is the start and the last the finish. Places are 10 points unless pts= says.
 
 A question placed @LABEL is shown to teams as "Near instruction N" (no mileage needed); a
 question's points default to 1.
@@ -65,6 +78,9 @@ CARD_RADIUS_M = 45.7                      # a card stop's radius when none is gi
 MARKER_RADIUS_M = 36.6                    # a course marker's (120 ft)
 MARKER_POINTS = 5                         # a marker's points when none are given (on course)
 DIR_TOLERANCE = 60                        # a marker's direction counts give or take this many degrees
+PLACE_RADIUS_M = 18.3                     # a clue trail place's (60 ft: found on foot)
+PLACE_POINTS = 10                         # a place's points when none are given
+FOUND = ("button", "auto")                # clue trail places: We've found it, or automatic
 
 # Which options each stop kind takes (shown/hidden and r= are for every kind)
 KIND_OPTIONS = {
@@ -72,6 +88,7 @@ KIND_OPTIONS = {
     "card": {"how"},
     "marker": {"pts", "branch", "dir"},
     "question": {"pts", "unlock", "ans", "type", "within"},
+    "place": {"pts", "ans", "found"},
 }
 
 
@@ -101,6 +118,10 @@ class Stop:
     near: int | None = None       # @LABEL: the instruction number of the labeled line
     how: str = ""                 # card stops: auto | mark | staff
     direction: float | None = None   # markers: the direction of travel that counts, degrees from north
+    story: str = ""               # places: shown when the team finds it
+    check: str = ""               # places: the check question (its answers are in answers)
+    hint: str = ""                # places: for a team that's stuck
+    found: str = ""               # places: button | auto
 
 
 def parse_distance(text):
@@ -187,6 +208,10 @@ def _options(stop, text, errors):
                 if not 0 <= d <= 360:
                     raise ValueError(f"dir must be degrees from north (0 to 359), not '{value}'")
                 stop.direction = round(d % 360, 1)
+            elif name == "found":
+                if value.lower() not in FOUND:
+                    raise ValueError(f"found must be button or auto, not '{value}'")
+                stop.found = value.lower()
             elif name == "how":
                 if value.lower() not in HOWS:
                     raise ValueError(f"how must be auto, mark or staff, not '{value}'")
@@ -268,6 +293,28 @@ def _marker(stop, errors):
         stop.points = MARKER_POINTS
 
 
+def _place(stop, errors):
+    """A clue trail place: 10 points unless given, found with the button unless auto; a check
+    question needs its answer, and an answer needs its question."""
+    n = stop.line_no
+    if stop.place in ("qr", "code"):
+        errors.append(f"Line {n}: a clue trail place needs a position, not {stop.place}")
+    if stop.shown:
+        errors.append(f"Line {n}: shown isn't used by places: teams see one place's clue at a time")
+    if not stop.text:
+        errors.append(f"Line {n}: place {stop.key} has no name")
+    if stop.points is not None and stop.points < 1:
+        errors.append(f"Line {n}: a place's points must be 1 or more")
+    stop.points = PLACE_POINTS if stop.points is None else stop.points
+    stop.found = stop.found or "button"
+    if stop.check and not stop.answers:
+        errors.append(f"Line {n}: give the check question's answer with ans=")
+    if stop.answers and not stop.check:
+        errors.append(f"Line {n}: ans= needs a check question (the 8th field)")
+    if stop.check and stop.found == "auto":
+        errors.append(f"Line {n}: a check question needs found=button: it's asked when the team presses We've found it")
+
+
 def parse(lines, stop_kinds, route_rows=()):
     """[STOPS] section lines -> (stops, errors).
 
@@ -291,7 +338,15 @@ def parse_lines(lines, stop_kinds):
         parts += [""] * (5 - len(parts))
         key, kind = parts[0], parts[1].lower()
         details = ""
-        if kind in ("photo", "question", "card", "marker") and len(parts) > 5:
+        extra = ["", "", ""]
+        if kind == "place" and len(parts) > 5:                  # clue | when found | check question | hint
+            details = parts[5].replace("\\n", "\n")
+            extra = (parts[6:9] + ["", "", ""])[:3]
+            extra[0] = extra[0].replace("\\n", "\n")
+            if len(parts) > 9:
+                extra[2] = " | ".join(parts[8:])
+            parts = parts[:5]
+        elif kind in ("photo", "question", "card", "marker") and len(parts) > 5:
             details, parts = " | ".join(parts[5:]), parts[:5]   # name | description, or the choices
         elif len(parts) > 5:
             parts = parts[:4] + [" | ".join(parts[4:])]         # a | in the text is kept
@@ -310,7 +365,7 @@ def parse_lines(lines, stop_kinds):
             bad.add(n)
             continue
         seen[key.upper()] = n
-        stop = Stop(n, key, kind, text=parts[4], details=details)
+        stop = Stop(n, key, kind, text=parts[4], details=details, story=extra[0], check=extra[1], hint=extra[2])
         mine = []
         _where(stop, parts[2], mine)
         _options(stop, parts[3], mine)
@@ -320,6 +375,8 @@ def parse_lines(lines, stop_kinds):
             _card(stop, mine)
         elif kind == "marker":
             _marker(stop, mine)
+        elif kind == "place":
+            _place(stop, mine)
         if mine:
             bad.add(n)
             errors += mine
@@ -367,7 +424,7 @@ def options_of(stop):
     for name in ("radius_m", "points", "within", "direction"):
         if getattr(stop, name) is not None:
             o[name] = getattr(stop, name)
-    for name in ("branch", "unlock", "qtype", "how"):
+    for name in ("branch", "unlock", "qtype", "how", "story", "check", "hint", "found"):
         if getattr(stop, name):
             o[name] = getattr(stop, name)
     for name in ("answers", "choices"):
@@ -383,7 +440,8 @@ def stop_from(row, n=None):
     _where(stop, row["place"] or "", [])
     o = json.loads(row["options_json"] or "{}")
     stop.shown = bool(o.get("shown"))
-    for name in ("radius_m", "points", "within", "branch", "unlock", "qtype", "how", "direction"):
+    for name in ("radius_m", "points", "within", "branch", "unlock", "qtype", "how", "direction", "story", "check",
+                 "hint", "found"):
         if name in o:
             setattr(stop, name, o[name])
     stop.answers, stop.choices = list(o.get("answers") or []), list(o.get("choices") or [])
@@ -394,6 +452,9 @@ def stop_from(row, n=None):
         stop.how = stop.how or ("staff" if stop.place in ("qr", "code") else "auto")
     if stop.kind == "marker":
         stop.points = MARKER_POINTS if stop.points is None else stop.points
+    if stop.kind == "place":
+        stop.points = PLACE_POINTS if stop.points is None else stop.points
+        stop.found = stop.found or "button"
     return stop
 
 
@@ -406,7 +467,8 @@ def to_line(stop):
     opts = ["shown"] if stop.shown else []
     if stop.radius_m is not None:
         opts.append(f"r={_num(stop.radius_m)}m")
-    if stop.points is not None and not (stop.kind == "question" and stop.points == 1):
+    if stop.points is not None and not (stop.kind == "question" and stop.points == 1) \
+            and not (stop.kind == "place" and stop.points == PLACE_POINTS):
         opts.append(f"pts={stop.points}")
     if stop.branch:
         opts.append(f"branch={stop.branch}")
@@ -420,10 +482,15 @@ def to_line(stop):
         opts.append(f"within={_num(stop.within)}")
     if stop.kind == "card" and stop.how:
         opts.append(f"how={stop.how}")
+    if stop.kind == "place" and stop.found == "auto":
+        opts.append("found=auto")
     if stop.answers:
         opts.append("ans=" + "; ".join(stop.answers))
     parts = [stop.key, stop.kind, stop.where or "", " ".join(opts), stop.text or ""]
-    if stop.choices:
+    if stop.kind == "place":
+        parts += [(stop.details or "").replace("\n", "\\n"), (stop.story or "").replace("\n", "\\n"),
+                  stop.check or "", stop.hint or ""]
+    elif stop.choices:
         parts.append("; ".join(stop.choices))
     elif stop.kind in ("photo", "card", "marker") and stop.details:
         parts.append(stop.details)

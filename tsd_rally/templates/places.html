@@ -1,0 +1,101 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
+{% set p = sel.row.pos if sel else None %}
+{% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
+{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Places - {{ route.name }} - Car Rallys{% endblock %}
+{% from '_route_crumbs.html' import route_crumbs %}
+{% macro photo_pick(field, current, label, hint) %}
+ <div class="pl-photo" data-photo-pick="{{ field }}">
+  <div class="refbox">{% if current %}<img data-current src="{{ photo_url(current) }}" alt="{{ label }}">{% endif %}<img data-preview alt="New {{ label|lower }}" hidden>{% if not current %}<span data-empty class="ref-empty" aria-hidden="true">📷</span>{% endif %}</div>
+  <div class="small"><b>{{ label }}</b> <span class="muted">· optional</span><br><span class="muted">{{ hint }}</span>
+   <div class="here-btns"><button type="button" data-take hidden>{{ 'Retake' if current else 'Take photo' }}</button><button type="button" data-choose hidden>Choose…</button></div>
+   <input type="file" name="{{ field }}" accept="image/*" class="se-file" data-file aria-label="{{ label }}"><input type="file" accept="image/*" capture="environment" data-camera hidden>
+   {% if current %}<label class="tiny"><input type="checkbox" name="remove_{{ field }}" value="1"> Remove the photo</label>{% endif %}
+   <span class="tiny muted" data-status></span></div>
+ </div>
+{% endmacro %}
+{% block main %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+{% if sel %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
+<div class="se{% if sel %} se-has-sel{% endif %}">
+{% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
+{{ route_crumbs(route, 'places', 'se-crumbs') }}
+<div class="se-head">
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the places</span></div>{% endif %}
+ <h1>Places</h1>
+ <p class="muted small">Version {{ route.version_number }} · {{ rows|length }} place{{ 's' if rows|length != 1 }}{% if rows|length > 2 %}: the start, {{ rows|length - 2 }} to find and the finish{% endif %}.
+  The first place is the start and the last the finish. Open a place on your phone at the place itself to capture where it is.</p>
+</div>
+
+<div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="places"
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='place-stop.js') }} {{ url_for('static', filename='stop-editor.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
+<div class="se-grid">
+<section class="se-listwrap" aria-label="Places">
+ {% include '_stop_list.html' %}
+ <p class="small muted">Teams never see this list: they see one clue at a time, and a place's name and story once they find it. Positions, answers and notes are for organizers only.
+  {% if ordered %}Teams may get the places between the start and the finish in a different order (set on the event), so write each clue to work from anywhere: "Find where she rests under the great oak", not "From the bridge, go north". {% endif %}
+  Changes are kept as drafts until you save a version; you can also type <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>.</p>
+</section>
+
+{% if sel %}<section class="se-formwrap" aria-label="{{ 'New place' if sel.new else 'Place ' ~ sel.key }}">
+ <form id="place-form" class="se-form" method="post" enctype="multipart/form-data" action="{{ url_for('trail.place', rid=route.id, key='new' if sel.new else sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="_offline_next" value="{{ url_for('trail.place', rid=route.id, key=next_key or 'new') }}">
+  <div class="se-formhead"><a href="{{ url_for('trail.places', rid=route.id) }}">&larr; Places</a><span class="keyc">{{ sel.key }}</span></div>
+  <div class="eyebrow">{% if sel.new %}{{ role_label(sel.row.role, sel.n) }} (new, added at the end){% elif sel.row.role %}{{ role_label(sel.row.role, sel.n) }} · {{ sel.n }} of {{ sel.total }}{% else %}Place {{ sel.n }} of {{ sel.total }}{% endif %}</div>
+  {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <label class="fld"><b>Name <span class="muted" style="font-weight:400">(teams see it once they find the place)</span></b>
+   <input name="title" value="{{ v.title }}" maxlength="120" required placeholder="Eliza Wren's headstone, Pioneer Cemetery"></label>
+
+  <div class="fld"><b>{{ 'What teams read at the start' if sel.row.role == 'start' else 'Clue to this place' }}</b>
+   <textarea name="details" rows="4" maxlength="600" placeholder="{{ 'Welcome! Your first clue comes when you press Start.' if sel.row.role == 'start' else 'She crossed the plains in 1852 and taught the camp\'s children to read. Find where she rests in the shade of the great oak.' }}">{{ v.details }}</textarea>
+   {% if sel.row.role != 'start' %}<span class="hint">Shown when teams find the place before it. Text, a photo, or both.</span>{% endif %}</div>
+  {% if sel.row.role != 'start' %}{{ photo_pick('photo', p.photo if p else None, 'Clue photo', 'Teams see it with the clue.') }}{% endif %}
+
+  <div class="fld"><b>When they find it <span class="muted" style="font-weight:400">(optional)</span></b>
+   <textarea name="story" rows="3" maxlength="1200" placeholder="Eliza Wren ran the first school in Placerville from a tent on Main Street. Her pupils raised this stone.">{{ v.story }}</textarea></div>
+  {{ photo_pick('story_photo', p.story_photo if p else None, 'Photo when found', 'Shown with what they learn about the place.') }}
+
+  <fieldset class="fld"><legend><b>How it's found</b></legend>
+   <div class="seg" id="found-seg" style="grid-template-columns:1fr 1fr">{% for k, label in FOUND.items() %}
+    <label><input type="radio" name="found" value="{{ k }}"{% if v.found == k %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+   <span class="hint" data-found-hint="button"{% if v.found != 'button' %} hidden{% endif %}>The team presses <b>We've found it</b> at the place, and the phone checks it's within the radius. Surest for a place found on foot.</span>
+   <span class="hint" data-found-hint="auto"{% if v.found != 'auto' %} hidden{% endif %}>Found as the phone comes within the radius, while the team has the page open. Suits a place seen from the road.</span></fieldset>
+
+  <div class="fld" id="check-fld"{% if v.found == 'auto' %} hidden{% endif %}><b>Check question <span class="muted" style="font-weight:400">(optional)</span></b>
+   <input name="check" value="{{ v.check }}" maxlength="200" placeholder="What year was Eliza born?">
+   <label class="radrow small"><span class="muted">Answer</span><input name="answers" value="{{ v.answers }}" maxlength="200" placeholder="1831" style="flex:1;min-width:0"></label>
+   <span class="hint">Asked at the place, and answered from something there, so only someone standing at it can. Several answers: separate them with ;</span></div>
+
+  <label class="fld"><b>Hint <span class="muted" style="font-weight:400">(optional, costs points)</span></b>
+   <input name="hint" value="{{ v.hint }}" maxlength="300" placeholder="The oak is by the back gate, off Coloma St."></label>
+
+  {% if sel.row.role not in ('start', 'finish') %}<div class="fld"><b id="pts-l">Points</b>
+   <div class="radrow"><span class="stepper"><button type="button" data-pstep="-1" aria-label="1 point less">−</button><input id="points" name="points" type="number" min="1" max="100" step="1" value="{{ v.points }}" inputmode="numeric" aria-labelledby="pts-l"><button type="button" data-pstep="1" aria-label="1 point more">+</button></span>
+    <span class="small muted">for finding it</span></div></div>
+  {% else %}<input type="hidden" name="points" value="{{ v.points }}">{% endif %}
+
+  <div class="fld" id="radius-fld"><b id="rad-l">Radius</b>
+   <div class="radrow"><span class="stepper"><button type="button" data-rstep="-10" aria-label="10 ft less">−</button><input id="radius_ft" name="radius_ft" type="number" min="{{ radius_range[0] }}" max="{{ radius_range[1] }}" step="1" value="{{ v.radius_ft }}" inputmode="numeric" aria-labelledby="rad-l"><button type="button" data-rstep="10" aria-label="10 ft more">+</button></span>
+    <span class="small muted">ft · {{ radius_range[0] }} to {{ radius_range[1] }}</span></div>
+   <span class="hint">How close counts. On foot a phone's GPS is good to 15 to 30 ft in the open, worse under trees: 60 ft suits most places.</span></div>
+
+  {% set note_label = 'Where exactly it is' %}{% set note_placeholder = 'e.g. third row from the back gate, under the oak' %}{% include '_stop_position.html' %}
+
+  <div class="foot"><button class="primary" name="then" value="list">Save</button>
+   <button name="then" value="next">{{ 'Save & next place' if next_key or sel.new else 'Save & add a place' }}</button></div>
+  {% if not sel.new %}<p class="center"><button type="submit" form="del-form" class="linkish danger" data-confirm="Delete {{ sel.key }}? It goes when you save the version.">Delete this place</button></p>{% endif %}
+ </form>
+ {% if not sel.new %}<form id="del-form" method="post" action="{{ url_for('trail.place', rid=route.id, key=sel.key) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"></form>{% endif %}
+</section>{% endif %}
+</div>
+{% include '_stop_savebar.html' %}
+</div>
+<script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
+{% if sel %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='photo-spot.js') }}"></script>
+<script src="{{ url_for('static', filename='place-stop.js') }}"></script>{% endif %}
+{% endblock %}

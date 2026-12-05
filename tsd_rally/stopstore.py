@@ -29,7 +29,7 @@ import kinds
 import stops as fmt
 
 DEF_COLS = ("kind", "seq", "place", "options_json", "title", "details")
-POS_COLS = ("lat", "lon", "accuracy_m", "samples", "spread_m", "adj_lat", "adj_lon", "photo", "ref_photo", "note")
+POS_COLS = ("lat", "lon", "accuracy_m", "samples", "spread_m", "adj_lat", "adj_lon", "photo", "ref_photo", "story_photo", "note")
 COLS = DEF_COLS + POS_COLS + ("uid",)
 
 
