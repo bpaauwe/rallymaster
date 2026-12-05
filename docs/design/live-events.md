@@ -110,6 +110,17 @@ As built (Dec 4, 2026, from `tools/screenshots.py`):
 - [38b. Results, course marker rally (as built)](live-events/38b.%20Results%2C%20course%20marker%20rally%20%28as%20built%29.png)
 - [39b. Marker rules (as built)](live-events/39b.%20Marker%20rules%20%28as%20built%29.png)
 
+Clue rallies (design for 1.1.0, Dec 4, 2026, `sources/clue_mockups.py`):
+
+- [40. Phone, place editor](live-events/40.%20Phone%2C%20place%20editor.png)
+- [41. Phone, clue rally, the current clue](live-events/41.%20Phone%2C%20clue%20rally%2C%20the%20current%20clue.png)
+- [42. Phone, near the place: check question](live-events/42.%20Phone%2C%20near%20the%20place%3A%20check%20question.png)
+- [43. Phone, place found and the next clue](live-events/43.%20Phone%2C%20place%20found%20and%20the%20next%20clue.png)
+- [44. Phone, finished](live-events/44.%20Phone%2C%20finished.png)
+- [45. Clue rules](live-events/45.%20Clue%20rules.png)
+- [46. Live board, clue rally](live-events/46.%20Live%20board%2C%20clue%20rally.png)
+- [47. Results, clue rally](live-events/47.%20Results%2C%20clue%20rally.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -119,6 +130,7 @@ Names, places, photos and numbers on the screens are placeholders.
 2½. **Stop editors** (designed Dec 2, 2026, before Phase 3 so its types build on them). Stops move from the route text into a table, with a phone-first editor page per route type. See [Stop editors](#stop-editors).
 3. **Automatic check-ins + poker run.** The piece neither existing app has: noticing that a moving car passed a point. Poker run is its simplest use. Designed Dec 2, 2026: see [Phase 3](#phase-3-poker-runs-and-automatic-check-ins).
 4. **Course marker rally.** Hidden markers, messages and branches on the same automatic check-ins, following vcm's design. Designed Dec 3, 2026: see [Phase 4](#phase-4-course-marker-rallies).
+5. **Clue rally** (1.1.0). Each place found shows the clue to the next; teams find their own way, partly on foot. Designed Dec 4, 2026: see [Phase 5](#phase-5-clue-rallies-110-in-design).
 
 ![Roadmap: four phases, each gated by a real event or test](live-events/Roadmap.png)
 
@@ -974,6 +986,77 @@ Built Dec 4, 2026. Course marker rallies are offered without `RALLY_PREVIEW_TYPE
 
 - [x] **Ties:** decided Dec 3: fewer off-course markers first, then shared.
 - [x] **Message only markers (0 points):** decided Dec 3: kept.
+
+## Phase 5: clue rallies (1.1.0, in design)
+
+Designed Dec 4, 2026. Mock-ups 40 to 47 (`sources/clue_mockups.py`).
+
+The club has run these as "hide and seek". Teams start at a place, and the place shows them a clue to the next one. They choose their own roads, and may have to leave the car and walk (through an old cemetery to one headstone, say) to find it. When they find it, the phone tells them about the place and shows the next clue, until the last clue leads to the finish. Places often have some history, and the clue, or what's shown on finding the place, can tell it.
+
+### Name
+
+"Hide and seek" suggests someone hiding. Candidates: **Clue rally** (recommended: it sits with photo rally, Q&A rally and course marker rally, and says what teams follow), Clue trail, Treasure hunt, Paper chase. The route type key would be `clues`. (The Q&A rally's key is already `hunt`, so "hunt" names would be confusing in the code.)
+
+### The route
+
+- Written like a group drive, with `[BEFORE]` (the start: where and when) and `[AFTER]` (the finish: lunch, parking). `[ROUTE]` instructions are optional, since teams find their own way; a route can still have a few (to the start, say).
+- The **places** are its stops, in a new **Places** editor (40), phone first like the other stop editors, made to be filled in while walking the course:
+  - **Name**, shown to a team once it finds the place ("Eliza Wren's headstone").
+  - **Clue to this place**: text, a photo, or both. A place's clue is shown on finding the place before it.
+  - **When they find it** (optional): text and a photo about the place and its history.
+  - **Check question** (optional): asked at the place and answered from something there ("What year was Eliza born?"). It proves the team found the exact spot, which GPS alone can't do in a cemetery.
+  - **Hint** (optional), for teams that are stuck.
+  - **Radius**, 60 ft by default (20 to 300): on foot, a phone's GPS is good to 15 to 30 ft in the open and worse under trees.
+  - **Position**, captured standing there, as for photo spots.
+- The **start** and the **finish** are places too, first and last. The start's clue is what teams read when they start; the finish needs none of its own (the last place's clue leads there).
+- `[STOPS]` lines carry the same: `P4 | place | 38.729,-120.798 | r=60ft | Eliza Wren's headstone | clue text`, with the rest in further `|` fields.
+
+### On the day (41 to 44)
+
+- A team **starts** at the start: the phone shows its first clue and its clock starts.
+- The phone shows one clue at a time (41): the photo, the text, how many places are found and the team's time.
+- **Finding a place.** Recommended: the team presses **We've found it** at the place, and the server checks the phone is within the radius. If the place has a check question, it's asked there (42); a team can answer as often as it likes. Pressed somewhere else, the phone says only "Not here yet", never how far, so it can't be played as hot and cold. Alternatively, as with markers, a place can be found **automatically** when the phone comes within the radius, but walking teams would have to keep the page open the whole time.
+- **Found** (43): the place's name and its story, then the next clue on the same screen.
+- **Stuck?** **Hint** shows the place's hint for a time penalty (5 min by default), and **Map** shows the place on a map for a bigger one (15 min). Either can be turned off. An organizer can also mark a place found by hand on the board, with a reason.
+- **Finished** (44): the team's time, its places with the time each was found, and the help it used.
+- **Time limit** (optional): when it's up, a team's clock stops, and each place not found counts as if it had used the map.
+
+### Order of places (45)
+
+- **The same** for every team, as listed.
+- **Rotated** (recommended): each team starts at a different place in the list and goes round, so teams spread out and aren't all hunting the same headstone at once, or following each other.
+- **Shuffled**: each team gets its own random order.
+- The start and the finish are always first and last, and orders are fixed when the event starts.
+- Clues have to work from anywhere when orders differ: "Find where she rests under the great oak", not "From the bridge, go north". The editor says so, and the event page shows each team's order.
+
+### Scoring and results (47)
+
+Lowest time wins: each team's time from its start to the finish, plus the penalties for hints and maps. Results show each team's time and the help it used, and how long each place took teams on average, so a place that held everyone up (a clue to rewrite) stands out.
+
+### The board (46)
+
+One row per team: a dot per place (found, found with help, looking now), the place it's looking for, its time, and when its phone was last heard. A team is flagged when it's been stuck on one clue a long time (30 minutes by default). The map shows the places and where each phone last was. Positions come from the automatic check-ins' tracking (Phase 3), only while the event runs.
+
+### Without signal
+
+A cemetery or a canyon may have no signal. A team's phone holds only its current clue, so it can't show the next one until the server agrees the place was found. Recommended: **We've found it** without signal saves the claim with the phone's position and time, and sends it when signal returns; the team's time counts from the moment it pressed. The team waits for its next clue but isn't penalized for the wait. (Sending every clue to the phone at the start would work offline, but would let a team read ahead.)
+
+### Build order
+
+1. This design and the mock-ups.
+2. The route type and the Places editor (clue, story, photos, check question, hint, radius, position).
+3. The team's phone: start, the current clue, We've found it with the radius and check question, found, finished; the orders; working without signal.
+4. Hints and maps, the board (progress, stuck teams, mark found by hand), results and place times.
+5. Tutorial, screenshots, out of preview.
+
+### Open questions
+
+- [ ] **Name:** Clue rally (recommended), Clue trail, Treasure hunt, Paper chase, or keep Hide and seek?
+- [ ] **Finding a place:** We've found it with a radius check (recommended), automatic, or each event chooses? Check questions optional per place?
+- [ ] **Not here yet:** say only that (recommended), or say how far, as a hot-and-cold game?
+- [ ] **Help:** hints (+5 min) and map reveals (+15 min) as the defaults?
+- [ ] **Order:** rotated by default? Do some places need to stay together (two next to each other)?
+- [ ] **Scoring:** lowest time with penalties, or something else (points per place, or fastest among teams that found every place)?
 
 ## Open questions
 
