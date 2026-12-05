@@ -240,7 +240,7 @@ Designed Dec 4, 2026. Mock-ups 12b to 16 (`docs/design/sources/dashboard_mockups
 **Decided Dec 5, 2026: A on a computer, with the phone behavior from 16.**
 
 - **Search** filters the rows already on the page as you type (the name, the club, the route), so it needs no server change and is instant up to several hundred rows. It matches any part of a word and ignores case.
-- **Filters** combine with the search. Events: Upcoming (draft, open and active), Past (closed and cancelled) or All, and a club when you're in more than one. Routes: the type, the visibility, and your role when it isn't always Owner. Each filter shows its count.
+- **Filters** combine with the search. Events: Upcoming (draft, open and active; the default), Past (closed and cancelled) or All, and a club when you're in more than one. Routes: the type, the visibility, and your role when it isn't always Owner. Each filter shows its count.
 - **Remembered:** the filters, like the sort order, are saved to your account; the search isn't.
 - **Thresholds:** a box starts past 6 events and 12 routes; below that, the lists are as today.
 - **Bulk actions** on routes work on the ticked rows, whether or not they're filtered out of view; the bar says so when some are hidden ("3 selected, 1 hidden by the search").
@@ -249,7 +249,7 @@ Designed Dec 4, 2026. Mock-ups 12b to 16 (`docs/design/sources/dashboard_mockups
 **Open questions.**
 
 - [x] Which option: **A** (decided Dec 5, 2026).
-- [ ] Should events default to **Upcoming** rather than **All**, so closed events are out of the way until asked for?
+- [x] Events default to **Upcoming**, so closed events are out of the way until asked for (decided Dec 4, 2026).
 
 ## Data model
 

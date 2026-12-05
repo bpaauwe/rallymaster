@@ -989,7 +989,7 @@ Built Dec 4, 2026. Course marker rallies are offered without `RALLY_PREVIEW_TYPE
 
 ## Phase 5: clue trails (1.1.0, in design)
 
-Designed Dec 4, 2026, and revised Dec 5 with the decisions below. Mock-ups 40 to 47 (`sources/clue_mockups.py`).
+Designed Dec 4, 2026, and revised Dec 4–5 with the decisions below. Mock-ups 40 to 47 (`sources/clue_mockups.py`).
 
 The club has run these as "hide and seek". Teams start at a place, and the place shows them a clue to the next one. They choose their own roads, and may have to leave the car and walk (through an old cemetery to one headstone, say) to find it. When they find it, the phone tells them about the place and shows the next clue, until the last clue leads to the finish. Places often have some history, and the clue, or what's shown on finding the place, can tell it.
 
@@ -998,7 +998,9 @@ The club has run these as "hide and seek". Teams start at a place, and the place
 - **Name:** **Clue trail** (route type key `trail`).
 - **Finding a place** is set **per place**: the **We've found it** button, or automatically.
 - **Not a race.** Time doesn't count, so nobody hurries through a cemetery. Each place found earns points, and help costs some of them; an event can also have no points at all.
-- **Lost?** Any team can be shown the way to the finish at any time.
+- **Lost?** Any team can be shown the way to the finish at any time. The places it found still count: a team that gives up on the last clue did better than one that gives up on the first.
+- **Help costs some points, never all:** a hint −2 and a map −6 on a 10-point place, so a place found with both still earns 2.
+- **Order:** rotated by default.
 
 ### The route
 
@@ -1023,15 +1025,15 @@ The club has run these as "hide and seek". Teams start at a place, and the place
 - **We've found it** (a button place): the server checks the phone is within the radius. If the place has a check question, it's asked there (42); a team can answer as often as it likes. Pressed somewhere else, the phone says only "Not here yet", never how far, so it can't be played as hot and cold.
 - **Automatic** places are found as the phone comes within the radius, as with course markers, while the page is open.
 - **Found** (43): the place's name, its points and its story, then the next clue on the same screen.
-- **Stuck?** **Hint** shows the place's hint (−3 points by default), and **Show on a map** shows the place on a map (−8). Both are set per event and can be turned off; a place never goes below 0. An organizer can also mark a place found by hand on the board, with a reason.
-- **Lost? Show us the way to the finish** (on every clue): shows the finish on a map, with a link to directions. The team's trail ends there: places not yet found stay unfound, and its points so far stand. The board shows it.
+- **Stuck?** **Hint** shows the place's hint (−2 points by default), and **Show on a map** shows the place on a map (−6). Both are set per event and can be turned off. Help never takes all of a place's points: with both, a 10-point place still earns 2, and a place worth less keeps at least 1. An organizer can also mark a place found by hand on the board, with a reason.
+- **Lost? Show us the way to the finish** (on every clue): shows the finish on a map, with a link to directions. The team's trail ends there: the places it found still count, and the rest stay unfound. The board shows it.
 - **Head to the finish at** (optional, a time of day): from then on, every phone shows the way to the finish.
 - **Finished** (44): the team's points, its places with when each was found and what it earned, and the help it used.
 
 ### Order of places (45)
 
 - **The same** for every team, as listed.
-- **Rotated** (recommended): each team starts at a different place in the list and goes round, so teams spread out and aren't all hunting the same headstone at once, or following each other.
+- **Rotated** (the default): each team starts at a different place in the list and goes round, so teams spread out and aren't all hunting the same headstone at once, or following each other.
 - **Shuffled**: each team gets its own random order.
 - The start and the finish are always first and last, and orders are fixed when the event starts.
 - Clues have to work from anywhere when orders differ: "Find where she rests under the great oak", not "From the bridge, go north". The editor says so, and the event page shows each team's order.
@@ -1060,9 +1062,10 @@ A cemetery or a canyon may have no signal. A team's phone holds only its current
 
 ### Open questions
 
-- [ ] **Points:** 10 a place, hint −3, map −8 as the defaults?
-- [ ] **Order:** rotated by default? Do some places need to stay together (two next to each other)?
-- [ ] **The way to the finish:** should it end the team's trail (as designed), or let the team keep looking for places on the way?
+- [x] **Points:** 10 a place, hint −2, map −6, and help never takes all of a place's points (decided Dec 4).
+- [x] **Order:** rotated by default (decided Dec 4).
+- [x] **The way to the finish:** ends the trail; the places found still count (decided Dec 4).
+- [ ] **Places that stay together** (two right next to each other) in a rotated or shuffled order: later, if a route needs it.
 
 ## Open questions
 

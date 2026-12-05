@@ -69,18 +69,18 @@ editor = phone_page(CL_CSS + """<div class="bar"><a href="#">&larr; Places</a><s
 
 # 41. A team's current clue
 clue = phone_page(CL_CSS + """<div class="eyebrow">Car 12 · Gravel Travelers</div>
-<div class="clock"><span>Clue 4 of 7</span><span><b>27</b> points</span></div>
+<div class="clock"><span>Clue 4 of 7</span><span><b>28</b> points</span></div>
 <div class="prog"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i></div>
 """ + PHOTO_GRAVE + """
 <p class="clue">She crossed the plains in 1852 and taught the camp's children to read. Find where she rests in the shade of the great oak.</p>
 <button class="primary big" style="width:100%;margin-top:18px;height:54px;font-size:17px">We've found it</button>
-<div class="row" style="gap:8px;margin-top:10px"><button class="hintbtn" style="flex:1;height:46px">Hint (−3 pts)</button><button class="hintbtn" style="flex:1;height:46px">Show on a map (−8)</button></div>
+<div class="row" style="gap:8px;margin-top:10px"><button class="hintbtn" style="flex:1;height:46px">Hint (−2 pts)</button><button class="hintbtn" style="flex:1;height:46px">Show on a map (−6)</button></div>
 <p class="small muted" style="margin-top:14px">Take your time, and drive and walk any way you like. Press <b>We've found it</b> when you're standing at the place: your phone checks you're within 60 ft.</p>
 <p style="margin-top:18px;text-align:center"><a href="#" style="color:#b91c1c;font-weight:600">Lost? Show us the way to the finish</a></p>""")
 
 # 42. Near the place: the check question
 check = phone_page(CL_CSS + """<div class="eyebrow">Car 12 · Gravel Travelers</div>
-<div class="clock"><span>Clue 4 of 7</span><span><b>27</b> points</span></div>
+<div class="clock"><span>Clue 4 of 7</span><span><b>28</b> points</span></div>
 <div class="prog"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i></div>
 <div class="near"><div class="ok" style="color:#92400e">You're at the place</div>
  <p style="margin:8px 0 10px;font-size:17px"><b>What year was Eliza born?</b></p>
@@ -92,7 +92,7 @@ check = phone_page(CL_CSS + """<div class="eyebrow">Car 12 · Gravel Travelers</
 
 # 43. Place found: what it is, then the next clue
 found = phone_page(CL_CSS + """<div class="eyebrow">Car 12 · Gravel Travelers</div>
-<div class="clock"><span>Found 4 of 7</span><span><b>37</b> points</span></div>
+<div class="clock"><span>Found 4 of 7</span><span><b>38</b> points</span></div>
 <div class="prog"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i></i><i></i><i></i></div>
 <div class="found"><div class="ok">Found · +10 points</div><h2>Eliza Wren's headstone</h2>
  <p class="story" style="margin:0">Eliza Wren ran the first school in Placerville from a tent on Main Street. Her pupils raised this stone.</p></div>
@@ -106,12 +106,12 @@ done = phone_page(CL_CSS + """<div style="text-align:center;margin-top:40px">
 <div class="eyebrow" style="text-align:center">Car 12 · Gravel Travelers</div>
 <h1 style="margin:8px 0 2px;font-size:32px">You've finished!</h1>
 <p class="muted" style="margin:0">Bear River park · 2 h 41 min on the trail</p>
-<div style="font:800 52px/1 Inter,Arial;margin:22px 0 4px;font-variant-numeric:tabular-nums">47</div>
-<p class="small muted" style="margin:0">points: 5 places found, 1 with a hint (−3)</p></div>
+<div style="font:800 52px/1 Inter,Arial;margin:22px 0 4px;font-variant-numeric:tabular-nums">48</div>
+<p class="small muted" style="margin:0">points: 5 places found, 1 with a hint (−2)</p></div>
 <h2 class="list-head" style="margin-top:28px">Your places</h2>
 """ + "".join(f'<div class="stoprow{" done" if True else ""}"><span><b>{n}</b><div class="w">{w}</div></span><span class="small muted">{t}</span></div>'
              for n, w, t in [("Start · Bel Air Market", "Started 10:04", ""), ("Old Mill wheel", "10:35", "+10"),
-                             ("Cooper's Bridge plaque", "11:02 · with a hint", "+7"), ("Eliza Wren's headstone", "11:23", "+10"),
+                             ("Cooper's Bridge plaque", "11:02 · with a hint", "+8"), ("Eliza Wren's headstone", "11:23", "+10"),
                              ("Miners' church bell", "11:51", "+10"), ("Chinese store ruins", "12:16", "+10"), ("Finish · Bear River park", "12:45", "")]) + """
 <p class="small muted" style="margin-top:14px">Results are shown when the organizers close the event.</p>""")
 
@@ -128,20 +128,20 @@ rules = SITE_HEAD + CL_CSS + """<nav class="small muted">My events / Placerville
    <span class="h">Car 5</span><span class="s">Start</span><span>P3</span><span>P4</span><span>P5</span><span>P6</span><span>P2</span><span class="f">Finish</span>
    <span class="h">Car 7</span><span class="s">Start</span><span>P4</span><span>P5</span><span>P6</span><span>P2</span><span>P3</span><span class="f">Finish</span></div></fieldset>
  <fieldset style="border:0;padding:0;margin:0 0 16px"><legend><b>Points</b></legend>
-  <label style="display:block;margin:6px 0"><input type="radio" checked> <b>Points</b>: each place found earns its points (10 unless set on the place); help costs some of them</label>
+  <label style="display:block;margin:6px 0"><input type="radio" checked> <b>Points</b>: each place found earns its points (10 unless set on the place); help costs some of them, but never all</label>
   <label style="display:block;margin:6px 0"><input type="radio"> <b>No points</b>: just for fun; results list who found what</label>
-  <label style="display:inline-flex;gap:6px;align-items:center;margin:6px 16px 6px 0">Hint <input type="number" value="3" style="width:60px"> points</label>
-  <label style="display:inline-flex;gap:6px;align-items:center;margin:6px 16px 6px 0">Show on a map <input type="number" value="8" style="width:60px"> points</label>
+  <label style="display:inline-flex;gap:6px;align-items:center;margin:6px 16px 6px 0">Hint <input type="number" value="2" style="width:60px"> points</label>
+  <label style="display:inline-flex;gap:6px;align-items:center;margin:6px 16px 6px 0">Show on a map <input type="number" value="6" style="width:60px"> points</label>
   <p class="small muted" style="margin:4px 0">It isn't a race: time doesn't count, so teams can take their time looking. Exact ties share the place.</p></fieldset>
  <fieldset style="border:0;padding:0;margin:0 0 16px"><legend><b>Getting everyone to the finish</b></legend>
-  <label style="display:block;margin:6px 0"><input type="checkbox" checked> <b>Lost? Show us the way to the finish</b>: any team can see the finish on a map, at any time. Places not yet found stay unfound.</label>
+  <label style="display:block;margin:6px 0"><input type="checkbox" checked> <b>Lost? Show us the way to the finish</b>: any team can see the finish on a map, at any time. The places it found still count; the rest stay unfound.</label>
   <label style="display:inline-flex;gap:6px;align-items:center;margin:6px 0">Head to the finish at <input type="time" value="12:30" style="width:110px"> <span class="small muted">(optional: phones then show every team the way to the finish)</span></label></fieldset>
  <p class="small muted" style="margin:0 0 14px">How each place is found (the <b>We've found it</b> button or automatically) is set on the place, in the Places editor.</p>
  <button class="primary">Save clue trail rules</button></section></main></body></html>"""
 
 # 46. Live board
-teams = [("12", "Gravel Travelers", "dhddc", "Eliza Wren's headstone", "27", "1 min ago", ""),
-         ("5", "Dust Devils", "dddhc", "Miners' church bell", "27", "3 min ago", ""),
+teams = [("12", "Gravel Travelers", "dhddc", "Eliza Wren's headstone", "28", "1 min ago", ""),
+         ("5", "Dust Devils", "dddhc", "Miners' church bell", "28", "3 min ago", ""),
          ("7", "Map Readers", "ddc", "Chinese store ruins", "10", "1 min ago", ""),
          ("33", "Sidewinders", "dc", "Cooper's Bridge plaque", "0", "22 min ago", "stuck 32 min on this clue"),
          ("21", "Rally Rookies", "ddddddd", "Finished", "50", "", ""),
@@ -166,12 +166,12 @@ board = SITE_HEAD + CL_CSS + """<nav class="small muted">My events / Placerville
 </main></body></html>"""
 
 # 47. Results
-res = [("1st", "21", "Rally Rookies", "5 of 5", "", "50"), ("2=", "12", "Gravel Travelers", "5 of 5", "1 hint", "47"),
-       ("2=", "5", "Dust Devils", "5 of 5", "1 hint", "47"), ("4th", "7", "Map Readers", "4 of 5", "", "40"),
-       ("5th", "33", "Sidewinders", "4 of 5", "1 map", "32"), ("6th", "9", "Night Owls", "2 of 5", "the way to the finish", "20")]
+res = [("1st", "21", "Rally Rookies", "5 of 5", "", "50"), ("2=", "12", "Gravel Travelers", "5 of 5", "1 hint", "48"),
+       ("2=", "5", "Dust Devils", "5 of 5", "1 hint", "48"), ("4th", "7", "Map Readers", "4 of 5", "", "40"),
+       ("5th", "33", "Sidewinders", "4 of 5", "1 map", "34"), ("6th", "9", "Night Owls", "2 of 5", "the way to the finish", "20")]
 results = SITE_HEAD + CL_CSS + """<nav class="small muted">My events / Placerville Pioneers</nav>
 <nav class="live-tabs" style="margin:10px 0 14px"><a>Live board</a><a class="on">Results</a><a>Event page</a></nav>
-<h1 style="margin:0 0 4px">Results</h1><p class="muted" style="margin:0 0 14px">5 places between the start and the finish · 10 points each · hint −3, map −8 · most points wins, ties share</p>
+<h1 style="margin:0 0 4px">Results</h1><p class="muted" style="margin:0 0 14px">5 places between the start and the finish · 10 points each · hint −2, map −6 · most points wins, ties share</p>
 <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start">
 <table class="t"><tr><th>Place</th><th>Car</th><th>Team</th><th>Found</th><th>Help</th><th>Points</th></tr>""" + "".join(
     f'<tr><td><b>{p}</b></td><td>{n}</td><td>{name}</td><td style="font-variant-numeric:tabular-nums">{raw}</td><td class="small">{h}</td>'
