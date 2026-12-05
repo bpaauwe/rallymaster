@@ -43,6 +43,11 @@ Screenshots of the mockup:
 - [10. Site admin clubs](10.%20Site%20admin%20clubs.png)
 - [11. Site admin routes](11.%20Site%20admin%20routes.png)
 - [12. Share a route or event](12.%20Share%20a%20route%20or%20event.png)
+- [12b. My routes and events today, 48 events and 120 routes](12b.%20My%20routes%20and%20events%20today%2C%2048%20events%20and%20120%20routes.png)
+- [13. Long lists, A: scroll boxes with search](13.%20Long%20lists%2C%20A%3A%20scroll%20boxes%20with%20search.png)
+- [14. Long lists, B: tabs with search and pages](14.%20Long%20lists%2C%20B%3A%20tabs%20with%20search%20and%20pages.png)
+- [15. Long lists, C: upcoming first, the rest folded](15.%20Long%20lists%2C%20C%3A%20upcoming%20first%2C%20the%20rest%20folded.png)
+- [16. Long lists on a phone](16.%20Long%20lists%20on%20a%20phone.png)
 - [Shared top navigation](Shared%20top%20navigation.png)
 - [Shared print panel (editor and route page)](Shared%20print%20panel%20%28editor%20and%20route%20page%29.png)
 
@@ -218,6 +223,33 @@ The event page prints these, in this order, each with a number of copies:
 Checkpoint and out time documents are left out, because Richta handles TSD checkpoint management.
 
 **Supplemental general instructions** (additions for one event) go on the cover page for now.
+
+## Long lists on My routes & events (1.1.0, in design)
+
+Designed Dec 4, 2026. Mock-ups 12b to 16 (`docs/design/sources/dashboard_mockups.py`) are the real page with a demo of 3 clubs, 48 events and 120 routes, reshaped for each option.
+
+**The problem.** My routes & events lists every event and every route in full, events first (12b). With 48 events and 120 routes the page is over 8,000 pixels tall, and a route near the end of the list takes a lot of scrolling to reach.
+
+**Options.**
+
+- **A. Scroll boxes with search (13).** Past a threshold (more than 6 events, more than 12 routes), each list scrolls inside its own box, with its column headings staying in view. Above each list are a search box and filters: Upcoming / Past / All and the club for events; the type and visibility for routes. The heading shows the count ("My routes 120"), and **Show all on the page** turns the box off. The rest of the page (clubs, Waiting for you) stays where it is, close to the top.
+- **B. Tabs (14).** Events, Routes, Clubs and Waiting for you as tabs, one at a time, each with its search and filters and pages of 25. The shortest page, but the dashboard no longer shows everything at a glance, and something waiting for you can sit unseen on another tab.
+- **C. Upcoming first, the rest folded (15).** Events still to run (draft, open, active) are always listed; closed events fold into one line ("42 past events") with their own search. Routes show the 12 changed most recently, with a search over all of them and **Show all 120**. No boxes inside the page, but a route that's neither recent nor searched for is behind a click.
+- **On a phone (16).** A box that scrolls inside a page that scrolls is awkward with a thumb: the page and the list fight over the swipe. On a phone, the lists show a few rows (6 events, 8 routes) as cards, with **Show more**, and the same search and filters.
+
+**Decided Dec 5, 2026: A on a computer, with the phone behavior from 16.**
+
+- **Search** filters the rows already on the page as you type (the name, the club, the route), so it needs no server change and is instant up to several hundred rows. It matches any part of a word and ignores case.
+- **Filters** combine with the search. Events: Upcoming (draft, open and active; the default), Past (closed and cancelled) or All, and a club when you're in more than one. Routes: the type, the visibility, and your role when it isn't always Owner. Each filter shows its count.
+- **Remembered:** the filters, like the sort order, are saved to your account; the search isn't.
+- **Thresholds:** a box starts past 6 events and 12 routes; below that, the lists are as today.
+- **Bulk actions** on routes work on the ticked rows, whether or not they're filtered out of view; the bar says so when some are hidden ("3 selected, 1 hidden by the search").
+- **Later**, if lists reach thousands of rows, the search and paging can move to the server without changing how the page looks.
+
+**Open questions.**
+
+- [x] Which option: **A** (decided Dec 5, 2026).
+- [x] Events default to **Upcoming**, so closed events are out of the way until asked for (decided Dec 4, 2026).
 
 ## Data model
 
