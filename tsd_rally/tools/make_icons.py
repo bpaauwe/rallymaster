@@ -11,6 +11,10 @@ trimmed and centered:
   large as it fits; its orange outline shows on light and dark tabs alike;
 - home screen icons (Apple 180, Android 192 and 512): the pin on an opaque white square with a margin,
   since iOS fills transparency with black and launchers crop to their own shapes.
+
+It also makes the top menu's logo, static/brand-logo.png, from brand_logo.png (the pin with "Car
+Rallys" and "Plan · Drive · Explore", on a transparent background): trimmed, at three times the
+height it's shown (44 px), so it stays sharp on high-density screens.
 """
 import io
 import os
@@ -21,6 +25,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "static")
 SOURCE = os.path.join(HERE, "pin_logo.png")
+BRAND = os.path.join(HERE, "brand_logo.png")
+BRAND_H = 44 * 3
 BG_TOLERANCE = 28        # how far from white a background pixel may be (the source's white is a little noisy)
 
 
@@ -73,6 +79,17 @@ def write_ico(path, images):
         f.write(head + entries + b"".join(data for _, _, data in blobs))
 
 
+def brand():
+    """The top menu's logo: brand_logo.png trimmed to what's drawn, BRAND_H pixels tall."""
+    im = Image.open(BRAND).convert("RGBA")
+    box = im.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+    pad = 4
+    im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(im.width, box[2] + pad), min(im.height, box[3] + pad)))
+    im = im.resize((round(im.width * BRAND_H / im.height), BRAND_H), Image.LANCZOS)
+    im.save(os.path.join(OUT, "brand-logo.png"), optimize=True)
+    return im.size
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     logo = load_logo()
@@ -84,6 +101,7 @@ def main():
     place(logo, 180, 0.8, white).convert("RGB").save(os.path.join(OUT, "apple-touch-icon.png"))
     place(logo, 192, 0.78, white).save(os.path.join(OUT, "android-chrome-192x192.png"))
     place(logo, 512, 0.78, white).save(os.path.join(OUT, "android-chrome-512x512.png"))
+    print("brand logo", brand())
     print("wrote icons to", OUT)
 
 
