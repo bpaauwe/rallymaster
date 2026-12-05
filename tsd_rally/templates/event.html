@@ -140,7 +140,7 @@
    <label class="f"><span>Live until</span><input type="time" name="live_until" value="{{ e.live_until or '' }}"{{ lro }}></label>
   </div>
   <span class="tiny muted">Phones record positions only between the live times on the event date.</span>
-  {% if live.kind in ('hunt', 'poker', 'markers') %}<label class="f" style="max-width:340px"><span>Keep {{ 'proof photos' if live.kind == 'hunt' else 'positions' }} for</span>
+  {% if live.kind in ('hunt', 'poker', 'markers', 'trail') %}<label class="f" style="max-width:340px"><span>Keep {{ 'proof photos' if live.kind == 'hunt' else 'positions' }} for</span>
    <span class="row" style="gap:8px;flex-wrap:nowrap"><input type="number" name="proof_keep_days" min="1" max="365" value="{{ live.keep_days }}" style="width:90px"{{ lro }}> days after the event closes</span></label>
   <span class="tiny muted" style="margin-top:-6px">{% if live.kind == 'hunt' %}Teams' photo answers are often selfies: only the team and the event's organizers see them, and they're deleted after this.{% else %}Where teams' phones drove: only the event's organizers see it, and it's deleted after this. The check-ins stay.{% endif %}</span>{% endif %}
   {% if not lro %}<div><button class="primary">Save live settings</button></div>{% endif %}
@@ -154,7 +154,27 @@
 {% endmacro %}
 
 {% macro sec_scoring(open=false) %}
-{% if live and live.markers %}{% set mk = live.markers %}{% set mro = '' if mk.editable and can_edit else ' disabled' %}
+{% if live and live.trail %}{% set tr = live.trail %}{% set tro = '' if tr.editable and can_edit else ' disabled' %}
+<details class="card fold" id="scoring"{% if open %} open{% endif %}>
+ <summary><h2>Clue trail rules</h2><span class="peek">{{ tr.n_places }} place{{ 's' if tr.n_places != 1 }} between the start and the finish · {{ {'same': 'the same order', 'rotated': 'rotated', 'shuffled': 'shuffled'}[tr.r.order] }}{% if tr.started %} · {{ tr.started }} team{{ 's' if tr.started != 1 }} started{% endif %}</span></summary>
+ <div class="stack fold-body" style="gap:12px">
+ <form method="post" action="{{ url_for('trail.save_rules', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset style="border:0;padding:0;margin:0"><legend><b>Order of places</b></legend>
+   {% for k, l in tr.orders.items() %}<label style="display:block;margin:6px 0"><input type="radio" name="order" value="{{ k }}"{% if tr.r.order == k %} checked{% endif %}{{ tro }}> {{ l }}</label>{% endfor %}
+   <span class="tiny muted">The start and the finish are always first and last. A team's order is fixed when it starts{% if tr.started %}, so a change applies only to teams that haven't started{% endif %}.</span>
+   {% if tr.sample and tr.n_places > 1 %}<div class="tr-orders">{% for who, order, began in tr.sample %}<div><span class="small"><b>{{ who }}</b>{% if not began %} <span class="muted">(when it starts)</span>{% endif %}</span>
+    <span class="small muted">{% for k in order %}{{ 'Start' if k == tr.start else ('Finish' if k == tr.finish else k) }}{{ ' → ' if not loop.last }}{% endfor %}</span></div>{% endfor %}</div>{% endif %}</fieldset>
+  <fieldset style="border:0;padding:0;margin:0"><legend><b>Getting everyone to the finish</b></legend>
+   <label style="display:block;margin:6px 0"><input type="checkbox" name="lost" value="1"{% if tr.r.lost %} checked{% endif %}{{ tro }}> <b>Lost? Show us the way to the finish</b>: any team can see the way to the finish, at any time. Its trail ends there; the places it found still count.</label>
+   <label class="small" style="display:inline-flex;gap:8px;align-items:center;margin:6px 0">Head to the finish at <input type="time" name="head_at" value="{{ tr.r.head_at }}" style="width:auto"{{ tro }}>
+    <span class="muted">optional: from then, every team's phone shows the way to the finish</span></label></fieldset>
+  <span class="tiny muted">How each place is found (We've found it, or automatically) is set on the place, in the Places editor. Points and help come in a later step.</span>
+  {% if not tro %}<div><button>Save clue trail rules</button></div>{% endif %}
+ </form>
+ </div>
+</details>
+{% elif live and live.markers %}{% set mk = live.markers %}{% set mro = '' if mk.editable and can_edit else ' disabled' %}
 <details class="card fold" id="scoring"{% if open %} open{% endif %}>
  <summary><h2>Marker rules</h2><span class="peek">{{ mk.n_on }} on course · {{ mk.n_off }} off course · points shown {{ 'as found' if mk.r.show == 'found' else 'with the results' }}{% if mk.warns %} · <b style="color:#9a3412">{{ mk.warns|length }} warning{{ 's' if mk.warns|length != 1 }}</b>{% endif %}</span></summary>
  <div class="stack fold-body" style="gap:12px">

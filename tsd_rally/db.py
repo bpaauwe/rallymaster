@@ -262,6 +262,17 @@ CREATE TABLE IF NOT EXISTS awards (
 );
 CREATE INDEX IF NOT EXISTS ix_awards_event ON awards(event_id);
 
+-- A clue trail team's trail (trail_play.py): its order of places (start first, finish last), fixed
+-- when it starts, and how it ended: 'finish' (found the finish) or 'lost' (asked the way there).
+CREATE TABLE IF NOT EXISTS trail_teams (
+    team_id INTEGER PRIMARY KEY REFERENCES teams(id) ON DELETE CASCADE,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    order_json TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    end_reason TEXT
+);
+
 -- A course marker rally's markers removed by an organizer (a car parked by a trap at lunch, say): the
 -- award is deleted and this keeps what it was and why (markers_play.py). The automatic check-in
 -- stays, so the marker isn't found again.
