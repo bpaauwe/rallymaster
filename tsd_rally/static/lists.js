@@ -13,6 +13,7 @@
     const table = sec.dataset.list, limit = +sec.dataset.box || 12, phoneStep = +sec.dataset.phone || 8;
     const rows = [...sec.querySelectorAll('tbody tr')];
     const box = sec.querySelector('.lt-box'), foot = sec.querySelector('[data-foot]'), none = sec.querySelector('[data-none]');
+    if (!box || !rows.length) return;                      // an empty list: nothing to find
     const count = sec.querySelector('[data-count]'), search = sec.querySelector('[data-search]');
     const chips = [...sec.querySelectorAll('button[data-filter]')], selects = [...sec.querySelectorAll('select[data-filter]')];
     let allRows = sec.hasAttribute('data-all-rows'), shown = phoneStep, timer = null;

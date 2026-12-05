@@ -30,5 +30,5 @@
      <label class="f"><span>Readings used</span><input id="samples" name="samples" inputmode="numeric" value="{{ val('samples') }}"></label>
     </div></details></div>
 
-  <label class="fld"><b>Where exactly to stop <span class="muted" style="font-weight:400">(organizers only)</span></b>
-   <input name="note" value="{{ val('note') }}" maxlength="200" placeholder="e.g. driver's side, at the second driveway"></label>
+  <label class="fld"><b>{{ note_label|default('Where exactly to stop') }} <span class="muted" style="font-weight:400">(organizers only)</span></b>
+   <input name="note" value="{{ val('note') }}" maxlength="200" placeholder="{{ note_placeholder|default("e.g. driver's side, at the second driveway") }}"></label>

@@ -11,7 +11,7 @@
 'use strict';
 const CACHE = 'stop-editor-v1';
 const DB = 'stop-editor-queue';
-const EDITOR = /^\/routes\/(\d+)\/(questions|photo-spots|card-stops|markers)(?:\/([^/]+))?$/;   // pages (GET) and saves (POST)
+const EDITOR = /^\/routes\/(\d+)\/(questions|photo-spots|card-stops|markers|places)(?:\/([^/]+))?$/;   // pages (GET) and saves (POST)
 const ORDER = /^\/routes\/(\d+)\/stops\/order$/;
 const SAVE = /^\/routes\/(\d+)\/stops\/save$/;
 const SAVE_SPOTS = /^\/routes\/(\d+)\/photo-spots\/save$/;

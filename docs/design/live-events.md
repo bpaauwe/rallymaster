@@ -1052,6 +1052,18 @@ One row per team: a dot per place (found, found with help, looking now, or heade
 
 A cemetery or a canyon may have no signal. A team's phone holds only its current clue, so it can't show the next one until the server agrees the place was found. **We've found it** without signal saves the claim with the phone's position and time, and sends it when signal returns, and the next clue appears then. (Sending every clue to the phone at the start would work offline, but would let a team read ahead.) The finish's position is kept on the phone from the start, so **the way to the finish** works without signal.
 
+### As built: the route type and the Places editor (step 2)
+
+Built Dec 4, 2026. Clue trails are in preview (`RALLY_PREVIEW_TYPES=trail`) until step 5.
+
+- **Route type** `trail`, "Clue trail", with `place` stops (`kinds.py`, `stops.py`). A place is 10 points and found with the button unless its line says otherwise, and its default radius is 60 ft.
+- **`[STOPS]` lines:** `P2 | place | 38.92,-121.02 | pts=15 ans=1831; eighteen thirty-one | Eliza Wren's headstone | clue | when found | check question | hint`. `found=auto` makes a place automatic. A line break in the clue or the story is written `\n`. A check question needs `ans=` and the button, and `ans=` needs a check question.
+- **Places editor** (`trail.py`, `templates/places.html`, `static/place-stop.js`) at `/routes/<id>/places`, built on the shared stop editor parts. Each place has a name, a clue (text and a **clue photo**), what teams learn when they find it (text and a **photo when found**), how it's found, a check question and its answers (hidden for Automatic), a hint, points (1 to 100), a radius (20 to 300 ft) and a position.
+  - The list's first place is the **Start** and its last the **Finish**: neither has points, and the start has no clue photo; its text is what teams read when they start.
+  - Reordering (drag, or the arrows) moves the start and the finish with the order.
+  - With more than two places, the list reminds organizers to write clues that work from anywhere.
+- **Photos** are made smaller on the phone (1,600 px), as photo spots' are. The photo when found is a new column, `story_photo` (in `route_stops` and `stop_drafts`), and teams may see it as they may see the clue photo.
+
 ### Build order
 
 1. This design and the mock-ups.
