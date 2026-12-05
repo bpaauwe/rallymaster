@@ -18,6 +18,13 @@ import routeinfo
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
+
+@bp.context_processor
+def _site_version():
+    """The site's version, for the Site admin pages' header."""
+    import version
+    return {"site_version": version.VERSION}
+
 FILTERS = {"all": "All", "admins": "Site admins", "unverified": "Email not confirmed", "disabled": "Disabled"}
 
 
