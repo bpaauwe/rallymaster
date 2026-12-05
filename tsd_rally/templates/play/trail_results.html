@@ -1,0 +1,21 @@
+{% extends 'play/base.html' %}
+{% block title %}Results - {{ e.title }}{% endblock %}
+{% block main %}
+<p><a href="{{ url_for('run.home') }}">&larr; Your trail</a></p>
+<h1>Results</h1>
+{% if mine %}<div class="card stack" style="gap:6px;margin-top:12px">
+ <span class="small muted">Your team</span>
+ <strong style="font-size:22px">{{ mine.place_label }} place{% if d.points %} · {{ mine.points }} points{% endif %}</strong>
+ <span class="small muted">{{ mine.found }} of {{ d.places|length }} places found{% if mine.hints or mine.maps %} · {{ mine.hints }} hint{{ 's' if mine.hints != 1 }}, {{ mine.maps }} map{{ 's' if mine.maps != 1 }}{% endif %}</span>
+</div>{% endif %}
+<div class="card" style="margin-top:12px;padding:0"><table class="list">
+ <thead><tr><th>Place</th><th>Team</th><th>{{ 'Points' if d.points else 'Found' }}</th></tr></thead>
+ <tbody>{% for r in d.rows %}<tr{% if r.team.id == team.id %} class="hl"{% endif %}><td>{{ r.place_label }}</td>
+  <td>{% if r.team.car_no %}{{ r.team.car_no }} · {% endif %}{{ r.team.name }}<div class="small muted">{{ r.found }} of {{ d.places|length }} found</div></td>
+  <td><b>{{ r.points if d.points else r.found }}</b></td></tr>{% endfor %}</tbody>
+</table></div>
+{% set ps = tv.order[1:-1] %}{% if tv.found %}<h2 class="list-head">Your places</h2>
+{% for s in ps %}{% set a = tv.found.get(s.key|upper) %}<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)">
+ <span><b>{{ s.text if a else 'Not found' }}</b>{% set h = tv.help.get(s.key|upper, ()) %}{% if h %} <span class="small muted">· {{ h|sort|join(', ') }}</span>{% endif %}</span>
+ <span class="small">{% if a and d.points %}+{{ a.points|int }}{% endif %}</span></div>{% endfor %}{% endif %}
+{% endblock %}

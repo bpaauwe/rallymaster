@@ -1079,6 +1079,17 @@ Built Dec 5, 2026 (`trail_play.py`, `run.py`'s `/team/trail/...`, `templates/pla
 - **Clue trail rules** on the event page: the order (with the first three teams' orders shown), whether teams can ask the way to the finish, and the time to head to the finish. Positions are kept and deleted as for poker runs.
 - A pre-run team's trail is cleared when the event starts.
 
+### As built: help, the board and results (step 4)
+
+Built Dec 5, 2026 (`trail_play.py`, `trail.py`, `board.py`, `static/board.js`, `templates/trail_team.html`, `templates/trail_results.html`, `templates/play/trail_results.html`).
+
+- **Help:** under the clue, **Hint (−2)** (only when the place has a hint) and **Show on a map (−6)** (not for the finish). A second tap confirms. Once used, the hint text, or the place's map link, stays on the page until the place is found. Help is kept per team and place in `trail_help`, so asking twice costs once. A place found with help is worth its points less the help's cost, but never less than 1.
+- **Points or no points:** with no points, the phone shows places found instead of points, the costs aren't shown, and results rank by places found.
+- **Clue trail rules** add points or none, hints and maps on or off, and what each costs (0 to 100). The summary line shows them.
+- **The board:** tiles for teams, started, finished, asked the way to the finish, and on one clue 30+ minutes. A row per team: a dot per place in the team's own order (green found, amber found with help, blue looking now, dark after asking the way), the place it's looking for, its points, when its phone was last heard, flags for stuck and for asking the way, and **Places…**.
+- **Places… (by hand):** the team's places in its order, how each was found (We've found it, automatically, or by hand with the reason and who), the help used, and for the current place how near its track came. **Mark found** (with a reason) counts a place at full points and moves the team on; it starts the trail if it hadn't. **Take back** removes a find, and reopens a trail ended at the finish. Open from the board or results while the event is active (or for a pre-run team while it's open).
+- **Results:** most points (or places found) first; time doesn't count; ties share the place. Columns: points, found, hints, maps, a dot per place, and whether the team asked the way or didn't start. **The places** below: how many started teams found each, the average minutes from the team's start or previous find, and the hints and maps used, to spot a clue that needs work. CSV download with a column per place. Teams see their place and their places once the event is closed.
+
 ### Build order
 
 1. This design and the mock-ups.

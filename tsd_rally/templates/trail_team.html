@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Places - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
+{% block main %}
+<style>
+ tr.tr-cur td:first-child{box-shadow:inset 4px 0 0 #1d4ed8} tr.tr-not td{color:var(--muted)} tr.tr-not td b{color:var(--ink,#111)}
+ .rm summary{cursor:pointer;color:var(--accent);font-size:13px} .rm form,.mk form{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+ .tr-n{display:inline-block;min-width:1.8rem;text-align:center;font-weight:700;color:#475569}
+</style>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> /
+ <a href="{{ back[0] }}">{{ back[1] }}</a> / places</nav>
+<p style="margin:10px 0 0"><a class="btn small" href="{{ back[0] }}">&larr; Back to the {{ back[1] }}</a></p>
+<h1 style="margin:8px 0 4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</h1>
+<p class="muted" style="margin:0 0 14px">{% if v.rules.scoring == 'points' %}{{ v.points }} points · {% endif %}{{ v.n_found }} of {{ v.n_places }} places found
+ · {% if not v.started %}not started{% elif v.reason == 'finish' %}finished{% elif v.reason == 'lost' %}asked the way to the finish{% else %}looking for {{ v.current.text if v.current else '' }}{% endif %}
+ {% if team.prerun %} · <span class="badge warn">Test</span>{% endif %}</p>
+<section class="card" style="padding:0"><div class="scroll"><table class="list">
+ <thead><tr><th></th><th>Place</th>{% if v.rules.scoring == 'points' %}<th>Points</th>{% endif %}<th>Found</th><th></th></tr></thead><tbody>
+ {% for r in rows %}<tr class="{{ 'tr-cur' if r.current }}{{ ' tr-not' if not r.award and r.role != 'start' }}">
+  <td><span class="tr-n">{{ 'Start' if r.role == 'start' else 'Finish' if r.role == 'finish' else loop.index0 }}</span></td>
+  <td><b>{{ r.stop.text or r.key }}</b> <span class="small muted">{{ r.key }}</span></td>
+  {% if v.rules.scoring == 'points' %}<td>{% if r.award %}<b>{{ r.award.points|int }}</b>{% endif %}</td>{% endif %}
+  <td class="small">{% if r.role == 'start' %}{{ 'started' if v.started else '' }}
+   {% elif r.award %}{% if r.checkin.source == 'staff' %}{{ r.checkin.note }}{% if r.checkin.by_name %} <span class="muted">· {{ r.checkin.by_name }}</span>{% endif %}{% elif r.checkin.source == 'auto' %}automatically{% else %}We've found it{% endif %}
+    {% if r.help %} <span class="muted">· {{ r.help|join(', ') }}</span>{% endif %}
+   {% elif r.current %}<span>Looking now</span>{% if r.help %} <span class="muted">· {{ r.help|join(', ') }} used</span>{% endif %}{% if r.evidence %}<div class="muted">{{ r.evidence|capitalize }}</div>{% endif %}
+   {% endif %}</td>
+  <td>{% if can_change and r.role != 'start' %}{% if r.award %}<details class="rm"><summary>Take back…</summary>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="unmark"><input type="hidden" name="key" value="{{ r.key }}">
+     <button class="small">Take back {{ r.key }}</button></form></details>
+   {% else %}<details class="rm mk"{% if r.current %} open{% endif %}><summary>Mark found…</summary>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ r.key }}">
+     <input name="reason" maxlength="160" required placeholder="Reason, e.g. phone died at the bridge" aria-label="Reason for marking {{ r.key }} found" style="min-width:16rem">
+     <button class="small primary">Mark found</button></form></details>{% endif %}{% endif %}</td>
+ </tr>{% endfor %}</tbody></table></div>
+ {% if not can_change %}<p class="small muted" style="padding:14px;margin:0">Places are marked or taken back while the event is active (or for a pre-run team while it's open).</p>{% endif %}
+</section>
+<p class="small muted" style="margin-top:10px">Mark a place found when the team did find it but its phone couldn't say so, for example the battery died. It counts as found without help, so it's worth the place's full points. The team moves on to its next place.</p>
+{% endblock %}
