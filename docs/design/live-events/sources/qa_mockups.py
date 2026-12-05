@@ -26,7 +26,7 @@ body.site{{font-family:Inter,'Liberation Sans',Arial,sans-serif}}
  .proof .comb{{position:absolute;left:62%;top:12%;width:10%;height:9%;background:#d33;border-radius:50% 50% 30% 30%}}
  .proof .p{{position:absolute;bottom:14%;width:13%;height:34%;border-radius:40% 40% 10% 10%}}
 </style></head><body class="site play"><main>
-<div class="brand"><span>Route Sheets · Live</span><span class="who">Car 12 · Gravel Travelers</span></div>"""
+<div class="brand"><span>Car Rallys · Live</span><span class="who">Car 12 · Gravel Travelers</span></div>"""
 END = "</main></body></html>"
 
 QUESTIONS = [
@@ -81,7 +81,7 @@ body.site{{font-family:Inter,'Liberation Sans',Arial,sans-serif}}
  .ph{{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}} .ph .img{{aspect-ratio:4/3;background:linear-gradient(160deg,#7fb2e5,#cfe3f5 55%,#6f9a55 56%)}}
  .ph .cap{{padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;align-items:center}}
 </style></head><body class="site">
-<header class="sn-bar"><a class="sn-brand" href="#"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>Route Sheets</a>
+<header class="sn-bar"><a class="sn-brand" href="#"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>Car Rallys</a>
  <nav class="sn-links"><a href="#">Route library</a><a href="#" aria-current="page">My routes &amp; events</a><a href="#">New route</a><a href="#">Tutorial</a></nav>
  <div class="sn-user"><span>Bob Paauwe</span><form><button type="button">Sign out</button></form></div></header><main>"""
 

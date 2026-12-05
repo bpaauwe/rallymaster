@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{% if mode_ctx == "route" %}{{ r.name or "New route" }} - Route editor{% else %}Route Sheets{% endif %}</title>
+<html lang="en"><head><meta charset="utf-8"><title>{% if mode_ctx == "route" %}{{ r.name or "New route" }} - Route editor{% else %}Car Rallys{% endif %}</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
 <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
@@ -91,7 +91,7 @@
 <div class="page">
 {% include '_flashes.html' %}
 {% if mode_ctx == 'route' %}{% include '_route_details.html' %}{% endif %}
-<div class="top"><div class="brand"><h1>{{ 'Route text' if mode_ctx == 'route' else 'Route Sheets' }}</h1>
+<div class="top"><div class="brand"><h1>{{ 'Route text' if mode_ctx == 'route' else 'Car Rallys' }}</h1>
  {# one option per route type people can pick; the route's own type is always there #}
  {% set opts = type_options if type_options|selectattr('key', 'equalto', kind)|list else type_options + [{'key': kind, 'label': kind_label, 'layout': layout}] %}
  <fieldset class="kind"{% if route %} hidden style="display:none"{% endif %}><legend class="vh">Event type</legend>

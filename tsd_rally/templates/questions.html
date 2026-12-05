@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
-{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Questions - {{ route.name }} - Route Sheets{% endblock %}
+{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Questions - {{ route.name }} - Car Rallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
 <link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">

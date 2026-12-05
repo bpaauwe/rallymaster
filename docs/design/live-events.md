@@ -114,7 +114,7 @@ Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
 
-1. **Move photo-rally in as the engine.** Its team codes and QR cards, offline pages, mark queue, GPS sampling and scoring become shared code, and photo rally is the first plug-in. Its own sign-in gives way to Route Sheets accounts, clubs and events.
+1. **Move photo-rally in as the engine.** Its team codes and QR cards, offline pages, mark queue, GPS sampling and scoring become shared code, and photo rally is the first plug-in. Its own sign-in gives way to Car Rallys accounts, clubs and events.
 2. **Scavenger hunt / Q&A.** A question page works like a photo spot page, with an answer box in place of the Mark button. Paper answers can be typed in afterwards.
 2½. **Stop editors** (designed Dec 2, 2026, before Phase 3 so its types build on them). Stops move from the route text into a table, with a phone-first editor page per route type. See [Stop editors](#stop-editors).
 3. **Automatic check-ins + poker run.** The piece neither existing app has: noticing that a moving car passed a point. Poker run is its simplest use. Designed Dec 2, 2026: see [Phase 3](#phase-3-poker-runs-and-automatic-check-ins).
@@ -126,7 +126,7 @@ Phase 2 needs no GPS, so it can run on real events while the GPS work is in prog
 
 ## What photo-rally and vcm provide
 
-[photo-rally](https://github.com/bpaauwe/photo-rally) already holds most of the shared engine; [vcm](https://github.com/bpaauwe/vcm) (code on its `master` branch) contributes the course marker design. Both are Flask with `sqlite3`, the same style as Route Sheets (blueprints, SQL in one module, tables created at startup).
+[photo-rally](https://github.com/bpaauwe/photo-rally) already holds most of the shared engine; [vcm](https://github.com/bpaauwe/vcm) (code on its `master` branch) contributes the course marker design. Both are Flask with `sqlite3`, the same style as Car Rallys (blueprints, SQL in one module, tables created at startup).
 
 | | photo-rally | vcm (`master` branch) |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ Phase 2 needs no GPS, so it can run on real events while the GPS work is in prog
 
 **Reuse from photo-rally:** team codes and cards (`admin.py`, `cards.py`, `services/qr.py`), offline use (`sw.js` and the queue in `play.js`), GPS sampling (`gps.js`), the mark API that ignores repeats of the same `client_uuid`, each team's own random spot order (`team_order_key`), the status steps, scoring on read, and the login throttle (`throttle.py`).
 
-**Replace in photo-rally:** its user table and login (Route Sheets accounts and clubs), its `rally` table (Route Sheets events), and its instruction table (route versions). Its sheet format came from the TSD tool (`mileage | instruction | note`), and its organizer-only note is the same thing as the TSD general field. Its one real event is re-entered by hand rather than imported.
+**Replace in photo-rally:** its user table and login (Car Rallys accounts and clubs), its `rally` table (Car Rallys events), and its instruction table (route versions). Its sheet format came from the TSD tool (`mileage | instruction | note`), and its organizer-only note is the same thing as the TSD general field. Its one real event is re-entered by hand rather than imported.
 
 **From vcm, keep the ideas, not the code:** the marker fields (name, message, on or off course) and the README's plan to check the approach heading. The code isn't carried over because every marker's coordinates are in the page source, a 15 ft radius is smaller than phone GPS error (often 5 to 15 m) and a car at 30 mph covers about 13 m between one-second fixes, `GetEvent` and `GetMarkers` build SQL by string formatting, and the secret key is hard-coded.
 
@@ -354,7 +354,7 @@ Column positions stay as they are, so no saved route changes:
 | Pin corrections | Stored on the event, so results re-score at once. The organizer can copy a correction into the route as a new version. |
 | Helpers | Can see the live board and do manual check-ins at staffed stops. Can't edit teams or scoring. From Dec 1, 2026 they see an event's route, photos and board only once it is active (see [Event stages and access](#event-stages-and-access)). |
 | Units | Stored in meters, as GPS reports them. Shown in feet and miles by default, with metric as an event setting that each phone can also switch for itself. |
-| Login throttle | photo-rally's `throttle.py` moves into Route Sheets sign-in. |
+| Login throttle | photo-rally's `throttle.py` moves into Car Rallys sign-in. |
 | HTTPS | Both apps already run over HTTPS on GoDaddy, which phone GPS and service workers need. |
 
 ## Event stages and access

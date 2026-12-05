@@ -471,12 +471,12 @@ def test_relay_without_tls_or_login(app, client, monkeypatch):
 
     monkeypatch.setattr(auth.smtplib, "SMTP", FakeSMTP)
     app.config.update(MAIL_SERVER="localhost", MAIL_PORT=25, MAIL_TLS=False, MAIL_USERNAME="",
-                      MAIL_FROM="Route Sheets <noreply@example.org>")
+                      MAIL_FROM="Car Rallys <noreply@example.org>")
     c = client()
     r = c.post("/signup", {"name": "Bob", "email": "bob@example.com", "password": "password123", "terms": "1"},
                follow_redirects=True)
     assert b"We&#39;ve sent you an email" in r.data
-    assert calls == [("connect", "localhost", 25), ("send", "Route Sheets <noreply@example.org>", "bob@example.com")]
+    assert calls == [("connect", "localhost", 25), ("send", "Car Rallys <noreply@example.org>", "bob@example.com")]
     # spam filters expect these; a message without them looks hand-made
     assert sent[0]["Date"] and sent[0]["Message-ID"].endswith("@example.org>") and sent[0]["Reply-To"] is None
 

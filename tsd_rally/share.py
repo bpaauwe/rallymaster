@@ -164,13 +164,13 @@ def send_share_email(kind, row, name, scope, to, link, message):
         when = sheet.pretty_date(row["event_date"] or "")
         what = f"the event {name}" + (f" on {when}" if when else "")
         opens = f"The link opens the event page with: {SHARE_SCOPES[scope][0][0].lower() + SHARE_SCOPES[scope][0][1:]}."
-    body = f"Hello,\n\n{sender} sent you {what} from Route Sheets, the club's rally route site.\n\n"
+    body = f"Hello,\n\n{sender} sent you {what} from Car Rallys, the club's rally route site.\n\n"
     if message:
         body += f"Message from {sender}:\n{message}\n\n"
     body += (f"{link}\n\n{opens} You don't need an account.\n\n"
              f"To reply, write to {sender} at {g.user['email']}.\n")
     reply_to = g.user["email"] if current_app.config.get("MAIL_SHARE_REPLY_TO") else None
-    return auth.send_mail(to, f"Route Sheets: {name}", body, link, reply_to=reply_to)
+    return auth.send_mail(to, f"Car Rallys: {name}", body, link, reply_to=reply_to)
 
 
 @bp.route("/share/<kind>/<int:tid>/link", methods=["POST"])

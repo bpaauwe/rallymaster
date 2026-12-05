@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
 {% set p = sel.row.pos if sel else None %}
 {% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
-{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Markers - {{ route.name }} - Route Sheets{% endblock %}
+{% block title %}{% if sel %}{{ sel.key }} - {% endif %}Markers - {{ route.name }} - Car Rallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
 <link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">

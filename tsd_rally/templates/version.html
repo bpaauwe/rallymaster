@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
-{% block title %}{{ route.name }} v{{ v.number }} - Route Sheets{% endblock %}
+{% block title %}{{ route.name }} v{{ v.number }} - Car Rallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
 {{ route_crumbs(route, 'version ' ~ v.number) }}

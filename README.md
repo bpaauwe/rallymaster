@@ -1,4 +1,4 @@
-# TSD Route Sheets
+# Car Rallys
 
 A small Flask web app that turns a time-speed-distance (TSD) rally route, typed or pasted as plain text, into printable **participant instructions**, **rally master sheets** and **measure sheets**. Edit the text, regenerate, and every time recalculates. It also makes untimed instruction sheets for **group drives**.
 

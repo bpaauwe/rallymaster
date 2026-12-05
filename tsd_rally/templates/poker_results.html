@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
 {% from 'play/_cards.html' import pc with context %}
-{% block title %}Results - {{ e.title }} - Route Sheets{% endblock %}
+{% block title %}Results - {{ e.title }} - Car Rallys{% endblock %}
 {% block main %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
 {% set active = 'results' %}{% include '_live_tabs.html' %}

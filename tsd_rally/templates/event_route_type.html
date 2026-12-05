@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'events' %}
-{% block title %}Change route type - {{ e.title }} - Route Sheets{% endblock %}
+{% block title %}Change route type - {{ e.title }} - Car Rallys{% endblock %}
 {% block main %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> /
  <a href="{{ url_for('events.event', eid=e.id) }}#route">{{ e.title }}</a> / change route type</nav>
