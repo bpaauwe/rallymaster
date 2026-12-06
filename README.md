@@ -146,6 +146,10 @@ Teams answer questions about the route on their phones; the app scores what it c
 3. **Grading:** answers that match `ans=` score by themselves. The rest (and every photo) wait on the live board's **To grade** row and the **Grading** page, where identical answers are grouped so one ruling decides every team's. Grade as answers come in or after.
 4. **Photos:** only the team and the event's organizers see a photo answer, and photos are deleted a set number of days after the event closes (Live settings, 30 by default).
 
+## The event area
+
+A live event can warn teams that leave the area around its stops. On the event page, **Event area** turns it on: a rectangle around every stop with a position, plus a margin on every side (1 mile by default). With it on, every team's phone sends its position while the event runs, as poker runs and course marker rallies already do (`area.py`).
+
 ## Running a clue trail
 
 Each team's phone shows one clue at a time; finding the place shows its story and the next clue. Time doesn't count: places found earn points, less any help bought. The tutorial's clue trail guide walks through it with screenshots.

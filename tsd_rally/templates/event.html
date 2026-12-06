@@ -140,7 +140,8 @@
    <label class="f"><span>Live until</span><input type="time" name="live_until" value="{{ e.live_until or '' }}"{{ lro }}></label>
   </div>
   <span class="tiny muted">Phones record positions only between the live times on the event date.</span>
-  {% if live.kind in ('hunt', 'poker', 'markers', 'trail') %}<label class="f" style="max-width:340px"><span>Keep {{ 'proof photos' if live.kind == 'hunt' else 'positions' }} for</span>
+  {% set area_on = live.area and live.area.r.on and live.area.shape %}
+  {% if live.kind in ('hunt', 'poker', 'markers', 'trail') or area_on %}<label class="f" style="max-width:340px"><span>Keep {{ ('proof photos and positions' if area_on else 'proof photos') if live.kind == 'hunt' else 'positions' }} for</span>
    <span class="row" style="gap:8px;flex-wrap:nowrap"><input type="number" name="proof_keep_days" min="1" max="365" value="{{ live.keep_days }}" style="width:90px"{{ lro }}> days after the event closes</span></label>
   <span class="tiny muted" style="margin-top:-6px">{% if live.kind == 'hunt' %}Teams' photo answers are often selfies: only the team and the event's organizers see them, and they're deleted after this.{% else %}Where teams' phones drove: only the event's organizers see it, and it's deleted after this. The check-ins stay.{% endif %}</span>{% endif %}
   {% if not lro %}<div><button class="primary">Save live settings</button></div>{% endif %}
@@ -151,6 +152,33 @@
   <a class="small" href="{{ url_for('live.cards', eid=e.id, show='event') }}">Print the sign-up QR code</a></div>{% endif %}
  </div>
 </details>
+{% endmacro %}
+
+{% macro sec_area(open=false) %}
+{% if live and live.area %}{% set ar = live.area %}{% set aro = '' if ar.editable else ' disabled' %}
+<details class="card fold" id="area"{% if open %} open{% endif %}>
+ <summary><h2>Event area</h2><span class="peek">{% if not ar.shape %}needs two {{ ar.stop_word }}s with a position{% elif ar.r.on %}on · {{ ar.width }} by {{ ar.height }}{% else %}off{% endif %}</span></summary>
+ <div class="stack fold-body" style="gap:12px">
+ <form method="post" action="{{ url_for('area.save', eid=e.id) }}" class="stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="on" value="1"{% if ar.r.on and ar.shape %} checked{% endif %}{% if not ar.shape %} disabled{% endif %}{{ aro }} style="margin-top:4px">
+   <span><b>Warn teams that leave the event area</b><br><span class="small muted">A team's phone warns it when it goes outside the rectangle, and the live board flags the team. Nothing comes off its score.</span></span></label>
+  {% if ar.shape %}
+  <div class="area-grid">
+   <div id="area-map" class="area-map" data-area="{{ {'points': ar.shape.points, 'inner': ar.shape.inner, 'per': ar.per_unit}|tojson|forceescape }}"></div>
+   <div class="stack" style="gap:10px">
+    <p style="margin:0" id="area-size">A rectangle <b>{{ ar.width }} by {{ ar.height }}</b> around the <b>{{ ar.shape.n }} {{ ar.stop_word }}{{ 's' if ar.shape.n != 1 }}</b> with a position, with a <b>{{ "%g"|format(ar.margin) }} {{ ar.unit }}</b> margin.</p>
+    <label class="row" style="gap:8px;flex-wrap:nowrap"><b>Margin</b> <input type="number" name="margin" id="area-margin" step="0.25" min="{{ ar.min }}" max="{{ ar.max }}" value="{{ "%g"|format(ar.margin) }}" style="width:90px"{{ aro }}> {{ ar.unit }}</label>
+    <span class="tiny muted" style="margin-top:-6px">Past the outermost {{ ar.stop_word }}s on every side, {{ "%g"|format(ar.min) }} to {{ "%g"|format(ar.max) }} {{ ar.unit }}. Leave room for wrong turns and for parking near a {{ ar.stop_word }} on the edge.</span>
+    <span class="tiny muted">The dotted rectangle just holds the {{ ar.stop_word }}s; the dashed one, with the margin, is where teams are warned. It follows the route's {{ ar.stop_word }}s, and is fixed once the event is active. Phones send their position only while the event runs, and only organizers see it.</span>
+   </div>
+  </div>
+  {% else %}<p class="small muted" style="margin:0">Give at least two {{ ar.stop_word }}s a position to use an event area.</p>{% endif %}
+  {% if not aro and ar.shape %}<div><button class="primary">Save event area</button></div>{% endif %}
+ </form>
+ </div>
+</details>
+{% endif %}
 {% endmacro %}
 
 {% macro sec_scoring(open=false) %}
@@ -427,12 +455,12 @@
   <div class="notice">You're a helper for this event. Its route, photos, live board and print list open to you when the event is active.</div>
   {% if live %}{{ sec_teams(true) }}{% endif %}
  {% elif st == 'draft' %}
-  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_area() }}{{ sec_print() }}
  {% elif st == 'open' %}
-  {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_live(true) }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+  {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_live(true) }}{{ sec_area() }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
   {% else %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
  {% elif st == 'active' %}
-  {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}
+  {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_area() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}
   {% else %}{{ sec_print(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
  {% else %}
   {% if live %}{{ sec_results() }}{% if results is none %}{{ sec_links() }}{% endif %}{{ sec_print() }}{{ sec_details() }}{{ sec_teams() }}{{ sec_route() }}
@@ -483,4 +511,15 @@
   document.querySelectorAll('dialog.popup').forEach(d => d.addEventListener('click', ev => { if (ev.target === d) d.close(); }));
 })();
 </script>
+{% if live and live.area and live.area.shape %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+ .area-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+ .area-map{height:340px;border-radius:12px;border:1px solid var(--line)}
+ .area-stop{background:#0f172a;color:#fff;border:2px solid #fff;border-radius:5px;box-shadow:0 1px 3px #0004;font:700 10px/16px Inter,Arial;text-align:center}
+ @media (max-width:760px){.area-grid{grid-template-columns:1fr}}
+</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='area-map.js') }}"></script>
+{% endif %}
 {% endblock %}

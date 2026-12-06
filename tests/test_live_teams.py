@@ -243,8 +243,8 @@ def test_event_page_sections_fold(app, client, live_event):
     page = bob.get(f"/events/{eid}").data.decode()
     import re
     folds = re.findall(r'<details class="card fold" id="(\w+)"( open)?>', page)
-    assert [f[0] for f in folds] == ["teams", "live", "details", "route", "scoring", "print"]   # open: teams first
+    assert [f[0] for f in folds] == ["teams", "live", "area", "details", "route", "scoring", "print"]   # open: teams first
     assert [f[0] for f in folds if f[1]] == ["teams", "live"]
     set_stage(bob, eid, "draft")
     folds = re.findall(r'<details class="card fold" id="(\w+)"( open)?>', bob.get(f"/events/{eid}").data.decode())
-    assert [f[0] for f in folds] == ["details", "route", "scoring", "print"] and folds[0][1]
+    assert [f[0] for f in folds] == ["details", "route", "scoring", "area", "print"] and folds[0][1]

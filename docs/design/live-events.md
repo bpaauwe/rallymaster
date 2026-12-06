@@ -1171,6 +1171,16 @@ A new **Event area** section on a live event's page, under Live settings:
 
 Positions are kept and deleted as for poker runs: only organizers see them, and they're deleted a set number of days after the event closes. For a photo rally or Q&A rally, the join page says positions are sent once the event has an area, as it does for the tracked types.
 
+### As built: the area and the Event area section (step 2)
+
+Built Dec 5, 2026 (`area.py`, `static/area-map.js`, the Event area section in `templates/event.html`).
+
+- **The rectangle:** `area.shape(e)` takes every stop of the event's route version that has a position (the event's corrected pin, the adjusted pin, the capture, or a position typed on the `[STOPS]` line), and widens their bounds by the margin on every side. It needs two such stops. The positions are cached for a minute, as the automatic stops are; the event page reads them fresh.
+- **Stored** in the event's settings as `{"area": {"on": true, "margin_m": 1609.3}}`. `area.of(e)` is the rectangle when it's on.
+- **Event area section** on a live event's page in every stage but closed (draft, open and active), after the rules or Live settings. A tick box, the margin in miles or km by the event's units (¼ to 10 mi, or 0.4 to 16.1 km), and a map: the stops, their bounds dotted, the area dashed. Changing the margin redraws the area and its size before saving. With fewer than two stops that have a position, it says so and can't be turned on.
+- **Tracking:** an event with an area on tracks (`checkins_auto.tracks`), so a photo or Q&A rally's team pages send positions while the event runs, and Live settings offers how long to keep them. The join page says "your phone warns you if you leave the event area".
+- The warning itself, and the board, come in step 3.
+
 ### Build order
 
 1. This design and the mock-ups.

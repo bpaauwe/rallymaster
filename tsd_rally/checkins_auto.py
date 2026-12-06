@@ -72,6 +72,8 @@ def forget(event_id=None):
     """Drop cached stops (tests; or after a pin moves)."""
     for k in [k for k in _cache if event_id is None or k[0] == event_id]:
         _cache.pop(k, None)
+    import area
+    area.forget(event_id)
 
 
 # ---------------------------------------------------------------- geometry
@@ -316,7 +318,8 @@ def purge(now=None):
 
 
 def tracks(e):
-    """Whether this event's phones should send where they are: it has automatic stops, or it's a
-    clue trail (the board shows where teams are)."""
+    """Whether this event's phones should send where they are: it has automatic stops, it's a clue
+    trail (the board shows where teams are), or it has an event area (teams are warned outside it)."""
+    import area
     import run
-    return bool(auto_stops(e)) or run.route_of(e)["kind"] == "trail"
+    return bool(auto_stops(e)) or run.route_of(e)["kind"] == "trail" or area.of(e) is not None
