@@ -7,7 +7,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 ## Why
 
 - **Easier route maintenance.** Clubs often keep routes in spreadsheets where the time formulas depend on the mileage difference between rows, so adding or deleting a row means fixing formulas. Here a route is just lines of text: add, move or delete a line and everything recalculates.
-- **Easier for first-time rally masters.** Built-in tutorials walk through a TSD rally (from a simple route to a full set of sheets), a group drive, a photo rally (from photo spots to results), a Q&A rally (from questions to results), and running an event from draft to closed.
+- **Easier for first-time rally masters.** Built-in tutorials walk through a TSD rally (from a simple route to a full set of sheets), a group drive, a photo rally (from photo spots to results), a Q&A rally (from questions to results), a poker run, a course marker rally, a clue trail (from places to the place summary), and running an event from draft to closed.
 
 ## Features
 
@@ -22,7 +22,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 - Custom section headings (`[TRANSIT: Lunch stop]`) and `<LABEL>` references that print another instruction's number
 - An optional club **logo** beside the title on every sheet (PNG or JPEG; not saved with the route)
 - **Group drives**: a second event type for untimed drives, with a Before box, a numbered route (mileage optional) and an After box, as a driver sheet or measure sheet
-- In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally, Q&A rally, poker run and events
+- In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally, Q&A rally, poker run, course marker rally, clue trail and events
 - **Route library and accounts**: sign up, save routes to a searchable library with versions, share them publicly or with your club, and copy other clubs' public routes (with the original author credited)
 - **Clubs and events**: club members and roles, and events that run one version of a route with their own title, date, logo, organizers and print list (cover page, general instructions, route sheets), printed one by one or as one PDF
 
@@ -77,7 +77,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | File | Purpose |
 |---|---|
 | `app.py` | Creates the app, settings, the editor without an account, and the sheet, PDF and spreadsheet pages |
-| `examples.py` | Example routes used by the tutorials and the editor (including a photo rally and a Q&A rally) |
+| `examples.py` | Example routes used by the tutorials and the editor (including one of each kind of live event) |
 | `db.py` | The SQLite database: tables and query helpers |
 | `auth.py` | Accounts: sign up, sign in, email confirmation, password reset, form protection |
 | `perms.py` | Who can see and change routes, clubs and events |
@@ -118,12 +118,12 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `export.py` | Spreadsheet CSV with formulas |
 | `templates/` | Editor, printable output, the tutorials (`templates/tutorial/`), and the library, route, event, club and account pages |
 | `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops, route conversion, live events and the run page; `tests/js/sw_test.js` tests the service worker with Node (run by pytest when Node is installed) |
-| `trail.py`, `templates/places.html`, `static/place-stop.js` | Clue trails (in preview): the Places editor (clue and photo, what's shown when found, how it's found, check question, hint, points, radius, position; the first place is the start, the last the finish) |
+| `trail.py`, `templates/places.html`, `static/place-stop.js` | Clue trails: the Places editor (clue and photo, what's shown when found, how it's found, check question, hint, points, radius, position; the first place is the start, the last the finish) |
 | `trail_play.py`, `templates/play/trail.html`, `static/trail.js` | Clue trails on the day: each team's order, one clue at a time, We've found it (radius and check question), automatic places, the way to the finish, claims held without signal, hints and maps; the event's Clue trail rules (order, points, help costs); the board's trail rows, marking a place found by hand (`templates/trail_team.html`), results and the place summary (`templates/trail_results.html`) |
 | `static/lists.js` | My routes & events: search, filters and the scrolling box for long event and route lists (the filters are remembered per account) |
 | `version.py` | The site's version (`VERSION`), shown only on the Site admin pages; raise it with each release you deploy |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
-| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from a demo photo rally and Q&A rally: `python tsd_rally/tools/screenshots.py`. It needs Playwright and Pillow. |
+| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from demo events of each type: `python tsd_rally/tools/screenshots.py` (`--only markers` or `--only trail` for one type). It needs Playwright and Pillow. |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 
 ## Running a photo rally
@@ -145,6 +145,15 @@ Teams answer questions about the route on their phones; the app scores what it c
 2. **Draft, Open, Active, Closed:** as for a photo rally. A pre-run team tries the questions; its **Edit** pop-up clears its test answers so it can run again.
 3. **Grading:** answers that match `ans=` score by themselves. The rest (and every photo) wait on the live board's **To grade** row and the **Grading** page, where identical answers are grouped so one ruling decides every team's. Grade as answers come in or after.
 4. **Photos:** only the team and the event's organizers see a photo answer, and photos are deleted a set number of days after the event closes (Live settings, 30 by default).
+
+## Running a clue trail
+
+Each team's phone shows one clue at a time; finding the place shows its story and the next clue. Time doesn't count: places found earn points, less any help bought. The tutorial's clue trail guide walks through it with screenshots.
+
+1. **Route:** New route, choose **Clue trail**, and write what teams read before they start in `[BEFORE]`. Set up the places on the route's **Places** page (made for a phone): the first is the start and the last the finish. Each has a clue (and photo), what teams learn when they find it, how it's found (**We've found it** within a radius, or automatically), an optional check question and hint, and points (10 by default). As `[STOPS]` lines: `P2 | place | 38.9012,-121.0686 | ans=1891 | The water tower | Climb the hill... | Built after the fire of 1889... | What year is painted on the tank? | Look up from the school playground`.
+2. **Clue trail rules** on the event page: the order (rotated by default, the same, or shuffled), points or none, hints and maps and what they cost (2 and 6; a place found with help still earns at least 1), whether teams can ask the way to the finish, and an optional time to head there.
+3. **On the day:** the live board shows each team's places, what it's looking for, and flags teams stuck on one clue for 30 minutes or that asked the way. **Places…** marks a place found by hand, with a reason, or takes one back.
+4. **Results:** by points (or places found), ties shared, with a summary of each place: who found it, the average time, and the help used. Positions are deleted after the event as for poker runs.
 
 ## Design notes
 

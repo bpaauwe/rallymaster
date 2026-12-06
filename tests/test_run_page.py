@@ -182,7 +182,7 @@ def test_preview_types_offer_a_course_marker_rally(tmp_path, client, monkeypatch
                                "PREVIEW_TYPES": "markers, nonsense"})
     try:
         assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "hunt": "Q&A rally",
-                                         "poker": "Poker run", "markers": "Course marker rally"}
+                                         "poker": "Poker run", "markers": "Course marker rally", "trail": "Clue trail"}
         bob = Client(a).signup("Bob", "bob@example.com")
         page = bob.get("/routes/new").data
         assert b'value="markers" data-layout="drive" data-label="Course marker rally"' in page

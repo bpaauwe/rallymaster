@@ -1,6 +1,6 @@
 """Real screenshots of the app for the tutorial and the design docs.
 
-Builds a demo photo rally and a demo Q&A rally in a throwaway database (an organizer, a club,
+Builds demo events of each type (photo rally, Q&A rally, poker run, course marker rally, clue trail) in a throwaway database (an organizer, a club,
 routes, teams on phones), walks each event through its stages, and photographs each page with
 headless Chrome (Playwright). Run it again whenever those pages change:
 
@@ -257,6 +257,8 @@ class Camera:
             pg.evaluate("""() => { const b = document.getElementById('track-bar');     // and what a tracking phone shows
                 if (b) { b.hidden = false; b.classList.remove('off');
                          b.querySelector('[data-track-text]').textContent = 'Tracking on \u00b7 keep this screen on'; } }""")
+            pg.evaluate("""() => { const g = document.getElementById('trail-gps');      // and a phone with a GPS fix
+                if (g) g.textContent = 'GPS ready (\u00b116 ft).'; }""")
         if before:
             before(pg)
             pg.wait_for_timeout(250)
@@ -279,13 +281,13 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--only", choices=["markers"], help="take only this event type's pictures")
+    ap.add_argument("--only", choices=["markers", "trail"], help="take only this event type's pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
     cam = Camera(app, args, tmp)
-    if args.only == "markers":
-        marker_rally(app, bob, cam)
+    if args.only in ("markers", "trail"):
+        (marker_rally if args.only == "markers" else clue_trail)(app, bob, cam)
         cam.close()
         return
     T, L = TUTORIAL, LIVE_DOCS
@@ -376,6 +378,7 @@ def main():
     qa_rally(app, bob, cam)
     poker_run(app, bob, cam)
     marker_rally(app, bob, cam)
+    clue_trail(app, bob, cam)
     cam.close()
 
 
@@ -724,6 +727,147 @@ def marker_rally(app, bob, cam):
               height=1180, full=False)
     bob.post(ev("/stage"), {"action": "forward"})
     cam.shoot(gt, "/team/results", [T / "markers-phone-results.png"], width=390, height=844, full=False)
+
+
+
+# ---------------------------------------------------------------- the clue trail
+
+# What happens, minutes before the pictures are taken, in order. "find" finds the team's current
+# place (with the button and its check question, or automatically for an automatic place).
+# Gravel Travelers find every place without help; Dust Devils need a hint; Map Readers ask the way
+# to the finish; Sidewinders are stuck on one clue and use the map; Rally Rookies' phone dies.
+TRAIL_PLAY = [(120, "Gravel Travelers", "start"), (118, "Dust Devils", "start"), (116, "Map Readers", "start"),
+              (114, "Sidewinders", "start"), (112, "Rally Rookies", "start"),
+              (100, "Gravel Travelers", "find"), (99, "Rally Rookies", "find"), (97, "Dust Devils", "find"),
+              (94, "Map Readers", "find"), (90, "Sidewinders", "find"), (86, "Dust Devils", "hint"),
+              (84, "Gravel Travelers", "find"), (80, "Rally Rookies", "find"), (75, "Dust Devils", "find"),
+              (70, "Map Readers", "find"), (68, "Gravel Travelers", "find"), (60, "Sidewinders", "map"),
+              (58, "Dust Devils", "find"), (54, "Gravel Travelers", "find"), (50, "Map Readers", "lost"),
+              (44, "Dust Devils", "find"), (40, "Gravel Travelers", "find"), (30, "Dust Devils", "find"),
+              (4, "Sidewinders", "fix"), (3, "Map Readers", "fix")]
+# the pictures taken along the way: (after this many steps, what)
+TRAIL_ANSWERS = {"P2": "1891", "P4": "6"}
+
+
+def clue_trail(app, bob, cam):
+    import db
+    import positions
+    import trail_play
+    from examples import TRAIL
+    T, L = TUTORIAL, LIVE_DOCS
+    print("Clue trail")
+    where = {}
+    for line in TRAIL.split("[STOPS]")[1].splitlines():
+        f = [x.strip() for x in line.split("|")]
+        if len(f) > 2 and f[1] == "place" and not f[0].startswith("#"):
+            where[f[0]] = tuple(float(v) for v in f[2].split(","))
+    r = bob.post("/routes/new", {"title": "Old Auburn Clue Trail", "data": TRAIL, "kind": "trail", "visibility": "private",
+                                 "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    with app.test_request_context():             # the clue photos, and the mill's sign shown once it's found
+        vid = db.one("SELECT current_version_id AS v FROM routes WHERE id = ?", rid)["v"]
+        for key, col, kind in (("P2", "photo", "tower"), ("P4", "photo", "barn"), ("P5", "photo", "bridge"),
+                               ("P3", "story_photo", "sign")):
+            db.run(f"UPDATE route_stops SET {col} = ? WHERE route_version_id = ? AND stop_key = ?",
+                   positions.save_photo(spot_photo(kind)), vid, key)
+        from flask import g
+        g.pop("db").close()
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Old Auburn Clue Trail", "event_date": "2027-09-18"})
+    with app.app_context():
+        eid = db.one("SELECT id FROM events WHERE title = 'Old Auburn Clue Trail'")["id"]
+
+    def ev(url=""):
+        return f"/events/{eid}{url}"
+
+    cam.shoot(bob, "/editor?example=trail", [T / "trail-editor.png"], height=820, full=False)
+    cam.shoot(bob, f"/routes/{rid}/places/P2", [T / "trail-places.png"], height=900, full=False)
+    cam.shoot(bob, f"/routes/{rid}/places", [T / "trail-list-phone.png"], width=390, height=844, full=False)
+    cam.shoot(bob, f"/routes/{rid}/places/P2", [T / "trail-place-phone.png", L / "40b. Phone, place editor (as built).png"],
+              width=390, height=844, full=False, wait=900,
+              before=lambda pg: pg.evaluate("document.querySelector('[name=story]').scrollIntoView({block: 'center'})"))
+    cam.shoot(bob, ev(), [T / "trail-rules.png", L / "45b. Clue trail rules (as built).png"], full=False, clip="#scoring",
+              before=lambda pg: pg.evaluate("document.querySelector('#scoring').open = true"))
+
+    bob.post(ev("/stage"), {"action": "forward"})
+    teams = (("Gravel Travelers", "12"), ("Dust Devils", "5"), ("Map Readers", "7"), ("Sidewinders", "33"), ("Rally Rookies", "21"))
+    for name, car in teams:
+        bob.post(ev("/teams"), {"action": "add", "name": name, "car_no": car})
+    with app.app_context():
+        codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
+        tid = {r["name"]: r["id"] for r in db.all("SELECT name, id FROM teams WHERE event_id = ?", eid)}
+    phones = {name: join(app, codes[name]) for name, _ in teams}
+    bob.post(ev("/stage"), {"action": "forward"})
+    bob.post(ev("/phase"), {"phase": "running"})
+
+    def act(ago, name, what):
+        with app.test_request_context():
+            e = db.one("SELECT * FROM events WHERE id = ?", eid)
+            t = db.one("SELECT * FROM teams WHERE id = ?", tid[name])
+            at = db.one("SELECT datetime('now', ?) AS t", f"-{ago} minutes")["t"]
+            if what == "start":
+                trail_play.start(e, t)
+                db.run("UPDATE trail_teams SET started_at = ? WHERE team_id = ?", at, t["id"])
+            elif what in ("hint", "map"):
+                trail_play.ask_help(e, t, what)
+            elif what == "fix":                  # a recent position, some way from the place it's looking for
+                v = trail_play.view(e, t)
+                lat, lon = where[(v["current"] or v["order"][-1]).key.upper()]
+                lat, lon = lat - 0.0031, lon + 0.0042
+            elif what == "lost":
+                trail_play.lost(e, t)
+                db.run("UPDATE trail_teams SET ended_at = ? WHERE team_id = ?", at, t["id"])
+            else:
+                cur = trail_play.view(e, t)["current"]
+                key = cur.key.upper()
+                lat, lon = where[key]
+                ts = at.replace(" ", "T") + "Z"
+                if cur.found == "auto":
+                    cid = db.run("INSERT INTO checkins (event_id, team_id, stop_key, lat, lon, accuracy_m, n_samples, source, "
+                                 "client_ts, server_ts, client_uuid, note) VALUES (?, ?, ?, ?, ?, 5, 2, 'auto', ?, ?, ?, "
+                                 "'came within 11 m')", eid, t["id"], key, lat, lon, ts, at, f"auto:{t['id']}:{key}")
+                    trail_play.auto_found(e, t, key, cid)
+                else:
+                    got = trail_play.claim(e, t, lat, lon, 5, TRAIL_ANSWERS.get(key), ts, str(uuid.uuid4()))
+                    assert got["status"] == "found", (name, key, got)
+                db.run("UPDATE awards SET created_at = ? WHERE team_id = ? AND stop_key = ?", at, t["id"], key)
+            if what in ("find", "fix"):
+                db.run("INSERT OR IGNORE INTO track_fixes (event_id, team_id, at_ms, lat, lon, accuracy_m, server_ts) "
+                   "VALUES (?, ?, (CAST(strftime('%s','now') AS INTEGER) - ?) * 1000, ?, ?, 5, ?)",
+                       eid, t["id"], ago * 60 - 30, lat + 0.0002, lon + 0.0003, db.now())
+            from flask import g
+            g.pop("db").close()
+
+    gt, dd = phones["Gravel Travelers"], phones["Dust Devils"]
+    for i, step in enumerate(TRAIL_PLAY):
+        act(*step)
+        if i == 4:
+            cam.shoot(gt, "/team/", [T / "trail-phone-clue.png", L / "41b. Phone, clue trail, the current clue (as built).png"],
+                      width=390, height=844, full=False)
+        if i == 5:
+            cam.shoot(gt, "/team/", [T / "trail-phone-found.png", L / "43b. Phone, place found and the next clue (as built).png"],
+                      width=390, height=844, full=True)
+        if i == 10:
+            cam.shoot(dd, "/team/", [T / "trail-phone-hint.png"], width=390, height=844, full=False, wait=600,
+                      before=lambda pg: pg.evaluate("[...document.querySelectorAll('.tr-warn b')].find(b => b.textContent == 'Hint:')"
+                                                    ".scrollIntoView({block: 'center'})"))
+    cam.shoot(gt, "/team/", [T / "trail-phone-finished.png", L / "44b. Phone, finished (as built).png"],
+              width=390, height=844, full=False)
+    cam.shoot(bob, ev("/board"), [T / "trail-board.png", L / "46b. Live board, clue trail (as built).png"],
+              full=False, wait=900, served=True)
+    rr = f"/trail/team/{tid['Rally Rookies']}"
+    reason = "Phone battery died; their photo at the bridge shows they found it"
+    cam.shoot(bob, ev(rr), [T / "trail-by-hand.png"], height=720, full=False,
+              before=lambda pg: pg.fill("details[open] input[name=reason]", reason))
+    with app.app_context():
+        st = db.one("SELECT order_json FROM trail_teams WHERE team_id = ?", tid["Rally Rookies"])
+        done = {r["stop_key"] for r in db.all("SELECT stop_key FROM awards WHERE team_id = ?", tid["Rally Rookies"])}
+    nxt = next(k for k in json.loads(st["order_json"])[1:] if k not in done)
+    bob.post(ev(rr), {"key": nxt, "reason": reason})
+    bob.post(ev("/phase"), {"phase": "scoring"})
+    cam.shoot(bob, ev("/results"), [T / "trail-results.png", L / "47b. Results, clue trail (as built).png"],
+              height=1100, full=False)
+    bob.post(ev("/stage"), {"action": "forward"})
+    cam.shoot(dd, "/team/results", [T / "trail-phone-results.png"], width=390, height=844, full=False)
 
 
 if __name__ == "__main__":

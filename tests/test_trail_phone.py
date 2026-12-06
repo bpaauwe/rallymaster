@@ -8,7 +8,6 @@ from conftest import set_stage
 from test_auto_checkins import checked, rows, send, track
 from test_event_stages import add_team, join
 from test_route_management import make_route, row
-from test_trail_places import preview_trail  # noqa: F401
 
 # The start at C1 (38.9,-121.0); P2 (a check question) 2 km north; P3 found automatically, on the test
 # road 600 m east of C1; P4 3 km north; the finish 4 km north.

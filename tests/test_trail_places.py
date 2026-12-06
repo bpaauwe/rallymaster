@@ -21,20 +21,6 @@ P4 | place | 38.95,-121.05 | | Bear River park | The river's widest bend, where 
 """
 
 
-@pytest.fixture(autouse=True)
-def preview_trail(app):
-    """Clue trails are in preview: offer them, as RALLY_PREVIEW_TYPES=trail does."""
-    import routeinfo
-
-    def offer(keys):
-        kinds.set_preview(keys)
-        routeinfo.KIND_LABELS.clear()
-        routeinfo.KIND_LABELS.update(kinds.enabled_labels())
-    offer(["trail"])
-    yield
-    offer([])
-
-
 def setup(client):
     bob = client().signup("Bob", "bob@example.com")
     return bob, make_route(bob, "Placerville Pioneers", TRAIL_TEXT, kind="trail")
@@ -159,9 +145,7 @@ def test_the_event_page_offers_the_editor(app, client, make_club):
     assert f'href="/routes/{rid}/places?event={eid}"><b>Places</b>' in bob.get(f"/events/{eid}").data.decode()
 
 
-def test_not_offered_without_preview(app, client):
-    kinds.set_preview([])
+def test_offered_without_preview(app, client):
+    """Clue trails are finished: offered with no RALLY_PREVIEW_TYPES."""
     import routeinfo
-    routeinfo.KIND_LABELS.clear()
-    routeinfo.KIND_LABELS.update(kinds.enabled_labels())
-    assert "trail" not in routeinfo.KIND_LABELS
+    assert not kinds._preview and routeinfo.KIND_LABELS["trail"] == "Clue trail"

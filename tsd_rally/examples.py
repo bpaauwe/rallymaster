@@ -207,11 +207,32 @@ M7 | marker | 38.96020,-121.00610 | pts=-3 branch=Sugar-Pine dir=300 | CM 7
 M8 | marker | 38.96580,-120.99020 | | CM 8 | Welcome to the finish
 """
 
+TRAIL = r"""[BEFORE]
+**Start:** the Grange hall on Lincoln Way, Auburn. Teams start from 10:00.
+
+Keep this event open on a phone in each car. It shows one clue at a time: work out where it points, drive there, park, and look around on foot. When you find the place, press **We've found it** and the next clue appears. Each car gets the places in its own order, so following the car ahead won't help.
+
+Stuck? A hint or the place on a map costs a few points. Lost? Ask for the way to the finish at any time: the places you've found still count.
+
+[AFTER]
+Lunch at the park from 1:00. Results at 1:30.
+
+[STOPS]
+# key | place | where | options | name | clue | when found | check question | hint
+P1 | place | 38.89642,-121.07402 | | Grange hall | Welcome to the Old Auburn clue trail. Your first clue is next.
+P2 | place | 38.90118,-121.06855 | ans=1891 | The water tower | Climb the hill to where the town kept its water, high above the rooftops. | Built after the fire of 1889, it held a week's water for the whole town. | What year is painted on the tank? | Look up from the school playground
+P3 | place | 38.90561,-121.06120 | found=auto r=120ft | The old mill | Follow the creek upstream to where water once turned stone. | The mill ground flour for the mining camps until 1931. Its sign still hangs by the road.
+P4 | place | 38.91203,-121.05487 | ans=6 | The quilt barn | Find the red barn wearing a blue star. | Farm wives painted quilt blocks on barns so travelers could find their way. | How many points does the star have? | It's on the left, past the orchard
+P5 | place | 38.91944,-121.04811 | pts=15 | The stone bridge | Three arches carry the old road over the water. | Chinese masons built it in 1868 without mortar; it has never been repaired. | | Where Bell Rd crosses the creek
+P6 | place | 38.92402,-121.04276 | | Bear River park | Last one: where the ferry crossed before the bridge. | Welcome to the finish! Lunch is under the oaks.
+"""
+
 EXAMPLES = {
     "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
               "kind": "drive"},
     "qa": {"text": QA, "title": "Gold Country Q&A Rally", "subtitle": "", "start_time": "10:00:00", "kind": "hunt"},
     "poker": {"text": POKER, "title": "Foothills Poker Run", "subtitle": "", "start_time": "10:00:00", "kind": "poker"},
+    "trail": {"text": TRAIL, "title": "Old Auburn Clue Trail", "subtitle": "", "start_time": "10:00:00", "kind": "trail"},
     "markers": {"text": MARKERS, "title": "Gold Country Markers", "subtitle": "", "start_time": "10:00:00",
                 "kind": "markers"},
     "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",

@@ -120,6 +120,13 @@ Clue trails (design for 1.1.0, Dec 4–5, 2026, `sources/clue_mockups.py`):
 - [45. Clue trail rules](live-events/45.%20Clue%20trail%20rules.png)
 - [46. Live board, clue trail](live-events/46.%20Live%20board%2C%20clue%20trail.png)
 - [47. Results, clue trail](live-events/47.%20Results%2C%20clue%20trail.png)
+- [40b. Phone, place editor (as built)](live-events/40b.%20Phone%2C%20place%20editor%20%28as%20built%29.png)
+- [41b. Phone, clue trail, the current clue (as built)](live-events/41b.%20Phone%2C%20clue%20trail%2C%20the%20current%20clue%20%28as%20built%29.png)
+- [43b. Phone, place found and the next clue (as built)](live-events/43b.%20Phone%2C%20place%20found%20and%20the%20next%20clue%20%28as%20built%29.png)
+- [44b. Phone, finished (as built)](live-events/44b.%20Phone%2C%20finished%20%28as%20built%29.png)
+- [45b. Clue trail rules (as built)](live-events/45b.%20Clue%20trail%20rules%20%28as%20built%29.png)
+- [46b. Live board, clue trail (as built)](live-events/46b.%20Live%20board%2C%20clue%20trail%20%28as%20built%29.png)
+- [47b. Results, clue trail (as built)](live-events/47b.%20Results%2C%20clue%20trail%20%28as%20built%29.png)
 
 Names, places, photos and numbers on the screens are placeholders.
 
@@ -1089,6 +1096,15 @@ Built Dec 5, 2026 (`trail_play.py`, `trail.py`, `board.py`, `static/board.js`, `
 - **The board:** tiles for teams, started, finished, asked the way to the finish, and on one clue 30+ minutes. A row per team: a dot per place in the team's own order (green found, amber found with help, blue looking now, dark after asking the way), the place it's looking for, its points, when its phone was last heard, flags for stuck and for asking the way, and **Places…**.
 - **Places… (by hand):** the team's places in its order, how each was found (We've found it, automatically, or by hand with the reason and who), the help used, and for the current place how near its track came. **Mark found** (with a reason) counts a place at full points and moves the team on; it starts the trail if it hadn't. **Take back** removes a find, and reopens a trail ended at the finish. Open from the board or results while the event is active (or for a pre-run team while it's open).
 - **Results:** most points (or places found) first; time doesn't count; ties share the place. Columns: points, found, hints, maps, a dot per place, and whether the team asked the way or didn't start. **The places** below: how many started teams found each, the average minutes from the team's start or previous find, and the hints and maps used, to spot a clue that needs work. CSV download with a column per place. Teams see their place and their places once the event is closed.
+
+### As built: tutorial, screenshots, out of preview (step 5)
+
+Built Dec 5, 2026. Clue trails are offered without `RALLY_PREVIEW_TYPES`, and the site's version is 1.1.0.
+
+- **Tutorial:** `/tutorial/trail`, nine steps on the **Old Auburn Clue Trail** example (`examples.TRAIL`: a start, four places and a finish; check questions, an automatic place, hints, and a place worth 15), listed on the tutorial hub. `/editor?example=trail` opens the example.
+- **Screenshots:** `tools/screenshots.py` builds a demo clue trail with five teams (a clean run, one that bought a hint, one that asked the way to the finish, one stuck on a clue that bought the map, one whose phone died and got a place by hand) and takes its pictures. `--only trail` takes just these. As-built pictures 40b, 41b and 43b to 47b are listed with the mock-ups at the top. Phone pictures show "GPS ready", as a phone with a fix would.
+- The join page says the organizers can see where the team is, in case it's lost, and that some places count as it passes them.
+- Board flags shown together (stuck, no position) are spaced apart.
 
 ### Build order
 

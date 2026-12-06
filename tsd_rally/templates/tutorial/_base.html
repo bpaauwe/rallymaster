@@ -49,7 +49,7 @@
 <figure class="preview"><figcaption>{{ caption }}</figcaption>
  <iframe srcdoc="{{ previews[key] }}" style="height:{{ h }}px" title="{{ caption }}"></iframe></figure>
 {% endmacro %}
-{% set guides = [('tsd', 'TSD rally'), ('drive', 'Group drive'), ('photo', 'Photo rally'), ('qa', 'Q&A rally'), ('poker', 'Poker run'), ('markers', 'Course markers'), ('events', 'Events')] %}
+{% set guides = [('tsd', 'TSD rally'), ('drive', 'Group drive'), ('photo', 'Photo rally'), ('qa', 'Q&A rally'), ('poker', 'Poker run'), ('markers', 'Course markers'), ('trail', 'Clue trail'), ('events', 'Events')] %}
 {% if guide %}<nav class="guides" aria-label="Tutorials"><a href="{{ url_for('tutorial') }}">All tutorials</a>
  {% for k, l in guides %}<a href="{{ url_for('tutorial_guide', guide=k) }}"{% if k == guide %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</nav>{% endif %}
 {% block body %}{% endblock %}

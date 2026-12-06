@@ -1,0 +1,128 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Clue trail tutorial{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Clue trail: from places to the place summary</h1>
+<p>A clue trail is hide and seek with cars. Each team's phone shows one clue at a time, a riddle or a photo. The team works out where it points, drives there, parks, and looks around on foot. When they find the place, the phone tells them a little about it and shows the next clue. Teams find their own way, so there's no route to follow, and each car can get the places in its own order.</p>
+<p>It isn't a race: time doesn't count. A place found is worth points (10 unless you change it). A team that's stuck can buy a hint or the place on a map for a few points, and a team that's lost can ask the way to the finish at any time. Or play without points at all.</p>
+<p>This tutorial follows the <b>Old Auburn Clue Trail</b> example, with a start, four places and a finish. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
+
+<nav class="toc"><b>Steps</b><ol>
+ <li><a href="#t1">What you need</a></li>
+ <li><a href="#t2">Write the route</a></li>
+ <li><a href="#t3">Set up the places, at the places themselves</a></li>
+ <li><a href="#t4">Create the event and choose the clue trail rules</a></li>
+ <li><a href="#t5">On the day: what the teams see</a></li>
+ <li><a href="#t6">Hints, maps and the way to the finish</a></li>
+ <li><a href="#t7">Watch the live board, and mark places found by hand</a></li>
+ <li><a href="#t8">Results, the place summary and closing the event</a></li>
+ <li><a href="#t9">Positions and privacy</a></li>
+</ol></nav>
+
+<h2 id="t1">1. What you need</h2>
+<ul>
+ <li>An account in a club, as an organizer or admin. Ask your club's admin, or the site's administrator, to add you.</li>
+ <li>Places worth finding: a headstone, a water tower, a plaque, a barn. Something with a story makes the trail more fun, and something to read there (a date, a number) makes a good check question.</li>
+ <li>For the teams: one phone per car, with the event open. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
+ <li>Ideally, a pre-run: someone who follows the clues before the day, to make sure each one can be solved and each place can be found.</li>
+</ul>
+
+<h2 id="t2">2. Write the route</h2>
+<p>On <b>My routes &amp; events</b>, choose <b>+ New route</b>, then <b>Clue trail</b> as the route type. The route text holds what teams read before they start, in a <code>[BEFORE]</code> section (where to meet, how it works), and an <code>[AFTER]</code> section for the finish. There are no instructions to follow: the clues are the route. Save the route.</p>
+{{ shot('trail-editor.png', 'The example in the editor') }}
+<p><a class="btn" href="{{ url_for('editor', example='trail') }}" target="_blank">Open this clue trail in the app</a></p>
+
+<h2 id="t3">3. Set up the places, at the places themselves</h2>
+<p>Open <b>Places</b> on the route's page (or on the event's page once there is one). The first place is the <b>start</b> and the last is the <b>finish</b>; the places between are the ones to find. Drag a place, or use its arrows, to change the order. It's made for a phone: go to each place, open it, and press <b>Capture here</b> to record where it is. On a computer, the list and the place you're editing sit side by side.</p>
+{{ shot('trail-places.png', 'The Places page on a computer') }}
+<div class="phones">
+ {{ phone('trail-list-phone.png', 'The places on a phone') }}
+ {{ phone('trail-place-phone.png', 'A place: its clue, what teams learn there, and how it is found') }}
+</div>
+<p>Each place has:</p>
+<ul>
+ <li><b>Name</b>: teams see it once they've found the place ("The water tower"), not before.</li>
+ <li><b>Clue to this place</b>, and an optional <b>clue photo</b>: what a team sees while looking for it. Teams may get the places in a different order (step 4), so write each clue to work from anywhere: "Climb the hill to where the town kept its water", not "From the mill, head north".</li>
+ <li><b>When they find it</b>, and an optional photo: the place's story, shown when it's found.</li>
+ <li><b>How it's found</b>:
+  <ul>
+   <li><b>We've found it</b>: the team presses the button there, and the phone checks it's within the <b>radius</b> (60 ft unless you change it). If not, it says "Not here yet. Keep looking.", never how far.</li>
+   <li><b>Automatic</b>: found as the team gets near it, for a place they'd see from the car.</li>
+  </ul></li>
+ <li><b>Check question</b> (optional, with <b>We've found it</b>): something only someone standing there can answer ("What year is painted on the tank?"), so a team can't claim a place from the parking lot across the street. Answers are matched ignoring capitals, spaces and punctuation, and as numbers when they're numbers (1,891 = 1891). Give several answers separated by <code>;</code>.</li>
+ <li><b>Hint</b> (optional): what a stuck team can buy (step 6).</li>
+ <li><b>Points</b>: 10 unless you change it; a harder place can be worth more.</li>
+ <li><b>Position</b>: captured standing there, typed or pasted, or a pin dragged on the map.</li>
+</ul>
+<p>Changes are kept until you press <b>Save version</b> at the bottom, which makes one new version of the route with all of them.</p>
+<div class="note"><p><b>No signal out there?</b> Open the Places page once with signal before you go. Its pages stay on your phone, and anything you save without signal is sent when you have signal again. <b>Save version</b> needs signal.</p></div>
+<details class="acc"><summary>Typing places as <code>[STOPS]</code> lines instead</summary>
+<p>You can also type or paste the places into the route text, in a <code>[STOPS]</code> section with one line per place, in order. When you save, they're added to the route's places by key, and route files you download write them back out this way. Photos are added in the Places editor.</p>
+<pre class="code">{{ ex.trail }}</pre>
+<table class="ref">
+ <tr><th>Field</th><th>What it holds</th></tr>
+ <tr><td><code>P2</code></td><td>The place's key: a letter, then letters or digits.</td></tr>
+ <tr><td><code>place</code></td><td>Always <code>place</code> in a clue trail.</td></tr>
+ <tr><td>where</td><td>A position (<code>38.9012,-121.0686</code>), or blank to capture it later.</td></tr>
+ <tr><td>options</td><td><code>pts=15</code> for the points (10 if left out), <code>found=auto</code> to find it automatically, <code>r=120ft</code> for the radius, and <code>ans=1891</code> for the check question's answer (several separated by <code>;</code>). <code>ans=</code> comes last, as it takes the rest of the field.</td></tr>
+ <tr><td>name</td><td>Shown once the place is found.</td></tr>
+ <tr><td>clue</td><td>Shown while teams look for it.</td></tr>
+ <tr><td>when found</td><td>Optional: the place's story.</td></tr>
+ <tr><td>check question</td><td>Optional: asked when a team presses We've found it.</td></tr>
+ <tr><td>hint</td><td>Optional: what a stuck team can buy.</td></tr>
+</table>
+<p>A line break in the clue or story is written <code>\n</code>.</p>
+</details>
+
+<h2 id="t4">4. Create the event and choose the clue trail rules <span class="stage">Draft</span></h2>
+<p>Create the event from the route, as for any event. Its <b>Clue trail rules</b> section has:</p>
+{{ shot('trail-rules.png', 'Clue trail rules on the event page') }}
+<ul>
+ <li><b>Order of the places</b>: <b>rotated</b> (the default: each team starts at a different place and goes round, so cars spread out), <b>the same for every team</b>, or <b>shuffled</b> for each team. The start is always first and the finish last. The first teams' orders are shown, so you can check them.</li>
+ <li><b>Points</b>, or <b>no points</b>: just for fun, with places found shown instead.</li>
+ <li><b>Help for teams that are stuck</b>: whether teams can buy a <b>hint</b> (for places that have one) and the place <b>on a map</b>, and what each costs (2 and 6 points unless you change them). Help never costs all of a place's points: a place found with help still earns at least 1.</li>
+ <li><b>Getting everyone to the finish</b>: whether teams can ask the way to the finish, and an optional <b>Head to the finish at</b> time. From then, every phone shows a banner with directions to the finish.</li>
+</ul>
+<p>Then open the event, add teams (or turn on self sign-up), and print their cards, as in the <a href="{{ url_for('tutorial_guide', guide='photo') }}#p5">photo rally</a> tutorial. A pre-run team can try the trail before the day; its finds are cleared when the event starts, and you can clear them sooner from the team's details to let it run again.</p>
+
+<h2 id="t5">5. On the day: what the teams see <span class="stage">Active</span></h2>
+<p>Make the event active and switch the <b>Live phase</b> to <b>Running</b>. Each team's phone shows the start and a <b>Start</b> button; pressing it shows the team's first clue. The bar at the top shows how many clues are done, and the team's points.</p>
+<div class="phones">
+ {{ phone('trail-phone-clue.png', 'The first clue') }}
+ {{ phone('trail-phone-found.png', 'A place found, and the next clue') }}
+</div>
+<p>At the place, the team presses <b>We've found it</b>. The phone takes a few seconds of GPS and checks it. If the place has a check question, it's asked then; a wrong answer can be tried again. Once found, the phone shows the place's name, its story and photo, and the next clue. An automatic place is found as the team gets near it, with nothing to press.</p>
+<p>A phone without signal keeps the claim, with where and when it was made, and sends it when signal returns; the next clue appears then. The last place is the finish: finding it ends the team's trail.</p>
+{{ phone('trail-phone-finished.png', 'At the finish') }}
+
+<h2 id="t6">6. Hints, maps and the way to the finish</h2>
+<p>Under the clue, a stuck team sees <b>Hint (−2)</b>, if the place has a hint, and <b>Show on a map (−6)</b>. A second tap confirms, so nothing is spent by accident. Once bought, the hint, or a link that opens the place in the phone's maps app, stays on screen until the place is found, and buying it again costs nothing more. The points come off the place when it's found.</p>
+<div class="phones">
+ {{ phone('trail-phone-hint.png', 'A hint bought for the quilt barn') }}
+</div>
+<p>At the bottom of every clue is <b>Lost? Show us the way to the finish</b>. After a confirm, it ends the team's trail and shows directions to the finish. The places they've found still count, so a team that gives up on the last clue still beats one that gives up on the first. The finish's position is on the phone from the start, so this works without signal.</p>
+
+<h2 id="t7">7. Watch the live board, and mark places found by hand</h2>
+<p>The <b>Live board</b> shows how many teams have started and finished, how many asked the way to the finish, and how many have been on one clue for 30 minutes or more. Each team's row has a dot for each place in its own order (green found, amber found with help, blue the one it's looking for now), what it's looking for, its points, and when its phone was last heard. The map shows the places and where each team's phone last was.</p>
+{{ shot('trail-board.png', 'The live board') }}
+<p>A team stuck for a long time may want a call, or a nudge toward a hint. <b>Places…</b> on its row opens all of its places: how each was found, the help used, and for the place it's looking for, how close its track came ("track passed 2,842 ft away").</p>
+<p>If a team found a place but its phone couldn't say so (a dead battery, say), open <b>Mark found</b>, give a reason, and mark it. It counts at full points, and the team moves on to its next place. <b>Take back</b> undoes a find.</p>
+{{ shot('trail-by-hand.png', 'Marking a place found by hand') }}
+
+<h2 id="t8">8. Results, the place summary and closing the event <span class="stage">Closed</span></h2>
+<p>Switch the live phase to <b>Scoring</b> when the last car is in. <b>Results</b> places the teams by points (or by places found, without points); teams with the same score share the place. Each row shows the places found, the hints and maps used, a dot for each place, and whether the team asked the way to the finish.</p>
+<p><b>The places</b> underneath shows how the trail played: how many teams found each place, how long it took them on average, and the help used. A place that took a long time, or needed a lot of help, may want a clearer clue next time.</p>
+{{ shot('trail-results.png', 'Results and the place summary') }}
+<p>Press <b>Close the event</b> when the results are right. Teams then see their place, every team's score, and the places they found. <b>Download CSV</b> has the places, points and every find.</p>
+<div class="phones">
+ {{ phone('trail-phone-results.png', "A team's results, once the event is closed") }}
+</div>
+
+<h2 id="t9">9. Positions and privacy</h2>
+<ul>
+ <li>Phones send their position only while the event is running (and between the event's <b>Live from</b> and <b>Live until</b> times, if you set them), and only while the event page is open. Teams are told when they join.</li>
+ <li>Only the event's organizers see positions, on the live board. Helpers, other teams and share links never do.</li>
+ <li>Positions are deleted a set number of days after the event closes: 30 unless you change <b>Keep positions for</b> under Live settings. The finds and the results stay.</li>
+</ul>
+{% endblock %}
