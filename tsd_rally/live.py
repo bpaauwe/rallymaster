@@ -166,6 +166,7 @@ def event_context(e, route):
             "poker": poker.rules_context(e) if route["kind"] == "poker" else None,
             "markers": __import__("markers").rules_context(e) if route["kind"] == "markers" else None,
             "trail": __import__("trail").rules_context(e) if route["kind"] == "trail" else None,
+            "area": __import__("area").context(e, perms.can_edit_event(e, g.user)),
             "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt", "poker"), "qa_pending": qa_pending,
             "can_edit_route": perms.can_edit_route(route, g.user),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.phase_help(route["kind"]),
@@ -429,10 +430,12 @@ def join_link(code):
     if request.method == "POST":
         join_team(team)
         return redirect(url_for("run.home"))
+    import area
     import checkins_auto
     import qa
     return render_template("play/join_confirm.html", team=team, e=e, tracks=checkins_auto.tracks(e),
-                           keep_days=qa.keep_days(e), kind=event_and_route(e["id"])[1]["kind"])
+                           keep_days=qa.keep_days(e), kind=event_and_route(e["id"])[1]["kind"],
+                           auto=bool(checkins_auto.auto_stops(e)), area=area.of(e) is not None)
 
 
 @bp.route("/signup/<code>", methods=["GET", "POST"])

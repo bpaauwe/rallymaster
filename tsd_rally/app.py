@@ -141,6 +141,7 @@ def create_app(config=None):
     import poker
     import markers
     import trail
+    import area
     app.before_request(qa.purge_now_and_then)                 # proof photos past their keep time
     import run
     import stop_editor
@@ -153,6 +154,7 @@ def create_app(config=None):
     app.register_blueprint(poker.bp)
     app.register_blueprint(markers.bp)
     app.register_blueprint(trail.bp)
+    app.register_blueprint(area.bp)
     app.register_blueprint(board.bp)
     app.register_blueprint(qa_views.bp)
     app.register_blueprint(stop_editor.bp)
