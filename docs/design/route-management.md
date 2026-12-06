@@ -48,6 +48,14 @@ Screenshots of the mockup:
 - [14. Long lists, B: tabs with search and pages](14.%20Long%20lists%2C%20B%3A%20tabs%20with%20search%20and%20pages.png)
 - [15. Long lists, C: upcoming first, the rest folded](15.%20Long%20lists%2C%20C%3A%20upcoming%20first%2C%20the%20rest%20folded.png)
 - [16. Long lists on a phone](16.%20Long%20lists%20on%20a%20phone.png)
+
+Tutorials for each kind of visitor (design for 1.1.1, Dec 5, 2026, `sources/tutorial_mockups.py`):
+
+- [17. Tutorials, signed out](17.%20Tutorials%2C%20signed%20out.png)
+- [18. Tutorials, signed in](18.%20Tutorials%2C%20signed%20in.png)
+- [19. Tutorials, club organizer](19.%20Tutorials%2C%20club%20organizer.png)
+- [20. Route page, signed out, Open in the editor](20.%20Route%20page%2C%20signed%20out%2C%20Open%20in%20the%20editor.png)
+- [21. Tutorial, Find a route and make it yours](21.%20Tutorial%2C%20Find%20a%20route%20and%20make%20it%20yours.png)
 - [Shared top navigation](Shared%20top%20navigation.png)
 - [Shared print panel (editor and route page)](Shared%20print%20panel%20%28editor%20and%20route%20page%29.png)
 
@@ -259,6 +267,50 @@ Designed Dec 4, 2026. Mock-ups 12b to 16 (`docs/design/sources/dashboard_mockups
 
 - [x] Which option: **A** (decided Dec 5, 2026).
 - [x] Events default to **Upcoming**, so closed events are out of the way until asked for (decided Dec 4, 2026).
+
+## Tutorials for each kind of visitor (1.1.1, in design)
+
+Designed Dec 5, 2026. Mock-ups 17 to 21 (`docs/design/sources/tutorial_mockups.py`) are the real pages, reshaped.
+
+**The problem.** The tutorial hub shows every guide to everyone. Most of them (events, and the five kinds of live event) are for club organizers. Someone who isn't in a club, or isn't signed in, can't run an event, and nothing shows them what they can do: find a public route, change it to suit their own event, and print its sheets.
+
+**Three kinds of visitor** (decided Dec 5: by sign-in and role):
+
+| Visitor | Who | Tutorials on the hub |
+| --- | --- | --- |
+| **Signed out** | Anyone | Find a route and make it yours (new); TSD rally; Group drive |
+| **Signed in** | An account that isn't an organizer or admin in any club | The above, and Your routes: save, change and share (new) |
+| **Club organizer** | An organizer or admin in a club, or a site admin | Everything, in two groups: **Routes** and **Events** |
+
+- Every visitor gets a **Show all tutorials** link: the event guides aren't secret, only out of the way. A guide opened by its address always works.
+- The guides menu at the top of each tutorial lists the same guides as the hub.
+- A note under the hub says what comes next: signed out, "Sign up free to save your routes online and come back to them"; signed in, "Running an event (a rally day with teams, live scoring) is for club organizers: ask your club's admin."
+
+**New: Find a route and make it yours (signed out).** Using one of the library's public routes as the start of your own, with no account:
+
+1. **Search the route library:** words, the type, a town or county, near a place, difficulty.
+2. **Open a route:** its details (author, distance, where it starts), and its sheets.
+3. **Print its sheets as they are:** participant, rally master and measure sheets, on the page or as a PDF, with your own title, date and logo.
+4. **Open it in the editor** (new button on a public route's page, for anyone; mock-up 20): the route's text goes into the editor at `/editor`, with its title. Nothing to download first. (Downloading the text file and loading it with **Import** works too.)
+5. **Change it:** add, move or delete lines; mileages, times and RI references recalculate.
+6. **Print your version and keep it:** the sheets and PDF, and **Export** to a text file (or CSV, or the spreadsheet with formulas) to load again later with **Import**.
+7. **Next time:** sign up, and your routes are kept online with their versions (the next tutorial).
+
+**New: Your routes: save, change and share (signed in).**
+
+1. **Make it yours:** **Copy to my routes** on a public route, **+ New route**, or **Import** a text file you kept.
+2. **The route editor:** each **Save** makes a version; earlier versions can be viewed and restored.
+3. **Route details:** name, description, author and credit, where it starts, difficulty, and who can see it (private, your club, public after the event, public).
+4. **Print-ready sheets** from the route's page.
+5. **Export** text, CSV or the spreadsheet; **Share** a link, even to a private route.
+6. **My routes & events:** search and filter a long list; change many routes at once.
+
+**The TSD rally and group drive tutorials** stay as they are: they teach the route text itself, and need no account. Their hub pictures (and the Events one) still show the old Route Sheets header, so they're retaken with the rest of this work.
+
+**Open questions.**
+
+- [ ] Should a signed-out visitor's hub put **Find a route and make it yours** first (the plan), or the TSD rally tutorial, which was the app's first purpose?
+- [ ] **Open in the editor** for signed-out visitors on public routes only (the plan), or also on routes reached by a share link?
 
 ## Data model
 
