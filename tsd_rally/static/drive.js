@@ -22,7 +22,7 @@
   let cur = 0;                     // the next row to reach
   let base = 0;                    // the mileage of the last row passed (the trip meter counts from it)
   let meter = TM.fresh();
-  let closeSaid = false, minD = Infinity, fix = null, speed = null, done = false;
+  let closeSaid = false, minD = Infinity, fix = null, speed = null, done = false, lastWhere = null;
   let muted = false, wake = null;
 
   const timed = r => !!(r && (r.where || r.mileage !== null));
@@ -83,6 +83,7 @@
   // Passing a row: the trip meter starts again from its mileage; untimed rows after it are said now
   function pass(i, spoken) {
     const r = rows[i];
+    if (r.where) lastWhere = r.where;
     if (r.mileage !== null) base = r.mileage;
     else if (r.restart) base = 0;
     else base = base + meter.meters / M_PER_MI;
@@ -103,12 +104,23 @@
     $('dm-driving').hidden = true; $('dm-finish').hidden = false;
     say("You've arrived." + data.after.map(b => ' ' + b.paras.join(' ')).join(''));
   }
+  // Could the car have got to row j yet? Its position alone isn't enough: on a route that ends where
+  // it started, the car is at the finish's pin before it has driven anywhere. So it must also have
+  // driven about the distance to it since the last instruction passed (by mileage when the route has
+  // them; otherwise at least NEAR_M, unless the pin is well away from the last one passed).
+  const NEAR_M = 150;
+  function reachable(j) {
+    const r = rows[j], driven = meter.meters;
+    if (r.mileage !== null && !r.restart) return driven >= (r.mileage - base) * M_PER_MI * 0.5 - 30;
+    if (driven >= NEAR_M) return true;
+    return j === cur && !!lastWhere && !!r.where && TM.dist(lastWhere, r.where) > 2 * NEAR_M;
+  }
   function check() {
-    if (done || !fix) return;
+    if (done || !fix || !(fix.acc <= TM.MAX_ACC)) return;      // a rough reading can't place the car at a pin
     // A later instruction's position reached first: the ones before it were passed
     for (let j = cur + 1; j < Math.min(rows.length, cur + 4); j++) {
       const r = rows[j];
-      if (r.where && TM.dist([fix.lat, fix.lon], r.where) <= AT_M) {
+      if (r.where && TM.dist([fix.lat, fix.lon], r.where) <= AT_M && reachable(j)) {
         cur = j; say(label(r)); pass(j, true); return;
       }
     }
@@ -116,13 +128,15 @@
     if (!r) return;
     const d = remaining(r);
     if (d === null) return;
+    const ok = reachable(cur);
     const lead = Math.max(LEAD_M, (speed || 0) * LEAD_S);
-    if (!closeSaid && d > AT_M && d <= lead) { closeSaid = true; say('In ' + distWords(d) + ': ' + label(r)); }
-    if (r.where) {
+    const byMiles = r.mileage !== null && !r.restart && (r.mileage - base) * M_PER_MI - meter.meters <= lead;
+    if (!closeSaid && d > AT_M && d <= lead && (ok || !r.where || byMiles)) { closeSaid = true; say('In ' + distWords(d) + ': ' + label(r)); }
+    if (r.where && ok) {
       minD = Math.min(minD, d);
       if (d <= AT_M) { say(label(r)); pass(cur, true); return; }
       if (minD < 150 && d > minD + 40) { pass(cur, true); return; }     // went by a little off its pin: quietly move on
-    } else if (d <= 16) { say(label(r)); pass(cur, true); return; }
+    } else if (!r.where && d <= 16) { say(label(r)); pass(cur, true); return; }
     paint();
   }
 
@@ -181,6 +195,7 @@
     let k = i - 1;
     while (k >= 0 && rows[k].mileage === null) k--;
     base = rows[i].restart ? 0 : (k >= 0 ? rows[k].mileage : 0);
+    lastWhere = null; for (let q = i - 1; q >= 0; q--) if (rows[q].where) { lastWhere = rows[q].where; break; }
     meter = TM.fresh(); if (fix) TM.step(meter, fix);
     cur = i; closeSaid = false; minD = Infinity;
     keep(); paint();
