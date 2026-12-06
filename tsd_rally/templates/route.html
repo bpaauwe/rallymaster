@@ -23,6 +23,7 @@
  </div>
  <div class="row" style="gap:8px">
   {% if can_edit %}<a class="btn primary" href="{{ url_for('library.edit_route', rid=route.id) }}">Open in editor</a>{% endif %}
+  {% if not can_edit and not from_event %}<a class="btn primary" href="{{ url_for('library.open_in_editor', rid=route.id) }}" title="A copy of this route in the editor, to change and print. The route here stays as it is.">Open in the editor</a>{% endif %}
   {% set ed = stop_editor(route.kind) %}{% if can_edit and ed %}<a class="btn" href="{{ url_for(ed.endpoint, rid=route.id) }}">{{ ed.title }}</a>{% endif %}
   {% if can_share %}{{ route_share_menu(route, is_public) }}{% endif %}
   {% if organizer_clubs and not from_event %}<a class="btn" href="{{ url_for('events.new_event', route=route.id) }}">Create an event</a>{% endif %}
@@ -102,7 +103,7 @@
    </form>
   </section>{% endif %}
 
-  <section class="card">
+  <section class="card" id="versions">
    <h2>Version history</h2>
    <table class="list"><tbody>
    {% for v in versions %}<tr><td><strong>v{{ v.number }}</strong>{% if v.id == route.current_version_id %} · current{% endif %}{% if v.note %} · {{ v.note }}{% endif %}{% if v.n_events and can_edit %} · used by {{ v.n_events }} event{{ '' if v.n_events == 1 else 's' }}{% endif %}</td>

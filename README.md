@@ -7,7 +7,7 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 ## Why
 
 - **Easier route maintenance.** Clubs often keep routes in spreadsheets where the time formulas depend on the mileage difference between rows, so adding or deleting a row means fixing formulas. Here a route is just lines of text: add, move or delete a line and everything recalculates.
-- **Easier for first-time rally masters.** Built-in tutorials walk through a TSD rally (from a simple route to a full set of sheets), a group drive, a photo rally (from photo spots to results), a Q&A rally (from questions to results), a poker run, a course marker rally, a clue trail (from places to the place summary), and running an event from draft to closed.
+- **Easier for first-time rally masters.** Built-in tutorials walk through a TSD rally (from a simple route to a full set of sheets), a group drive, a photo rally (from photo spots to results), a Q&A rally (from questions to results), a poker run, a course marker rally, a clue trail (from places to the place summary), and running an event from draft to closed, plus finding a public route and making it yours, and keeping your routes online. The hub shows each visitor the guides they can use: signed out, the route guides; signed in, also Your routes; club organizers, everything.
 
 ## Features
 

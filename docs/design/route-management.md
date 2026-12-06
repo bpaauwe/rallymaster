@@ -309,6 +309,13 @@ Designed Dec 5, 2026. Mock-ups 17 to 21 (`docs/design/sources/tutorial_mockups.p
 
 **Decided (Dec 5).** **Find a route and make it yours** comes first on a signed-out visitor's hub. **Open in the editor** is offered on public routes and on routes opened from a share link; either way it opens a copy, and the original route can't be overwritten.
 
+**As built (Dec 5, 2026).**
+
+- **Who's looking** (`app.py` `tutorial_audience`): signed out; signed in; or a club organizer or admin, or a site admin. The hub (`templates/tutorial/index.html`) and the guides menu show the guides for each, `?all=1` shows all of them to anyone, and every guide opens by its address. Organizers see two groups, Routes and Events.
+- **New guides:** `/tutorial/find` (seven steps, with pictures from the library, a route's page, its print-ready sheets, a copy in the editor and Export) and `/tutorial/routes` (Copy to my routes, Save and Save as new version, version history and Restore, route details and visibility, printing, Export and Share, My routes). The events tutorial's card now mentions the event area.
+- **Open in the editor** (`/routes/<id>/open`, `library.open_in_editor`): on a route's page for anyone who can see it but not edit it (public, from a share link, or the club's), except when the page is reached from an event. A copy of the current version's text goes into `/editor` with the route's name, and a note says the library route stays as it is. Signed in, the note points to **Save to the library**, which makes a new route of their own.
+- **Pictures:** `tools/screenshots.py --only routes` takes the two guides' pictures and the hub cards for Find a route, Your routes, TSD rally, Group drive and Events (the last three now show the Car Rallys header).
+
 ## Data model
 
 ```mermaid

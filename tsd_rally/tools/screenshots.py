@@ -281,11 +281,15 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--only", choices=["markers", "trail", "area"], help="take only these pictures")
+    ap.add_argument("--only", choices=["markers", "trail", "area", "routes"], help="take only these pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
     cam = Camera(app, args, tmp)
+    if args.only == "routes":
+        route_guides(app, bob, cam, tsd_eid)
+        cam.close()
+        return
     if args.only in ("markers", "trail", "area"):
         {"markers": marker_rally, "trail": clue_trail, "area": event_area}[args.only](app, bob, cam)
         cam.close()
@@ -309,8 +313,6 @@ def main():
     cam.shoot(bob, f"/routes/{rid}/photo-spots/P1", [T / "photo-position.png"], width=390, height=844, full=False, wait=900,
               before=lambda pg: pg.evaluate("document.querySelector('.gpsbox').scrollIntoView({block: 'start'})"))
     cam.shoot(bob, "/editor?example=photo", [T / "photo-editor.png"], height=820, full=False)
-    cam.shoot(Client(app), "/editor?example=sample", [T / "card-tsd.png"], width=760, height=440, full=False)
-    cam.shoot(Client(app), "/editor?example=drive", [T / "card-drive.png"], width=760, height=440, full=False)
 
     print("Draft")
     cam.shoot(bob, ev(), [T / "event-draft.png", L / "11. Event page, draft.png"])
@@ -338,7 +340,6 @@ def main():
     cam.shoot(bob, ev(), [L / "12b. Make the event active.png", T / "event-make-active.png"], full=False,
               before=lambda pg: pg.click("[data-open-dialog=make-active]"))
     cam.shoot(bob, ev(), [T / "event-teams.png"], clip="#teams")
-    cam.shoot(bob, ev(), [T / "card-events.png"], width=760, height=440, full=False)
 
     print("Active")
     bob.post(ev("/stage"), {"action": "forward", "tests": "delete"})
@@ -380,6 +381,7 @@ def main():
     marker_rally(app, bob, cam)
     clue_trail(app, bob, cam)
     event_area(app, bob, cam)
+    route_guides(app, bob, cam, tsd_eid)
     cam.close()
 
 
@@ -912,6 +914,75 @@ def event_area(app, bob, cam):
     cam.shoot(phones["Sidewinders"], "/team/", [T / "area-phone.png"], width=390, height=844, full=False,
               before=lambda pg: pg.evaluate("document.getElementById('area-warn').hidden = false"))
     cam.shoot(bob, f"/events/{eid}/board", [T / "area-board.png"], full=False, wait=900, served=True)
+
+
+
+# ---------------------------------------------------------------- the route tutorials
+
+LIBRARY = (("Fall Colors Drive", "drive", "Nevada City; Grass Valley", "Nevada", "novice",
+            "A leisurely tour of the back roads at their autumn best, with a regroup at the Rough and Ready store."),
+           ("Gold Country Loop", "tsd", "Auburn; Cool; Georgetown", "Placer; El Dorado", "intermediate",
+            "A loop through the old mining towns, with two transit zones and a lunch stop in Georgetown."),
+           ("Covered Bridges Tour", "drive", "Penn Valley; Bridgeport", "Nevada", "novice",
+            "Out to the longest single-span covered bridge in the country and back by the river."))
+
+
+def route_guides(app, bob, cam, tsd_eid):
+    """Find a route and make it yours (signed out), Your routes (an account in no club), and the hub's
+    cards for the TSD rally, group drive and events tutorials."""
+    import db
+    from examples import EXAMPLES
+    T = TUTORIAL
+    print("Route tutorials")
+    with app.app_context():
+        tsd_rid = db.one("SELECT id FROM routes WHERE name = 'Autumn Classic'")["id"]
+        db.run("UPDATE routes SET visibility = 'public', area_towns = 'Auburn; Newcastle; Loomis', area_counties = 'Placer', "
+               "difficulty = 'intermediate', description = ? WHERE id = ?",
+               "A classic fall TSD through the orchards of the Placer foothills: an odometer check, two timed sections, "
+               "two checkpoints and a lunch stop.", tsd_rid)
+    for name, kind, towns, counties, diff, desc in LIBRARY:
+        r = bob.post("/routes/new", {"title": name, "data": EXAMPLES["drive" if kind == "drive" else "sample"]["text"],
+                                     "kind": kind, "visibility": "public", "action": "save"})
+        rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+        with app.app_context():
+            db.run("UPDATE routes SET area_towns = ?, area_counties = ?, difficulty = ?, description = ? WHERE id = ?",
+                   towns, counties, diff, desc, rid)
+    visitor = Client(app)
+    cam.shoot(visitor, "/", [T / "find-library.png"], height=900, full=False)
+    cam.shoot(visitor, "/", [T / "card-find.png"], width=760, height=440, full=False)
+    cam.shoot(visitor, f"/routes/{tsd_rid}", [T / "find-route.png"], height=760, full=False)
+    cam.shoot(visitor, f"/routes/{tsd_rid}", [T / "find-print.png"], clip="#print")
+    cam.shoot(visitor, f"/routes/{tsd_rid}/open", [T / "find-editor.png"], height=820, full=False)
+    cam.shoot(visitor, f"/routes/{tsd_rid}/open", [T / "find-export.png"], height=520, full=False,
+              before=lambda pg: pg.evaluate("document.getElementById('export-menu').open = true"))
+    cam.shoot(Client(app), "/editor?example=sample", [T / "card-tsd.png"], width=760, height=440, full=False)
+    cam.shoot(Client(app), "/editor?example=drive", [T / "card-drive.png"], width=760, height=440, full=False)
+    cam.shoot(bob, f"/events/{tsd_eid}", [T / "card-events.png"], width=760, height=440, full=False)
+
+    pat = Client(app).signup("Pat Ruiz", "pat@example.com")
+    cam.shoot(pat, f"/routes/{tsd_rid}", [T / "routes-copy.png"], height=520, full=False)
+    r = pat.post(f"/routes/{tsd_rid}/copy")
+    mine = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    cam.shoot(pat, f"/routes/{mine}/edit", [T / "routes-editor.png"], height=820, full=False)
+    cam.shoot(pat, f"/routes/{mine}/edit", [T / "routes-details.png"], clip="#route-details")
+    with app.app_context():
+        row = dict(db.one("SELECT * FROM routes WHERE id = ?", mine))
+        text = db.one("SELECT text FROM route_versions WHERE id = ?", row["current_version_id"])["text"]
+    import routeinfo
+    body = routeinfo.body(text).replace("Mile marker 3", "Mile marker 3 (new bridge)")
+    fields = {k: row[k] or "" for k in ("description", "author_name", "attribution_note", "start_address", "end_address",
+                                        "area_towns", "area_counties", "area_note", "difficulty", "tags")}
+    pat.post(f"/routes/{mine}/save", dict(fields, name="Autumn Classic, Loomis start", data=body, visibility="private",
+                                          action="new_version", note="Measured again in May"))
+    cam.shoot(pat, f"/routes/{mine}", [T / "routes-versions.png"], clip="#versions")
+    cam.shoot(pat, f"/routes/{mine}", [T / "card-routes.png"], width=760, height=440, full=False)
+    pat.post(f"/share/route/{mine}/link")
+    cam.shoot(pat, f"/share/route/{mine}", [T / "routes-share.png"], height=760, full=False)
+    for name in ("Gold Country Loop", "Fall Colors Drive"):
+        with app.app_context():
+            other = db.one("SELECT id FROM routes WHERE name = ?", name)["id"]
+        pat.post(f"/routes/{other}/copy")
+    cam.shoot(pat, "/dashboard", [T / "routes-dashboard.png"], clip="#my-routes")
 
 
 if __name__ == "__main__":
