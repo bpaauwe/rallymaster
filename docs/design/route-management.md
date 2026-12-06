@@ -291,7 +291,7 @@ Designed Dec 5, 2026. Mock-ups 17 to 21 (`docs/design/sources/tutorial_mockups.p
 1. **Search the route library:** words, the type, a town or county, near a place, difficulty.
 2. **Open a route:** its details (author, distance, where it starts), and its sheets.
 3. **Print its sheets as they are:** participant, rally master and measure sheets, on the page or as a PDF, with your own title, date and logo.
-4. **Open it in the editor** (new button on a public route's page, for anyone; mock-up 20): the route's text goes into the editor at `/editor`, with its title. Nothing to download first. (Downloading the text file and loading it with **Import** works too.)
+4. **Open it in the editor** (new button on a public route's page, and on a route opened from a share link, for anyone; mock-up 20): a copy of the route's text goes into the editor at `/editor`, with its title. Nothing to download first. (Downloading the text file and loading it with **Import** works too.) The editor there never saves to the library: changes are kept by exporting a file, so the original route can't be overwritten. A signed-in visitor who wants it in the library uses **Copy to my routes**, which makes a new route.
 5. **Change it:** add, move or delete lines; mileages, times and RI references recalculate.
 6. **Print your version and keep it:** the sheets and PDF, and **Export** to a text file (or CSV, or the spreadsheet with formulas) to load again later with **Import**.
 7. **Next time:** sign up, and your routes are kept online with their versions (the next tutorial).
@@ -307,10 +307,7 @@ Designed Dec 5, 2026. Mock-ups 17 to 21 (`docs/design/sources/tutorial_mockups.p
 
 **The TSD rally and group drive tutorials** stay as they are: they teach the route text itself, and need no account. Their hub pictures (and the Events one) still show the old Route Sheets header, so they're retaken with the rest of this work.
 
-**Open questions.**
-
-- [ ] Should a signed-out visitor's hub put **Find a route and make it yours** first (the plan), or the TSD rally tutorial, which was the app's first purpose?
-- [ ] **Open in the editor** for signed-out visitors on public routes only (the plan), or also on routes reached by a share link?
+**Decided (Dec 5).** **Find a route and make it yours** comes first on a signed-out visitor's hub. **Open in the editor** is offered on public routes and on routes opened from a share link; either way it opens a copy, and the original route can't be overwritten.
 
 ## Data model
 

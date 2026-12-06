@@ -1,6 +1,6 @@
 """Event area mock-ups (design for 1.1.1, Dec 5, 2026), drawn with the app's own styles (as clue_mockups.py).
 
-An event can have an event area: the smallest circle around its stops, plus a margin. A team whose
+An event can have an event area: the rectangle around its stops, plus a margin on every side. A team whose
 phone goes outside it is warned on the phone and flagged on the live board. No penalty.
 
 usage: python area_mockups.py OUT_DIR   (writes the .png images to OUT_DIR)
@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE))
 from poker_mockups import SITE_HEAD, phone_page  # noqa: E402
 
 AREA_CSS = """<style>
- .area{position:absolute;border-radius:50%;border:3px dashed #1d4ed8;background:#1d4ed80d}
+ .area{position:absolute;border:3px dashed #1d4ed8;background:#1d4ed80d}
  .area.inner{border:2px dotted #64748b;background:none}
  .mk{position:absolute;width:20px;height:20px;border-radius:5px;background:#0f172a;color:#fff;border:2px solid #fff;box-shadow:0 1px 3px #0004;
    font:700 9px/16px Inter,Arial;text-align:center;transform:translate(-50%,-50%)}
@@ -24,8 +24,6 @@ AREA_CSS = """<style>
  .tog2:after{content:"";position:absolute;right:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff}
  .out{margin:-4px -16px 14px;padding:14px 16px;background:#b91c1c;color:#fff}
  .out .h{display:block;font-size:18px;font-weight:700;margin-bottom:6px} .out p{margin:0 0 10px;font-size:15px;line-height:1.45}
- .out a{display:block;text-align:center;background:#fff;color:#b91c1c;font-weight:700;border-radius:10px;padding:12px;text-decoration:none}
- .arrow{display:inline-block;transform:rotate(135deg);font-size:20px;margin-right:6px}
  .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0 14px}
  .tile{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 14px} .tile span{font-size:13px;color:var(--muted)} .tile b{display:block;font-size:26px}
  .tile.warn{background:#fff7ed;border-color:#fdba74} .tile.warn span,.tile.warn b{color:#9a3412}
@@ -35,20 +33,19 @@ AREA_CSS = """<style>
 
 
 def stops_map(height, cars=(), center_label=True):
-    """The stops (P1..P8), the event area (dashed) and the stops' own circle (dotted), on a plain map."""
+    """The stops (S, 2..7, F), the event area (dashed) and the stops' own bounds (dotted), on a plain map."""
     stops = [(30, 70, "S"), (38, 46, "2"), (47, 58, "3"), (55, 34, "4"), (62, 52, "5"), (70, 30, "6"), (64, 70, "7"), (74, 56, "F")]
     roads = """<span class="rd" style="left:0;right:0;top:57%;height:10px;transform:rotate(-8deg)"></span>
  <span class="rd" style="left:34%;top:0;bottom:0;width:9px;transform:rotate(14deg)"></span>
  <span class="rd" style="left:66%;top:0;bottom:0;width:9px;transform:rotate(-6deg)"></span>
  <span class="rd" style="left:0;right:0;top:24%;height:8px;transform:rotate(4deg)"></span>"""
-    # the stops' circle, and the area: the same center, plus the margin
+    # the stops' own bounds (30-74% across, 30-70% down), and the area: the bounds plus the margin
     return f"""<div class="mapbox" style="height:{height}px">{roads}
- <span class="area" style="left:calc(52% - {height * .48}px);top:calc(50% - {height * .48}px);width:{height * .96}px;height:{height * .96}px"></span>
- <span class="area inner" style="left:calc(52% - {height * .33}px);top:calc(50% - {height * .33}px);width:{height * .66}px;height:{height * .66}px"></span>
- <span class="ctr" style="left:52%;top:50%"></span>
+ <span class="area" style="left:16%;right:12%;top:10%;bottom:12%"></span>
+ <span class="area inner" style="left:30%;right:26%;top:30%;bottom:30%"></span>
  """ + "".join(f'<span class="mk" style="left:{x}%;top:{y}%">{k}</span>' for x, y, k in stops) + "".join(
         f'<span class="car{" late" if late else ""}" style="left:{x}%;top:{y}%">{n}</span>' for n, x, y, late in cars) + (
-        f'<span class="lab" style="left:52%;top:calc(50% - {height * .48}px)">Event area · 6.4 mi across</span>' if center_label else "") + "</div>"
+        '<span class="lab" style="left:52%;top:10%">Event area · 5.8 by 4.1 mi</span>' if center_label else "") + "</div>"
 
 
 # 48. The event area on the event page
@@ -56,22 +53,21 @@ event = SITE_HEAD + AREA_CSS + """<nav class="small muted">My events / Gold Coun
 <h1 style="margin:6px 0 14px">Gold Country Markers</h1>
 <section class="card" style="max-width:900px"><h2 style="margin-top:0">Event area</h2>
  <label style="display:flex;gap:12px;align-items:center;margin:0 0 6px"><span class="tog2"></span>
-  <span><b>Warn teams that leave the event area</b><br><span class="small muted">A team's phone warns it when it goes outside the circle, and the live board flags the team. Nothing comes off its score.</span></span></label>
+  <span><b>Warn teams that leave the event area</b><br><span class="small muted">A team's phone warns it when it goes outside the rectangle, and the live board flags the team. Nothing comes off its score.</span></span></label>
  <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:start;margin-top:14px">
   """ + stops_map(360) + """
   <div>
-   <p style="margin:0 0 12px">A circle <b>6.4 mi across</b> around the <b>8 markers</b>, with a <b>1 mi</b> margin.</p>
-   <label style="display:flex;gap:8px;align-items:center"><b>Margin</b> <input type="number" value="1" step="0.25" style="width:80px"> <span>mi</span></label><p class="small muted" style="margin:4px 0 0">Past the outermost markers, ¼ to 10 miles.</p>
-   <p class="small muted" style="margin:12px 0 0">Leave room for wrong turns and for parking near a stop on the edge. The dotted circle is the markers' own; the dashed one, with the margin, is where teams are warned.</p>
-   <p class="small muted" style="margin:10px 0 0">The circle follows the route's markers, and is fixed once the event is active. Positions are sent only while the event runs, and only organizers see them.</p>
+   <p style="margin:0 0 12px">A rectangle <b>5.8 by 4.1 mi</b> around the <b>8 markers</b>, with a <b>1 mi</b> margin.</p>
+   <label style="display:flex;gap:8px;align-items:center"><b>Margin</b> <input type="number" value="1" step="0.25" style="width:80px"> <span>mi</span></label><p class="small muted" style="margin:4px 0 0">Past the outermost markers on every side, ¼ to 10 miles.</p>
+   <p class="small muted" style="margin:12px 0 0">Leave room for wrong turns and for parking near a stop on the edge. The dotted rectangle just holds the markers; the dashed one, with the margin, is where teams are warned.</p>
+   <p class="small muted" style="margin:10px 0 0">The rectangle follows the route's markers, and is fixed once the event is active. Positions are sent only while the event runs, and only organizers see them.</p>
    <button class="primary" style="margin-top:14px">Save event area</button>
   </div></div>
 </section></main></body></html>"""
 
 # 49. The team's phone, outside the area
 phone = phone_page(AREA_CSS + """<div class="out"><span class="h">You're outside the event area</span>
- <p><span class="arrow">↑</span>About <b>0.6 mi</b> past the edge. Head <b>southeast</b> to get back.</p>
- <a href="#">Show the way back</a></div>
+ <p style="margin:0">Turn around and head back toward the route.</p></div>
 <div class="track"><span class="dot"></span>Tracking on · keep this screen on</div>
 <div class="eyebrow">Car 33 · Sidewinders</div>
 <h1 style="margin:0">Gold Country Markers</h1>
@@ -97,7 +93,7 @@ board = SITE_HEAD + AREA_CSS + """<nav class="small muted">My events / Gold Coun
     f'<tr><td>{n}</td><td><b>{name}</b>{f"<div style=margin-top:4px><span class=flag>{flag}</span></div>" if flag else ""}</td>'
     f'<td>{f}</td><td style="font-variant-numeric:tabular-nums">{t}</td><td class="small muted">{h}</td></tr>' for n, name, f, t, h, flag in rows) + """</table>
 </div>
-<p class="small muted">The dashed circle is the event area. A team is flagged when its last two positions are outside it, and the flag clears when it's back.
+<p class="small muted">The dashed rectangle is the event area. A team is flagged when its last two positions are outside it, and the flag clears when it's back.
  On the team's page: "Outside the area 10:42 to 10:55".</p>
 </main></body></html>"""
 
