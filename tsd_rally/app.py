@@ -34,7 +34,7 @@ import re
 import secrets
 from datetime import date, timedelta
 
-from flask import (Flask, Response, abort, jsonify, redirect, render_template, request, send_from_directory,
+from flask import (Flask, Response, abort, g, jsonify, redirect, render_template, request, send_from_directory,
                    url_for)
 from markupsafe import Markup, escape
 
@@ -279,13 +279,33 @@ def register_sheet_routes(app):
         }
         return previews, facts
 
-    TUTORIALS = ("tsd", "drive", "photo", "qa", "poker", "markers", "trail", "events")
+    # The tutorials, in two groups. Who's looking decides which the hub and the guides menu show:
+    # signed out, the route guides anyone can follow; signed in, also Your routes; a club organizer
+    # (or site admin), everything. ?all=1 shows everything to anyone, and every guide opens by address.
+    ROUTE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("tsd", "TSD rally"), ("drive", "Group drive"))
+    EVENT_GUIDES = (("events", "Events"), ("photo", "Photo rally"), ("qa", "Q&A rally"), ("poker", "Poker run"),
+                    ("markers", "Course markers"), ("trail", "Clue trail"))
+    TUTORIALS = tuple(k for k, _ in ROUTE_GUIDES + EVENT_GUIDES)
+
+    def tutorial_audience():
+        import perms
+        if g.user is None:
+            return "visitor"
+        return "organizer" if perms.is_site_admin(g.user) or perms.organizer_clubs(g.user) else "account"
+
+    def tutorial_menus(guide=None):
+        aud = tutorial_audience()
+        show_all = aud == "organizer" or request.args.get("all") == "1"
+        routes = [x for x in ROUTE_GUIDES if show_all or aud == "account" or x[0] != "routes"]
+        events = list(EVENT_GUIDES) if show_all else [x for x in EVENT_GUIDES if x[0] == guide]
+        return {"audience": aud, "show_all": show_all, "route_guides": routes, "event_guides": events,
+                "guides": routes + events}
 
     @app.route("/tutorial")
     def tutorial():
-        """The tutorials: TSD rally, group drive, photo rally, Q&A rally, poker run, course marker rally,
-        clue trail and events (templates/tutorial/)."""
-        return render_template("tutorial/index.html", guide=None, previews={})
+        """The tutorials (templates/tutorial/): routes (find a route, your routes, TSD rally, group drive)
+        and events (events, and each kind of live event), shown by who's looking."""
+        return render_template("tutorial/index.html", guide=None, previews={}, **tutorial_menus())
 
     @app.route("/tutorial/<guide>")
     def tutorial_guide(guide):
@@ -293,7 +313,7 @@ def register_sheet_routes(app):
             abort(404)
         previews, facts = tutorial_previews() if guide in ("tsd", "drive") else ({}, {})
         return render_template(f"tutorial/{guide}.html", guide=guide, ex={k: v["text"] for k, v in EXAMPLES.items()},
-                               previews=previews, facts=facts)
+                               previews=previews, facts=facts, **tutorial_menus(guide))
 
     @app.route("/favicon.ico")
     def favicon():

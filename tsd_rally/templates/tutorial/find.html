@@ -1,0 +1,48 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Find a route and make it yours{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Find a route and make it yours</h1>
+<p>The route library has rally and drive routes that clubs have run and made public. Any of them can be the start of your own event: print it as it is, or change it to suit your roads and your day, and print your own sheets. You don't need an account for any of this.</p>
+
+<nav class="toc"><b>Steps</b><ol>
+ <li><a href="#f1">Search the route library</a></li>
+ <li><a href="#f2">Open a route</a></li>
+ <li><a href="#f3">Print its sheets as they are</a></li>
+ <li><a href="#f4">Open it in the editor</a></li>
+ <li><a href="#f5">Change it</a></li>
+ <li><a href="#f6">Print your version and keep it</a></li>
+ <li><a href="#f7">Next time</a></li>
+</ol></nav>
+
+<h2 id="f1">1. Search the route library</h2>
+<p>Choose <b>Route library</b> at the top. Type a few words (a route's name, a town, a road, an author or a club), or narrow the list with the filters: the type of route (TSD rally, group drive...), a town, county or area, the distance, the driving time and the difficulty. <b>Sort</b> puts the most recently updated first, or sorts by name or length.</p>
+{{ shot('find-library.png', 'The route library') }}
+
+<h2 id="f2">2. Open a route</h2>
+<p>A route's page shows who wrote it, how long it is and how long it takes to drive, where it runs, and its first lines. Routes copied or brought in from elsewhere credit their author.</p>
+{{ shot('find-route.png', "A public route's page") }}
+
+<h2 id="f3">3. Print its sheets as they are</h2>
+<p>To run the route as it is, use <b>Print-ready sheets</b> further down the page. Choose the sheet (participant or driver sheet, rally master for a TSD rally, and the measure sheet), type your own title, subtitle and date, and add your club's logo if you like. <b>Generate printable output</b> opens it to print; <b>Download PDF</b> saves it. Nothing you type here changes the route.</p>
+{{ shot('find-print.png', 'Print-ready sheets, with your own title and date') }}
+<p><b>Download</b> at the top has the same sheets as PDFs, and the route itself as a text file or CSV (and, for a TSD rally, the spreadsheet with formulas).</p>
+
+<h2 id="f4">4. Open it in the editor</h2>
+<p><b>Open in the editor</b> at the top of the route's page puts a copy of the route in the editor, with its title, ready to change. The route in the library stays as it is: nothing you do in the editor can change it.</p>
+{{ shot('find-editor.png', 'A copy of the route in the editor') }}
+<p>It's also there on a route someone sent you a share link to. (Downloading the route's text file and loading it with <b>Import</b> works too.)</p>
+
+<h2 id="f5">5. Change it</h2>
+<p>The route is plain text, one line per instruction. Add a line, delete one, move one, or change a mileage, a speed or a pause: everything after it recalculates when you generate the sheets, and references such as <code>&lt;TZ1&gt;</code> follow their lines. The <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> and <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a> tutorials explain every kind of line.</p>
+<div class="note"><p><b>Measure it.</b> Your odometer won't match the original exactly. Print the <b>measure sheet</b>, drive the route, write down your own mileages, and type them in.</p></div>
+
+<h2 id="f6">6. Print your version and keep it</h2>
+<p>Choose the sheet under <b>Output</b>, then <b>Generate printable output</b> or <b>Download PDF</b>. Title, subtitle, date and logo work as on the route's page.</p>
+<p>The editor keeps nothing once you leave. <b>Export</b> saves your version as a text file (or a CSV, or the spreadsheet with formulas for a TSD rally) on your computer.</p>
+{{ shot('find-export.png', 'Export your version to keep it') }}
+
+<h2 id="f7">7. Next time</h2>
+<p>Open the editor (<b>Make sheets</b> at the top) and load your file with <b>Import</b>, or drop it on the text box. It picks up where you left off.</p>
+<p>With a free account, your routes are kept online instead: <b>Save to the library</b> in the editor makes the route your own, with every version kept, private unless you choose to share it. The <a href="{{ url_for('tutorial_guide', guide='routes') }}">Your routes</a> tutorial carries on from there. <a href="{{ url_for('auth.login', tab='signup') }}">Sign up</a>.</p>
+{% endblock %}

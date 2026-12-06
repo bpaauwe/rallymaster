@@ -2,26 +2,35 @@
 {% block title %}Tutorials{% endblock %}
 {% block body %}
 <h1>Tutorials</h1>
-<p>Car Rallys turns a route you type into printable sheets, and runs live events from the teams' phones. Pick the tutorial for what you're making. Each one uses a real example you can open in the app.</p>
-<div class="cards">
- <a href="{{ url_for('tutorial_guide', guide='tsd') }}"><img src="{{ url_for('static', filename='tutorial/card-tsd.png') }}" alt=""><b>TSD rally</b>
-  <span>A time-speed-distance route: participant instructions, the rally master sheet with perfect times and checkpoint times, out points, transit zones and the measure sheet. Ten steps.</span></a>
- <a href="{{ url_for('tutorial_guide', guide='drive') }}"><img src="{{ url_for('static', filename='tutorial/card-drive.png') }}" alt=""><b>Group drive</b>
-  <span>Turn-by-turn instructions with no timing: a driver sheet with Before and After boxes, regroup notes and a measure sheet.</span></a>
- <a href="{{ url_for('tutorial_guide', guide='photo') }}"><img src="{{ url_for('static', filename='tutorial/phone-list.png') }}" alt="" style="object-position:center 35%"><b>Photo rally</b>
-  <span>Teams find places from photos and mark them on their phones; the closest marks win. Write the route, capture the spots, run the event and publish the results.</span></a>
- <a href="{{ url_for('tutorial_guide', guide='qa') }}"><img src="{{ url_for('static', filename='tutorial/qa-phone-list.png') }}" alt="" style="object-position:center 62%"><b>Q&amp;A rally</b>
-  <span>Teams answer questions about the route on their phones: text, numbers, multiple choice and photos. Write the questions, grade as answers come in, and publish the results.</span></a>
- <a href="{{ url_for('tutorial_guide', guide='poker') }}"><img src="{{ url_for('static', filename='tutorial/poker-phone-hand.png') }}" alt="" style="object-position:center 55%"><b>Poker run</b>
-  <span>Teams collect a playing card at each card stop, most as they drive past, and the best hand wins. Set up the stops, deal from a shoe, settle ties with a draw-off.</span></a>
- <a href="{{ url_for('tutorial_guide', guide='markers') }}"><img src="{{ url_for('static', filename='tutorial/markers-phone-found.png') }}" alt="" style="object-position:center 55%"><b>Course marker rally</b>
-  <span>Teams follow the route instructions while their phones find hidden markers: points on the right roads, penalties on the wrong ones. Place the markers, watch the board, read the trap report.</span></a>
- <a href="{{ url_for('tutorial_guide', guide='trail') }}"><img src="{{ url_for('static', filename='tutorial/trail-phone-clue.png') }}" alt="" style="object-position:center 35%"><b>Clue trail</b>
-  <span>Hide and seek with cars: each clue leads to a place, and finding it shows the next. Write the clues, choose the order and the help, and see which places stumped the teams.</span></a>
- <a href="{{ url_for('tutorial_guide', guide='events') }}"><img src="{{ url_for('static', filename='tutorial/card-events.png') }}" alt=""><b>Events</b>
-  <span>Put a saved route on a date: the print list, organizers and helpers, sharing, and the stages every event moves through, from draft to closed.</span></a>
-</div>
-<div class="note"><p>Using the editor without an account? The TSD rally and group drive tutorials need nothing else. Saving routes, events, photo rallies, Q&amp;A rallies, poker runs, course marker rallies and clue trails need an account and a club.</p></div>
+{% set cards = {
+ 'find': ('card-find.png', 'top', 'Find a route and make it yours', "Search the library of public routes, print one as it is, or open it in the editor, change it to suit your event, and print your own sheets. No account needed."),
+ 'routes': ('card-routes.png', 'top', 'Your routes: save, change and share', "Copy a public route to My routes, or start one. Keep versions you can go back to, set who can see it, print, export and share it."),
+ 'tsd': ('card-tsd.png', 'top', 'TSD rally', "A time-speed-distance route: participant instructions, the rally master sheet with perfect times and checkpoint times, out points, transit zones and the measure sheet. Ten steps."),
+ 'drive': ('card-drive.png', 'top', 'Group drive', "Turn-by-turn instructions with no timing: a driver sheet with Before and After boxes, regroup notes and a measure sheet."),
+ 'events': ('card-events.png', 'top', 'Events', "Put a saved route on a date: the print list, organizers and helpers, sharing, the event area, and the stages every event moves through, from draft to closed."),
+ 'photo': ('phone-list.png', 'center 35%', 'Photo rally', "Teams find places from photos and mark them on their phones; the closest marks win. Write the route, capture the spots, run the event and publish the results."),
+ 'qa': ('qa-phone-list.png', 'center 62%', 'Q&A rally', "Teams answer questions about the route on their phones: text, numbers, multiple choice and photos. Write the questions, grade as answers come in, and publish the results."),
+ 'poker': ('poker-phone-hand.png', 'center 55%', 'Poker run', "Teams collect a playing card at each card stop, most as they drive past, and the best hand wins. Set up the stops, deal from a shoe, settle ties with a draw-off."),
+ 'markers': ('markers-phone-found.png', 'center 55%', 'Course marker rally', "Teams follow the route instructions while their phones find hidden markers: points on the right roads, penalties on the wrong ones. Place the markers, watch the board, read the trap report."),
+ 'trail': ('trail-phone-clue.png', 'center 35%', 'Clue trail', "Hide and seek with cars: each clue leads to a place, and finding it shows the next. Write the clues, choose the order and the help, and see which places stumped the teams."),
+} %}
+{% macro deck(list) %}<div class="cards">{% for k, _ in list %}{% set c = cards[k] %}
+ <a href="{{ url_for('tutorial_guide', guide=k) }}"><img src="{{ url_for('static', filename='tutorial/' + c[0]) }}" alt=""{% if c[1] != 'top' %} style="object-position:{{ c[1] }}"{% endif %}><b>{{ c[2] }}</b>
+  <span>{{ c[3] }}</span></a>{% endfor %}
+</div>{% endmacro %}
+{% if audience == 'visitor' %}
+<p>Car Rallys turns a route into printable sheets. Start from one of the library's public routes, or write your own. Each tutorial uses a real example you can open in the app.</p>
+{% else %}
+<p>Car Rallys turns a route you type into printable sheets{% if show_all %}, and runs live events from the teams' phones{% endif %}. Pick the tutorial for what you're making. Each one uses a real example you can open in the app.</p>
+{% endif %}
+{% if event_guides %}<h2 class="grp">Routes</h2><p class="muted grp-sub">Find, write and keep routes, and print their sheets.</p>{% endif %}
+{{ deck(route_guides) }}
+{% if event_guides %}<h2 class="grp">Events</h2><p class="muted grp-sub">Run a route on a date, with teams on their phones.</p>
+{{ deck(event_guides) }}{% endif %}
+{% if audience == 'visitor' %}<div class="note"><p><b><a href="{{ url_for('auth.login', tab='signup') }}">Sign up free</a></b> to save your routes online, with every version, and come back to them from any computer.</p></div>
+{% elif audience == 'account' %}<div class="note"><p>Running an event (a rally day with teams on their phones, live scoring, results) is for club organizers. Ask your club's admin to make you one.</p></div>
+{% else %}<div class="note"><p>Using the editor without an account? The route tutorials need nothing else.</p></div>{% endif %}
+{% if audience != 'organizer' %}<p class="allx">{% if show_all %}<a href="{{ url_for('tutorial') }}">Show only the route tutorials</a>{% else %}<a href="{{ url_for('tutorial', all=1) }}">Show all tutorials</a> <span class="muted">· running events, for club organizers</span>{% endif %}</p>{% endif %}
 <script>
 // Links to the old single-page tutorial (/tutorial#s7) go to the same step in its new place.
 (function () {

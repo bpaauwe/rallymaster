@@ -294,6 +294,24 @@ def route_text(rid):
                     "author": route["author_name"]})
 
 
+@bp.route("/routes/<int:rid>/open")
+def open_in_editor(rid):
+    """A copy of the route in the editor at /editor, for anyone who can see it (a public route, or one
+    opened from a share link): change it, print it, export it. That editor never saves over a library
+    route, so the original stays as it is; Copy to my routes is how to keep a copy online."""
+    from app import editor_context
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    v = version_of(route)
+    ctx = editor_context(kind=route["kind"])
+    text = routeinfo.body(visible_text(route, v["text"]))
+    ctx["sample"] = text
+    ctx["form"] = dict(ctx["form"], title=route["name"], subtitle="")
+    ctx["samples"][ctx["kind"]] = {"text": text, "title": route["name"], "subtitle": ""}
+    return render_template("index.html", fixed=True, mode_ctx="scratch", copied_from=route, **ctx)
+
+
 # ---------------------------------------------------------------- the editor
 
 def editor_page(route=None, version=None, values=None, kind=None, status=200):

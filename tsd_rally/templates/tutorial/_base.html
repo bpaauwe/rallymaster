@@ -25,6 +25,7 @@
  figure.preview{margin:1rem 0} figure.preview figcaption{font-size:13px;opacity:.75;margin-bottom:.2rem}
  figure.preview iframe{width:100%;border:1px solid #8886;border-radius:6px;background:#fff}
  .tip{opacity:.8;font-size:14px}
+ .grp{margin:1.8rem 0 .3rem} .grp-sub{margin:0 0 .8rem} .allx{margin:1rem 0 0}
  .guides{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 1.4rem}
  .guides a{padding:.3rem .75rem;border:1px solid #8886;border-radius:999px;text-decoration:none;font-size:14px}
  .guides a[aria-current]{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:600}
@@ -49,7 +50,6 @@
 <figure class="preview"><figcaption>{{ caption }}</figcaption>
  <iframe srcdoc="{{ previews[key] }}" style="height:{{ h }}px" title="{{ caption }}"></iframe></figure>
 {% endmacro %}
-{% set guides = [('tsd', 'TSD rally'), ('drive', 'Group drive'), ('photo', 'Photo rally'), ('qa', 'Q&A rally'), ('poker', 'Poker run'), ('markers', 'Course markers'), ('trail', 'Clue trail'), ('events', 'Events')] %}
 {% if guide %}<nav class="guides" aria-label="Tutorials"><a href="{{ url_for('tutorial') }}">All tutorials</a>
  {% for k, l in guides %}<a href="{{ url_for('tutorial_guide', guide=k) }}"{% if k == guide %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</nav>{% endif %}
 {% block body %}{% endblock %}
