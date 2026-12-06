@@ -134,6 +134,15 @@ The event area (design for 1.1.1, Dec 5, 2026, `sources/area_mockups.py`):
 - [49. Phone, outside the event area](live-events/49.%20Phone%2C%20outside%20the%20event%20area.png)
 - [50. Live board, a team outside the area](live-events/50.%20Live%20board%2C%20a%20team%20outside%20the%20area.png)
 
+Drive mode for group drives (design for 1.2.0, Dec 6, 2026, `sources/drive_mockups.py`):
+
+- [51. Group drive event, Drive mode](live-events/51.%20Group%20drive%20event%2C%20Drive%20mode.png)
+- [52. Phone, drive mode, start](live-events/52.%20Phone%2C%20drive%20mode%2C%20start.png)
+- [53. Phone, drive mode, driving](live-events/53.%20Phone%2C%20drive%20mode%2C%20driving.png)
+- [54. Phone, drive mode, at the finish](live-events/54.%20Phone%2C%20drive%20mode%2C%20at%20the%20finish.png)
+- [55. Phone, measure mode](live-events/55.%20Phone%2C%20measure%20mode.png)
+- [56. Positions page](live-events/56.%20Positions%20page.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -1207,6 +1216,76 @@ Built Dec 5, 2026 (`static/track.js`, `area.py`, `board.py`, `static/board.js`, 
 ### Open questions
 
 None.
+
+## Phase 7: drive mode for group drives (1.2.0, in design)
+
+Design Dec 6, 2026. Mock-ups 51 to 56 (`sources/drive_mockups.py`).
+
+On a group drive the driver is often alone in the car, so nobody can read the printed instructions out loud. **Drive mode** is a page on the driver's phone that reads each instruction aloud as the car comes up to it, and again at it. It also shows a map with the car's position. It's not satellite navigation: there's no rerouting, and the route stays the club's own instructions.
+
+### Decided (Dec 6)
+
+- **For the participants of a group drive event**, on their own phones.
+- **It speaks each instruction twice:** once when the car is close ("In a quarter mile: left at the stop sign onto Oak Road") and again when it gets there ("Left at the stop sign onto Oak Road"). No Next or Back buttons.
+- **A map with the car's position**, and the route's instructions on it where they have a position.
+- **No rerouting.**
+- **Positions for instructions:** worth exploring, as below. With them, drive mode is much more reliable.
+
+### How drive mode knows where the car is along the route
+
+Two ways, used together:
+
+1. **By mileage (works for any group drive):** the phone measures how far it has driven since the last instruction, from GPS, as a trip meter does. It starts that count again from zero at each instruction, so GPS drift (a percent or two) doesn't build up. "Close" is a quarter mile before the instruction's mileage, or 20 seconds at the car's speed if that's farther. "At" is when the mileage is reached.
+2. **By position (when the instruction has one):** "close" is a quarter mile from the instruction's position, or 20 seconds away, and "at" is within 150 ft. This doesn't drift, works at a wrong turn and back, and shows the instruction on the map. A line with a position counts by position; the others go by mileage from the last one passed.
+
+The phone moves on to the next instruction when it says "at", or when it passes an instruction's position without saying it (a missed one is said once, briefly). A NOTE line (a regroup stop) is spoken at its place like an instruction. The Before box is shown on the start screen; the After box is spoken at the finish.
+
+**Tap to fix** (not Next and Back): if the phone is clearly on the wrong instruction, a passenger can tap the right one in the list. With positions it rarely matters.
+
+### Positions for instructions
+
+An optional fourth field on a `[ROUTE]` line holds where the instruction happens: `3.45 | Right at T onto County Rd 5 | | 38.9412,-121.0360`. It lives in the route text, so it survives edits, copies and files, and the printed sheets never show it. Three ways to fill it in:
+
+- **Measure the route with a phone (55):** an organizer drives the route with the route open in **Measure mode** and taps **Here** at each instruction. Each tap saves the instruction's position and its mileage from the phone's trip meter, and the whole drive is kept as the route's line for the map. Measuring with a phone has been on the wish list anyway (the measure sheet is the paper version of this). Taps are saved like the stop editors' changes, held without signal and kept as a draft until **Save version**. A second pass can redo single instructions.
+- **Drag a pin on a map (56):** the **Positions** page lists the instructions beside a map, and a pin can be placed or moved for each, with search. It's good for fixing one, or for planning a route at a desk.
+- **Type or paste** latitude and longitude into the field.
+
+**The route's line:** a measuring drive keeps its GPS track (simplified to about one point every 30 m) with the route version, so drive mode can draw the road ahead. Without a track, the map shows the instructions' positions joined by straight dashed lines, or nothing.
+
+### Getting it onto the participants' phones
+
+A group drive event is printed-only today. It gets a **Drive mode** section (51): one link for the event, with **Copy**, a QR code card to print, and the same link for an NFC tag. Anyone with the link opens drive mode for that event's route version, with no account, no teams and no sign-in. The link works from when the event is open until a week after its date. It can be turned off or replaced.
+
+Drive mode sends nothing back: the car's position stays on the phone. (An event area, or a live board for group drives, could come later with the live engine.)
+
+### On the phone (52 to 54)
+
+- **Start (52):** the route's title and date, the Before box, the voice on or off, and **Start**. The tap is needed for iPhones to allow speaking. It asks for location then, and keeps the screen on.
+- **Driving (53):** the map at the top (the route line, instruction pins, the car as a blue arrow, and north up or travel up). Below it, the next instruction in large type with its distance counting down ("0.3 mi"), then the next two or three, smaller. A speaker icon shows when it's speaking. **Mute** and **Repeat** are the only buttons.
+- **At the finish (54):** the After box, spoken and shown.
+- **Without signal:** the route, the voice and the car's position all work, once the page has been opened with signal. Only the map's background (the roads) needs signal; the route line and pins are drawn without it. The page saves itself on the phone, as the stop editors do.
+- **The screen must stay on** with the page open: a web page can't speak once the phone is locked. The page keeps the screen awake while driving and says so at the start, as live events do. Phones should be in a mount.
+
+### Words and voice
+
+- The text is read without its markup (`**Left**` becomes "Left"); `<LABEL>` references read as their RI number ("RI 12"). Abbreviations a club uses (St, Rd, Hwy, CR, SR) are read out in full.
+- Distances use the event's units: "In a quarter mile", "In 400 feet" (or meters and km).
+- It uses the phone's own voice, in the phone's language. A **Voice** test button on the start screen says a sample.
+
+### Build order
+
+1. This design and the mock-ups.
+2. Positions on `[ROUTE]` lines (parsing, kept out of the sheets, files), the Positions page with a map (56), and the route's line.
+3. Measure mode (55): Here at each instruction, the trip meter, mileages and positions as a draft, the track.
+4. The Drive mode link on group drive events (51), drive mode on the phone (52 to 54), and speaking. Working without signal.
+5. Tutorial (the group drive tutorial gets drive mode and measuring), screenshots, version 1.2.0.
+
+### Open questions
+
+- [ ] **Access:** one link per event with no sign-in (the plan), or join as a team with a code, QR or NFC, as live events do? The link is simpler. Teams would allow a live board later.
+- [ ] **Tap to fix:** keep it as the only correction, or leave it out as well?
+- [ ] **Measure mode filling in mileages:** should a measuring drive replace the typed mileages (the plan), or only add positions and leave the mileages as typed?
+- [ ] **TSD rallies:** leave them out (the plan): speaking during a timed event could count as outside help.
 
 ## Open questions
 
