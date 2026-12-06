@@ -107,7 +107,7 @@ def test_kinds_registry():
 def test_live_route_csv_and_stats_and_sheet():
     text = routeinfo.compose("poker", "Loop", ROUTE)
     rows = routeinfo.to_csv("poker", text).splitlines()
-    assert rows[1] == "Title,Loop" and rows[2] == "Mileage,Instruction,Label"
+    assert rows[1] == "Title,Loop" and rows[2] == "Mileage,Instruction,Label,Position"
     assert "C2 | card | 38.7421,-120.7987 | hidden r=60m" in "\n".join(rows)     # one-cell row, kept as typed
     assert routeinfo.stats("poker", text)["n_instructions"] == 3
     import sheet

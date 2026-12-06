@@ -25,7 +25,7 @@ class Kind:
     enabled: bool = True          # offered in the editor, library filters and type changes
 
 
-DRIVE_COLUMNS = ("Mileage", "Instruction", "Label")
+DRIVE_COLUMNS = ("Mileage", "Instruction", "Label", "Position")
 
 KINDS = {k.key: k for k in (
     Kind("tsd", "TSD rally", "tsd", ("Mileage", "Instruction", "Speed", "Pause", "Suffix", "General")),

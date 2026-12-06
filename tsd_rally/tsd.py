@@ -44,6 +44,7 @@ class Row:
     out_kind: str = ""              # 'tod' | 'nextmin' | 'fixed' | 'rel'
     out_time: float | None = None   # clock seconds: the TOD, the arrival to assume, or a fixed time
     out_rel: float | None = None    # legacy '+N': seconds after the start of the preceding section
+    where: tuple | None = None      # group drives: (lat, lon) where the instruction happens, for drive mode
 
 
 @dataclass

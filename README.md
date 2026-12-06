@@ -150,6 +150,10 @@ Teams answer questions about the route on their phones; the app scores what it c
 
 A live event can warn teams that leave the area around its stops. On the event page, **Event area** turns it on: a rectangle around every stop with a position, plus a margin on every side (1 mile by default). With it on, every team's phone sends its position while the event runs, as poker runs and course marker rallies already do. A phone that goes outside shows a red warning (it checks itself, so it needs no signal), and the live board counts and flags teams outside and draws the area (`area.py`, `static/track.js`). The events tutorial covers it.
 
+## Group drive positions
+
+A group drive line can have a fourth field: where the instruction happens, as latitude,longitude (`2.10 | Right at the T | | 38.9412,-121.0360`). It's never printed. The route's **Positions** page places them on a map (`drive_positions.py`). Drive mode (1.2.0) uses them to read each instruction aloud as the car comes up to it.
+
 ## Running a clue trail
 
 Each team's phone shows one clue at a time; finding the place shows its story and the next clue. Time doesn't count: places found earn points, less any help bought. The tutorial's clue trail guide walks through it with screenshots.

@@ -66,7 +66,7 @@
  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  body[data-kind=drive] .tsd-only,body[data-kind=tsd] .drive-only{display:none!important}
  /* help for one route type only (a photo rally uses the group drive layout, plus its own [STOPS] help) */
- [data-for-type]{display:none} body[data-type=photo] [data-for-type~=photo],body[data-type=hunt] [data-for-type~=hunt]{display:revert}
+ [data-for-type]{display:none} body[data-type=photo] [data-for-type~=photo],body[data-type=hunt] [data-for-type~=hunt],body[data-type=drive] [data-for-type~=drive]{display:revert}
  body[data-type=photo] [data-not-type~=photo],body[data-type=hunt] [data-not-type~=hunt]{display:none}
  /* Route mode: the route's own details and Save buttons */
  .flash{margin:0 0 .8rem;padding:.6rem .8rem;border-radius:6px;background:#1d4ed81a;border:1px solid #1d4ed855}
@@ -211,6 +211,7 @@
    <tr><td><code>| Stay in the right lane</code></td><td>A numbered instruction with no mileage. A line with no <code>|</code> at all works the same way.</td></tr>
    <tr><td><code>NOTE | **REGROUP** here</code></td><td>A line with no number and no mileage, for a regroup stop or a warning.</td></tr>
    <tr><td><code>6.05 | Right into the vista | VISTA</code></td><td>The optional third field is a <b>label</b>, never printed. <code>&lt;VISTA&gt;</code> anywhere else (in an instruction, or in the Before or After text) is replaced by that instruction's number, and stays right when you add or delete lines.</td></tr>
+   <tr data-for-type="drive"><td><code>2.10 | Right at the T | | 38.9412,-121.0360</code></td><td>The optional fourth field is where the instruction happens (latitude, longitude), never printed. Drive mode reads the instruction aloud as the car comes up to it, and shows it on its map. A saved route's <b>Positions</b> page places them on a map; a measuring drive on a phone fills them in.</td></tr>
    <tr><td>Comment</td><td>A line starting with <code>#</code> is ignored, in any section.</td></tr>
   </table>
   <p>Mileages are optional; enter them to 1/1000 mile if you like (the sheet shows 1/100 mile). <code>**bold**</code>, <code>*italic*</code> and <code>\n</code> (new line) work as they do for TSD routes.</p>
@@ -390,7 +391,7 @@ function textToCsv(text, head) {
     data.push({ cells, pad: true });
   }
   const rows = head.map(([k, v]) => [k, v]);
-  if (data.length) rows.push(layout === 'drive' ? ['Mileage', 'Instruction', 'Label']
+  if (data.length) rows.push(layout === 'drive' ? ['Mileage', 'Instruction', 'Label', 'Position']
                              : ['Mileage', 'Instruction', 'Speed', 'Pause', 'Suffix', 'General']);
   for (const d of data) {
     const cells = d.cells.slice();

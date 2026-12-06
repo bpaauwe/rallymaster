@@ -1276,6 +1276,18 @@ Drive mode sends nothing back: the car's position stays on the phone. (An event 
 - Distances use the event's units: "In a quarter mile", "In 400 feet" (or meters and km).
 - It uses the phone's own voice, in the phone's language. A **Voice** test button on the start screen says a sample.
 
+### As built: positions and the route's line (step 2)
+
+Built Dec 6, 2026 (`drive.py`, `drive_positions.py`, `templates/positions.html`, `static/positions.js`).
+
+- **The fourth field:** `drive.parse_where` reads `lat,lon`. A field that isn't a position is reported as an error on that line. The sheets, the PDF and the spreadsheet never show it. The CSV exports (the library's, and the editor's Export) get a **Position** column. The editor's help for group drives explains the field.
+- **Positions page** (`/routes/<id>/positions`, for a group drive's editors; linked from the route page and the editor's save bar):
+  - The instructions and NOTE lines are listed beside a map. Pick a line, then click the map or drag its pin; **Remove this position** clears it. The changes stay in the page.
+  - **Save version** writes them into the route text as one new version ("Positions: 2 instructions"), carrying the stops forward. If the route was saved elsewhere in the meantime, nothing is saved, and the page says so.
+  - Search uses OpenStreetMap's Nominatim, from the browser.
+- **The route's line:** `route_tracks` holds one line per route (the last measuring drive), simplified to about one point every 30 m (`drive_positions.save_track`). The Positions page draws it. Measure mode (step 3) records it.
+- Positions are only for group drives for now (`drive_positions.KINDS`).
+
 ### Build order
 
 1. This design and the mock-ups.
