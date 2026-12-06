@@ -109,7 +109,8 @@ def test_measure_page(app, client):
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Fall Colors Drive", TWO, kind="drive")
     page = bob.get(f"/routes/{rid}/measure").data.decode()
-    assert "Start measuring" in page and "measure.js" in page and "<svg" in page
+    assert "Start measuring" in page and "measure.js" in page and "tripmeter.js" in page and "<svg" in page
+    assert "My routes &amp; events" not in page and "Breadcrumb" not in page     # a screen of its own
     rows = json.loads(__import__("html").unescape(page.split('data-rows="')[1].split('"')[0]))
     assert [r["restart"] for r in rows] == [False, False, False, False, True, False]
     assert f'href="/routes/{rid}/measure"' in bob.get(f"/routes/{rid}/positions").data.decode()
@@ -153,3 +154,16 @@ def test_measure_is_for_editors(app, client):
     vid = row(app, "SELECT current_version_id AS v FROM routes")["v"]
     assert post_measure(ann, rid, {"version": vid, "taps": {}}).status_code == 403
     assert bob.c.post(f"/routes/{rid}/measure", data="{}", content_type="application/json").status_code == 400   # no token
+
+
+def test_trip_meter_ignores_gps_wander():
+    """tests/js/tripmeter_test.js: a parked car adds nothing; drives at 9 to 60 mph read within a few percent."""
+    import os
+    import shutil
+    import subprocess
+    import pytest
+    if shutil.which("node") is None:
+        pytest.skip("Node isn't installed")
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "js", "tripmeter_test.js")],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr + r.stdout
