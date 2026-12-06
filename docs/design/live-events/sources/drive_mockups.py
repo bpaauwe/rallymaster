@@ -113,16 +113,16 @@ finish = phone_page(CSS + """<div style="margin:-6px -18px 12px">""" + route_map
 
 # 55. Phone, measure mode
 measure = phone_page(CSS + """<div class="eyebrow">Measuring · Fall Colors Drive</div>
-<div class="row between" style="align-items:flex-end;margin:6px 0 14px"><div><div class="small muted">Trip meter</div><div class="odo">7.28</div></div>
+<div class="row between" style="align-items:flex-end;margin:6px 0 14px"><div><div class="small muted">Trip meter</div><div class="odo">7.284</div></div>
  <div class="small muted" style="text-align:right">mi since the start<br>GPS ±16 ft</div></div>
 <div class="boxtxt" style="margin-bottom:12px"><b class="h">Next: instruction 7 · typed 7.30</b><span style="font-size:18px;font-weight:700">Straight at the 4-way onto Bitney Springs Rd</span></div>
 <span class="here">Here</span>
 <div class="row" style="gap:8px;margin-top:10px"><span class="ghost" style="flex:1">Skip this one</span><span class="ghost" style="flex:1">Undo last</span></div>
 <h2 class="list-head" style="margin-top:18px">Measured</h2>
-<div class="done-row"><span class="ok">&#10003;</span><b style="width:22px">6</b><span style="flex:1">Regroup at the store</span><span class="small">5.62 <span class="muted">(5.60)</span></span></div>
-<div class="done-row"><span class="ok">&#10003;</span><b style="width:22px">5</b><span style="flex:1">Right at the T onto County Rd 5</span><span class="small">2.13 <span class="muted">(2.10)</span></span></div>
-<div class="done-row"><span class="ok">&#10003;</span><b style="width:22px">4</b><span style="flex:1">Left at the stop sign onto Oak Rd</span><span class="small">1.21 <span class="muted">(1.20)</span></span></div>
-<p class="tiny muted" style="margin-top:10px">Each Here saves the instruction's position and its mileage from the trip meter (typed mileage in brackets). The drive is kept as the route's line. Nothing changes until Save version, back on the route; this works without signal.</p>""")
+<div class="done-row"><span class="ok">&#10003;</span><b style="width:22px">6</b><span style="flex:1">Regroup at the store</span><span class="small">5.618 <span class="muted">(5.60)</span></span></div>
+<div class="done-row"><span class="ok">&#10003;</span><b style="width:22px">5</b><span style="flex:1">Right at the T onto County Rd 5</span><span class="small">2.127 <span class="muted">(none)</span></span></div>
+<div class="done-row"><span class="ok">&#10003;</span><b style="width:22px">4</b><span style="flex:1">Left at the stop sign onto Oak Rd</span><span class="small">1.206 <span class="muted">(1.20)</span></span></div>
+<p class="tiny muted" style="margin-top:10px">Each Here saves the instruction's position and its mileage, to 1/1000 mile, from the trip meter; it replaces the typed mileage (in brackets). The drive is kept as the route's line. Nothing changes until Save version, back on the route; this works without signal.</p>""")
 
 # 56. Positions page
 positions = SITE_HEAD + CSS + """<nav class="small muted">My routes / Fall Colors Drive / positions</nav>

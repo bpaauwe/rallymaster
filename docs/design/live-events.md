@@ -1219,7 +1219,7 @@ None.
 
 ## Phase 7: drive mode for group drives (1.2.0, in design)
 
-Design Dec 6, 2026. Mock-ups 51 to 56 (`sources/drive_mockups.py`).
+Design Dec 6, 2026; decisions the same day. Mock-ups 51 to 56 (`sources/drive_mockups.py`).
 
 On a group drive the driver is often alone in the car, so nobody can read the printed instructions out loud. **Drive mode** is a page on the driver's phone that reads each instruction aloud as the car comes up to it, and again at it. It also shows a map with the car's position. It's not satellite navigation: there's no rerouting, and the route stays the club's own instructions.
 
@@ -1230,6 +1230,10 @@ On a group drive the driver is often alone in the car, so nobody can read the pr
 - **A map with the car's position**, and the route's instructions on it where they have a position.
 - **No rerouting.**
 - **Positions for instructions:** worth exploring, as below. With them, drive mode is much more reliable.
+- **One link per event**, with no sign-in (decided Dec 6).
+- **Tap to fix stays:** tapping an instruction in the list is the one way to correct the phone.
+- **The app is how group drives are measured from now on.** A measuring drive replaces the typed mileages. Older routes were measured with a car's odometer, or have no mileages at all; measuring them once in Measure mode brings them up to date. Mileages are measured to 1/1000 mile, as with the GPS odometer used today.
+- **Not for TSD rallies:** no voice help in a timed event. Photo rallies and poker runs may get it later (see below).
 
 ### How drive mode knows where the car is along the route
 
@@ -1246,7 +1250,7 @@ The phone moves on to the next instruction when it says "at", or when it passes 
 
 An optional fourth field on a `[ROUTE]` line holds where the instruction happens: `3.45 | Right at T onto County Rd 5 | | 38.9412,-121.0360`. It lives in the route text, so it survives edits, copies and files, and the printed sheets never show it. Three ways to fill it in:
 
-- **Measure the route with a phone (55):** an organizer drives the route with the route open in **Measure mode** and taps **Here** at each instruction. Each tap saves the instruction's position and its mileage from the phone's trip meter, and the whole drive is kept as the route's line for the map. Measuring with a phone has been on the wish list anyway (the measure sheet is the paper version of this). Taps are saved like the stop editors' changes, held without signal and kept as a draft until **Save version**. A second pass can redo single instructions.
+- **Measure the route with a phone (55):** an organizer drives the route with the route open in **Measure mode** and taps **Here** at each instruction. Each tap saves the instruction's position and its mileage, to 1/1000 mile, from the phone's trip meter, and the whole drive is kept as the route's line for the map. The measured mileages replace the typed ones, and fill them in where a route has none. This is now the way to measure a group drive; the measure sheet stays for anyone measuring with a car's odometer. Taps are saved like the stop editors' changes, held without signal and kept as a draft until **Save version**. A second pass can redo single instructions.
 - **Drag a pin on a map (56):** the **Positions** page lists the instructions beside a map, and a pin can be placed or moved for each, with search. It's good for fixing one, or for planning a route at a desk.
 - **Type or paste** latitude and longitude into the field.
 
@@ -1282,10 +1286,11 @@ Drive mode sends nothing back: the car's position stays on the phone. (An event 
 
 ### Open questions
 
-- [ ] **Access:** one link per event with no sign-in (the plan), or join as a team with a code, QR or NFC, as live events do? The link is simpler. Teams would allow a live board later.
-- [ ] **Tap to fix:** keep it as the only correction, or leave it out as well?
-- [ ] **Measure mode filling in mileages:** should a measuring drive replace the typed mileages (the plan), or only add positions and leave the mileages as typed?
-- [ ] **TSD rallies:** leave them out (the plan): speaking during a timed event could count as outside help.
+None.
+
+### Later
+
+- **Photo rallies and poker runs:** drive mode on their route instructions, alongside the team's page. Not for TSD rallies.
 
 ## Open questions
 
