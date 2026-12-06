@@ -1304,6 +1304,24 @@ Built Dec 6, 2026 (`drive_positions.measure`, `templates/measure.html`, `static/
 - **Kept on the phone:** the taps, the meter and the track are stored in the browser (per route and version) until **Save version**, so the drive needs no signal and survives the page being closed or reloaded.
 - **Save version** posts it all as JSON, with the CSRF token in a header (`X-CSRF-Token`, now accepted for any POST). The server writes the mileages (`0.452`, keeping a leading `@`) and positions into the route text as one new version ("Measured on a phone: 5 lines"), and keeps the track as the route's line. If the route has been saved since, nothing is written, and the phone keeps the measurements.
 
+### As built: the drive link and drive mode (step 4)
+
+Built Dec 6, 2026 (`drive_mode.py`, `templates/drive_mode.html`, `static/drive.js`).
+
+- **The link:** a group drive event's page has a **Drive mode** section (draft, open, active and closed): **Make the drive link**, then the link with **Copy**, **Print QR code cards** (6 to a page), **Make a new link** (the old one stops working) and **Turn off**. The token is kept in the event's settings (`{"drive": {"token"}}`). It shows how many instructions have a position, with links to Positions and Measure mode. The link works once the event is open, and until 7 days after the event's date; a draft or cancelled event, or an old link, shows a page saying why (404 or 410).
+- **The phone page** (`/drive/<token>`): a screen of its own, like Measure mode. The start screen has the Before box, **Read the instructions aloud**, **Test the voice** and **Start**. Start is the tap that lets an iPhone speak; it turns on GPS and keeps the screen awake. The drive screen has a map (north up, following the car, the route's line, numbered pins) above the distance to the next instruction, the instruction, and the whole list; then **Mute** and **Repeat**. The finish shows the After box, and says it.
+- **When it speaks:** each instruction once when close ("In a quarter mile: right onto Main Street"): a quarter mile, or 20 seconds at the car's speed if that's further. Then again at it.
+  - With a position: "at" is within 150 ft. If the car passes within 150 m but never comes that close, it moves on quietly. Reaching a later instruction's position first moves on to it.
+  - Without one, by mileage: a trip meter that starts again at each instruction passed, from its mileage, so GPS error doesn't build up.
+  - Lines with neither (a "stay in the right lane", a NOTE) are said right after the one before ("Then: …", "Note: …").
+- **The words:** abbreviations are said in full (Rd, St, Hwy, CR as County Road, I-80 as Interstate 80, N as North), and words in capitals aren't spelled out (RIGHT is said as "right"). Distances: "a quarter mile", "half a mile", "0.3 miles", "400 feet", or metric for a metric event. Tested in `tests/js/drive_test.js`.
+- **Routes that end where they start** (fixed after the first real drive): the car was within 150 ft of the finish's pin as it set off, so drive mode jumped straight to the finish. Being at a pin now also needs the car to have driven about the distance to it since the last instruction passed: half its mileage gap, or without mileages at least 150 m (unless the pin is well away from the last one). A reading less accurate than 25 m never places the car at a pin. Checked with a quarter-mile square loop, with and without mileages, parked at the start first.
+- **Tap to fix:** tapping an instruction in the list makes it the next one, says it, and starts the meter from the mileage before it.
+- **Kept on the phone:** where it is in the route, so a reload offers **Continue from instruction N** (for 12 hours) or **Start from the beginning**. Nothing is sent back.
+- **Without signal:** a service worker (`/drive/sw.js`) keeps the page and its scripts once opened; the map's roads need signal.
+- **Trip meter fix:** without the phone's speed, the jump check divided the distance from the anchor by one reading's time, so a steady 80 mph could read as a jump and count nothing. It now uses the time since the anchor.
+- **Checked:** a simulated drive in Chrome at 56 mph (speech recorded) said every instruction at its quarter mile and at it, the untimed line and the note right after, and the finish.
+
 ### Build order
 
 1. This design and the mock-ups.

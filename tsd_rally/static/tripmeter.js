@@ -36,26 +36,30 @@
     const speed = typeof f.speed === 'number' && isFinite(f.speed) && f.speed >= 0 ? f.speed : null;
     const prev = m.prev;
     m.prev = { pt, t: f.t, speed };
-    if (!prev) { m.anchor = pt; m.recent = [pt]; return 0; }
+    if (!prev) { m.anchor = pt; m.anchorT = f.t; m.recent = [pt]; return 0; }
     const dt = (f.t - prev.t) / 1000;
     if (!(dt > 0)) { m.prev = prev; return 0; }
     m.recent = (dt > GAP ? [] : (m.recent || []).slice(-(SMOOTH - 1))).concat([pt]);
     const avg = [m.recent.reduce((a, p) => a + p[0], 0) / m.recent.length, m.recent.reduce((a, p) => a + p[1], 0) / m.recent.length];
-    let add = 0;
+    let add = 0, span = dt;
     if (dt > GAP) {                                   // a gap: the straight distance, if it moved
       const d = dist(m.anchor || prev.pt, pt);
       add = d > Math.max(NOISE_MIN, 2 * f.acc) ? d : 0;
-      if (add) m.anchor = pt;
+      if (add) { m.anchor = pt; m.anchorT = f.t; }
     } else if (speed !== null && prev.speed !== null) {
       const moving = speed >= WALK || prev.speed >= WALK;
       add = moving ? (speed + prev.speed) / 2 * dt : 0;
-      if (moving) { m.anchor = pt; m.recent = [pt]; }
+      if (moving) { m.anchor = pt; m.anchorT = f.t; m.recent = [pt]; }
     } else {
       // moving once the average has left the anchor's circle; then count the straight distance
       // from the anchor to this reading, which doesn't lag behind as the average does
-      if (dist(m.anchor || prev.pt, avg) > Math.max(NOISE_MIN, 2 * f.acc)) { add = dist(m.anchor || prev.pt, pt); m.anchor = pt; m.recent = [pt]; }
+      if (dist(m.anchor || prev.pt, avg) > Math.max(NOISE_MIN, 2 * f.acc)) {
+        add = dist(m.anchor || prev.pt, pt);
+        span = (f.t - (m.anchorT || prev.t)) / 1000;    // the distance is from the anchor: over the time since it
+        m.anchor = pt; m.anchorT = f.t; m.recent = [pt];
+      }
     }
-    if (add / dt > MAX_SPEED && dt <= GAP) add = 0;   // an impossible jump
+    if (add / Math.max(span, dt) > MAX_SPEED && dt <= GAP) add = 0;   // an impossible jump
     m.meters += add;
     return add;
   }

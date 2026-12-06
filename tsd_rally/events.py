@@ -392,7 +392,7 @@ def event(eid):
         other_routes=other_routes, label=lambda k: doc_label(k, route["kind"]),
         pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
         kind_label=route_kinds.label(route["kind"]), live=lv, stage=stage, n_teams=n_teams,
-        units_label=units.SYSTEMS, unit=live.units_of(e),
+        units_label=units.SYSTEMS, unit=live.units_of(e), drive=__import__("drive_mode").context(e, can_edit),
         results=_results_summary(e, route) if lv and st == "closed" else None)
 
 

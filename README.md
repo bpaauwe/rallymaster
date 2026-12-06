@@ -152,7 +152,7 @@ A live event can warn teams that leave the area around its stops. On the event p
 
 ## Group drive positions
 
-A group drive line can have a fourth field: where the instruction happens, as latitude,longitude (`2.10 | Right at the T | | 38.9412,-121.0360`). It's never printed. The route's **Positions** page places them on a map, and **Measure mode** (`/routes/<id>/measure`) is a measuring drive on a phone: tap **Here** at each instruction to save its position and its mileage from a GPS trip meter, to 1/1000 mile, in place of the typed mileage (`drive_positions.py`, `static/measure.js`). Drive mode (1.2.0) uses them to read each instruction aloud as the car comes up to it.
+A group drive line can have a fourth field: where the instruction happens, as latitude,longitude (`2.10 | Right at the T | | 38.9412,-121.0360`). It's never printed. The route's **Positions** page places them on a map, and **Measure mode** (`/routes/<id>/measure`) is a measuring drive on a phone: tap **Here** at each instruction to save its position and its mileage from a GPS trip meter, to 1/1000 mile, in place of the typed mileage (`drive_positions.py`, `static/measure.js`). **Drive mode** (`drive_mode.py`, `static/drive.js`) uses them: a group drive event's page makes one **drive link** (with printable QR code cards) that participants open on their phones, with no sign-in. It reads each instruction aloud as the car comes up to it and again at it, by position when it has one and by mileage when it doesn't, and shows a map with the car. It works from the event's opening until a week after its date, and nothing is sent back.
 
 ## Running a clue trail
 

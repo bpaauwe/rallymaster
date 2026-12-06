@@ -154,6 +154,32 @@
 </details>
 {% endmacro %}
 
+{% macro sec_drive(open=false) %}
+{% if drive %}<details class="card fold" id="drive"{% if open %} open{% endif %}>
+ <summary><h2>Drive mode</h2><span class="peek">{% if not drive.url %}no link yet{% elif drive.works %}link on{% else %}link made · {{ drive.why|lower|replace('.', '') }}{% endif %}</span></summary>
+ <div class="stack fold-body" style="gap:12px">
+  <p style="margin:0">Participants open the drive link on their phones. It reads each instruction aloud as they come up to it, and shows a map with their car on it. No account or sign-in is needed, and the phone sends nothing back.</p>
+  {% if drive.url %}
+  <div class="f"><span class="small"><b>Drive link</b></span>
+   <div class="row" style="gap:8px;flex-wrap:nowrap"><input readonly value="{{ drive.url }}" aria-label="Drive link" style="flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:13px" onfocus="this.select()">
+    <button type="button" class="small" data-copy="{{ drive.url }}">Copy</button></div></div>
+  <p class="small muted" style="margin:0">{% if drive.works %}Works now, and for a week after the event's date.{% else %}{{ drive.why }}{% endif %} Write it on an NFC tag to open it with a tap.</p>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn" href="{{ url_for('drive_mode.cards', eid=e.id) }}">Print QR code cards</a>
+   {% if drive.can_edit %}<form method="post" action="{{ url_for('drive_mode.change', eid=e.id) }}" class="row" style="gap:8px" onsubmit="return confirm(event.submitter && event.submitter.value === 'off' ? 'Turn the drive link off? It and its QR cards stop working.' : 'Make a new link? The old link and its QR cards stop working.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="small" name="action" value="make">Make a new link</button>
+    <button class="small" name="action" value="off">Turn off</button></form>{% endif %}</div>
+  {% elif drive.can_edit %}
+  <form method="post" action="{{ url_for('drive_mode.change', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <button class="primary" name="action" value="make">Make the drive link</button></form>
+  {% else %}<p class="small muted" style="margin:0">An organizer can make the drive link.</p>{% endif %}
+  <div class="notice small" style="margin:0"><b>{{ drive.placed }} of {{ drive.n }} instructions have a position</b>{% if drive.track %}, and the route has a line from a measuring drive{% endif %}.
+   Instructions without a position are spoken by mileage.
+   {% if drive.can_edit %}<a href="{{ url_for('drive_positions.page', rid=drive.rid) }}">Positions…</a> · <a href="{{ url_for('drive_positions.measure', rid=drive.rid) }}">Measure on a phone</a>
+   <br><span class="muted">Positions and measured mileages are saved as a new version of the route: use that version for the event to hear them.</span>{% endif %}</div>
+ </div>
+</details>{% endif %}
+{% endmacro %}
+
 {% macro sec_area(open=false) %}
 {% if live and live.area %}{% set ar = live.area %}{% set aro = '' if ar.editable else ' disabled' %}
 <details class="card fold" id="area"{% if open %} open{% endif %}>
@@ -459,16 +485,16 @@
   <div class="notice">You're a helper for this event. Its route, photos, live board and print list open to you when the event is active.</div>
   {% if live %}{{ sec_teams(true) }}{% endif %}
  {% elif st == 'draft' %}
-  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_area() }}{{ sec_print() }}
+  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_area() }}{{ sec_drive() }}{{ sec_print() }}
  {% elif st == 'open' %}
   {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_live(true) }}{{ sec_area() }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
-  {% else %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
+  {% else %}{{ sec_details(true) }}{{ sec_drive(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
  {% elif st == 'active' %}
   {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_area() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}
-  {% else %}{{ sec_print(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+  {% else %}{{ sec_print(true) }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
  {% else %}
   {% if live %}{{ sec_results() }}{% if results is none %}{{ sec_links() }}{% endif %}{{ sec_print() }}{{ sec_details() }}{{ sec_teams() }}{{ sec_route() }}
-  {% else %}{{ sec_print(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+  {% else %}{{ sec_print(true) }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
  {% endif %}
  </div>
 

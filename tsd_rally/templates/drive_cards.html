@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Drive mode cards - {{ e.title }}</title>
+<style>
+ @page{size:letter;margin:0.5in}
+ body{font-family:Inter,Arial,sans-serif;margin:0;color:#111}
+ .bar{padding:12px 16px;background:#f1f5f9;display:flex;gap:12px;align-items:center;font-size:14px}
+ @media print{.bar{display:none}}
+ .sheet{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:3.3in;gap:0;max-width:7.5in;margin:0 auto}
+ .card{border:1px dashed #94a3b8;padding:0.22in;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;break-inside:avoid}
+ .card svg{width:1.75in;height:1.75in}
+ .card h2{font-size:16px;margin:0} .card p{margin:0;font-size:12px;color:#334155} .card .u{font:10px ui-monospace,Menlo,monospace;color:#475569;word-break:break-all}
+</style></head><body>
+<div class="bar"><b>{{ e.title }}</b> · Drive mode cards, 6 to a page <button onclick="print()">Print</button> <a href="{{ url_for('events.event', eid=e.id) }}#drive">Back to the event</a></div>
+<div class="sheet">{% for i in range(6) %}
+ <div class="card">{{ svg|safe }}<h2>{{ e.title }}</h2><p>Scan with your phone's camera for drive mode:<br>each instruction read aloud as you come up to it.</p><span class="u">{{ url }}</span></div>
+{% endfor %}</div>
+</body></html>
