@@ -152,6 +152,7 @@ def event_context(e, route):
         "SELECT team_id, COUNT(*) AS n FROM answers WHERE event_id = ? GROUP BY team_id", e["id"])}
     trails = {r["team_id"] for r in db.all("SELECT team_id FROM trail_teams WHERE event_id = ?", e["id"])}
     for t in teams:
+        t["join_url"] = join_url(t)
         t["reached"] = reached.get(t["id"], 0)
         t["results"] = reached.get(t["id"], 0) + answered.get(t["id"], 0)        # anything a test run left
         t["trail_started"] = t["id"] in trails                                   # a clue trail started, maybe nothing found
@@ -323,6 +324,34 @@ def save_team(eid):
     return back
 
 
+def join_url(team):
+    """The address that opens "Join this team?" on a phone: on the team's card as a QR code, and the
+    one to write on an NFC tag."""
+    return public_base() + url_for("live.join_link", code=team["join_code"])
+
+
+@bp.route("/events/<int:eid>/teams.csv")
+@auth.login_required
+def teams_csv(eid):
+    """Every team's join link, for writing NFC tags (or a mail merge). Helpers can download it too,
+    as they can print the cards."""
+    import csv
+    import io
+
+    import routeinfo
+    from flask import Response
+    e, _ = organizer_event(eid, edit=False, content=False)
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(["Car", "Team", "Driver", "Navigator", "Join code", "Join link"])
+    for t in teams_of(eid):
+        w.writerow([t["car_no"] if t["car_no"] is not None else "", t["name"], t["driver"] or "", t["navigator"] or "",
+                    t["join_code"], join_url(t)])
+    name = routeinfo.file_name(e["title"], "_join_links.csv")
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 @bp.route("/events/<int:eid>/cards")
 @auth.login_required
 def cards(eid):
@@ -342,7 +371,7 @@ def cards(eid):
     if show in ("teams", "all"):
         for t in teams_of(eid):
             if team_id is None or t["id"] == team_id:
-                url = base + url_for("live.join_link", code=t["join_code"])
+                url = join_url(t)
                 items.append({"kind": "team", "team": t, "svg": qr.svg(url, f"QR code to join {t['name']}")})
     sheets = [items[i:i + per] for i in range(0, len(items), per)]
     return render_template("team_cards.html", e=e, sheets=sheets, n_items=len(items), per=per,

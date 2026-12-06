@@ -278,7 +278,8 @@
 {% macro sec_teams(open=false) %}
 <details class="card fold" id="teams"{% if open %} open{% endif %}>
  <summary><h2>Teams</h2>{% if not stage.teams_open and stage.status != 'draft' %}<span class="lock">{{ lock_word }}</span>{% endif %}<span class="muted small">{{ live.teams|length }} team{{ 's' if live.teams|length != 1 }}{% if stage.status == 'open' and live.n_tests %} · {{ live.n_tests }} pre-run{% endif %}{% if live.signup_open %} · self sign-up on{% endif %}</span>
-  {% if live.teams %}<a class="btn small summary-action" href="{{ url_for('live.cards', eid=e.id) }}">Print team cards</a>{% endif %}</summary>
+  {% if live.teams %}<a class="btn small summary-action" href="{{ url_for('live.cards', eid=e.id) }}">Print team cards</a>
+   <a class="btn small summary-action" href="{{ url_for('live.teams_csv', eid=e.id) }}" title="Each team's name, code and join link, for writing NFC tags">Join links (CSV)</a>{% endif %}</summary>
  <div class="stack fold-body" style="gap:10px">
  {% if live.teams %}<div class="scroll"><table class="list">
   <thead><tr><th>Car</th><th>Team</th><th>Code</th>
@@ -317,6 +318,9 @@
     <label class="f"><span>Navigator <span class="opt">(optional)</span></span><input name="navigator" value="{{ t.navigator }}" maxlength="80"></label>
    </div>
    <p class="small muted" style="margin:0">Team code <strong style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em">{{ t.join_code }}</strong> · <a href="{{ url_for('live.cards', eid=e.id, team=t.id) }}">Print its card</a></p>
+   <div class="f"><span class="small"><b>Join link</b></span>
+    <div class="row" style="gap:8px;flex-wrap:nowrap"><input readonly value="{{ t.join_url }}" aria-label="Join link for {{ t.name }}" style="flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:13px" onfocus="this.select()">
+     <button type="button" class="small" data-copy="{{ t.join_url }}">Copy</button></div></div>
    <div class="row between" style="gap:8px">
     <button class="small danger" name="action" value="remove" data-msg="Remove {{ t.name }}? Its code stops working and its results are deleted." onclick="return confirm(this.dataset.msg)">Remove team</button>
     <button class="primary" name="action" value="save">Save</button></div>
@@ -509,6 +513,12 @@
     if (d && d.showModal) d.showModal();
   }));
   document.querySelectorAll('dialog.popup').forEach(d => d.addEventListener('click', ev => { if (ev.target === d) d.close(); }));
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    const was = b.textContent;
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
+    catch (e) { const i = b.parentElement.querySelector('input'); if (i) { i.focus(); i.select(); } b.textContent = 'Press Ctrl+C'; }
+    setTimeout(() => { b.textContent = was; }, 1800);
+  }));
 })();
 </script>
 {% if live and live.area and live.area.shape %}
