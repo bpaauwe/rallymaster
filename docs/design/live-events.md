@@ -128,6 +128,12 @@ Clue trails (design for 1.1.0, Dec 4–5, 2026, `sources/clue_mockups.py`):
 - [46b. Live board, clue trail (as built)](live-events/46b.%20Live%20board%2C%20clue%20trail%20%28as%20built%29.png)
 - [47b. Results, clue trail (as built)](live-events/47b.%20Results%2C%20clue%20trail%20%28as%20built%29.png)
 
+The event area (design for 1.1.1, Dec 5, 2026, `sources/area_mockups.py`):
+
+- [48. Event area on the event page](live-events/48.%20Event%20area%20on%20the%20event%20page.png)
+- [49. Phone, outside the event area](live-events/49.%20Phone%2C%20outside%20the%20event%20area.png)
+- [50. Live board, a team outside the area](live-events/50.%20Live%20board%2C%20a%20team%20outside%20the%20area.png)
+
 Names, places, photos and numbers on the screens are placeholders.
 
 ## Order of work
@@ -1120,6 +1126,60 @@ Built Dec 5, 2026. Clue trails are offered without `RALLY_PREVIEW_TYPES`, and th
 - [x] **Order:** rotated by default (decided Dec 4).
 - [x] **The way to the finish:** ends the trail; the places found still count (decided Dec 4).
 - [ ] **Places that stay together** (two right next to each other) in a rotated or shuffled order: later, if a route needs it.
+
+## Phase 6: the event area (1.1.1, in design)
+
+Design Dec 5, 2026. Mock-ups 48 to 50 (`sources/area_mockups.py`).
+
+A team that misreads an instruction, or a clue, can drive a long way before anyone notices. An event can now have an **event area**: a rectangle around its stops. A team whose phone goes outside it is warned at once, on the phone, and flagged on the live board.
+
+### Decided (Dec 5)
+
+- **A rectangle, worked out from the stops:** no drawing. It's the north–south rectangle that just holds every stop with a position (the start and finish included), widened on every side by a margin. A rectangle rather than a circle, because country roads mostly run north–south and east–west: a circle cuts off the corners a route's roads use, and a long, thin route would get a huge circle.
+- **A warning, nothing more:** the phone tells the team it's outside the area; the board flags the team. No map or directions back, and results don't change.
+- **Margin:** 1 mile by default; to be revisited once it's been used on a real event.
+- **Every live type:** poker runs, course marker rallies and clue trails already send positions while they run. A photo rally or Q&A rally with an event area starts sending them too, while it runs.
+- **Group drives** may use the live engine later; not in this version.
+
+### The event area on the event page (48)
+
+A new **Event area** section on a live event's page, under Live settings:
+
+- **Warn teams that leave the event area**, off by default.
+- A map of the stops and the rectangle, and a line such as "A rectangle 5.8 by 4.1 mi around 8 stops, with a 1 mi margin."
+- **Margin**: how far past the outermost stops teams can go before they're warned, on every side. 1 mile unless changed (¼ to 10 miles). Stops near the edge of the area need room for wrong turns and parking.
+- With fewer than two stops that have a position, the area isn't offered: "Give at least two stops a position to use an event area." (A Q&A rally's questions placed by mileage have no position.)
+- The rectangle follows the event's route version, so it changes if stops are added or moved; it's fixed once the event is active, as the route is.
+
+### On the team's phone (49)
+
+- The phone already knows its position every few seconds while it tracks. It checks each one against the rectangle itself, so this works without signal.
+- **Outside** means past an edge of the rectangle by more than the reading's accuracy (up to 20 m), on two readings in a row, so one jumpy reading doesn't set it off.
+- A red banner at the top: **You're outside the event area.** "Turn around and head back toward the route." Nothing to press. The phone buzzes once where it can (Android; iPhones don't allow web pages to vibrate).
+- The banner stays until two readings are back inside, and comes back if the team leaves again.
+- It's shown only while the event runs and the phone is tracking: a web page can't check position once the phone is locked or the page is closed. Teams are already asked to keep the screen on.
+- It gives no distance or direction, so it gives nothing away about a clue trail's places or hidden markers.
+
+### On the live board (50)
+
+- The map draws the rectangle, dashed.
+- A tile: **Outside the area**, with the count, highlighted when it's more than 0.
+- The team's row: **outside the area · 6 min**, from its latest positions, with the same rule as the phone.
+- The team's page (Markers…, Places…, and so on) lists when it left and came back: "Outside the area 10:42 to 10:55".
+
+### Privacy
+
+Positions are kept and deleted as for poker runs: only organizers see them, and they're deleted a set number of days after the event closes. For a photo rally or Q&A rally, the join page says positions are sent once the event has an area, as it does for the tracked types.
+
+### Build order
+
+1. This design and the mock-ups.
+2. The rectangle (the stops' bounds plus the margin), the Event area section and its map; tracking turned on for photo and Q&A rallies with an area.
+3. The phone's warning; the board's tile, flag and rectangle; the team page's times outside; tutorial notes and screenshots.
+
+### Open questions
+
+None.
 
 ## Open questions
 
