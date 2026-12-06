@@ -142,6 +142,11 @@ Drive mode for group drives (design for 1.2.0, Dec 6, 2026, `sources/drive_mocku
 - [54. Phone, drive mode, at the finish](live-events/54.%20Phone%2C%20drive%20mode%2C%20at%20the%20finish.png)
 - [55. Phone, measure mode](live-events/55.%20Phone%2C%20measure%20mode.png)
 - [56. Positions page](live-events/56.%20Positions%20page.png)
+- [51b. Group drive event, Drive mode (as built)](live-events/51b.%20Group%20drive%20event%2C%20Drive%20mode%20%28as%20built%29.png)
+- [52b. Phone, drive mode, start (as built)](live-events/52b.%20Phone%2C%20drive%20mode%2C%20start%20%28as%20built%29.png)
+- [53b. Phone, drive mode, driving (as built)](live-events/53b.%20Phone%2C%20drive%20mode%2C%20driving%20%28as%20built%29.png)
+- [55b. Phone, measure mode (as built)](live-events/55b.%20Phone%2C%20measure%20mode%20%28as%20built%29.png)
+- [56b. Positions page (as built)](live-events/56b.%20Positions%20page%20%28as%20built%29.png)
 
 Names, places, photos and numbers on the screens are placeholders.
 
@@ -1321,6 +1326,15 @@ Built Dec 6, 2026 (`drive_mode.py`, `templates/drive_mode.html`, `static/drive.j
 - **Without signal:** a service worker (`/drive/sw.js`) keeps the page and its scripts once opened; the map's roads need signal.
 - **Trip meter fix:** without the phone's speed, the jump check divided the distance from the anchor by one reading's time, so a steady 80 mph could read as a jump and count nothing. It now uses the time since the anchor.
 - **Checked:** a simulated drive in Chrome at 56 mph (speech recorded) said every instruction at its quarter mile and at it, the untimed line and the note right after, and the finish.
+
+### As built: the tutorial and version 1.2.0 (step 5)
+
+Built Dec 6, 2026.
+
+- **The group drive tutorial** (`/tutorial/drive`) has two new parts: **Measure the route on a phone** (Measure mode and the Positions page) and **Drive mode: the route read aloud** (the drive link and the phone). Its hub card says so.
+- **Screenshots:** `tools/screenshots.py --only drive` saves the example with positions and a measuring drive's line, then takes the Positions page, Measure mode partway to instruction 2, the event's Drive mode section, and drive mode before the start and on the way. The phone pages are served from `http://localhost` so they can use a simulated GPS, with speech switched off. The pictures are also the as-built 51b, 52b, 53b, 55b and 56b.
+- **A fix found on the way:** drive mode joined the lines of a Before or After paragraph into one; it now keeps them as typed, as the sheets do.
+- **`VERSION = "1.2.0"`.**
 
 ### Build order
 

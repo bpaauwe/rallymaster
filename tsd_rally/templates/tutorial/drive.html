@@ -1,6 +1,8 @@
 {% extends 'tutorial/_base.html' %}
 {% block title %}Group drive tutorial{% endblock %}
 {% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Group drive: turn-by-turn instructions for a drive</h1>
 
 <p>A group drive needs turn-by-turn instructions too, but no odometer check, transit zones, checkpoints, speeds or pauses. Choose <b>Group drive</b> at the top of the page. The route then has up to three sections:</p>
@@ -16,6 +18,25 @@
 {{ preview('drive_measure','Measure sheet for the group drive', 420) }}
 <p><a class="btn" href="/editor?example=drive" target="_blank">Open this group drive in the app</a></p>
 
+
+<h2 id="measure">Measure the route on a phone</h2>
+<p>The quickest way to get the mileages is a measuring drive with the app. Save the route, then open <b>Measure on a phone</b> from its <b>Positions</b> page (on a computer it shows a QR code to open it on your phone). Put the phone in a mount, press <b>Start measuring</b> and drive the route; a passenger makes it easier.</p>
+<ul>
+ <li>Press the big <b>Here</b> at each instruction. It saves the mileage, to 1/1000 mile, and where the instruction happens. <b>Skip</b> moves on without changing a line, and <b>Undo</b> takes back the last Here.</li>
+ <li>You can start it at home: the trip meter starts at your first Here, at the route's start.</li>
+ <li>To measure part of the route, or measure part of it again, choose the instruction in <b>Start at</b> before you start. Only the lines you press Here on change.</li>
+ <li>No signal is needed: everything stays on the phone until <b>Done&hellip;</b> and <b>Save version</b>, which saves the mileages and positions as a new version of the route.</li>
+</ul>
+<div class="phones">{{ phone('drive-measure.png', 'Measure mode: press Here at each instruction') }}</div>
+<p>The <b>Positions</b> page shows each instruction's position on a map, with the line of the measuring drive. Pick a line and click the map or drag its pin to place or move one, or search for an address. Positions are saved in the route as a fourth field (<code>0.45 | LEFT at signal onto Bell Rd | | 38.9262,-121.0597</code>) and never print on the sheets.</p>
+{{ shot('drive-positions.png', 'The Positions page') }}
+
+<h2 id="drive-mode">Drive mode: the route read aloud</h2>
+<p>On a group drive event, <b>Drive mode</b> lets everyone hear the route on their own phone, which is handy for a driver on their own. On the event's page, press <b>Make the drive link</b>, then share it: <b>Copy</b> it into an email, print <b>QR code cards</b> to hand out at the start, or write it on an NFC tag. It needs no account or sign-in, and the phone sends nothing back. The link works once the event is open and until a week after its date; <b>Make a new link</b> stops the old one.</p>
+{{ shot('drive-link.png', "The Drive mode section on the event's page") }}
+<p>On the phone, <b>Start</b> lets it speak, turns on GPS and keeps the screen on. Each instruction is read a quarter mile before it (further at speed) and again at it, with a map showing the car. Instructions with a position are found by where the car is; the others by mileage, counted again from each instruction passed. Lines without a mileage, such as "Stay in the right lane" and notes, are read right after the one before. If it ever gets out of step, tap the right instruction in the list.</p>
+<div class="phones">{{ phone('drive-start.png', 'Before the start') }}{{ phone('drive-mode.png', 'On the way to instruction 2') }}</div>
+<p>Drive mode is best with a measured route: measured mileages and positions make each announcement come at the right place. A route with typed mileages works too, as long as they're close to what the car's own odometer reads.</p>
 
 <h2 id="next">Next</h2>
 <p>A group drive is also the starting point for a photo rally: the same route, plus a <code>[STOPS]</code> section with the photo spots. See the <a href="{{ url_for('tutorial_guide', guide='photo') }}">Photo rally tutorial</a>. To put the drive on a date with a print list, see <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a>.</p>
