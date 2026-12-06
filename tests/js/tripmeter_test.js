@@ -69,4 +69,9 @@ for (const withSpeed of [true, false]) {
   step(m, { lat: 38.9 + 600 * M_LAT, lon: -121, acc: 8, t: 40000, speed: 15 });
   assert(Math.abs(m.meters - 600) < 2, 'across a gap: ' + m.meters);
 }
+{ // a fast road with no speed from the phone: 36 m/s (80 mph) is counted, not taken for a jump
+  const m = fresh();
+  for (let i = 0; i <= 60; i++) step(m, { lat: 38.9 + i * 36 * M_LAT, lon: -121, acc: 6, t: i * 1000, speed: null });
+  assert(Math.abs(m.meters - 2160) < 80, 'fast without speed: ' + m.meters);
+}
 console.log('tripmeter ok');

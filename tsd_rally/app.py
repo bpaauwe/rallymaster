@@ -143,6 +143,7 @@ def create_app(config=None):
     import trail
     import area
     import drive_positions
+    import drive_mode
     app.before_request(qa.purge_now_and_then)                 # proof photos past their keep time
     import run
     import stop_editor
@@ -157,6 +158,7 @@ def create_app(config=None):
     app.register_blueprint(trail.bp)
     app.register_blueprint(area.bp)
     app.register_blueprint(drive_positions.bp)
+    app.register_blueprint(drive_mode.bp)
     app.register_blueprint(board.bp)
     app.register_blueprint(qa_views.bp)
     app.register_blueprint(stop_editor.bp)
