@@ -84,3 +84,72 @@ def test_the_routes_line(app, client):
         assert 35 <= len(kept) <= 40 and kept[-1] == [round(pts[-1][0], 6), -121.0]
         assert dp.track_of(rid) == kept
     assert "The blue line is the route" in bob.get(f"/routes/{rid}/positions").data.decode()
+
+
+# ---------------------------------------------------------------- step 3: Measure mode
+
+TWO = """[ROUTE]
+0.00 | Start at the Grange hall
+@0.45 | Right onto Main St
+NOTE | Regroup at the store
+2.10 | Right at the T
+[ROUTE: After lunch]
+0.00 | Left out of the park
+1.20 | Finish
+"""
+
+
+def post_measure(c, rid, body):
+    import json as _json
+    return c.c.post(f"/routes/{rid}/measure", data=_json.dumps(body), content_type="application/json",
+                    headers={"X-CSRF-Token": c.token()})
+
+
+def test_measure_page(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Fall Colors Drive", TWO, kind="drive")
+    page = bob.get(f"/routes/{rid}/measure").data.decode()
+    assert "Start measuring" in page and "measure.js" in page and "<svg" in page
+    rows = json.loads(__import__("html").unescape(page.split('data-rows="')[1].split('"')[0]))
+    assert [r["restart"] for r in rows] == [False, False, False, False, True, False]
+    assert f'href="/routes/{rid}/measure"' in bob.get(f"/routes/{rid}/positions").data.decode()
+
+
+def test_measuring_drive_saves_mileages_positions_and_line(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Fall Colors Drive", TWO, kind="drive")
+    vid = row(app, "SELECT current_version_id AS v FROM routes")["v"]
+    page = bob.get(f"/routes/{rid}/measure").data.decode()
+    rows = json.loads(__import__("html").unescape(page.split('data-rows="')[1].split('"')[0]))
+    ln = [r["line"] for r in rows]
+    taps = {ln[0]: {"where": "38.93,-121.05", "mileage": 0}, ln[1]: {"where": "38.935,-121.05", "mileage": 0.4521},
+            ln[2]: {"where": "38.94,-121.05", "mileage": 1.0}, ln[4]: {"where": "38.95,-121.04", "mileage": 0},
+            ln[5]: {"where": "38.96,-121.04", "mileage": 1.234}}           # line 4 (2.10) skipped
+    track = [[38.93 + i * 0.0003, -121.05] for i in range(100)]
+    r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": track})
+    assert r.status_code == 200 and r.get_json()["ok"] is True
+    v = row(app, "SELECT * FROM route_versions WHERE id = (SELECT current_version_id FROM routes)")
+    assert v["number"] == 2 and v["note"] == "Measured on a phone: 5 lines"
+    lines = [x for x in v["text"].splitlines() if "|" in x]
+    assert lines == ["0.000 | Start at the Grange hall |  | 38.930000,-121.050000",
+                     "@0.452 | Right onto Main St |  | 38.935000,-121.050000",
+                     "NOTE | Regroup at the store |  | 38.940000,-121.050000",
+                     "2.10 | Right at the T",
+                     "0.000 | Left out of the park |  | 38.950000,-121.040000",
+                     "1.234 | Finish |  | 38.960000,-121.040000"]
+    import drive_positions as dp
+    with app.app_context():
+        assert len(dp.track_of(rid)) > 30
+    assert "Saved as version 2: 5 lines measured." in bob.get(f"/routes/{rid}/positions").data.decode()
+    r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": []})        # the old version
+    assert r.status_code == 409 and "still on this phone" in r.get_json()["error"]
+
+
+def test_measure_is_for_editors(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Fall Colors Drive", TWO, kind="drive")
+    ann = client().signup("Ann", "ann@example.com")
+    assert ann.get(f"/routes/{rid}/measure").status_code == 403
+    vid = row(app, "SELECT current_version_id AS v FROM routes")["v"]
+    assert post_measure(ann, rid, {"version": vid, "taps": {}}).status_code == 403
+    assert bob.c.post(f"/routes/{rid}/measure", data="{}", content_type="application/json").status_code == 400   # no token

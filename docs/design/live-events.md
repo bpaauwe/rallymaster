@@ -1288,6 +1288,16 @@ Built Dec 6, 2026 (`drive.py`, `drive_positions.py`, `templates/positions.html`,
 - **The route's line:** `route_tracks` holds one line per route (the last measuring drive), simplified to about one point every 30 m (`drive_positions.save_track`). The Positions page draws it. Measure mode (step 3) records it.
 - Positions are only for group drives for now (`drive_positions.KINDS`).
 
+### As built: Measure mode (step 3)
+
+Built Dec 6, 2026 (`drive_positions.measure`, `templates/measure.html`, `static/measure.js`).
+
+- **The page:** `/routes/<id>/measure`, for a group drive's editors. It's linked from the Positions page, which on a computer also shows a QR code to open it on a phone. **Start measuring** turns on GPS and keeps the screen awake.
+- **The trip meter** adds up the distance between GPS readings, to 1/1000 mile. It ignores readings less accurate than 30 m, moves under 4 m (so standing still doesn't count) and jumps faster than 70 m/s. Every counted reading goes into the track.
+- **Here** saves the next line's position and the meter's reading. On a NOTE line it saves the position only. **Skip this one** moves on without changing the line. **Undo last** takes the last tap back. The first line of a later `[ROUTE]` section starts the meter again from zero, as an odometer reset would.
+- **Kept on the phone:** the taps, the meter and the track are stored in the browser (per route and version) until **Save version**, so the drive needs no signal and survives the page being closed or reloaded.
+- **Save version** posts it all as JSON, with the CSRF token in a header (`X-CSRF-Token`, now accepted for any POST). The server writes the mileages (`0.452`, keeping a leading `@`) and positions into the route text as one new version ("Measured on a phone: 5 lines"), and keeps the track as the route's line. If the route has been saved since, nothing is written, and the phone keeps the measurements.
+
 ### Build order
 
 1. This design and the mock-ups.

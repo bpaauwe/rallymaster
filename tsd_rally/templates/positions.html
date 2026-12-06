@@ -28,10 +28,11 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ version.id }}">
   <input type="hidden" name="positions" id="pos-data">
   <span class="small muted" id="pos-state">{{ n_placed }} of {{ rows|length }} line{{ 's' if rows|length != 1 }} have a position</span>
+  <a class="btn" href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>
   <button class="primary" id="pos-save" disabled>Save version</button>
  </form>
 </div>
-<p class="muted small" style="margin:0 0 14px;max-width:62rem">Where each instruction happens, for drive mode: it reads an instruction aloud as the car comes up to its position, and shows it on the map. Instructions without one are read by mileage. Pick a line, then click the map or drag its pin. The quickest way to place them all is to measure the route on a phone. Positions go in the route text as a fourth field and never print on the sheets. Version {{ version.number }}.</p>
+<p class="muted small" style="margin:0 0 14px;max-width:62rem">Where each instruction happens, for drive mode: it reads an instruction aloud as the car comes up to its position, and shows it on the map. Instructions without one are read by mileage. Pick a line, then click the map or drag its pin. The quickest way to place them all is to <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">measure the route on a phone</a>, which records the mileages too. Positions go in the route text as a fourth field and never print on the sheets. Version {{ version.number }}.</p>
 
 <div class="pos-grid">
  <section class="card pos-list" aria-label="Instructions">

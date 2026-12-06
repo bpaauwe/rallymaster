@@ -106,7 +106,7 @@ def csrf_token():
 def check_csrf():
     if request.method != "POST" or request.endpoint in CSRF_EXEMPT:
         return
-    sent = request.form.get("csrf_token", "")
+    sent = request.form.get("csrf_token", "") or request.headers.get("X-CSRF-Token", "")   # the header: JSON posts
     if not sent or not hmac.compare_digest(sent, session.get("csrf", "")):
         abort(400, "This form has expired. Go back, reload the page and try again.")
 
