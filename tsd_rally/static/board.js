@@ -18,25 +18,31 @@
   const clock = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
   const word = data.stop_word;
 
+  // a team outside the event area (its last positions), shown with its other flags
+  const outFor = t => t.outside_min ? t.outside_min + ' min' : 'just now';
+  const outFlag = t => t.outside ? el('span', { class: 'stale out', text: 'outside the area \u00b7 ' + outFor(t) }) : '';
+
   // ---------- counts ----------
   function tiles() {
     const c = data.counts, box = $('tiles');
     const tile = (label, value, extra, warn) => el('div', { class: 'tile' + (warn ? ' warn' : '') },
       el('span', { text: label }), el('strong', {}, String(value), extra ? el('small', { text: ' ' + extra }) : ''));
     const qa = data.kind === 'hunt', poker = data.kind === 'poker';
+    const out = data.area ? tile('Outside the area', c.outside, '', c.outside > 0) : null;
+    const put = (...kids) => box.replaceChildren(...kids.filter(Boolean), ...(out ? [out] : []));
     if (data.kind === 'trail') {
-      box.replaceChildren(tile('Teams', c.teams), tile('Started', c.started, 'of ' + c.teams),
+      put(tile('Teams', c.teams), tile('Started', c.started, 'of ' + c.teams),
         tile('Finished', c.finished), tile('Asked the way to the finish', c.lost, '', c.lost > 0),
         tile('On one clue ' + 30 + '+ min', c.stuck, '', c.stuck > 0));
       return;
     }
     if (data.kind === 'markers') {
-      box.replaceChildren(tile('Teams', c.teams), tile('Phones joined', c.joined, 'of ' + c.teams),
+      put(tile('Teams', c.teams), tile('Phones joined', c.joined, 'of ' + c.teams),
         tile('Markers found', c.reached), tile('Off course', c.off, '', false),
         tile('No position ' + data.no_fix_min + '+ min', c.stale, '', c.stale > 0));
       return;
     }
-    box.replaceChildren(...[
+    put(...[
       tile('Teams', c.teams),
       tile('Phones joined', c.joined, 'of ' + c.teams),
       tile(qa ? 'Answers in' : poker ? 'Cards dealt' : word[0].toUpperCase() + word.slice(1) + 's marked', c.reached, c.possible ? 'of ' + c.possible : ''),
@@ -163,7 +169,7 @@
         t.source === 'self' ? el('span', { class: 'badge plain', text: 'self sign-up' }) : '',
         el('span', { class: 'count', title: 'answers received of ' + n, text: t.reached + '/' + n }),
         t.pending ? el('span', { class: 'badge warn', text: t.pending + ' to grade' }) : '',
-        t.stale ? el('span', { class: 'stale', text: 'not seen ' + t.idle_min + ' min' }) : '',
+        t.stale ? el('span', { class: 'stale', text: 'not seen ' + t.idle_min + ' min' }) : '', outFlag(t),
         el('span', { class: 'pts', text: t.points + ' pt' + (t.points === 1 ? '' : 's') }));
       const toggle = () => { if (openTeams.has(t.id)) openTeams.delete(t.id); else openTeams.add(t.id); feed(); };
       arrow.addEventListener('click', toggle);
@@ -205,7 +211,7 @@
   function chip(c) { return el('span', { class: 'card-chip' + (c.red ? ' red' : ''), title: c.stop + ' · ' + c.source, text: c.short }); }
   function pokerList() {
     const rows = data.teams.map(t => {
-      const flags = el('span', { class: 'flags' },
+      const flags = el('span', { class: 'flags' }, outFlag(t),
         t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : '',
         t.missed_flag ? el('span', { class: 'badge warn', text: 'Missed ' + t.missed + ' stop' + (t.missed === 1 ? '' : 's') }) : '',
         t.finished && !t.missed_flag ? el('span', { class: 'badge ok', text: 'Finished' }) : '');
@@ -244,7 +250,7 @@
         el('span', { class: 'count' + (t.n_off ? ' off' : ''), text: t.n_off + ' off' }),
         el('span', { class: 'mk-total', text: signed(t.total) + ' pts' }),
         el('span', { class: 'muted small', text: t.last_fix ? 'heard ' + clock(t.last_fix) : '' }),
-        el('span', { class: 'flags' }, t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : ''),
+        el('span', { class: 'flags' }, outFlag(t), t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : ''),
         el('span', { class: 'acts' }, t.award_url ? el('a', { class: 'small', href: t.award_url, text: 'Markers\u2026' }) : ''));
       const li = el('li', { class: 'team-row' }, head);
       if (t.found.length) li.append(el('div', { class: 'mk-chips' }, ...t.found.map(markerChip)));
@@ -263,7 +269,7 @@
         el('span', { class: 'tr-look small', text: t.looking_for }),
         t.show_points ? el('span', { class: 'mk-total', text: t.points + ' pts' }) : el('span', { class: 'small muted', text: t.n_found + ' of ' + t.n_places }),
         el('span', { class: 'muted small', text: t.last_fix ? 'heard ' + clock(t.last_fix) : '' }),
-        el('span', { class: 'flags' },
+        el('span', { class: 'flags' }, outFlag(t),
           t.stuck ? el('span', { class: 'stale', text: 'on this clue ' + t.since_min + ' min' }) : '',
           t.reason === 'lost' ? el('span', { class: 'stale', text: 'asked the way to the finish' }) : '',
           t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet · ') + t.idle_min + ' min' }) : ''),
@@ -305,7 +311,10 @@
     list.replaceChildren(...(data.feed.length ? data.feed.map(feedItem)
       : [el('li', { class: 'empty', text: 'No check-ins yet.' })]));
     const alerts = $('alerts');
-    alerts.replaceChildren(...data.stale.map(t => {
+    const outside = data.teams.filter(t => t.outside).map(t => el('div', { class: 'alert' },
+      el('strong', { text: t.label + (t.outside_min ? ' has been outside the event area for ' + t.outside_min + ' min.' : ' has just left the event area.') }),
+      t.last_fix ? ' Last position ' + clock(t.last_fix) + '.' : ''));
+    alerts.replaceChildren(...outside, ...data.stale.map(t => {
       const box = el('div', { class: 'alert' }, el('strong', { text: t.label + ' not seen for ' + t.idle_min + ' min.' }),
         data.kind === 'hunt' ? '' : t.last_stop ? ' Last check-in ' + clock(t.last_time) + ' at ' + t.last_stop + '.' : ' No check-ins yet.');
       if (data.can_check_in) {
@@ -363,6 +372,11 @@
     }
     layer.clearLayers();
     const pts = [];
+    if (data.area) {
+      const [s, w, n, e] = data.area;
+      L.rectangle([[s, w], [n, e]], { color: '#1d4ed8', weight: 3, dashArray: '8 6', fillOpacity: 0.04, interactive: false }).addTo(layer);
+      pts.push([s, w], [n, e]);
+    }
     // stops: a dark label on the point; teams: a pin standing above the point, so both stay visible
     data.stops.filter(s => s.lat !== null).forEach(s => {
       const tone = s.points === null || s.points === undefined ? '' : s.points > 0 ? ' on' : s.points < 0 ? ' off' : ' msg';
@@ -373,7 +387,7 @@
       pts.push([s.lat, s.lon]);
     });
     data.teams.filter(t => t.lat !== null).forEach(t => {
-      const icon = L.divIcon({ className: '', html: '<div class="car-pin' + (t.stale ? ' stale' : '') + '"><b></b></div>', iconSize: [28, 36], iconAnchor: [14, 36] });
+      const icon = L.divIcon({ className: '', html: '<div class="car-pin' + (t.outside ? ' out' : t.stale ? ' stale' : '') + '"><b></b></div>', iconSize: [28, 36], iconAnchor: [14, 36] });
       const m = L.marker([t.lat, t.lon], { icon, title: t.label }).addTo(layer);
       m.getElement().querySelector('b').textContent = t.car !== null ? t.car : t.name.slice(0, 2);
       m.bindTooltip(t.label + (t.last_fix ? ' · heard ' + clock(t.last_fix) : t.last_stop ? ' · ' + t.last_stop + ' at ' + clock(t.last_time) : ''));

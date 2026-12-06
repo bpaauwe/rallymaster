@@ -12,7 +12,8 @@
  <li><a href="#e4">The print list</a></li>
  <li><a href="#e5">Organizers, helpers and who sees what</a></li>
  <li><a href="#e6">Sharing</a></li>
- <li><a href="#e7">After the event</a></li>
+ <li><a href="#e7">The event area (live events)</a></li>
+ <li><a href="#e8">After the event</a></li>
 </ol></nav>
 
 <h2 id="e1">1. Before you start</h2>
@@ -51,7 +52,17 @@
 <h2 id="e6">6. Sharing</h2>
 <p><b>Share</b> on the event page emails a link, or makes one to copy, that opens the event's documents without an account: the cover page and general instructions, what entrants need, or everything in the print list. Each email gets its own link, and you can turn any link off.</p>
 
-<h2 id="e7">7. After the event</h2>
+<h2 id="e7">7. The event area (live events)</h2>
+<p>A team that misreads an instruction, or a clue, can drive a long way before anyone notices. A live event (a photo rally, Q&amp;A rally, poker run, course marker rally or clue trail) can warn a team as soon as it leaves the area around the event.</p>
+<p>Open <b>Event area</b> on the event page and tick <b>Warn teams that leave the event area</b>. The area is worked out for you: the rectangle that just holds every stop with a position, widened by a <b>margin</b> on every side (1 mile unless you change it). Leave room for wrong turns, and for parking near a stop on the edge. The map shows the stops, the rectangle around them (dotted) and the area (dashed). It needs at least two stops with a position, and it follows the route's stops until the event is active.</p>
+{{ shot('area-section.png', 'The Event area section') }}
+<p>While the event runs, each team's phone checks its own position against the area, so the warning works without signal. Two readings in a row outside show a red banner, <b>You're outside the event area</b>, and the phone buzzes where it can (Android phones; iPhones don't let web pages vibrate). Two readings back inside clear it. Nothing comes off the team's score.</p>
+<div class="phones"><figure><img src="{{ url_for('static', filename='tutorial/area-phone.png') }}" alt="A phone outside the event area" loading="lazy"><figcaption>A phone outside the event area</figcaption></figure></div>
+<p>The <b>live board</b> counts the teams outside, draws the area on the map with a red pin for each team outside, and flags the team ("outside the area · 11 min"). A team's own page (Markers…, Places…, Deal by hand…) lists when it was outside.</p>
+{{ shot('area-board.png', 'The live board, with a team outside the area') }}
+<div class="note"><p><b>Positions.</b> With an area, every team's phone sends its position while the event runs, even in a photo or Q&amp;A rally, and only while the event page is open on it: a web page can't check once the phone is locked. Teams are told when they join. Only the event's organizers see positions, and they're deleted a set number of days after the event closes (<b>Keep positions for</b>, under Live settings).</p></div>
+
+<h2 id="e8">8. After the event</h2>
 <p>A closed event stays as a record: its results, the sheets as printed, and its teams. To run it again, <b>Copy to a new event</b> makes a new draft with the same route, rules and print list, and no teams. A route set to <b>Public after the event</b> becomes public the day after its last event.</p>
 <p>For running a photo rally from the teams' phones, see the <a href="{{ url_for('tutorial_guide', guide='photo') }}">Photo rally tutorial</a>.</p>
 {% endblock %}

@@ -1181,6 +1181,16 @@ Built Dec 5, 2026 (`area.py`, `static/area-map.js`, the Event area section in `t
 - **Tracking:** an event with an area on tracks (`checkins_auto.tracks`), so a photo or Q&A rally's team pages send positions while the event runs, and Live settings offers how long to keep them. The join page says "your phone warns you if you leave the event area".
 - The warning itself, and the board, come in step 3.
 
+### As built: the warning and the board (step 3)
+
+Built Dec 5, 2026 (`static/track.js`, `area.py`, `board.py`, `static/board.js`, `templates/_area_times.html`).
+
+- **The phone:** a run page of an event with an area carries the rectangle (`data-area`). `track.js` checks every reading against it, allowing for the reading's accuracy up to 20 m. Two readings in a row outside show a red banner at the top, which stays in view as the page scrolls: **You're outside the event area. Turn around and head back toward the route.** It buzzes once (`navigator.vibrate`, Android only). Two readings back inside hide it. The rectangle does give a phone a rough idea of where the stops are, a margin's width out; nothing else about the stops reaches it.
+- **When a team was outside:** `area.periods(box, fixes)` uses the same rule on the team's stored positions: out from the first of two readings outside, back from the first of two inside. The board looks at the last 400 positions, about 30 minutes.
+- **The board:** an **Outside the area** tile; a red **outside the area · N min** flag ("just now" at first) on the team's row for poker runs, course marker rallies, clue trails and Q&A rallies; for a photo rally, a line at the top of the check-ins ("Car 33 · Sidewinders has been outside the event area for 11 min"). The map draws the area dashed, and a team outside gets a red pin. Photo and Q&A rally teams are shown where their phones last were. A Q&A rally with an area gets the map.
+- **Team pages:** Markers…, Places… and Deal by hand… list when the team was outside ("Outside the event area 10:42 to 10:55").
+- **Tutorial:** the events tutorial's new section 7, with three pictures from `tools/screenshots.py --only area`.
+
 ### Build order
 
 1. This design and the mock-ups.

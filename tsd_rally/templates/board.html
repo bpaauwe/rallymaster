@@ -60,7 +60,7 @@
  .team-answers .acts button.grade,.feed .acts button.grade{padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
  .to-grade-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #fed7aa;background:#fff7ed;font-size:14px}
  .to-grade-row button{font-size:13px;padding:4px 10px;border:1px solid #f97316;border-radius:999px;background:#fff;color:#9a3412;font-weight:600}
- dialog.grade-popup{width:min(46rem,calc(100vw - 32px))} .feed .empty{padding:16px;color:var(--muted)}
+ dialog.grade-popup{width:min(46rem,calc(100vw - 32px))} .feed .empty{display:block;padding:16px;color:var(--muted)}
  .alert{background:#fff7ed;border-bottom:1px solid #fed7aa;padding:12px 16px;font-size:14px}
  .alert .row{margin-top:8px}
  .car-pin{position:relative;width:28px;height:36px}
@@ -68,6 +68,7 @@
   border-radius:50%;background:#1d4ed8;color:#fff;font:700 12px system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006}
  .car-pin::after{content:"";position:absolute;left:10px;top:25px;border:4px solid transparent;border-top:9px solid #1d4ed8}
  .car-pin.stale b{background:#c2410c} .car-pin.stale::after{border-top-color:#c2410c}
+ .car-pin.out b{background:#b91c1c} .car-pin.out::after{border-top-color:#b91c1c} .team-head .stale.out{color:#b91c1c;font-weight:600}
  .stop-pin{transform:translate(-50%,-50%);display:inline-block;padding:2px 6px;border-radius:6px;background:#111827;color:#fff;
   font:700 11px system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0005;white-space:nowrap}
  .legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin:0 2px 8px}
@@ -89,9 +90,9 @@
 
 <div class="board-grid">
  {% if data.map %}<div>
-  <div class="legend"><span><i style="background:#1d4ed8"></i>Team</span><span><i style="background:#c2410c"></i>Not seen {{ data.stale_min }}+ min</span>{% if data.kind == 'markers' %}<span><i style="background:#15803d"></i>On course</span><span><i style="background:#dc2626"></i>Off course</span><span><i style="background:#737373"></i>Message only</span>{% else %}<span><i style="background:#111827"></i>{{ data.stop_word|capitalize }}</span>{% endif %}</div>
+  <div class="legend"><span><i style="background:#1d4ed8"></i>Team</span><span><i style="background:#c2410c"></i>Not seen {{ data.stale_min }}+ min</span>{% if data.area %}<span><i style="background:#b91c1c"></i>Outside the area</span>{% endif %}{% if data.kind == 'markers' %}<span><i style="background:#15803d"></i>On course</span><span><i style="background:#dc2626"></i>Off course</span><span><i style="background:#737373"></i>Message only</span>{% else %}<span><i style="background:#111827"></i>{{ data.stop_word|capitalize }}</span>{% endif %}</div>
   <div id="map" role="img" aria-label="Map of the {{ data.stop_word }}s and where each team last checked in"></div>
-  <p class="map-note">{% if data.kind == 'trail' %}Places: green found · amber found with help · blue looking now · dark the team asked the way to the finish. {% endif %}{% if data.kind in ('poker', 'markers', 'trail') %}Teams are shown where their phones last sent a position (or their last check-in). Phones send positions only while the event runs.{% else %}Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.{% endif %}</p>
+  <p class="map-note">{% if data.kind == 'trail' %}Places: green found · amber found with help · blue looking now · dark the team asked the way to the finish. {% endif %}{% if data.area %}The dashed rectangle is the event area; a red pin is a team outside it. {% endif %}{% if data.kind in ('poker', 'markers', 'trail') or data.area %}Teams are shown where their phones last sent a position (or their last check-in). Phones send positions only while the event runs.{% else %}Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.{% endif %}</p>
  </div>{% endif %}
  <section class="card feed" aria-labelledby="feed-title"{% if not data.map %} style="grid-column:1/-1"{% endif %}>
   <h2 id="feed-title">{{ 'Teams' if data.kind in ('hunt', 'poker', 'markers', 'trail') else 'Check-ins' }}{% if data.kind == 'poker' %} <span class="small muted" style="font-weight:400" id="shoe-line">· {{ data.shoe }}</span>{% endif %}{% if data.kind == 'hunt' %} <span class="small muted" style="font-weight:400">· answers received of {{ data.questions }} · open a team to see its answers</span>{% endif %}</h2>

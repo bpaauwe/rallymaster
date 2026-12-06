@@ -281,13 +281,13 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--only", choices=["markers", "trail"], help="take only this event type's pictures")
+    ap.add_argument("--only", choices=["markers", "trail", "area"], help="take only these pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
     cam = Camera(app, args, tmp)
-    if args.only in ("markers", "trail"):
-        (marker_rally if args.only == "markers" else clue_trail)(app, bob, cam)
+    if args.only in ("markers", "trail", "area"):
+        {"markers": marker_rally, "trail": clue_trail, "area": event_area}[args.only](app, bob, cam)
         cam.close()
         return
     T, L = TUTORIAL, LIVE_DOCS
@@ -379,6 +379,7 @@ def main():
     poker_run(app, bob, cam)
     marker_rally(app, bob, cam)
     clue_trail(app, bob, cam)
+    event_area(app, bob, cam)
     cam.close()
 
 
@@ -868,6 +869,49 @@ def clue_trail(app, bob, cam):
               height=1100, full=False)
     bob.post(ev("/stage"), {"action": "forward"})
     cam.shoot(dd, "/team/results", [T / "trail-phone-results.png"], width=390, height=844, full=False)
+
+
+
+# ---------------------------------------------------------------- the event area
+
+def event_area(app, bob, cam):
+    """The photo rally example with an event area: the event page's section, a phone outside it,
+    and the live board with that team flagged."""
+    import time
+
+    import db
+    from examples import EXAMPLES
+    T = TUTORIAL
+    print("Event area")
+    r = bob.post("/routes/new", {"title": "Foothills Photo Rally (area)", "data": EXAMPLES["photo"]["text"], "kind": "photo",
+                                 "visibility": "private", "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Foothills Photo Rally", "event_date": "2027-04-17"})
+    with app.app_context():
+        eid = db.one("SELECT id FROM events ORDER BY id DESC LIMIT 1")["id"]
+    bob.post(f"/events/{eid}/area", {"on": "1", "margin": "1"})
+    cam.shoot(bob, f"/events/{eid}", [T / "area-section.png"], full=False, clip="#area", wait=900,
+              before=lambda pg: pg.evaluate("document.querySelector('#area').open = true"))
+    bob.post(f"/events/{eid}/stage", {"action": "forward"})
+    teams = (("Gravel Travelers", "12"), ("Dust Devils", "5"), ("Map Readers", "7"), ("Sidewinders", "33"))
+    for name, car in teams:
+        bob.post(f"/events/{eid}/teams", {"action": "add", "name": name, "car_no": car})
+    with app.app_context():
+        codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
+    phones = {name: join(app, codes[name]) for name, _ in teams}
+    bob.post(f"/events/{eid}/stage", {"action": "forward"})
+    bob.post(f"/events/{eid}/phase", {"phase": "running"})
+    now = int(time.time() * 1000)
+    # where each phone has been: three inside, and Sidewinders north of the area for the last 8 minutes
+    paths = {"Gravel Travelers": [(38.9405, -121.0352)], "Dust Devils": [(38.9330, -121.0560)], "Map Readers": [(38.9560, -121.0060)],
+             "Sidewinders": [(38.9500, -121.0200), (38.9870, -121.0150), (38.9900, -121.0140), (38.9930, -121.0130)]}
+    for name, pts in paths.items():
+        fixes = [{"t": now - (len(pts) - i) * 4 * 60_000 + 30_000, "lat": lat, "lon": lon, "acc": 6, "speed": 12}
+                 for i, (lat, lon) in enumerate(pts)]
+        phones[name].c.post("/team/fixes", data=json.dumps({"fixes": fixes}), content_type="application/json")
+    cam.shoot(phones["Sidewinders"], "/team/", [T / "area-phone.png"], width=390, height=844, full=False,
+              before=lambda pg: pg.evaluate("document.getElementById('area-warn').hidden = false"))
+    cam.shoot(bob, f"/events/{eid}/board", [T / "area-board.png"], full=False, wait=900, served=True)
 
 
 if __name__ == "__main__":

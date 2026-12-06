@@ -133,3 +133,101 @@ def test_join_page_mentions_the_area(app, photo, client):
     code = row(app, "SELECT join_code FROM teams")["join_code"]
     page = client().get(f"/join/{code}").data.decode()
     assert "<b>Your position:</b> your phone warns you if you leave the event area, so while the event runs" in page
+
+
+# ---------------------------------------------------------------- step 3: warnings and the board
+
+def fix(t, lat, lon=-120.99, acc=5):
+    return {"t": t, "lat": lat, "lon": lon, "acc": acc, "speed": 10}
+
+
+@pytest.fixture()
+def running(app, photo, client):
+    """The photo rally with an area (a quarter mile past the spots), active and running, one phone."""
+    bob, eid = photo
+    bob.post(f"/events/{eid}/area", {"on": "1", "margin": "0.25"})
+    set_stage(bob, eid, "open")
+    add_team(bob, eid, "Gravel Travelers", 12)
+    add_team(bob, eid, "Dust Devils", 5)
+    phone = join(app, client, "Gravel Travelers")
+    set_stage(bob, eid, "active", "running")
+    return bob, eid, phone
+
+
+NORTH = 38.918 + 600 / 111320           # 600 m north of the northernmost spot: 200 m outside
+
+
+def test_periods_need_two_readings():
+    import area
+    box = (38.9, -121.0, 38.918, -120.985)
+    F = lambda t, lat, acc=5: {"at_ms": t, "lat": lat, "lon": -120.99, "accuracy_m": acc}  # noqa: E731
+    fx = [F(0, 38.91), F(1, 38.93), F(2, 38.91), F(3, 38.93), F(4, 38.93), F(5, 38.91), F(6, 38.93),
+          F(7, 38.91), F(8, 38.91), F(9, 38.93)]
+    assert area.periods(box, fx) == [(3, 7)]
+    assert area.periods(box, fx + [F(10, 38.93)]) == [(3, 7), (9, None)]
+    assert area.periods(box, [F(0, 38.918 + 15 / 111320, 50), F(1, 38.918 + 15 / 111320, 50)]) == []   # accuracy
+
+
+def test_phone_gets_the_area_and_the_warning(app, running):
+    bob, eid, phone = running
+    page = phone.get("/team/").data.decode()
+    assert 'id="area-warn"' in page and "outside the event area</b><span>Turn around and head back toward the route." in page
+    import re
+    box = [float(v) for v in re.search(r'data-area="([^"]+)"', page).group(1).split(",")]
+    assert len(box) == 4 and box[0] < 38.9 and box[2] > 38.918
+
+
+def test_no_area_no_warning(app, photo, client):
+    bob, eid = photo
+    bob.post(f"/events/{eid}/area", {"margin": "0.25"})          # off
+    set_stage(bob, eid, "open")
+    add_team(bob, eid, "Gravel Travelers", 12)
+    phone = join(app, client, "Gravel Travelers")
+    set_stage(bob, eid, "active", "running")
+    page = phone.get("/team/").data.decode()
+    assert 'id="area-warn"' not in page and 'data-area=""' in page
+
+
+def test_board_flags_a_team_outside(app, running):
+    bob, eid, phone = running
+    t0 = int(time.time() * 1000) - 7 * 60_000
+    send(phone, [fix(t0, 38.91), fix(t0 + 60_000, NORTH), fix(t0 + 120_000, NORTH)])
+    d = bob.get(f"/events/{eid}/board.json").get_json()
+    assert d["area"] and d["counts"]["outside"] == 1 and d["map"] is True
+    t = next(x for x in d["teams"] if x["name"] == "Gravel Travelers")
+    assert t["outside"] is True and t["outside_min"] == 6 and t["lat"] == pytest.approx(NORTH)
+    other = next(x for x in d["teams"] if x["name"] == "Dust Devils")
+    assert other["outside"] is False
+    send(phone, [fix(t0 + 180_000, 38.91), fix(t0 + 240_000, 38.91)])
+    d = bob.get(f"/events/{eid}/board.json").get_json()
+    assert d["counts"]["outside"] == 0
+
+
+def test_board_without_an_area(app, photo):
+    bob, eid = photo
+    d = bob.get(f"/events/{eid}/board.json").get_json()
+    assert d["area"] is None and d["counts"]["outside"] == 0
+
+
+def test_team_page_lists_times_outside(app, client, make_club):
+    from test_trail_phone import trail as _  # noqa: F401
+    from test_trail_phone import TRAIL
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    rid = make_route(bob, "Pioneers", TRAIL, kind="trail")
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Pioneers", "event_date": "2030-12-06"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    bob.post(f"/events/{eid}/area", {"on": "1", "margin": "0.25"})
+    set_stage(bob, eid, "open")
+    add_team(bob, eid, "Gravel Travelers", 12)
+    phone = join(app, client, "Gravel Travelers")
+    set_stage(bob, eid, "active", "running")
+    tid = row(app, "SELECT id FROM teams")["id"]
+    url = f"/events/{eid}/trail/team/{tid}"
+    assert "Outside the event area" not in bob.get(url).data.decode()
+    far = 38.936 + 900 / 111320
+    t0 = int(time.time() * 1000) - 20 * 60_000
+    send(phone, [fix(t0, 38.92, -121.0), fix(t0 + 60_000, far, -121.0), fix(t0 + 120_000, far, -121.0),
+                 fix(t0 + 600_000, 38.92, -121.0), fix(t0 + 660_000, 38.92, -121.0)])
+    page = bob.get(url).data.decode()
+    assert "<b>Outside the event area</b>" in page and page.count("<time data-local") == 2

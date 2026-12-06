@@ -148,7 +148,7 @@ Teams answer questions about the route on their phones; the app scores what it c
 
 ## The event area
 
-A live event can warn teams that leave the area around its stops. On the event page, **Event area** turns it on: a rectangle around every stop with a position, plus a margin on every side (1 mile by default). With it on, every team's phone sends its position while the event runs, as poker runs and course marker rallies already do (`area.py`).
+A live event can warn teams that leave the area around its stops. On the event page, **Event area** turns it on: a rectangle around every stop with a position, plus a margin on every side (1 mile by default). With it on, every team's phone sends its position while the event runs, as poker runs and course marker rallies already do. A phone that goes outside shows a red warning (it checks itself, so it needs no signal), and the live board counts and flags teams outside and draws the area (`area.py`, `static/track.js`). The events tutorial covers it.
 
 ## Running a clue trail
 
