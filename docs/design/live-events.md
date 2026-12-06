@@ -1127,6 +1127,13 @@ Built Dec 5, 2026. Clue trails are offered without `RALLY_PREVIEW_TYPES`, and th
 - [x] **The way to the finish:** ends the trail; the places found still count (decided Dec 4).
 - [ ] **Places that stay together** (two right next to each other) in a rotated or shuffled order: later, if a route needs it.
 
+## Join links for NFC tags (1.1.2)
+
+Built Dec 5, 2026. A team can join with a tap on an NFC tag as well as with its QR code. The tag holds the same address as the QR code on the team's card: `RALLY_PUBLIC_URL` (or the site's own address) followed by `/join/<team code>`. That address opens "Join this team?" on the phone.
+
+- **The team's details** (Edit on the event page's Teams list) show the **Join link** under the team code, with **Copy**.
+- **Join links (CSV)** beside Print team cards downloads every team's car, name, driver, navigator, code and join link (`/events/<id>/teams.csv`), for an NFC writing app that takes a CSV, or a mail merge. Helpers can download it, as they can print the cards.
+
 ## Phase 6: the event area (1.1.1, in design)
 
 Design Dec 5, 2026. Mock-ups 48 to 50 (`sources/area_mockups.py`).

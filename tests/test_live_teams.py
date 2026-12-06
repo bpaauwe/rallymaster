@@ -248,3 +248,24 @@ def test_event_page_sections_fold(app, client, live_event):
     set_stage(bob, eid, "draft")
     folds = re.findall(r'<details class="card fold" id="(\w+)"( open)?>', bob.get(f"/events/{eid}").data.decode())
     assert [f[0] for f in folds] == ["details", "route", "scoring", "area", "print"] and folds[0][1]
+
+
+def test_join_links_for_nfc_tags(app, live_event, client):
+    """The team details show the join link (what its QR code holds), and a CSV lists every team's."""
+    bob, eid = live_event
+    bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Gravel Travelers", "car_no": "12", "driver": "Ann"})
+    bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Dust Devils", "car_no": "5"})
+    import db
+    with app.app_context():
+        codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams")}
+    page = bob.get(f"/events/{eid}").data.decode()
+    link = f"http://localhost/join/{codes['Gravel Travelers']}"
+    assert f'value="{link}"' in page and f'data-copy="{link}"' in page and "Join links (CSV)" in page
+    r = bob.get(f"/events/{eid}/teams.csv")
+    assert r.status_code == 200 and "Photo_Day_join_links.csv" in r.headers["Content-Disposition"]
+    lines = r.data.decode("utf-8-sig").splitlines()
+    assert lines[0] == "Car,Team,Driver,Navigator,Join code,Join link"
+    assert lines[1] == f"5,Dust Devils,,,{codes['Dust Devils']},http://localhost/join/{codes['Dust Devils']}"
+    assert lines[2] == f"12,Gravel Travelers,Ann,,{codes['Gravel Travelers']},{link}"
+    assert client().get(link.replace("http://localhost", "")).status_code == 200              # it opens the join page
+    assert client().get(f"/events/{eid}/teams.csv").status_code == 302             # signed out: no
