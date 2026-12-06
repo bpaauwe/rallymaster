@@ -2,7 +2,8 @@
 // running and the page is on screen, keep a fix every 20 m or 5 s and send them every 15 s. Fixes
 // wait on the phone (localStorage) without signal and go later; the server judges them by their own
 // time. A screen wake lock keeps the page on screen, and the tracking bar says what's happening.
-// Nothing about where the stops are reaches the phone.
+// Nothing about where the stops are reaches the phone, but for the event area (the rectangle around
+// them, widened by a margin): each reading is checked against it here, so the warning needs no signal.
 (function () {
   'use strict';
   const cfg = document.getElementById('play-config'), bar = document.getElementById('track-bar');
@@ -47,9 +48,30 @@
     bar.hidden = false;
   }
 
+  // The event area: two readings in a row outside show the warning, two back inside hide it
+  // (area.py judges the board's flag the same way). The reading's accuracy counts in its favor, up to 20 m.
+  const box = (cfg.dataset.area || '').split(',').map(Number), warn = document.getElementById('area-warn');
+  const hasArea = box.length === 4 && box.every(v => !isNaN(v)) && warn;
+  let outside = false, streak = 0;
+  function pastEdge(lat, lon) {
+    const r = Math.PI / 180, dy = Math.max(box[0] - lat, 0, lat - box[2]) * 111320,
+      dx = Math.max(box[1] - lon, 0, lon - box[3]) * 111320 * Math.cos(lat * r);
+    return Math.hypot(dx, dy);
+  }
+  function checkArea(c) {
+    if (!hasArea) return;
+    const o = pastEdge(c.latitude, c.longitude) > Math.min(20, c.accuracy || 0);
+    streak = o === outside ? 0 : streak + 1;
+    if (streak < 2) return;
+    outside = o; streak = 0;
+    warn.hidden = !outside;
+    if (outside && navigator.vibrate) { try { navigator.vibrate([300, 150, 300]); } catch (e) { /* not allowed */ } }
+  }
+
   function onFix(p) {
     problem = '';
     if (stopped || !inWindow()) { paint(); return; }
+    checkArea(p.coords);
     const c = p.coords, f = { t: Math.round(p.timestamp || Date.now()), lat: c.latitude, lon: c.longitude,
       acc: c.accuracy, speed: c.speed === null ? undefined : c.speed, heading: c.heading === null || isNaN(c.heading) ? undefined : c.heading };
     if (last && f.t - last.t < MIN_MS && metres(last, f) < MIN_M) return;

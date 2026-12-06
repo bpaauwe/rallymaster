@@ -1,4 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% from '_area_times.html' import area_times %}
 {% block title %}Markers - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
 {% block main %}
 <style>
@@ -13,6 +14,7 @@
 <p style="margin:10px 0 0"><a class="btn small" href="{{ back[0] }}">&larr; Back to the {{ back[1] }}</a></p>
 <h1 style="margin:8px 0 4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</h1>
 <p class="muted" style="margin:0 0 14px">{{ signed(total) }} points · {{ rows|selectattr('found')|list|length }} of {{ rows|length }} markers found{% if team.prerun %} · <span class="badge warn">Test</span>{% endif %}</p>
+{{ area_times(e, team) }}
 <form method="post" class="card stack" style="gap:0;padding:0" id="award-form">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <div class="scroll"><table class="list"><thead><tr><th></th><th>Marker</th><th>Points</th><th>Found</th><th></th></tr></thead><tbody>

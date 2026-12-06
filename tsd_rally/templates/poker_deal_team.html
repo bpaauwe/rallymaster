@@ -1,4 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% from '_area_times.html' import area_times %}
 {% from 'play/_cards.html' import pc with context %}
 {% block title %}Cards - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
 {% block main %}
@@ -7,6 +8,7 @@
 <h1 style="margin:8px 0 4px">{% if team.car_no %}Car {{ team.car_no }} · {% endif %}{{ team.name }}</h1>
 <p class="muted" style="margin:0 0 14px">{{ hand }} · {{ rows|selectattr('card')|list|length }} of {{ rows|length }} cards
  {% if finished %}· finished{% endif %}{% if team.prerun %} · <span class="badge warn">Test</span>{% endif %}</p>
+{{ area_times(e, team) }}
 {% if finished and rows|rejectattr('card')|list %}<p class="notice warn">Finished with {{ rows|rejectattr('card')|list|length }} stop{{ 's' if rows|rejectattr('card')|list|length != 1 }} missed,
  more than the {{ allowance }} filled in automatically. Deal the ones you decide to, below.</p>{% endif %}
 <form method="post" class="card stack" style="gap:0;padding:0">

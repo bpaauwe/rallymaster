@@ -1,4 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% from '_area_times.html' import area_times %}
 {% block title %}Places - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
 {% block main %}
 <style>
@@ -13,6 +14,7 @@
 <p class="muted" style="margin:0 0 14px">{% if v.rules.scoring == 'points' %}{{ v.points }} points · {% endif %}{{ v.n_found }} of {{ v.n_places }} places found
  · {% if not v.started %}not started{% elif v.reason == 'finish' %}finished{% elif v.reason == 'lost' %}asked the way to the finish{% else %}looking for {{ v.current.text if v.current else '' }}{% endif %}
  {% if team.prerun %} · <span class="badge warn">Test</span>{% endif %}</p>
+{{ area_times(e, team) }}
 <section class="card" style="padding:0"><div class="scroll"><table class="list">
  <thead><tr><th></th><th>Place</th>{% if v.rules.scoring == 'points' %}<th>Points</th>{% endif %}<th>Found</th><th></th></tr></thead><tbody>
  {% for r in rows %}<tr class="{{ 'tr-cur' if r.current }}{{ ' tr-not' if not r.award and r.role != 'start' }}">

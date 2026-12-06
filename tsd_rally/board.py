@@ -167,11 +167,12 @@ def board_data(e, route):
             r["reached"] = qa_part["answered"].get(r["id"], 0)
             r.update(qa_part["per_team"].get(r["id"], {"answers": [], "pending": 0, "points": 0}))
     feed.sort(key=lambda f: f["time"] or "", reverse=True)
+    box = _area(e, team_rows, route["kind"], running)
 
     finished = sum(1 for r in team_rows if placed and r["reached"] >= len(placed))
     counts = {"teams": len(teams), "joined": sum(1 for r in team_rows if r["joined"]),
               "reached": sum(r["reached"] for r in team_rows), "possible": len(teams) * len(placed),
-              "finished": finished, "stale": len(stale)}
+              "finished": finished, "stale": len(stale), "outside": sum(1 for r in team_rows if r.get("outside"))}
     if poker_part:
         counts.update(reached=poker_part["dealt"], possible=len(teams) * poker_part["n_stops"],
                       finished=sum(1 for r in team_rows if r["finished"]), stale=len(stale),
@@ -195,13 +196,34 @@ def board_data(e, route):
         "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] not in ("hunt", "poker", "markers", "trail"),
         "stop_word": {"photo": "spot", "hunt": "question", "poker": "card stop", "markers": "marker", "trail": "place"}.get(route["kind"], "stop"),
         "shoe": poker_part.get("shoe") if poker_part else None, "no_fix_min": NO_FIX_MIN,
-        "kind": route["kind"], "map": route["kind"] != "hunt",       # a Q&A rally places nothing
+        "kind": route["kind"], "map": route["kind"] != "hunt" or box is not None,   # a Q&A rally places nothing
+        "area": list(box) if box else None,
         "questions": qa_part["questions"] if qa_part else 0,
         "grading_url": url_for("qa.grading", eid=e["id"]) if qa_part and can_edit else "",
         "to_grade": qa_part["to_grade"] if qa_part else [],
         "counts": counts,
         "stops": stops, "teams": team_rows, "stale": stale, "feed": feed,
     }
+
+
+def _area(e, team_rows, kind, running):
+    """The event area, if it's on: each team row gets outside (and outside_min) while the event runs,
+    and a photo or Q&A rally's team rows get where the phone last was (they have no other track)."""
+    import area
+    import checkins_auto
+    box = area.of(e)
+    if box is None:
+        return None
+    now_ms = datetime.now(timezone.utc).timestamp() * 1000
+    for r in team_rows:
+        mins = area.now_outside(box, r["id"], now_ms) if running else None
+        r.update(outside=mins is not None, outside_min=mins)
+        if kind in ("photo", "hunt"):
+            fix = checkins_auto.last_fix(r["id"])
+            if fix is not None and (r.get("last_fix") is None):
+                r.update(lat=fix["lat"], lon=fix["lon"],
+                         last_fix=_iso(datetime.fromtimestamp(fix["at_ms"] / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")))
+    return box
 
 
 NO_FIX_MIN = 5          # a poker run team whose phone sent no position this long while running is flagged

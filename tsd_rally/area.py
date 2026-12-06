@@ -161,3 +161,62 @@ def save(eid):
     checkins_auto.forget(eid)            # and the area's own cache
     flash("Event area saved." if a["on"] else "Event area off: teams aren't warned.")
     return redirect(url_for("events.event", eid=eid) + "#area")
+
+
+# ---------------------------------------------------------------- when a team was outside
+
+def periods(box, fixes):
+    """[(start_ms, end_ms or None)]: the stretches a team was outside, from its fixes in time order.
+    It leaves on the first of two readings in a row outside, and is back on the first of two in a row
+    inside (OUT_READINGS), as the phone judges it, so one jumpy reading changes nothing."""
+    out, run, run_start, start = [], 0, None, None
+    for f in fixes:
+        o = is_outside(box, f["lat"], f["lon"], f["accuracy_m"])
+        if (start is None) == o:                     # a reading that would change the state
+            run += 1
+            run_start = f["at_ms"] if run == 1 else run_start
+            if run >= OUT_READINGS:
+                if start is None:
+                    start = run_start
+                else:
+                    out.append((start, run_start))
+                    start = None
+                run = 0
+        else:
+            run = 0
+    if start is not None:
+        out.append((start, None))
+    return out
+
+
+RECENT_FIXES = 400                     # the board looks this far back (about 30 min at a fix every 5 s)
+
+
+def _fixes(team_id, limit=None):
+    sql = "SELECT at_ms, lat, lon, accuracy_m FROM track_fixes WHERE team_id = ? AND flagged = 0 ORDER BY at_ms DESC"
+    rows = db.all(sql + (f" LIMIT {int(limit)}" if limit else ""), team_id)
+    return list(reversed(rows))
+
+
+def now_outside(box, team_id, now_ms):
+    """Minutes the team has been outside, if it's outside now (from its latest positions), else None."""
+    p = periods(box, _fixes(team_id, RECENT_FIXES))
+    if p and p[-1][1] is None:
+        return max(0, int((now_ms - p[-1][0]) / 60000))
+    return None
+
+
+def team_periods(e, team_id):
+    """[(start_ms, end_ms or None)] over the whole event, for the team's page; [] without an area."""
+    box = of(e)
+    return periods(box, _fixes(team_id)) if box else []
+
+
+@bp.app_template_global("area_periods")
+def area_periods(e, team_id):
+    """For a team's page: [{"from", "to"}] as ISO times (to is None while still outside)."""
+    from datetime import datetime, timezone
+
+    def iso(ms):
+        return None if ms is None else datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return [{"from": iso(a), "to": iso(b)} for a, b in team_periods(e, team_id)]

@@ -170,8 +170,10 @@ def tracking(e, team):
 
 
 def page_config(e, team):
+    import area
     track = tracking(e, team)
-    return {"mark_url": url_for("run.mark"), "answer_url": url_for("run.answer"), "team": team["id"],
+    box = area.of(e) if track else None
+    return {"area": ",".join(f"{v:.6f}" for v in box) if box else "","mark_url": url_for("run.mark"), "answer_url": url_for("run.answer"), "team": team["id"],
             "track_url": url_for("run.fixes") if track else "",
             "live_from": (e["live_from"] or "") if track else "", "live_until": (e["live_until"] or "") if track else "",
             "event_date": e["event_date"] or "",

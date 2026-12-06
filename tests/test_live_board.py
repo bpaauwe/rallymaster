@@ -46,7 +46,7 @@ def test_board_counts_feed_and_positions(app, client, photo_event):
     toks = stop_tokens(gt)                                    # visiting the run page marks the team as seen
     mark(gt, toks["Red barn"], 38.7421 + D, -120.7987)        # about 111 m (365 ft) north of the pin
     d = board(bob, eid)
-    assert d["counts"] == {"teams": 2, "joined": 2, "reached": 1, "possible": 4, "finished": 0, "stale": 0}
+    assert d["counts"] == {"teams": 2, "joined": 2, "reached": 1, "possible": 4, "finished": 0, "stale": 0, "outside": 0}
     assert [s["key"] for s in d["stops"] if s["lat"] is not None] == ["P1", "P2"]
     gt_row = next(t for t in d["teams"] if t["name"] == "Gravel Travelers")
     assert (gt_row["lat"], gt_row["last_stop"], gt_row["label"]) == (38.7421 + D, "P1", "Car 12 · Gravel Travelers")
