@@ -318,7 +318,7 @@
     <label class="f"><span>Navigator <span class="opt">(optional)</span></span><input name="navigator" value="{{ t.navigator }}" maxlength="80"></label>
    </div>
    <p class="small muted" style="margin:0">Team code <strong style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em">{{ t.join_code }}</strong> · <a href="{{ url_for('live.cards', eid=e.id, team=t.id) }}">Print its card</a></p>
-   <div class="f"><span class="small"><b>Join link</b> <span class="muted">· the address in its QR code; write it on an NFC tag to join with a tap</span></span>
+   <div class="f"><span class="small"><b>Join link</b></span>
     <div class="row" style="gap:8px;flex-wrap:nowrap"><input readonly value="{{ t.join_url }}" aria-label="Join link for {{ t.name }}" style="flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:13px" onfocus="this.select()">
      <button type="button" class="small" data-copy="{{ t.join_url }}">Copy</button></div></div>
    <div class="row between" style="gap:8px">
