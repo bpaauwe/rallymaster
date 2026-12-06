@@ -131,7 +131,7 @@ def route_data(e, text):
             paras = []
             for item in drive.text_items([tsd.fill_refs(line, targets) for _, line in s.lines]):
                 if item["kind"] == "p":
-                    paras.append(plain(" ".join(item["lines"])))
+                    paras.append("\n".join(plain(x) for x in item["lines"]))
                 else:
                     paras += ["\u2022 " + plain(" ".join(b)) for b in item["bullets"]]
             (before if s.kind == "before" else after).append({"title": s.title or drive.DEFAULT_TITLES[s.kind],

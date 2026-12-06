@@ -9,6 +9,7 @@ headless Chrome (Playwright). Run it again whenever those pages change:
 
 --leaflet DIR   serve Leaflet from DIR (leaflet.js, leaflet.css) instead of unpkg.com
 --flat-tiles    plain grey map tiles instead of OpenStreetMap's (for machines without network access)
+--only SET      take one set: markers, trail, area, routes or drive (the group drive: measuring and drive mode)
 
 Writes tsd_rally/static/tutorial/*.png and the "as built" images in docs/design/.
 """
@@ -216,15 +217,28 @@ class Camera:
                 .replace('"/proof/', f'"{self.proof}/'))
         return re.sub(r'<p class="flash"[^>]*>.*?</p>', "", html, flags=re.S)
 
-    def shoot(self, client, url, outs, width=1280, height=900, full=True, before=None, clip=None, wait=400, served=False):
+    def shoot(self, client, url, outs, width=1280, height=900, full=True, before=None, clip=None, wait=400, served=False, geo=None):
         """served=True loads the page from the app itself (through `client`, at http://app.test), so
-        its scripts can fetch, e.g. the board's grading pop-up; otherwise it's a saved copy."""
+        its scripts can fetch, e.g. the board's grading pop-up; otherwise it's a saved copy. geo=(lat, lon)
+        gives the page a GPS position (served from http://localhost, which a browser lets use GPS); `before`
+        can move it with pg.context.set_geolocation."""
         phone = width < 500
-        pg = self.browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=2 if phone else 1)
+        host = "http://localhost" if geo else "http://app.test"
+        if geo:
+            served = True
+            ctx = self.browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=2 if phone else 1,
+                                           is_mobile=phone, has_touch=phone, permissions=["geolocation"],
+                                           geolocation={"latitude": geo[0], "longitude": geo[1], "accuracy": 5})
+            ctx.add_init_script("""Object.defineProperty(window, 'speechSynthesis', {configurable: true, value: {speaking: false,
+                cancel() {}, speak(u) { u.onstart && u.onstart(); u.onend && u.onend(); }}});
+                window.SpeechSynthesisUtterance = function (t) { this.text = t; };""")
+            pg = ctx.new_page()
+        else:
+            pg = self.browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=2 if phone else 1)
         if served:
             def answer(route):
                 req = route.request
-                path = req.url.split("http://app.test", 1)[1]
+                path = req.url.split(host, 1)[1]
                 r = client.c.open(path, method=req.method, data=req.post_data_buffer,
                                   headers={k: v for k, v in req.headers.items() if k.lower() in ("accept", "content-type")})
                 body = r.data
@@ -232,7 +246,7 @@ class Camera:
                     body = re.sub(r'<p class="flash"[^>]*>.*?</p>', "", body.decode(), flags=re.S).encode()
                 route.fulfill(status=r.status_code, body=body,
                               headers={"Content-Type": r.headers.get("Content-Type", "text/html")})
-            pg.route("http://app.test/**", answer)
+            pg.route(host + "/**", answer)
         else:
             page_file = self.tmp / f"page-{uuid.uuid4().hex}.html"
             page_file.write_text(self.html(client, url))
@@ -248,7 +262,7 @@ class Camera:
             Image.new("RGB", (256, 256), (233, 236, 228)).save(buf, "PNG")
             tile = buf.getvalue()
             pg.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=tile, content_type="image/png"))
-        pg.goto("http://app.test" + url if served else page_file.as_uri())
+        pg.goto(host + url if served else page_file.as_uri())
         pg.wait_for_timeout(wait)
         if phone:          # a saved copy can't register the service worker; show what a phone on https shows
             pg.evaluate("""() => document.querySelectorAll('p, span, div').forEach(el => {
@@ -268,7 +282,7 @@ class Camera:
                 pg.locator(clip).screenshot(path=str(out))
             else:
                 pg.screenshot(path=str(out), full_page=full)
-        pg.close()
+        (pg.context.close() if geo else pg.close())
         print("  ", ", ".join(str(o.relative_to(REPO)) for o in outs))
 
     def close(self):
@@ -281,7 +295,7 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--only", choices=["markers", "trail", "area", "routes"], help="take only these pictures")
+    ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive"], help="take only these pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
@@ -290,8 +304,8 @@ def main():
         route_guides(app, bob, cam, tsd_eid)
         cam.close()
         return
-    if args.only in ("markers", "trail", "area"):
-        {"markers": marker_rally, "trail": clue_trail, "area": event_area}[args.only](app, bob, cam)
+    if args.only in ("markers", "trail", "area", "drive"):
+        {"markers": marker_rally, "trail": clue_trail, "area": event_area, "drive": drive_mode}[args.only](app, bob, cam)
         cam.close()
         return
     T, L = TUTORIAL, LIVE_DOCS
@@ -381,6 +395,7 @@ def main():
     marker_rally(app, bob, cam)
     clue_trail(app, bob, cam)
     event_area(app, bob, cam)
+    drive_mode(app, bob, cam)
     route_guides(app, bob, cam, tsd_eid)
     cam.close()
 
@@ -915,6 +930,74 @@ def event_area(app, bob, cam):
               before=lambda pg: pg.evaluate("document.getElementById('area-warn').hidden = false"))
     cam.shoot(bob, f"/events/{eid}/board", [T / "area-board.png"], full=False, wait=900, served=True)
 
+
+# Where each instruction of the group drive example happens (Auburn to Foresthill and back), and the
+# road between them, as a measuring drive would record it
+DRIVE_WHERE = ((38.9194, -121.0602), (38.9262, -121.0597), (38.9317, -121.0526), None, (38.9113, -121.0386),
+               (38.9178, -121.0262), (38.9178, -121.0262), None, (39.0196, -120.8176), (39.0168, -120.8138),
+               (39.0479, -120.6603), (39.0168, -120.8141), (39.0189, -120.8167))
+DRIVE_ROAD = ((38.9194, -121.0602), (38.9262, -121.0597), (38.9317, -121.0526), (38.9240, -121.0470), (38.9113, -121.0386),
+              (38.9150, -121.0320), (38.9178, -121.0262), (38.9460, -120.9800), (38.9800, -120.9100), (39.0050, -120.8500),
+              (39.0196, -120.8176), (39.0168, -120.8138), (39.0260, -120.7700), (39.0330, -120.7200), (39.0479, -120.6603))
+
+
+def drive_mode(app, bob, cam):
+    """The group drive example with positions: the Positions page, Measure mode and drive mode on a phone,
+    and the event's Drive mode section."""
+    import db
+    import drive_positions
+    from examples import EXAMPLES
+    T, L = TUTORIAL, LIVE_DOCS
+    print("Drive mode")
+    r = bob.post("/routes/new", {"title": "Foresthill Foliage Drive", "data": EXAMPLES["drive"]["text"], "kind": "drive",
+                                 "visibility": "private", "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    with app.app_context():
+        route = db.one("SELECT * FROM routes WHERE id = ?", rid)
+        import routeinfo
+        _, body = routeinfo.split_header(db.one("SELECT text FROM route_versions WHERE id = ?", route["current_version_id"])["text"])
+        lines = drive_positions.rows("drive", body)
+        changes = {x["line"]: "%.5f,%.5f" % w for x, w in zip(lines, DRIVE_WHERE) if w}
+        drive_positions.new_version(route, routeinfo.compose("drive", route["name"], drive_positions.set_fields(body, changes)),
+                                    "Positions", route["owner_user_id"])
+        route = db.one("SELECT * FROM routes WHERE id = ?", rid)
+        drive_positions.save_track(rid, route["current_version_id"], [list(p) for p in DRIVE_ROAD], route["owner_user_id"])
+    cam.shoot(bob, f"/routes/{rid}/positions", [T / "drive-positions.png", L / "56b. Positions page (as built).png"], full=False, wait=900, served=True)
+    start = DRIVE_WHERE[0]
+
+    def measuring(pg):
+        pg.tap("#ms-start"); pg.wait_for_timeout(500)
+        lat, lon = start
+        for i in range(4):                      # at the start: Here
+            pg.context.set_geolocation({"latitude": lat, "longitude": lon, "accuracy": 5}); pg.wait_for_timeout(300)
+        pg.tap("#ms-here"); pg.wait_for_timeout(800)
+        to = DRIVE_WHERE[1]
+        for i in range(1, 31):                  # three quarters of the way to Bell Rd
+            pg.context.set_geolocation({"latitude": lat + (to[0] - lat) * i / 40, "longitude": lon + (to[1] - lon) * i / 40,
+                                        "accuracy": 5, "speed": 13}); pg.wait_for_timeout(120)
+        pg.wait_for_timeout(400)
+    cam.shoot(bob, f"/routes/{rid}/measure", [T / "drive-measure.png", L / "55b. Phone, measure mode (as built).png"], width=390, height=844, full=False, wait=700,
+              geo=start, before=measuring)
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Foresthill Foliage Drive", "event_date": "2027-10-23"})
+    with app.app_context():
+        eid = db.one("SELECT id FROM events ORDER BY id DESC LIMIT 1")["id"]
+    bob.post(f"/events/{eid}/drive-link", {"action": "make"})
+    bob.post(f"/events/{eid}/stage", {"action": "forward"})
+    cam.shoot(bob, f"/events/{eid}", [T / "drive-link.png", L / "51b. Group drive event, Drive mode (as built).png"], full=False, clip="#drive", wait=600,
+              before=lambda pg: pg.evaluate("document.querySelector('#drive').open = true"))
+    with app.app_context():
+        e = db.one("SELECT * FROM events WHERE id = ?", eid)
+        tok = json.loads(e["settings_json"])["drive"]["token"]
+    cam.shoot(bob, f"/drive/{tok}", [T / "drive-start.png", L / "52b. Phone, drive mode, start (as built).png"], width=390, height=844, full=False, wait=600, geo=start)
+
+    def driving(pg):
+        pg.tap("#dm-go"); pg.wait_for_timeout(600)
+        a, b = DRIVE_WHERE[0], DRIVE_WHERE[1]
+        for i in range(1, 24):                  # most of the way to Bell Rd, at 30 mph
+            pg.context.set_geolocation({"latitude": a[0] + (b[0] - a[0]) * i / 30, "longitude": a[1] + (b[1] - a[1]) * i / 30,
+                                        "accuracy": 5, "speed": 13.4}); pg.wait_for_timeout(150)
+        pg.wait_for_timeout(500)
+    cam.shoot(bob, f"/drive/{tok}", [T / "drive-mode.png", L / "53b. Phone, drive mode, driving (as built).png"], width=390, height=844, full=False, wait=600, geo=start, before=driving)
 
 
 # ---------------------------------------------------------------- the route tutorials
