@@ -275,6 +275,14 @@ CREATE TABLE IF NOT EXISTS trail_teams (
 
 -- Help a clue trail team used on a place (trail_play.py): its hint, or the place shown on a map.
 -- Each costs some of the place's points when it's found, never all of them.
+CREATE TABLE IF NOT EXISTS route_tracks (
+    route_id INTEGER PRIMARY KEY REFERENCES routes(id) ON DELETE CASCADE,
+    version_id INTEGER,                       -- the version the measuring drive saved
+    points_json TEXT NOT NULL,                -- [[lat, lon], ...], about one point every 30 m
+    length_m REAL,
+    recorded_by INTEGER,
+    recorded_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS trail_help (
     team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
     stop_key TEXT NOT NULL,

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
+{% block title %}Positions - {{ route.name }} - Car Rallys{% endblock %}
+{% from '_route_crumbs.html' import route_crumbs %}
+{% block main %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+ .pos-grid{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:18px;align-items:start}
+ .pos-list{max-height:620px;overflow:auto;padding:0}
+ table.pos{width:100%;border-collapse:collapse;font-size:14px}
+ table.pos td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top;cursor:pointer}
+ table.pos td.n{font-weight:700;width:2rem} table.pos td.mi{width:3.6rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+ table.pos td.w{width:9.5rem;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+ table.pos tr.sel td{background:#eff6ff} table.pos tr.changed td.w{color:#1d4ed8;font-weight:600}
+ table.pos .none{color:#b45309} table.pos tr.note td.t{font-style:italic}
+ #pos-map{height:620px;border-radius:12px;border:1px solid var(--line)}
+ .pos-pin{background:#0f172a;color:#fff;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 3px #0004;font:700 10px/18px Inter,Arial;text-align:center}
+ .pos-pin.sel{background:#1d4ed8} .pos-pin.note{background:#64748b}
+ .pos-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+ .pos-bar input[type=search]{flex:1 1 240px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font:inherit}
+ .pos-results{display:flex;flex-direction:column;gap:2px;margin:-4px 0 10px} .pos-results button{text-align:left;font-size:13px}
+ @media (max-width:860px){.pos-grid{grid-template-columns:1fr} #pos-map{height:420px}}
+</style>
+{% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
+{{ route_crumbs(route, 'positions') }}
+<div class="row between" style="margin:8px 0 6px;gap:12px;flex-wrap:wrap">
+ <h1 style="margin:0">Positions</h1>
+ <form method="post" id="pos-form" class="row" style="gap:10px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ version.id }}">
+  <input type="hidden" name="positions" id="pos-data">
+  <span class="small muted" id="pos-state">{{ n_placed }} of {{ rows|length }} line{{ 's' if rows|length != 1 }} have a position</span>
+  <button class="primary" id="pos-save" disabled>Save version</button>
+ </form>
+</div>
+<p class="muted small" style="margin:0 0 14px;max-width:62rem">Where each instruction happens, for drive mode: it reads an instruction aloud as the car comes up to its position, and shows it on the map. Instructions without one are read by mileage. Pick a line, then click the map or drag its pin. The quickest way to place them all is to measure the route on a phone. Positions go in the route text as a fourth field and never print on the sheets. Version {{ version.number }}.</p>
+
+<div class="pos-grid">
+ <section class="card pos-list" aria-label="Instructions">
+  <table class="pos"><tbody>
+  {% for r in rows %}<tr data-line="{{ r.line }}" data-num="{{ r.num or '' }}"{% if r.note %} class="note"{% endif %}>
+   <td class="n">{{ r.num or '' }}</td><td class="mi">{{ r.mileage }}</td><td class="t">{% if r.note %}NOTE: {% endif %}{{ r.text }}</td>
+   <td class="w" data-where>{% if r.where %}{{ '%.5f'|format(r.where[0]) }}, {{ '%.5f'|format(r.where[1]) }}{% else %}<span class="none">no position</span>{% endif %}</td>
+  </tr>{% else %}<tr><td class="muted">This route has no instructions yet.</td></tr>{% endfor %}
+  </tbody></table>
+ </section>
+ <div>
+  <div class="pos-bar"><input type="search" id="pos-search" placeholder="Search for a place or address" aria-label="Search for a place">
+   <button type="button" id="pos-clear" class="small" disabled>Remove this position</button></div>
+  <div class="pos-results" id="pos-results"></div>
+  <div id="pos-map" data-rows="{{ rows|tojson|forceescape }}" data-track="{{ (track or [])|tojson|forceescape }}"></div>
+  <p class="small muted">{% if track %}The blue line is the route's last measuring drive.{% else %}The route has no line yet: a measuring drive on a phone draws it.{% endif %} Search uses OpenStreetMap.</p>
+ </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='positions.js') }}"></script>
+{% endblock %}

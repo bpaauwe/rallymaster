@@ -4,7 +4,7 @@ A group drive route has up to three kinds of section, written in this order:
 
   [BEFORE]   free text printed in a box above the route: start location, meeting time,
              description of the event, contacts
-  [ROUTE]    one instruction per line:  mileage | instruction | label
+  [ROUTE]    one instruction per line:  mileage | instruction | label | where
   [AFTER]    free text printed in a box after the route: finish location, lunch,
              directions home
   [STOPS]    live event route types only (photo rally, poker run...): one stop per line,
@@ -18,7 +18,9 @@ Route lines:
   | text  (or  text)    numbered instruction with no mileage
   NOTE | text           unnumbered line, e.g. a regroup stop
 The optional third field is a label for <LABEL> references (as in the TSD general field); it is
-never printed.
+never printed. The optional fourth is where the instruction happens, latitude,longitude
+(38.9412,-121.0360), for drive mode's voice and map; never printed either. A measuring drive or
+the Positions page fills it in (drive_positions.py).
 Mileages shouldn't go backwards within a section; a new [ROUTE] section may start again from
 zero (after an odometer reset).
 
@@ -106,12 +108,18 @@ def parse_route(text, kind="drive"):
         if head == "OUTPOINT":
             errors.append(f"Line {n}: out points aren't used in a group drive -> '{raw.strip()}'")
             continue
-        if any(parts[3:]):
+        if any(parts[4:]):
             errors.append(f"Line {n}: extra fields ignored (a group drive line is "
-                          f"mileage | instruction | label)")
-        parts += [""] * (3 - len(parts))
+                          f"mileage | instruction | label | where)")
+        parts += [""] * (4 - len(parts))
+        where = None
+        if parts[3]:
+            where = parse_where(parts[3])
+            if where is None:
+                errors.append(f"Line {n}: the position '{parts[3]}' isn't latitude,longitude "
+                              f"(such as 38.9412,-121.0360)")
         if head == "NOTE":
-            cur.rows.append(tsd.Row(n, None, parts[1], general=parts[2], is_note=True))
+            cur.rows.append(tsd.Row(n, None, parts[1], general=parts[2], is_note=True, where=where))
             continue
         try:
             mile, hide, mtext = tsd._mile(parts[0])
@@ -119,7 +127,7 @@ def parse_route(text, kind="drive"):
             errors.append(f"Line {n}: {e} -> '{raw.strip()}'")
             continue
         cur.rows.append(tsd.Row(n, mile, parts[1], general=parts[2], hide_mileage=hide,
-                                mileage_raw=mtext))
+                                mileage_raw=mtext, where=where))
 
     # Mileages, where given, should not go backwards within a section (a new [ROUTE] section may
     # start again from zero, as after an odometer reset)
@@ -138,6 +146,22 @@ def parse_route(text, kind="drive"):
         stops, serrors = stops_mod.parse(lines, stop_kinds, [r for s in sections for r in s.rows])
         errors += serrors
     return sections, stops, errors
+
+
+WHERE_RE = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
+
+
+def parse_where(s):
+    """'38.9412,-121.0360' -> (38.9412, -121.036); None if it isn't a position."""
+    m = WHERE_RE.match(s or "")
+    if not m:
+        return None
+    lat, lon = float(m.group(1)), float(m.group(2))
+    return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
+
+
+def fmt_where(lat, lon):
+    return f"{lat:.6f},{lon:.6f}"
 
 
 def text_items(lines):
