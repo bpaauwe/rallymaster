@@ -11,12 +11,13 @@
 <div class="chips"><span class="chip{{ ' ok' if can_mark }}{{ ' warn' if team.prerun and stage == 'open' }}">{{ status }}</span></div>
 {% if stage == 'open' %}<p class="small muted">Your team is pre-running the trail: what you find is a test, and is cleared before the event starts.</p>{% endif %}
 
-<div id="trail" data-start-url="{{ url_for('run.trail_start') }}" data-found-url="{{ url_for('run.trail_found') }}" data-lost-url="{{ url_for('run.trail_lost') }}"
+{% set pts = tv.rules.scoring == 'points' %}
+<div id="trail" data-help-url="{{ url_for('run.trail_help') }}" data-start-url="{{ url_for('run.trail_start') }}" data-found-url="{{ url_for('run.trail_found') }}" data-lost-url="{{ url_for('run.trail_lost') }}"
      data-key="{{ cur.key|upper if cur else '' }}" data-team="{{ team.id }}" data-auto="{{ '1' if cur and cur.found == 'auto' else '' }}"
      data-head-at="{{ tv.rules.head_at if tv.started and not tv.ended else '' }}" data-event-date="{{ e.event_date or '' }}"
      {% if tv.finish_ref %}data-finish-lat="{{ '%.6f'|format(tv.finish_ref[0]) }}" data-finish-lon="{{ '%.6f'|format(tv.finish_ref[1]) }}"{% endif %} data-finish-name="{{ fin.text if fin else '' }}">
 
-{% if tv.started %}<div class="tr-clock"><span>{% if tv.ended %}{{ 'Trail ended' if tv.reason == 'lost' else 'Finished' }}{% elif cur and cur is sameas fin %}On the way to the finish{% else %}Clue {{ tv.index }} of {{ tv.n_places + 1 }}{% endif %}</span><span><b>{{ tv.points }}</b> point{{ 's' if tv.points != 1 }}</span></div>
+{% if tv.started %}<div class="tr-clock"><span>{% if tv.ended %}{{ 'Trail ended' if tv.reason == 'lost' else 'Finished' }}{% elif cur and cur is sameas fin %}On the way to the finish{% else %}Clue {{ tv.index }} of {{ tv.n_places + 1 }}{% endif %}</span><span>{% if pts %}<b>{{ tv.points }}</b> point{{ 's' if tv.points != 1 }}{% else %}{{ tv.n_found }} found{% endif %}</span></div>
 <div class="tr-prog" aria-hidden="true">{% for s in tv.order[1:] %}<i class="{{ 'd' if s.key|upper in tv.found else ('c' if s is sameas cur else '') }}"></i>{% endfor %}</div>{% endif %}
 
 <div id="head-banner" class="tr-box tr-warn" hidden><b>Time to head to the finish.</b> <span class="small">The organizers asked every team to make its way there now.</span>
@@ -34,16 +35,26 @@
   <h2 style="font-size:28px;margin:4px 0">{% if tv.reason == 'lost' %}Head to the finish{% else %}You've finished!{% endif %}</h2>
   {% if tv.reason == 'lost' and tv.finish_ref %}<p class="muted" style="margin:0 0 10px">{{ fin.text }}. The places you found still count.</p>
    <a class="btn primary big" data-finish-link target="_blank" rel="noopener">Directions to {{ fin.text }}</a>{% endif %}
-  <div class="tr-total">{{ tv.points }}</div><p class="small muted" style="margin:0">points · {{ tv.n_found }} of {{ tv.n_places }} places found</p></div>
+  {% if pts %}<div class="tr-total">{{ tv.points }}</div><p class="small muted" style="margin:0">points · {{ tv.n_found }} of {{ tv.n_places }} places found</p>
+  {% else %}<p style="margin:14px 0 0"><b>{{ tv.n_found }} of {{ tv.n_places }}</b> places found</p>{% endif %}</div>
  {% if last and last is sameas fin and tv.reason == 'finish' %}<div class="tr-box tr-ok"><div class="ok">Found</div><h3 style="margin:2px 0 4px">{{ fin.text }}</h3>{{ para(fin.story) }}{{ photo(pics.get(fin.key|upper, {}).get('story_photo'), fin.text) }}</div>{% endif %}
 
 {% else %}
- {% if last %}<div class="tr-box tr-ok" id="last-found"><div class="ok">{% if last is sameas tv.order[0] %}Started{% else %}Found{% if tv.found[last.key|upper].points %} · +{{ tv.found[last.key|upper].points|int }} points{% endif %}{% endif %}</div>
+ {% if last %}<div class="tr-box tr-ok" id="last-found"><div class="ok">{% if last is sameas tv.order[0] %}Started{% else %}Found{% if pts and tv.found[last.key|upper].points %} · +{{ tv.found[last.key|upper].points|int }} points{% endif %}{% endif %}</div>
   <h3 style="margin:2px 0 4px">{{ last.text }}</h3>{{ para(last.story) }}{{ photo(pics.get(last.key|upper, {}).get('story_photo'), last.text) }}</div>
   <h2 class="list-head" style="margin-top:18px">{{ 'Your clue to the finish' if cur is sameas fin else 'Your next clue' }}</h2>{% endif %}
  <div class="tr-clue">{{ photo(pics.get(cur.key|upper, {}).get('photo'), 'Clue photo') }}{{ para(cur.details) }}
   {% if not cur.details and not pics.get(cur.key|upper, {}).get('photo') %}<p class="muted">(This place has no clue yet: ask the organizers.)</p>{% endif %}</div>
+ {% set used = tv.help.get(cur.key|upper, ()) %}
+ {% if 'hint' in used %}<div class="tr-box tr-warn"><b>Hint:</b> {{ cur.hint }}</div>{% endif %}
+ {% if 'map' in used and cur_ref %}<div class="tr-box tr-warn"><b>It's here on the map.</b>
+  <a class="btn" style="display:block;text-align:center;margin-top:8px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query={{ '%.6f'|format(cur_ref[0]) }},{{ '%.6f'|format(cur_ref[1]) }}">Open the map</a></div>{% endif %}
  {% if can_mark %}
+  {% set offer_hint = tv.rules.hints and cur.hint and 'hint' not in used %}{% set offer_map = tv.rules.maps and cur is not sameas fin and 'map' not in used %}
+  {% if offer_hint or offer_map %}<div class="row tr-help" style="gap:8px;margin-top:12px;align-items:stretch">
+   {% if offer_hint %}<button type="button" class="tr-helpbtn" data-help="hint" data-confirm="Use the hint{{ ' (−%d points)'|format(tv.rules.hint_cost) if pts and tv.rules.hint_cost }}? Tap again">Hint{% if pts and tv.rules.hint_cost %} (−{{ tv.rules.hint_cost }}){% endif %}</button>{% endif %}
+   {% if offer_map %}<button type="button" class="tr-helpbtn" data-help="map" data-confirm="Show it on a map{{ ' (−%d points)'|format(tv.rules.map_cost) if pts and tv.rules.map_cost }}? Tap again">Show on a map{% if pts and tv.rules.map_cost %} (−{{ tv.rules.map_cost }}){% endif %}</button>{% endif %}</div>
+   {% if pts %}<p class="tiny muted" style="margin:4px 0 0">Help never costs all of a place's points.</p>{% endif %}{% endif %}
   {% if cur.found == 'auto' %}<div class="tr-box"><b>Found as you get near it.</b> <span class="small muted">Keep this page open on the way: your phone notices when you're there.</span></div>
   {% else %}<button type="button" class="primary big tr-wide" id="trail-found">We've found it</button>
    <p class="small muted" id="trail-gps" style="margin:6px 0 0">Waiting for GPS...</p>{% endif %}
@@ -61,7 +72,7 @@
 
 {% if tv.started and tv.found %}<h2 class="list-head" style="margin-top:22px">Your places</h2>
  {% for s in tv.order if s.key|upper in tv.found %}{% set a = tv.found[s.key|upper] %}<div class="tr-row"><span><b>{{ s.text }}</b><span class="w"><time datetime="{{ times.get(s.key|upper) or '' }}"></time></span></span>
-  <span class="small muted">{% if a.points %}+{{ a.points|int }}{% endif %}</span></div>{% endfor %}{% endif %}
+  <span class="small muted">{% if pts and a.points %}+{{ a.points|int }}{% endif %}{% set h = tv.help.get(s.key|upper, ()) %}{% if h %}<br>{{ h|sort|join(', ') }}{% endif %}</span></div>{% endfor %}{% endif %}
 </div>
 {% if results_url %}<p><a class="btn primary tall" href="{{ results_url }}">See results</a></p>{% endif %}
 {{ bottom(cfg) }}

@@ -80,7 +80,7 @@ def test_rotated_orders_spread_teams_out(app, trail, client):
     assert {o[1] for o in orders} == {"P2", "P3", "P4"}                     # each starts at a different place
     assert all(o[0] == "P1" and o[-1] == "P5" and sorted(o[1:-1]) == ["P2", "P3", "P4"] for o in orders)
     page = bob.get(f"/events/{eid}").data.decode()
-    assert "Clue trail rules" in page and "3 places between the start and the finish · rotated · 3 teams started" in page
+    assert "Clue trail rules" in page and "3 places between the start and the finish · rotated · points (hint −2, map −6) · 3 teams started" in page
 
 
 def same_order(bob, eid):
@@ -184,3 +184,25 @@ def test_pre_run_trail_is_cleared(app, client, make_club):
         from flask import g
         g.pop("db").close()
     assert row(app, "SELECT COUNT(*) n FROM trail_teams")["n"] == 0
+
+
+def test_pre_run_team_that_found_nothing_can_be_cleared(app, client, make_club):
+    """A pre-run team that asked the way to the finish before finding anything still has a trail to clear."""
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    rid = make_route(bob, "Placerville Pioneers", TRAIL, kind="trail")
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Pioneers", "event_date": "2030-12-06"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    set_stage(bob, eid, "open")
+    add_team(bob, eid, "Scouts", 1, prerun="1")
+    phone = join(app, client, "Scouts")
+    post(phone, "/team/trail/start")
+    assert post(phone, "/team/trail/lost")[0] == 200
+    assert 'id="trail-start"' not in phone.get("/team/").data.decode()
+    page = bob.get(f"/events/{eid}").data.decode()
+    assert "test trail has started" in page and "Nothing to clear" not in page
+    tid = row(app, "SELECT id FROM teams WHERE name = 'Scouts'")["id"]
+    bob.post(f"/events/{eid}/teams", {"action": "clear_tests", "team_id": tid})
+    assert row(app, "SELECT COUNT(*) n FROM trail_teams")["n"] == 0
+    assert 'id="trail-start"' in phone.get("/team/").data.decode()
+    assert "Nothing to clear" in bob.get(f"/events/{eid}").data.decode()

@@ -273,6 +273,16 @@ CREATE TABLE IF NOT EXISTS trail_teams (
     end_reason TEXT
 );
 
+-- Help a clue trail team used on a place (trail_play.py): its hint, or the place shown on a map.
+-- Each costs some of the place's points when it's found, never all of them.
+CREATE TABLE IF NOT EXISTS trail_help (
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    stop_key TEXT NOT NULL,
+    kind TEXT NOT NULL,                       -- hint | map
+    at TEXT NOT NULL,
+    PRIMARY KEY (team_id, stop_key, kind)
+);
+
 -- A course marker rally's markers removed by an organizer (a car parked by a trap at lunch, say): the
 -- award is deleted and this keeps what it was and why (markers_play.py). The automatic check-in
 -- stays, so the marker isn't found again.

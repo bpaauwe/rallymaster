@@ -150,9 +150,11 @@ def event_context(e, route):
     now = db.now()
     answered = {r["team_id"]: r["n"] for r in db.all(
         "SELECT team_id, COUNT(*) AS n FROM answers WHERE event_id = ? GROUP BY team_id", e["id"])}
+    trails = {r["team_id"] for r in db.all("SELECT team_id FROM trail_teams WHERE event_id = ?", e["id"])}
     for t in teams:
         t["reached"] = reached.get(t["id"], 0)
         t["results"] = reached.get(t["id"], 0) + answered.get(t["id"], 0)        # anything a test run left
+        t["trail_started"] = t["id"] in trails                                   # a clue trail started, maybe nothing found
         t["seen_min"] = int(db.seconds_between(t["last_seen_at"], now) // 60) if t["last_seen_at"] else None
     n_tests, test_marks = stages.test_summary(e["id"])
     qa_pending = None
@@ -290,7 +292,8 @@ def save_team(eid):
             flash("Only a pre-run team's results can be cleared, while the event is open.")
             return back
         n = stages.clear_results([team["id"]])
-        flash(f"Cleared {team['name']}'s test results ({n}), ready for another run.")
+        flash(f"Cleared {team['name']}'s test results ({n}), ready for another run." if n
+              else f"Cleared {team['name']}'s test run, ready for another.")
         return back
     if action == "prerun":
         on = _prerun(e, f, team)
