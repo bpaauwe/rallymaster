@@ -167,3 +167,26 @@ def test_trip_meter_ignores_gps_wander():
     r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "js", "tripmeter_test.js")],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr + r.stdout
+
+
+def test_measuring_part_of_the_route(app, client):
+    """Start at a later instruction: only the lines tapped change, and the route keeps its line."""
+    import drive_positions as dp
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Fall Colors Drive", TWO, kind="drive")
+    with app.app_context():
+        full = dp.save_track(rid, 1, [(38.9 + i * 0.001, -121.0) for i in range(50)], 1)
+    vid = row(app, "SELECT current_version_id AS v FROM routes")["v"]
+    page = bob.get(f"/routes/{rid}/measure").data.decode()
+    assert 'id="ms-from"' in page and "Start at" in page
+    rows = json.loads(__import__("html").unescape(page.split('data-rows="')[1].split('"')[0]))
+    ln = [r["line"] for r in rows]
+    taps = {ln[1]: {"where": "38.935,-121.05", "mileage": 0.45}, ln[3]: {"where": "38.94,-121.05", "mileage": 2.163}}
+    r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": [[38.935, -121.05], [38.94, -121.05]], "from_start": False})
+    assert r.status_code == 200
+    v = row(app, "SELECT * FROM route_versions WHERE id = (SELECT current_version_id FROM routes)")
+    lines = [x for x in v["text"].splitlines() if "|" in x]
+    assert lines[0] == "0.00 | Start at the Grange hall" and lines[1] == "@0.450 | Right onto Main St |  | 38.935000,-121.050000"
+    assert lines[3] == "2.163 | Right at the T |  | 38.940000,-121.050000" and lines[5] == "1.20 | Finish"
+    with app.app_context():
+        assert dp.track_of(rid) == full                     # the whole line from the full drive stays

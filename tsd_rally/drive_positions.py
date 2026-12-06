@@ -180,7 +180,9 @@ MAX_TRACK_POINTS = 20000               # a long day's drive at one point every 5
 def measure(rid):
     """A measuring drive on a phone (static/measure.js keeps the taps and the track on the phone
     until Save version, so it needs no signal on the road). The save is
-    {"version", "taps": {line: {"where": "lat,lon", "mileage": "1.234" | null}}, "track": [[lat, lon]...]}."""
+    {"version", "taps": {line: {"where": "lat,lon", "mileage": "1.234" | null}}, "track": [[lat, lon]...],
+     "from_start": whether it measured from the route's first line}. Measuring can start at any line
+    (to measure part of the route, or a part again); only the lines tapped change."""
     from flask import jsonify
     route = editable(rid)
     cur = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
@@ -232,7 +234,9 @@ def measure(rid):
             continue
         if -90 <= lat <= 90 and -180 <= lon <= 180:
             track.append((lat, lon))
-    if len(track) >= 2:
+    # The drive becomes the route's line if it measured from the route's start, or if there's no line
+    # yet: re-measuring a part of the route keeps the whole line from the last full drive.
+    if len(track) >= 2 and (data.get("from_start") or track_of(rid) is None):
         vid = db.one("SELECT current_version_id AS v FROM routes WHERE id = ?", rid)["v"]
         save_track(rid, vid, track, g.user["id"])
     flash(f"Saved as version {number}: {n} line{'s' if n != 1 else ''} measured." +

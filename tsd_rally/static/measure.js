@@ -13,7 +13,7 @@
   const M_PER_MI = 1609.344;
   const $ = id => document.getElementById(id);
 
-  const blank = () => ({ started: false, meter: TM.fresh(), offset: 0, taps: [], track: [] });
+  const blank = () => ({ started: false, from: 0, meter: TM.fresh(), offset: 0, taps: [], track: [] });
   let st = load() || blank();
   // taps: [{line, where: "lat,lon" | null (skipped), mileage: number | null, offset}]
   let fix = null, wake = null, moving = false, lastTap = 0;
@@ -22,7 +22,11 @@
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full: keep going in memory */ } }
   const miles = () => Math.max(0, (st.meter.meters - st.offset) / M_PER_MI);
   const started = () => st.taps.some(t => t.where);   // the route starts at the first Here
-  const nextIndex = () => st.taps.length;          // lines are measured in order
+  const nextIndex = () => (st.from || 0) + st.taps.length;     // lines are measured in order, from the chosen one
+  // A line's mileage as a number (the typed or last measured one), or null
+  const mileageOf = r => { const v = parseFloat(String(r && r.mileage || '').replace(/^@/, '')); return isFinite(v) ? v : null; };
+  // The first Here's mileage: the start line's own (0.000 at the route's start, or where a section is re-measured)
+  const startMileage = r => r.restart || rows.indexOf(r) === 0 ? 0 : (mileageOf(r) || 0);
 
   function onFix(p) {
     const c = p.coords;
@@ -66,7 +70,7 @@
     $('ms-undo').disabled = !st.taps.length;
     if (r) {
       $('ms-next-h').textContent = (r.note ? 'Note' : 'Instruction ' + r.num) + (r.note ? '' : ' · typed ' + (r.mileage || 'none')) +
-        (!started() ? ' · sets 0.000' : r.restart ? ' · restarts at 0.000' : '');
+        (!started() ? ' · sets ' + startMileage(r).toFixed(3) : r.restart ? ' · restarts at 0.000' : '');
       $('ms-next-t').textContent = r.text;
     } else {
       $('ms-next-h').textContent = 'All done';
@@ -97,8 +101,8 @@
     const r = rows[nextIndex()];
     if (!r || !fix) return;
     lastTap = now;
-    if (!started()) {                                  // the start: 0.000 here, and the line starts here
-      st.offset = st.meter.meters;
+    if (!started()) {                                  // the start: the line's own mileage here, and the line starts here
+      st.offset = st.meter.meters - startMileage(r) * M_PER_MI;
       st.track = [[+fix.lat.toFixed(6), +fix.lon.toFixed(6)]];
     } else if (r.restart) st.offset = st.meter.meters; // a later section: 0.000 again
     st.taps.push({ line: r.line, where: fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6),
@@ -130,7 +134,8 @@
     try {
       const res = await fetch(root.dataset.saveUrl, { method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': root.dataset.csrf },
-        body: JSON.stringify({ version: +root.dataset.version, taps, track: st.track }) });
+        body: JSON.stringify({ version: +root.dataset.version, taps, track: st.track,
+                               from_start: !(st.from || 0) && !!(st.taps[0] && st.taps[0].where) }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) { say(j.error || 'It could not be saved (' + res.status + '). Your measurements are kept on this phone.'); paint(); return; }
       localStorage.removeItem(KEY);
@@ -144,7 +149,17 @@
   // Here reacts as the finger touches it, so a tap in a moving car isn't lost to a slip of the finger
   $('ms-here').addEventListener('pointerdown', e => { e.preventDefault(); here(); });
   $('ms-here').addEventListener('click', e => { if (e.detail === 0) here(); });      // the keyboard
-  $('ms-start').addEventListener('click', () => { st.started = true; keep(); show(); });
+  // Start at: any instruction with a mileage, to measure a part of the route or re-measure one
+  const pick = $('ms-from');
+  rows.forEach((r, i) => {
+    if (r.note || (i > 0 && !r.restart && mileageOf(r) === null)) return;
+    const o = document.createElement('option');
+    o.value = i;
+    o.textContent = r.num + '. ' + (i === 0 || r.restart ? '0.00' : r.mileage) + ' \u00b7 ' + r.text;
+    pick.append(o);
+  });
+  pick.value = String(st.from || 0);
+  $('ms-start').addEventListener('click', () => { st.from = +pick.value || 0; st.started = true; keep(); show(); });
   $('ms-skip').addEventListener('click', skip);
   $('ms-undo').addEventListener('click', undo);
   $('ms-open').addEventListener('click', () => { $('ms-list-status').textContent = ''; $('ms-list').showModal(); });
@@ -152,8 +167,10 @@
   $('ms-save').addEventListener('click', save);
   $('ms-reset').addEventListener('click', () => {
     if (!confirm('Start again? The measurements on this phone are thrown away.')) return;
-    st = blank(); st.started = true; keep(); $('ms-list').close(); paint();
+    st = blank(); keep(); $('ms-list').close();
+    pick.value = '0'; $('ms-run').hidden = true; $('ms-intro').hidden = false;      // choose where to start again
   });
-  function show() { $('ms-intro').hidden = true; $('ms-run').hidden = false; begin(); paint(); }
+  let watching = false;
+  function show() { $('ms-intro').hidden = true; $('ms-run').hidden = false; if (!watching) { watching = true; begin(); } paint(); }
   if (st.started) show();
 })();

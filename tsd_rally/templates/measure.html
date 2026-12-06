@@ -31,6 +31,8 @@
  .ms-status{min-height:1.2em;font-size:14px;color:#fbbf24;text-align:center}
  .ms-intro{flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;font-size:16px;line-height:1.5;color:#e2e8f0}
  .ms-intro h1{font-size:26px;margin:0;color:#fff} .ms-intro p{margin:0} .ms-intro .small{font-size:14px;color:#94a3b8}
+ .ms-from{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#94a3b8}
+ .ms-from select{font-size:17px;padding:12px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;max-width:100%}
  .ms-start{min-height:72px;border:0;border-radius:16px;background:#2563eb;color:#fff;font:800 24px/1 Inter,system-ui,sans-serif;touch-action:manipulation}
  .ms-qr{display:none} @media (min-width:900px) and (pointer:fine){.ms-qr{display:flex;gap:14px;align-items:center;background:#fff;color:#0f172a;border-radius:12px;padding:10px;font-size:14px} .ms-qr svg{width:110px;height:110px;flex:none}}
  dialog.ms-list{box-sizing:border-box;width:100%;max-width:34rem;height:85dvh;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:0;background:#fff;color:#0f172a}
@@ -55,7 +57,9 @@
   <div class="ms-qr">{{ qr_svg|safe }}<span>Measure mode is for a phone in the car. Scan this to open it there.</span></div>
   <h1>Measure the route</h1>
   <p>Drive the route with this screen open, and tap <b>Here</b> as you reach each instruction. Each tap saves where the instruction is and its mileage, to 1/1000 mile, in place of the typed mileage.</p>
-  <p class="small">You can start this at home: nothing counts until you tap <b>Here</b> at the route's first instruction, which sets 0.000, and the route's line on the map starts there too. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
+  <p class="small">You can start this at home: nothing counts until you tap <b>Here</b> at the first instruction you measure, which sets its mileage (0.000 at the route's start), and the route's line on the map starts there too. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
+  <label class="ms-from"><span>Start at</span><select id="ms-from" aria-label="The instruction to start measuring at"></select></label>
+  <p class="small" style="margin-top:-6px">To measure part of the route, or measure a part again, start at the instruction before it: the trip meter starts from that instruction's mileage. Only the lines you tap change.</p>
   <button type="button" class="ms-start" id="ms-start">Start measuring</button>
  </div>
 
