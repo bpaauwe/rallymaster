@@ -432,7 +432,7 @@ def join_link(code):
     import checkins_auto
     import qa
     return render_template("play/join_confirm.html", team=team, e=e, tracks=checkins_auto.tracks(e),
-                           keep_days=qa.keep_days(e), markers=event_and_route(e["id"])[1]["kind"] == "markers")
+                           keep_days=qa.keep_days(e), kind=event_and_route(e["id"])[1]["kind"])
 
 
 @bp.route("/signup/<code>", methods=["GET", "POST"])

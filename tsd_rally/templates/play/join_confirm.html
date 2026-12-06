@@ -12,7 +12,7 @@
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <button class="primary big">Join team</button>
 </form>
-{% if tracks %}<p class="note" style="margin-top:14px"><b>Your position:</b> {{ 'markers are found' if markers else 'some stops count' }} as you drive past them, so while the event runs
+{% if tracks %}<p class="note" style="margin-top:14px"><b>Your position:</b> {% if kind == 'trail' %}the organizers can see where you are, in case you're lost, and some places count as you pass them{% else %}{{ 'markers are found' if kind == 'markers' else 'some stops count' }} as you drive past them{% endif %}, so while the event runs
  and this page is open, this phone sends where it is every few seconds. Only the event's organizers see it, and it's deleted
  {{ keep_days }} days after the event.</p>{% endif %}
 <p class="small muted">Not your team? <a href="{{ url_for('live.join') }}">Enter a different code</a>.</p>

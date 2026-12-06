@@ -29,7 +29,7 @@
      <button class="small">Take back {{ r.key }}</button></form></details>
    {% else %}<details class="rm mk"{% if r.current %} open{% endif %}><summary>Mark found…</summary>
     <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ r.key }}">
-     <input name="reason" maxlength="160" required placeholder="Reason, e.g. phone died at the bridge" aria-label="Reason for marking {{ r.key }} found" style="min-width:16rem">
+     <input name="reason" maxlength="160" required placeholder="Reason, e.g. phone died at the bridge" aria-label="Reason for marking {{ r.key }} found" style="min-width:24rem;flex:1">
      <button class="small primary">Mark found</button></form></details>{% endif %}{% endif %}</td>
  </tr>{% endfor %}</tbody></table></div>
  {% if not can_change %}<p class="small muted" style="padding:14px;margin:0">Places are marked or taken back while the event is active (or for a pre-run team while it's open).</p>{% endif %}

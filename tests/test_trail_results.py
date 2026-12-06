@@ -1,7 +1,6 @@
 """Clue trails, step 4: hints and maps, the board, marking a place found by hand, and results."""
 from test_route_management import row
 from test_trail_phone import found, order_of, post, trail  # noqa: F401
-from test_trail_places import preview_trail  # noqa: F401
 from test_auto_checkins import rows
 
 RULES = {"order": "same", "lost": "1", "head_at": "", "scoring": "points", "hints": "1", "maps": "1",
@@ -132,3 +131,8 @@ def test_results_and_place_summary(app, trail, client):
     set_stage(bob, eid, "closed")
     mine = phone.c.get("/team/results").get_data(as_text=True)
     assert "1st place · 10 points" in mine and "Eliza Wren" in mine
+
+
+def test_join_page_says_why_positions_are_sent(app, trail, client):
+    code = row(app, "SELECT join_code FROM teams WHERE name = 'Dust Devils'")["join_code"]
+    assert "the organizers can see where you are, in case you're lost" in client().get(f"/join/{code}").data.decode()
