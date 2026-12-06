@@ -1288,6 +1288,22 @@ Built Dec 6, 2026 (`drive.py`, `drive_positions.py`, `templates/positions.html`,
 - **The route's line:** `route_tracks` holds one line per route (the last measuring drive), simplified to about one point every 30 m (`drive_positions.save_track`). The Positions page draws it. Measure mode (step 3) records it.
 - Positions are only for group drives for now (`drive_positions.KINDS`).
 
+### As built: Measure mode (step 3)
+
+Built Dec 6, 2026 (`drive_positions.measure`, `templates/measure.html`, `static/measure.js`).
+
+- **The page:** `/routes/<id>/measure`, for a group drive's editors, linked from the Positions page. It's a screen of its own, made for a phone in a mount: no menu, no breadcrumbs, and nothing scrolls. It has the trip meter, the next line, a big **Here** filling the middle, then **Skip**, **Undo** and **Done…**, which opens the measured list with **Save version** and **Start again**. **Here** acts as the finger touches it (`pointerdown`), so a tap in a moving car isn't lost to a slip that looks like a scroll; taps within 0.7 s count once. On a computer it shows a QR code to open it on a phone. **Start measuring** turns on GPS and keeps the screen awake.
+- **The trip meter** (`static/tripmeter.js`, tested in `tests/js/tripmeter_test.js`): raw GPS positions wander several meters even when parked, and adding up the distance between them counted that as driving (a parked phone read 0.186 mi; a slow half mile read nearly double, on the first build). So the meter doesn't add up raw position changes:
+  - With the phone's speed (the GPS chip's Doppler measurement, which doesn't wander), it adds speed × time, and nothing below 1 m/s (about 2 mph), however the position jumps.
+  - Without a speed, it keeps an anchor point and averages the readings since. Once the average has moved more than 15 m (or twice the reading's accuracy) from the anchor, it adds the straight distance to the latest reading.
+  - It ignores readings less accurate than 25 m and jumps faster than 70 m/s. Across a gap of more than 10 s (a tunnel), it adds the straight distance.
+  - In tests: parked for 5 minutes, nothing; 805 m at 9, 29 and 60 mph, within 3% with speed and 5% without.
+  - The track keeps a point every 5 m while moving.
+- **Here** saves the next line's position and the meter's reading. On a NOTE line it saves the position only. **Skip** moves on without changing the line. **Undo** takes the last tap back. Measure mode can be started at home: until the first **Here**, the screen shows no mileage ("-.---, starts at the first Here") and nothing goes into the route's line. That first **Here** sets 0.000, wherever the meter stood, and starts the line. The first line of a later `[ROUTE]` section starts again from zero, as an odometer reset would.
+- **Start at** (on the start screen): measuring can start at any instruction with a mileage, to measure part of the route or measure a part again (added after the first real drive). The first **Here** then sets that instruction's own mileage (the typed or last measured one), and the trip meter carries on from it. Only the lines tapped change. The drive replaces the route's line only when it started at the route's first line (or there's no line yet), so re-measuring a part keeps the whole line from the last full drive.
+- **Kept on the phone:** the taps, the meter and the track are stored in the browser (per route and version) until **Save version**, so the drive needs no signal and survives the page being closed or reloaded.
+- **Save version** posts it all as JSON, with the CSRF token in a header (`X-CSRF-Token`, now accepted for any POST). The server writes the mileages (`0.452`, keeping a leading `@`) and positions into the route text as one new version ("Measured on a phone: 5 lines"), and keeps the track as the route's line. If the route has been saved since, nothing is written, and the phone keeps the measurements.
+
 ### Build order
 
 1. This design and the mock-ups.
