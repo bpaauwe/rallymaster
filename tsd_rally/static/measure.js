@@ -21,6 +21,7 @@
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.meter ? s : null; } catch (e) { return null; } }
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full: keep going in memory */ } }
   const miles = () => Math.max(0, (st.meter.meters - st.offset) / M_PER_MI);
+  const started = () => st.taps.some(t => t.where);   // the route starts at the first Here
   const nextIndex = () => st.taps.length;          // lines are measured in order
 
   function onFix(p) {
@@ -29,7 +30,7 @@
     fix = f;
     const added = TM.step(st.meter, f);
     moving = added > 0 || (typeof c.speed === 'number' && c.speed >= TM.WALK);
-    if (added > 0) {
+    if (added > 0 && started()) {                      // the route's line starts at the start, not at home
       const last = st.track[st.track.length - 1], pt = [+f.lat.toFixed(6), +f.lon.toFixed(6)];
       if (!last || TM.dist(last, pt) >= 5) st.track.push(pt);
     }
@@ -52,8 +53,9 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st.started) awake(); });
 
   function paint() {
-    $('ms-odo').textContent = miles().toFixed(3);
-    $('ms-moving').textContent = moving ? 'moving' : 'stopped';
+    // Before the first Here, the phone may be at home, miles from the start: no mileage yet
+    $('ms-odo').textContent = started() ? miles().toFixed(3) : '-.---';
+    $('ms-moving').textContent = started() ? (moving ? 'moving' : 'stopped') : 'starts at the first Here';
     if (fix) {
       $('ms-gps').textContent = 'GPS ±' + Math.round(fix.acc * 3.28084) + ' ft';
       $('ms-gps').className = 'gps' + (fix.acc > TM.MAX_ACC ? ' bad' : '');
@@ -64,7 +66,7 @@
     $('ms-undo').disabled = !st.taps.length;
     if (r) {
       $('ms-next-h').textContent = (r.note ? 'Note' : 'Instruction ' + r.num) + (r.note ? '' : ' · typed ' + (r.mileage || 'none')) +
-        (i === 0 ? ' · sets 0.000' : r.restart ? ' · restarts at 0.000' : '');
+        (!started() ? ' · sets 0.000' : r.restart ? ' · restarts at 0.000' : '');
       $('ms-next-t').textContent = r.text;
     } else {
       $('ms-next-h').textContent = 'All done';
@@ -95,7 +97,10 @@
     const r = rows[nextIndex()];
     if (!r || !fix) return;
     lastTap = now;
-    if (nextIndex() === 0 || r.restart) st.offset = st.meter.meters;    // the start, or a later section: 0.000
+    if (!started()) {                                  // the start: 0.000 here, and the line starts here
+      st.offset = st.meter.meters;
+      st.track = [[+fix.lat.toFixed(6), +fix.lon.toFixed(6)]];
+    } else if (r.restart) st.offset = st.meter.meters; // a later section: 0.000 again
     st.taps.push({ line: r.line, where: fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6),
                    mileage: r.note ? null : +miles().toFixed(3), offset: st.offset });
     keep(); paint();
@@ -112,6 +117,7 @@
     if (!st.taps.pop()) return;
     const prev = st.taps[st.taps.length - 1];
     st.offset = prev ? prev.offset : 0;
+    if (!started()) st.track = [];
     keep(); paint();
   }
 

@@ -55,12 +55,12 @@
   <div class="ms-qr">{{ qr_svg|safe }}<span>Measure mode is for a phone in the car. Scan this to open it there.</span></div>
   <h1>Measure the route</h1>
   <p>Drive the route with this screen open, and tap <b>Here</b> as you reach each instruction. Each tap saves where the instruction is and its mileage, to 1/1000 mile, in place of the typed mileage.</p>
-  <p class="small">Start at the route's start; its first tap sets 0.000. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
+  <p class="small">You can start this at home: nothing counts until you tap <b>Here</b> at the route's first instruction, which sets 0.000, and the route's line on the map starts there too. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
   <button type="button" class="ms-start" id="ms-start">Start measuring</button>
  </div>
 
  <div id="ms-run" hidden>
-  <div class="ms-odo"><span class="v" id="ms-odo">0.000</span><span class="u">miles<br><span id="ms-moving">stopped</span></span></div>
+  <div class="ms-odo"><span class="v" id="ms-odo">0.000</span><span class="u">miles<br><span id="ms-moving"></span></span></div>
   <div class="ms-next"><span class="h" id="ms-next-h"></span><span class="t" id="ms-next-t"></span></div>
   <button type="button" class="ms-here" id="ms-here">Here</button>
   <div class="ms-row"><button type="button" id="ms-skip">Skip</button><button type="button" id="ms-undo">Undo</button><button type="button" id="ms-open" class="save">Done…</button></div>
