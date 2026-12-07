@@ -139,7 +139,7 @@ def test_copy_a_group_drive_as_a_tsd_rally(app, client):
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Lake Loop", EXAMPLES["drive"]["text"], kind="drive")
     page = bob.get(f"/routes/{rid}/copy-as/tsd").data
-    assert b"from version 1 of this group drive" in page and b"Speeds are blank" in page
+    assert b"from version 1 of this group drive" in page and b"Speeds will be blank" in page
     bob.post(f"/routes/{rid}/copy-as/tsd")
     got = row(app, "SELECT r.name, r.kind FROM routes r WHERE r.copied_from_id = ?", rid)
     assert (got["name"], got["kind"]) == ("Lake Loop (TSD rally)", "tsd")
@@ -154,7 +154,7 @@ def test_copy_as_page_and_save(app, client, path):
         assert bob.get(url).status_code == 404         # already a TSD rally
         return
     page = bob.get(url).data
-    assert b"What changed" in page and b"became NOTE lines" in page and b"Copy as a group drive" in page
+    assert b"What will change" in page and b"will become NOTE lines" in page and b"Copy as a group drive" in page
     assert b"Copy as" in bob.get(f"/routes/{rid}").data
     r = bob.post(url)
     new = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))

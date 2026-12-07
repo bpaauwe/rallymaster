@@ -89,3 +89,18 @@ def test_stops_between_route_types():
     body, changes = convert.convert("[STOPS]\nQ1 | question | | | Barn color?\n", "hunt", "markers")
     assert "Q1" not in body and changes[0].startswith("1 stop in [STOPS] was dropped")
     assert convert.convert(LIVE, "photo", "photo") == (LIVE, [])
+
+
+def test_preview_says_what_will_change():
+    """The Copy as page and an event's Change route type show the changes before the copy is made."""
+    body = "[ODOMETER CHECK]\n0.00 | Start\n1.00 | End\n[RALLY]\nOUTPOINT | 0.00 | Out | TOD 09:00 | 30\n2.00 | Left | 30 | 5\n"
+    _, past = convert.convert(body, "tsd", "drive")
+    _, future = convert.convert(body, "tsd", "drive", preview=True)
+    assert "were dropped" in past[0] and future[0].startswith("Speeds, pauses and suffixes will be dropped")
+    assert all("became" not in c and " were " not in c and " was " not in c for c in future)
+    assert "will become" in " ".join(future)
+    assert convert.stop_changes(["photo", "photo"], "drive", preview=True) == \
+        ["2 stops will be dropped: Group drive routes can't use them."]
+    assert convert.stop_changes(["photo"], "drive") == ["1 stop was dropped: Group drive routes can't use them."]
+    _, future = convert.convert("[ROUTE]\n0.00 | Start\n[AFTER]\nLunch.\n", "drive", "tsd", preview=True)
+    assert "will be kept as # comment lines" in future[0] and future[1].startswith("Speeds will be blank.")
