@@ -5,7 +5,8 @@
 // checkpoint or an out point, where it is); a stop's button saves where the stop is (and a marker's
 // direction of travel). A photo spot takes a held capture instead: parked where the photo is taken,
 // the phone averages its GPS readings for up to 30 s (gps.js), and the spot's photo can be taken there
-// too. Stops... captures any stop out of order. Everything is kept in localStorage (photos in IndexedDB)
+// too. A stop that already has a position comes up by itself when the car is within NEAR_M of it, so
+// a stop not placed after an instruction still gets asked for. Stops... captures any stop out of order. Everything is kept in localStorage (photos in IndexedDB)
 // (per route and version) until Save version, so it needs no signal on the road and survives the page
 // being closed.
 (function () {
@@ -21,13 +22,14 @@
   const $ = id => document.getElementById(id);
   const firstLine = walk.findIndex(x => x.type === 'line');
 
-  const blank = () => ({ started: false, from: Math.max(0, firstLine), meter: TM.fresh(), offset: 0, taps: [], extra: {}, track: [] });
+  const NEAR_M = 300, AWAY_M = 400;      // a stop with a position comes up within NEAR_M, and goes again past AWAY_M
+  const blank = () => ({ started: false, from: Math.max(0, firstLine), meter: TM.fresh(), offset: 0, taps: [], extra: {}, passed: {}, track: [] });
   let st = load() || blank();
   // taps (in walk order): [{key, where: "lat,lon" | null (skipped), mileage, offset, acc, dir, auto}]
   // extra (from Stops...): {key: {where, mileage, acc, dir}}
   let fix = null, wake = null, moving = false, lastTap = 0;
 
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.meter ? Object.assign({ extra: {} }, s) : null; } catch (e) { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.meter ? Object.assign({ extra: {}, passed: {} }, s) : null; } catch (e) { return null; } }
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full: keep going in memory */ } }
   const miles = () => Math.max(0, (st.meter.meters - st.offset) / M_PER_MI);
   const isLine = x => x && x.type === 'line';
@@ -87,6 +89,24 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st.started) awake(); });
 
+  // A stop with a position that hasn't been captured or skipped, close to the car: it comes up by itself
+  let nearStop = null;
+  function findNear() {
+    if (!fix || !st.started) { nearStop = null; return; }
+    const got = {};
+    measured().forEach(m => { got[m.key] = 1; });
+    const walkNext = walk[nextIndex()];
+    if (nearStop && (got[nearStop.key] || st.passed[nearStop.key] || TM.dist([fix.lat, fix.lon], nearStop.where) > AWAY_M)) nearStop = null;
+    if (nearStop) return;
+    let best = null, bestD = NEAR_M;
+    allStops.forEach(s => {
+      if (!s.where || s.trap || got[s.key] || st.passed[s.key] || (walkNext && walkNext.key === s.key)) return;
+      const d = TM.dist([fix.lat, fix.lon], s.where);
+      if (d <= bestD) { best = s; bestD = d; }
+    });
+    nearStop = best;
+  }
+
   // A stop already captured from Stops... is passed over when the drive comes to it
   function passCaptured() {
     let x = walk[nextIndex()];
@@ -107,18 +127,20 @@
       return h;
     }
     let h = x.name + (x.kind === 'question' ? ' \u00b7 optional' : '');
-    if (x.at != null) h += ' \u00b7 at ' + x.at.toFixed(2);
+    if (x.nearby && fix) h += ' \u00b7 ' + Math.round(TM.dist([fix.lat, fix.lon], x.where) * 3.28084 / 10) * 10 + ' ft away \u00b7 Skip if not now';
+    else if (x.at != null) h += ' \u00b7 at ' + x.at.toFixed(2);
     return h;
   }
   function paint() {
     passCaptured();
+    findNear();
     $('ms-odo').textContent = started() ? miles().toFixed(3) : '-.---';
     $('ms-moving').textContent = started() ? (moving ? 'moving' : 'stopped') : 'starts at the first Here';
     if (fix) {
       $('ms-gps').textContent = 'GPS \u00b1' + Math.round(fix.acc * 3.28084) + ' ft';
       $('ms-gps').className = 'gps' + (fix.acc > TM.MAX_ACC ? ' bad' : '');
     } else if (!$('ms-gps').textContent) $('ms-gps').textContent = 'Waiting for GPS\u2026';
-    const x = walk[nextIndex()];
+    const x = nearStop ? Object.assign({ type: 'stop', nearby: true }, nearStop) : walk[nextIndex()];
     const btn = $('ms-here'), box = $('ms-next');
     btn.disabled = !x || !fix;
     $('ms-skip').disabled = !x;
@@ -161,9 +183,9 @@
     const done = $('ms-done');
     done.replaceChildren();
     const list = st.taps.filter(t => !t.auto).map(t => ({ t, x: walk.find(y => y.key === t.key) }))
-      .concat(Object.keys(st.extra).map(k => ({ t: st.extra[k], x: allStops.find(y => y.key === k), extra: true })));
+      .concat(Object.keys(st.extra).map(k => ({ t: st.extra[k], x: allStops.find(y => y.key === k) })));
     if (!list.length) { const p = document.createElement('p'); p.style.color = '#64748b'; p.textContent = 'Nothing measured yet.'; done.append(p); }
-    list.reverse().forEach(({ t, x, extra }) => {
+    list.reverse().forEach(({ t, x }) => {
       if (!x) return;
       const d = document.createElement('div');
       d.className = 'done';
@@ -174,7 +196,7 @@
       if (!t.where) m.textContent = 'skipped';
       else if (isLine(x)) m.textContent = t.mileage == null ? 'position' : t.mileage.toFixed(3) + ' (' + (x.mileage || 'none') + ')';
       else m.textContent = (t.dir != null ? ARROWS[Math.round(t.dir / 45) % 8] + ' ' : '') + (t.mileage != null ? t.mileage.toFixed(3) : 'position') +
-        (t.samples > 1 ? ' \u00b7 \u00b1' + Math.round(t.acc) + ' m' : '') + (t.photo ? ' \u00b7 photo' : '') + (extra ? ' \u00b7 Stops' : '');
+        (t.samples > 1 ? ' \u00b7 \u00b1' + Math.round(t.acc) + ' m' : '') + (t.photo ? ' \u00b7 photo' : '');
       d.append(mark, nb, tt, m); done.append(d);
     });
   }
@@ -212,6 +234,7 @@
   function here() {
     const now = Date.now();
     if (now - lastTap < 700) return;                   // one tap, however the finger lands
+    if (nearStop && fix) { lastTap = now; const s = nearStop; captureExtra(s); if (s.kind !== 'photo') tapFeedback(); return; }
     const x = walk[nextIndex()];
     if (!x || !fix) return;
     lastTap = now;
@@ -230,13 +253,14 @@
   }
   function captureExtra(s) {
     if (!fix) return;
-    if (s.kind === 'photo' && $('ms-cap')) { $('ms-stop-list').close(); openCapture(s, true); return; }
+    if (s.kind === 'photo' && $('ms-cap')) { if ($('ms-stop-list') && $('ms-stop-list').open) $('ms-stop-list').close(); openCapture(s, true); return; }
     st.extra[s.key] = { where: here_(), mileage: started() ? +miles().toFixed(3) : null,
                         acc: Math.round(fix.acc * 10) / 10, dir: s.kind === 'marker' ? direction() : null };
     keep(); paint();
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) { /* fine */ } }
   }
   function skip() {
+    if (nearStop) { st.passed[nearStop.key] = true; nearStop = null; keep(); paint(); return; }
     const x = walk[nextIndex()];
     if (!x) return;
     st.taps.push({ key: x.key, where: null, mileage: null, offset: st.offset });

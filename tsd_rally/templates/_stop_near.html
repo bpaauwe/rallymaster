@@ -1,0 +1,20 @@
+{# The Near field and its instruction picker (static/near-picker.js), for the Photo spots, Card stops and Markers
+   editors; stop_editor.near_picker() gives it the choices and apply_near() reads it. A stop placed near an
+   instruction comes up after it in a measuring drive. Needs: route, sel, form. #}
+{% set nr = near_picker(route, sel, form) %}
+  <div class="fld"><b id="near-l">Near</b>
+   <button type="button" class="pick" id="near-btn" aria-haspopup="dialog" aria-labelledby="near-l near-text"><span id="near-text">{{ nr.text }}</span><span class="chev" aria-hidden="true">›</span></button>
+   <input type="hidden" name="near" id="near" value="{{ nr.value }}">
+   <noscript><select name="near">{% for c in [{'value': '', 'n': '', 'text': 'Anywhere on the route', 'mileage': ''}] + nr.choices %}<option value="{{ c.value }}"{% if c.value == nr.value %} selected{% endif %}>{{ c.n }} {{ c.text }}</option>{% endfor %}</select></noscript>
+   <span class="hint">The instruction it comes after. A measuring drive on a phone asks for it there.</span></div>
+  <dialog id="near-picker" class="se-sheet" aria-labelledby="near-h">
+   <div class="handle" aria-hidden="true"></div>
+   <div class="sheet-head"><b id="near-h">Near which instruction?</b><button type="button" class="linkish" data-close>Done</button></div>
+   <input type="search" id="near-search" placeholder="Search the route" aria-label="Search the route">
+   <ul class="ins" id="near-list">
+    <li><button type="button" data-value="" data-text="Anywhere on the route"><span class="n"></span><span class="mi"></span><span class="t">Anywhere on the route</span></button></li>
+    {% for c in nr.choices %}<li><button type="button" data-value="{{ c.value }}" data-text="{{ c.n }} · {{ c.text }}{% if c.mileage %} ({{ c.mileage }} mi){% endif %}" data-new-label="{{ '1' if c.value.startswith('n:') else '' }}">
+     <span class="n">{{ c.n }}</span><span class="mi">{{ c.mileage }}</span><span class="t">{{ c.text }}{% for w in c.label.split() %} <span class="lb">{{ w }}</span>{% endfor %}</span></button></li>{% endfor %}
+   </ul>
+   <p class="note" id="near-note" hidden>That line has no label yet, so saving the version adds <b>{{ nr.key }}</b> to its label field.</p>
+  </dialog>

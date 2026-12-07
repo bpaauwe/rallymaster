@@ -17,7 +17,7 @@
 </div>
 
 <div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="photo-spots"
-     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='stop-editor.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='stop-editor.js') }} {{ url_for('static', filename='near-picker.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Photo spots">
  {% include '_stop_list.html' %}
@@ -50,6 +50,7 @@
    <input id="photo-camera" type="file" accept="image/*" capture="environment" hidden>
    <span id="photo-status" class="hint" role="status">Photos are made smaller on your device before they upload.</span></div>
 
+  {% include '_stop_near.html' %}
   {% include '_stop_position.html' %}
 
   <div class="foot"><button class="primary" name="then" value="list">Save</button>
@@ -63,6 +64,7 @@
 {% include '_stop_savebar.html' %}
 </div>
 <script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='near-picker.js') }}"></script>
 <script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
 {% if sel %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>

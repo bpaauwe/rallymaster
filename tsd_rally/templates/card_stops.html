@@ -17,7 +17,7 @@
 </div>
 
 <div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="card-stops"
-     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='card-stop.js') }} {{ url_for('static', filename='stop-editor.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='photo-spot.js') }} {{ url_for('static', filename='card-stop.js') }} {{ url_for('static', filename='stop-editor.js') }} {{ url_for('static', filename='near-picker.js') }} https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" hidden></div>
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Card stops">
  {% include '_stop_list.html' %}
@@ -53,6 +53,7 @@
    <span class="hint">How close counts. 150 ft suits most stops; more for a wide parking lot, less where two roads run close together.</span></div>
 
   <div id="position-part">
+  {% include '_stop_near.html' %}
   {% include '_stop_position.html' %}
   </div>
   <p class="fld hint" id="staff-note" hidden>A staffed stop needs no position: the helper is there. You can still capture one for the live board's map.</p>
@@ -68,6 +69,7 @@
 {% include '_stop_savebar.html' %}
 </div>
 <script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='near-picker.js') }}"></script>
 <script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
 {% if sel %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>

@@ -14,7 +14,7 @@
 
 
 <div id="se-offline" class="se-offline" role="status" data-route="{{ route.id }}" data-kind="questions"
-     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='stop-editor.js') }}" hidden></div>
+     data-keep="{{ url_for('static', filename='gps.js') }} {{ url_for('static', filename='stop-editor.js') }} {{ url_for('static', filename='near-picker.js') }}" hidden></div>
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Questions">
  {% include '_stop_list.html' %}
@@ -108,5 +108,6 @@
 </div>
 <script src="{{ url_for('static', filename='gps.js') }}"></script>
 <script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='near-picker.js') }}"></script>
 <script src="{{ url_for('static', filename='editor-offline.js') }}"></script>
 {% endblock %}
