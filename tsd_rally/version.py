@@ -10,6 +10,7 @@ adds drive mode for group drives (the route read aloud on each driver's phone, w
 measuring a group drive on a phone, with each instruction's position. 1.2.1 brings measuring on a
 phone to every route type but clue trails: each measures its mileages and collects the positions it
 needs (TSD checkpoints and out points, with a Checkpoints CSV for Richta; photo spots, with a held
-capture and photo; card stops; questions; markers with their direction).
+capture and photo; card stops; questions; markers with their direction). 1.2.2 fixes the Copy as and
+Change route type pages, which now say what will change before the copy is made.
 """
-VERSION = "1.2.1"
+VERSION = "1.2.2"
