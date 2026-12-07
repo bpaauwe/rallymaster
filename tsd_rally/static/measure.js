@@ -3,7 +3,9 @@
 // wander while the car is stopped. The drive walks the route's lines in order, with the stops between
 // them where they're placed: Here at a line saves the meter's reading (and, for a group drive, a TSD
 // checkpoint or an out point, where it is); a stop's button saves where the stop is (and a marker's
-// direction of travel). Stops... captures any stop out of order. Everything is kept in localStorage
+// direction of travel). A photo spot takes a held capture instead: parked where the photo is taken,
+// the phone averages its GPS readings for up to 30 s (gps.js), and the spot's photo can be taken there
+// too. Stops... captures any stop out of order. Everything is kept in localStorage (photos in IndexedDB)
 // (per route and version) until Save version, so it needs no signal on the road and survives the page
 // being closed.
 (function () {
@@ -60,6 +62,7 @@
     const c = p.coords;
     const f = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed, heading: c.heading, t: p.timestamp || Date.now() };
     fix = f;
+    if (cap && Date.now() - cap.start <= CAP_MS && c.accuracy <= 50) cap.fixes.push({ lat: c.latitude, lon: c.longitude, acc: c.accuracy });
     const added = TM.step(st.meter, f);
     moving = added > 0 || (typeof c.speed === 'number' && c.speed >= TM.WALK);
     if (added > 0 && started()) {                      // the route's line starts at the start, not at home
@@ -170,7 +173,8 @@
       const m = document.createElement('span');
       if (!t.where) m.textContent = 'skipped';
       else if (isLine(x)) m.textContent = t.mileage == null ? 'position' : t.mileage.toFixed(3) + ' (' + (x.mileage || 'none') + ')';
-      else m.textContent = (t.dir != null ? ARROWS[Math.round(t.dir / 45) % 8] + ' ' : '') + (t.mileage != null ? t.mileage.toFixed(3) : 'position') + (extra ? ' \u00b7 Stops' : '');
+      else m.textContent = (t.dir != null ? ARROWS[Math.round(t.dir / 45) % 8] + ' ' : '') + (t.mileage != null ? t.mileage.toFixed(3) : 'position') +
+        (t.samples > 1 ? ' \u00b7 \u00b1' + Math.round(t.acc) + ' m' : '') + (t.photo ? ' \u00b7 photo' : '') + (extra ? ' \u00b7 Stops' : '');
       d.append(mark, nb, tt, m); done.append(d);
     });
   }
@@ -211,6 +215,7 @@
     const x = walk[nextIndex()];
     if (!x || !fix) return;
     lastTap = now;
+    if (x.kind === 'photo' && $('ms-cap')) { openCapture(x, false); return; }
     if (isLine(x)) {
       if (!started()) {                                // the start: the line's own mileage here, and the line starts here
         st.offset = st.meter.meters - startMileage(x) * M_PER_MI;
@@ -225,6 +230,7 @@
   }
   function captureExtra(s) {
     if (!fix) return;
+    if (s.kind === 'photo' && $('ms-cap')) { $('ms-stop-list').close(); openCapture(s, true); return; }
     st.extra[s.key] = { where: here_(), mileage: started() ? +miles().toFixed(3) : null,
                         acc: Math.round(fix.acc * 10) / 10, dir: s.kind === 'marker' ? direction() : null };
     keep(); paint();
@@ -247,19 +253,117 @@
     keep(); paint();
   }
 
+  // ---------- a photo spot's held capture, and its photo ----------
+  const CAP_MS = 30000, MAX_SIDE = 1600;
+  let cap = null, capTimer = null;
+  function idb() {
+    return new Promise((ok, no) => {
+      if (!window.indexedDB) { no(new Error('no IndexedDB')); return; }
+      const r = indexedDB.open('measure-photos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('photos');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+  }
+  async function photoDo(mode, key, value) {
+    const db = await idb();
+    return new Promise((ok, no) => {
+      const tx = db.transaction('photos', mode === 'get' ? 'readonly' : 'readwrite'), os = tx.objectStore('photos');
+      const r = mode === 'get' ? os.get(key) : mode === 'put' ? os.put(value, key) : os.delete(key);
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+  }
+  const photoKey = k => KEY + ':' + k;
+  function openCapture(x, extra) {
+    cap = { item: x, extra, fixes: [], start: Date.now(), mileage: started() ? +miles().toFixed(3) : null, photo: null };
+    $('ms-cap-h').textContent = 'Capturing ' + x.stop + (x.title ? ': ' + x.title : '');
+    $('ms-cap-img').hidden = true; $('ms-cap-ph').hidden = false; $('ms-cap-photo-t').textContent = 'Take the photo';
+    $('ms-cap').showModal();
+    clearInterval(capTimer); capTimer = setInterval(paintCap, 500); paintCap();
+  }
+  function paintCap() {
+    if (!cap) return;
+    const left = Math.max(0, CAP_MS - (Date.now() - cap.start));
+    $('ms-cap-bar').style.width = Math.round(100 * (1 - left / CAP_MS)) + '%';
+    const n = cap.fixes.length;
+    if (n >= 3) $('ms-cap-acc').textContent = '\u00b1' + Math.round(RallyGPS.summarize(cap.fixes).acc) + ' m';
+    else $('ms-cap-acc').textContent = n ? 'Getting readings\u2026' : 'Waiting for GPS\u2026';
+    $('ms-cap-n').textContent = n + ' reading' + (n === 1 ? '' : 's') + ' \u00b7 ' + Math.round((CAP_MS - left) / 1000) + ' s' + (left ? '' : ' \u00b7 done');
+    $('ms-cap-save').disabled = n < 3;
+  }
+  function closeCapture() { clearInterval(capTimer); cap = null; if ($('ms-cap').open) $('ms-cap').close(); }
+  async function saveCapture() {
+    if (!cap || cap.fixes.length < 3) return;
+    const r = RallyGPS.summarize(cap.fixes), x = cap.item;
+    const t = { where: r.lat.toFixed(7) + ',' + r.lon.toFixed(7), mileage: cap.mileage, acc: Math.round(r.acc * 10) / 10,
+                samples: r.n, spread: Math.round(r.spread * 10) / 10, photo: !!cap.photo };
+    if (cap.photo) {
+      try { await photoDo('put', photoKey(x.key), cap.photo); }
+      catch (e) { t.photo = false; $('ms-status').textContent = "The photo couldn't be kept on this phone: take it on the Photo spots page."; }
+    }
+    if (cap.extra) st.extra[x.key] = t;
+    else st.taps.push(Object.assign({ key: x.key, offset: st.offset }, t));
+    closeCapture(); keep(); paint(); tapFeedback();
+  }
+  async function shrink(file) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85))) || file;
+    } catch (e) { return file; }
+  }
+  if ($('ms-cap')) {
+    $('ms-cap-photo').addEventListener('click', () => $('ms-cap-file').click());
+    $('ms-cap-file').addEventListener('change', async () => {
+      const f = $('ms-cap-file').files[0];
+      $('ms-cap-file').value = '';
+      if (!f || !cap) return;
+      $('ms-cap-photo-t').textContent = 'Preparing the photo\u2026';
+      cap.photo = await shrink(f);
+      const img = $('ms-cap-img'); img.src = URL.createObjectURL(cap.photo); img.hidden = false; $('ms-cap-ph').hidden = true;
+      $('ms-cap-photo-t').textContent = 'Photo ready (' + Math.round(cap.photo.size / 1024) + ' KB) \u00b7 take again';
+    });
+    $('ms-cap-save').addEventListener('click', saveCapture);
+    $('ms-cap-cancel').addEventListener('click', closeCapture);
+    $('ms-cap').addEventListener('cancel', () => { clearInterval(capTimer); cap = null; });
+  }
+  async function uploadPhotos(taps, say) {
+    for (const k of Object.keys(taps)) {
+      if (!taps[k].photo) { delete taps[k].photo; continue; }
+      const blob = await photoDo('get', photoKey(k)).catch(() => null);
+      if (!blob) { delete taps[k].photo; continue; }
+      say('Uploading the photo for ' + k.replace(/^S:/, '') + '\u2026');
+      const fd = new FormData(); fd.append('photo', blob, 'photo.jpg');
+      const res = await fetch(root.dataset.photoUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': root.dataset.csrf }, body: fd });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || 'The photo for ' + k.replace(/^S:/, '') + " couldn't be uploaded (" + res.status + ').');
+      taps[k].photo = j.name;
+    }
+  }
+  async function forgetPhotos() {
+    for (const m of measured()) if (m.photo) await photoDo('delete', photoKey(m.key)).catch(() => {});
+  }
+
   async function save() {
     const taps = {};
-    measured().forEach(m => { taps[m.key] = { where: m.where, mileage: m.mileage, acc: m.acc, dir: m.dir }; });
+    measured().forEach(m => { taps[m.key] = { where: m.where, mileage: m.mileage, acc: m.acc, dir: m.dir, samples: m.samples, spread: m.spread, photo: m.photo }; });
     const say = t => { $('ms-list-status').textContent = t; };
     $('ms-save').disabled = true;
     say('Saving\u2026');
     try {
+      try { await uploadPhotos(taps, say); }
+      catch (e) { if (e instanceof TypeError) throw e; say(e.message + ' Your measurements are kept on this phone.'); paint(); return; }
       const res = await fetch(root.dataset.saveUrl, { method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': root.dataset.csrf },
         body: JSON.stringify({ version: +root.dataset.version, taps, track: st.track,
                                from_start: (st.from || 0) <= firstLine && started() }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) { say(j.error || 'It could not be saved (' + res.status + '). Your measurements are kept on this phone.'); paint(); return; }
+      await forgetPhotos();
       localStorage.removeItem(KEY);
       location.href = j.next;
     } catch (e) {
@@ -293,7 +397,7 @@
   $('ms-save').addEventListener('click', save);
   $('ms-reset').addEventListener('click', () => {
     if (!confirm('Start again? The measurements on this phone are thrown away.')) return;
-    st = blank(); keep(); $('ms-list').close();
+    forgetPhotos(); st = blank(); keep(); $('ms-list').close();
     pick.value = String(Math.max(0, firstLine)); $('ms-run').hidden = true; $('ms-intro').hidden = false;      // choose where to start again
   });
   let watching = false;

@@ -93,6 +93,8 @@ def stops(route, vid, text):
         lat = row["adj_lat"] if row and row["adj_lat"] is not None else (row["lat"] if row else None)
         lon = row["adj_lon"] if row and row["adj_lon"] is not None else (row["lon"] if row else None)
         trap = s.kind == "marker" and bool(s.branch)
+        if s.kind == "question" and s.along:          # no one place: never asked for, not even in Stops...
+            continue
         out.append({"key": "S:" + s.key, "stop": s.key, "kind": s.kind, "title": plain(s.text), "details": plain(s.details),
                     "label": f"{STOP_NAMES[s.kind]} {s.key} here", "tag": s.key, "name": STOP_NAMES[s.kind],
                     "at": s.mileage, "near": s.near, "place": s.place, "trap": trap,
@@ -202,7 +204,9 @@ def save_stops(route, vid, taps, ls, line_mileages):
         if row is None:
             continue
         values = {"lat": t["lat"], "lon": t["lon"], "accuracy_m": t.get("acc"), "samples": t.get("samples") or 1,
-                  "spread_m": None, "adj_lat": None, "adj_lon": None}
+                  "spread_m": t.get("spread"), "adj_lat": None, "adj_lon": None}
+        if t.get("photo") and row["kind"] == "photo":
+            values["photo"] = t["photo"]
         s = placed.get(key)
         if t.get("mileage") is not None and s is not None:
             anchor = None
@@ -223,7 +227,7 @@ def save_stops(route, vid, taps, ls, line_mileages):
         if db.one("SELECT 1 FROM stop_drafts WHERE route_id = ? AND stop_key = ? AND kind IS NOT NULL", route["id"], key):
             db.update("stop_drafts", "route_id = ? AND stop_key = ?", [route["id"], key],
                       **{k: v for k, v in values.items() if k in ("lat", "lon", "accuracy_m", "samples", "spread_m",
-                                                                  "adj_lat", "adj_lon")})
+                                                                  "adj_lat", "adj_lon", "photo")})
         n += 1
     del stops_mod
     return n

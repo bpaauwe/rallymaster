@@ -10,6 +10,7 @@ is and its mileage from the phone's GPS trip meter, replacing the typed mileage,
 track is kept as the route's line (route_tracks).
 """
 import json
+import os
 import re
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
@@ -18,6 +19,7 @@ import auth
 import db
 import drive
 import perms
+import positions
 import routeinfo
 import tsd
 
@@ -175,6 +177,27 @@ def page(rid):
 MAX_TRACK_POINTS = 20000               # a long day's drive at one point every 5 m or so
 
 
+@bp.route("/routes/<int:rid>/measure/photo", methods=["POST"])
+@auth.login_required
+def measure_photo(rid):
+    """A photo spot's photo from Measure mode's held capture, uploaded just before the drive is saved
+    (the drive then names it). Stored like the Photo spots page's photos, by content."""
+    from flask import jsonify
+
+    import measuring
+    route = editable(rid, measuring.KINDS)
+    if route["kind"] != "photo":
+        abort(404)
+    upload = request.files.get("photo")
+    if upload is None:
+        return jsonify(ok=False, error="No photo."), 400
+    try:
+        name = positions.save_photo(upload.read())
+    except ValueError as e:
+        return jsonify(ok=False, error=str(e)), 400
+    return jsonify(ok=True, name=name)
+
+
 @bp.route("/routes/<int:rid>/measure", methods=["GET", "POST"])
 @auth.login_required
 def measure(rid):
@@ -226,8 +249,11 @@ def measure(rid):
             key = k[2:].upper()
             if key not in stop_keys:
                 continue
-            t = {"lat": round(p[0], 6), "lon": round(p[1], 6), "mileage": mileage}
-            for name in ("acc", "dir", "samples"):
+            t = {"lat": round(p[0], 7), "lon": round(p[1], 7), "mileage": mileage}
+            photo = str(v.get("photo") or "")
+            if re.fullmatch(r"[0-9a-f]{32}\.(jpg|png|webp)", photo) and os.path.exists(os.path.join(positions.photo_dir(), photo)):
+                t["photo"] = photo                  # uploaded first, to /measure/photo
+            for name in ("acc", "dir", "samples", "spread"):
                 try:
                     t[name] = float(v[name]) if v.get(name) is not None else None
                 except (TypeError, ValueError):

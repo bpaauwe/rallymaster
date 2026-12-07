@@ -154,9 +154,9 @@ A live event can warn teams that leave the area around its stops. On the event p
 
 A group drive line can have a fourth field: where the instruction happens, as latitude,longitude (`2.10 | Right at the T | | 38.9412,-121.0360`). It's never printed. The route's **Positions** page places them on a map, and **Measure mode** (`/routes/<id>/measure`) is a measuring drive on a phone: tap **Here** at each instruction to save its position and its mileage from a GPS trip meter, to 1/1000 mile, in place of the typed mileage (`drive_positions.py`, `static/measure.js`). Since 1.2.1, Measure mode works for every route type but clue trails (`measuring.py`). Each type measures every instruction's mileage and collects the positions it needs:
 - **TSD rallies:** checkpoints and out points. Their position goes in a field after general, never printed, and **Checkpoints (CSV, for Richta)** lists them with their Richta checkpoint types.
-- **Photo rallies:** photo spots.
+- **Photo rallies:** photo spots, with a held capture (about 30 s of GPS readings averaged, parked where the photo is taken) and the spot's photo if you take it there.
 - **Poker runs:** card stops.
-- **Q&A rallies:** questions.
+- **Q&A rallies:** questions with one place. A question marked **Along the way** isn't asked for.
 - **Course marker rallies:** on-course markers, with the direction of travel.
 
 A stop comes up between the instructions, where it's placed. **Stops…** captures any stop out of order.

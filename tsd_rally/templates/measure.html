@@ -57,11 +57,22 @@
  .ms-list .stop .t{flex:1;min-width:0} .ms-list .stop .t small{display:block;color:#64748b;font-size:13px}
  .ms-list .stop button{flex:none;min-height:44px;min-width:76px;border-radius:10px;border:0;background:#7c3aed;color:#fff;font-weight:700;font-size:15px}
  .ms-list .stop button:disabled{background:#cbd5e1}
+ dialog.ms-cap{box-sizing:border-box;width:100%;max-width:34rem;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:#fff;color:#0f172a}
+ dialog.ms-cap::backdrop{background:#0006}
+ .ms-cap h2{margin:0 0 6px;font-size:19px} .ms-cap p{margin:0 0 10px;font-size:14px;color:#475569;line-height:1.4}
+ .ms-cap .bar{height:10px;border-radius:5px;background:#e2e8f0;overflow:hidden;margin:4px 0 6px} .ms-cap .bar i{display:block;height:100%;width:0;background:#16a34a;transition:width .3s}
+ .ms-cap .nums{display:flex;justify-content:space-between;font-size:15px;margin-bottom:12px} .ms-cap .nums span{color:#64748b}
+ .ms-cap .photo{display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1px dashed #a78bfa;border-radius:12px;padding:10px;background:#faf5ff;color:#0f172a;font:inherit;font-size:14px;text-align:left;margin-bottom:12px}
+ .ms-cap .photo img,.ms-cap .photo .ph{width:64px;height:48px;border-radius:8px;object-fit:cover;flex:none;background:linear-gradient(135deg,#cbd5e1,#e2e8f0)}
+ .ms-cap .photo small{display:block;color:#64748b}
+ .ms-cap .acts{display:flex;flex-direction:column;gap:8px}
+ .ms-cap .acts button{min-height:52px;border-radius:12px;font-size:17px;font-weight:700;border:1px solid #cbd5e1;background:#fff;color:#0f172a}
+ .ms-cap .acts button.go{background:#16a34a;border-color:#16a34a;color:#fff} .ms-cap .acts button:disabled{opacity:.5}
  .ms-list .stop .k{flex:none;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:#ede9fe;color:#4c1d95}
 </style>
 </head>
 <body class="ms">
-<div class="ms-screen" id="measure" data-route="{{ route.id }}" data-version="{{ version.id }}" data-save-url="{{ url_for('drive_positions.measure', rid=route.id) }}"
+<div class="ms-screen" id="measure" data-route="{{ route.id }}" data-version="{{ version.id }}" data-save-url="{{ url_for('drive_positions.measure', rid=route.id) }}" data-photo-url="{{ url_for('drive_positions.measure_photo', rid=route.id) if route.kind == 'photo' else '' }}"
      data-csrf="{{ csrf_token() }}" data-kind="{{ route.kind }}" data-walk="{{ walk|tojson|forceescape }}" data-stops="{{ stops|tojson|forceescape }}">
  <div class="ms-top"><a class="x" href="{{ back }}" aria-label="Leave Measure mode">&#10005;</a>
   <span class="name">{{ route.name }}</span><span class="gps" id="ms-gps"></span></div>
@@ -108,6 +119,18 @@
  <p style="font-size:13px;color:#64748b;margin:0 0 6px">Tap Here at any stop as you reach it, even one out of order or not placed on the route.</p>
  <div class="rows" id="ms-stop-rows"></div>
 </div></dialog>{% endif %}
+{% if route.kind == 'photo' %}<dialog class="ms-cap" id="ms-cap">
+ <h2 id="ms-cap-h">Capturing</h2>
+ <p>Stand where the photo is taken and hold the phone still. Its GPS readings are averaged for up to 30 seconds.</p>
+ <div class="bar"><i id="ms-cap-bar"></i></div>
+ <div class="nums"><b id="ms-cap-acc">Waiting for GPS…</b><span id="ms-cap-n"></span></div>
+ <button type="button" class="photo" id="ms-cap-photo"><span class="ph" id="ms-cap-ph"></span><img id="ms-cap-img" alt="" hidden>
+  <span><b id="ms-cap-photo-t">Take the photo</b> <span style="color:#64748b">(optional)</span><small>The photo teams will see. Or take it later on the Photo spots page.</small></span></button>
+ <input type="file" accept="image/*" capture="environment" id="ms-cap-file" hidden>
+ <div class="acts"><button type="button" class="go" id="ms-cap-save" disabled>Save the spot</button><button type="button" id="ms-cap-cancel">Cancel</button></div>
+ <p style="margin:10px 0 0;font-size:13px">The trip meter keeps running: a parked car adds nothing to it. The photo stays on this phone until Save version.</p>
+</dialog>
+<script src="{{ url_for('static', filename='gps.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='tripmeter.js') }}"></script>
 <script src="{{ url_for('static', filename='measure.js') }}"></script>
 </body></html>
