@@ -1357,7 +1357,7 @@ None.
 
 - **Photo rallies and poker runs:** drive mode on their route instructions, alongside the team's page. Not for TSD rallies.
 
-## Phase 8: measuring on a phone for every route type (1.2.1, in design)
+## Phase 8: measuring on a phone for every route type (1.2.1)
 
 Design Dec 6, 2026; decisions the same day. Mock-ups 57, 58, 59, 61 and 62 (`sources/measure_mockups.py`; 60, a detour for off-course markers, was dropped).
 
