@@ -1502,6 +1502,21 @@ Built Dec 6, 2026, after the tutorial work showed the gap. Only questions had a 
 - **Checked in Chrome** on the poker run example, whose card stops have typed positions only: C1 came up at the start and was captured, C2 came up as the car reached it, and Skip put it aside. 344 tests pass.
 
 
+### As built: the tutorials (step 4)
+
+Built Dec 6, 2026.
+
+- **Each type's guide gets measuring:**
+  - TSD rally: "Or measure it on a phone", in step 9, with the Checkpoints CSV and its Richta types. The old Richta note now mentions Measure on a phone.
+  - Photo rally: "Measure the route, and capture the spots on the way".
+  - Poker run: "… and the card stops on the way".
+  - Q&A rally: "… and the questions' places", with Along the way.
+  - Course marker rally: "… and the markers on the way", with the direction of travel and traps.
+  - Each is a short section at the end of the guide's step 3 (step 9 for TSD), so the step numbers stay as they were.
+- **Screenshots:** `tools/screenshots.py --only measure` (also part of a full run) measures each example on a phone served from `http://localhost` with a simulated GPS. It takes `measure-tsd`, `measure-photo`, `measure-capture`, `measure-poker`, `measure-markers` and `measure-along`.
+- **A fix found on the way:** the Questions editor's Where choice sat in a four-column control, so Along the way wrapped. It's two columns now.
+
+
 ### Build order
 
 1. This design and the mock-ups.

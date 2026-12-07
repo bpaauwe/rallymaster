@@ -1,6 +1,7 @@
 {% extends 'tutorial/_base.html' %}
 {% block title %}TSD rally tutorial{% endblock %}
 {% block body %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>TSD rally: from a route to participant and rally master instructions</h1>
 <p>This walks you through taking a simple route &mdash; a start, turn-by-turn instructions and a finish &mdash; typing it into the app, and producing a printable set of participant instructions and rally master instructions. It then adds speeds, pauses, checkpoints, out points and transit zones using the sample route. The sheets shown on this page are produced by the app itself from the routes printed here. Wherever you see an orange <span class="richta" style="padding:0 .4em;border-left-width:3px"><span class="tag" style="margin:0">Richta</span></span> box, it explains what to take from the rally master sheet for a Richta event.</p>
 
@@ -150,8 +151,14 @@
 <pre class="code">{{ ex.measure }}</pre>
 {{ preview('measure_sheet','Measure sheet: blank mileage cells to fill in', 380) }}
 <p>When you have the measured mileages, type them in and generate the participant and rally master sheets (both need the mileages).</p>
-<div class="richta"><span class="tag">Richta</span> A checkpoint's location can be marked during measurement using the Richta app (or found using Google Earth).</div>
+<div class="richta"><span class="tag">Richta</span> A checkpoint's location can be marked during measurement using the Richta app, found using Google Earth, or saved with <b>Measure on a phone</b> (below).</div>
 <p><a class="btn" href="/editor?example=measure" target="_blank">Open this route in the app</a></p>
+
+<h3 id="s9-phone">Or measure it on a phone</h3>
+<p>The app can measure the route for you. On the route's page press <b>Measure on a phone</b>, put the phone in a mount and drive the route; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. The odometer check, out points, transit zones and hidden (<code>@</code>) mileages are all measured, and the meter starts again from 0.000 where the mileages do, at the out point after the odometer check.</p>
+<p>Checkpoints and out points get their own orange button, <b>CP 1 here</b> or <b>Out point here</b>, which also saves where they are. The position goes in a last field on the line (<code>8.40 | Checkpoint 1 | | | | CP 1 | 38.9412,-121.0360</code>), and is never printed. <b>Done&hellip;</b> then <b>Save version</b> saves the drive as a new version of the route. New mileages change the times, so check the rally master sheet before printing.</p>
+<div class="phones">{{ phone('measure-tsd.png', 'Measuring: Checkpoint 1 is next') }}</div>
+<div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b>, in the route page's <b>Download</b> menu and in a TSD event's Route section, lists each out point and checkpoint with its mileage, position and Richta checkpoint type: an out point with TOD is CZT, one with NEXTMIN is Flying Start Next Minute, and a checkpoint is Since last CP.</div>
 
 <h2 id="s10">10. Save your work</h2>
 <p>Above the text box, the <b>Export</b> menu has three options:</p>
