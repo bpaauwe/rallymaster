@@ -11,14 +11,14 @@
   <button class="primary">Copy as a {{ label }}</button></form>
 </div>
 <section class="card">
- <h2>What changed</h2>
+ <h2>What will change</h2>
  {% if changes %}<ul>{% for c in changes %}<li>{{ c }}</li>{% endfor %}</ul>
- {% else %}<p class="muted">Nothing: every line carries over as it is.</p>{% endif %}
+ {% else %}<p class="muted">Nothing: every line will carry over as it is.</p>{% endif %}
  {% if problems %}<h3 style="margin-top:14px">To check in the copy</h3>
  <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
 </section>
 <section class="card" style="margin-top:16px">
- <h2>The copied route</h2>
+ <h2>The copy, as it will be made</h2>
  <pre class="route">{{ body }}</pre>
 </section>
 {% endblock %}

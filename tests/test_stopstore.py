@@ -102,7 +102,7 @@ def test_copy_as_another_type(app, client):
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Foothills", ROUTE + STOPS, kind="photo")
     page = bob.get(f"/routes/{rid}/copy-as/hunt").data.decode()
-    assert "3 stops were dropped: Q&amp;A rally routes can&#39;t use them." in page
+    assert "3 stops will be dropped: Q&amp;A rally routes can&#39;t use them." in page
     bob.post(f"/routes/{rid}/copy-as/drive")
     copy = row(app, "SELECT id FROM routes WHERE copied_from_id = ?", rid)["id"]
     assert stop_rows(app, copy) == []

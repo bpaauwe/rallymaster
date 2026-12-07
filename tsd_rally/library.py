@@ -527,10 +527,11 @@ def copy_route(rid):
 
 
 def converted(route, v, kind):
-    """(new body, what changed, problems the sheets would report) for a copy as route type `kind`."""
-    body, changes = convert.convert(routeinfo.body(visible_text(route, v["text"])), route["kind"], kind)
+    """(new body, what will change, problems the sheets would report) for a copy as route type `kind`,
+    before it's made: the changes are in the future tense ("3 stops will be dropped")."""
+    body, changes = convert.convert(routeinfo.body(visible_text(route, v["text"])), route["kind"], kind, preview=True)
     if perms.can_edit_route(route, g.user):        # the stops are copied too (save_copy)
-        changes += convert.stop_changes([r["kind"] for r in stopstore.rows(v["id"])], kind)
+        changes += convert.stop_changes([r["kind"] for r in stopstore.rows(v["id"])], kind, preview=True)
     _, text = tsd.extract_header(body)
     if kinds.is_drive_layout(kind):
         import drive

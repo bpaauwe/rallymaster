@@ -70,8 +70,18 @@ def stop_kind_map(src, dst):
     return {k: _stop_kind_for(dst, k) for k in kinds.get(src).stop_kinds}
 
 
-def stop_changes(stop_kind_list, dst):
-    """What happens to stops of these kinds (one entry per stop) in route type dst, in words."""
+def _was(n, preview):
+    """'will be' for a preview of a copy not made yet; 'was'/'were' for a change already made."""
+    return "will be" if preview else ("was" if n == 1 else "were")
+
+
+def _became(preview):
+    return "will become" if preview else "became"
+
+
+def stop_changes(stop_kind_list, dst, preview=False):
+    """What happens to stops of these kinds (one entry per stop) in route type dst, in words: in the future
+    tense for a preview (the Copy as page, an event's Change route type), past for a change made."""
     dropped = sum(1 for k in stop_kind_list if _stop_kind_for(dst, k) is None)
     rekinded = {}
     for k in stop_kind_list:
@@ -80,14 +90,14 @@ def stop_changes(stop_kind_list, dst):
             rekinded[(k, new)] = rekinded.get((k, new), 0) + 1
     changes = []
     if dropped:
-        changes.append(f"{_plural(dropped, 'stop')} {'was' if dropped == 1 else 'were'} dropped: "
+        changes.append(f"{_plural(dropped, 'stop')} {_was(dropped, preview)} dropped: "
                        f"{kinds.label(dst)} routes can't use them.")
     for (a, b), count in rekinded.items():
-        changes.append(f"{_plural(count, a + ' stop')} became {b} stops.")
+        changes.append(f"{_plural(count, a + ' stop')} {_became(preview)} {b} stops.")
     return changes
 
 
-def _from_tsd(body):
+def _from_tsd(body, preview=False):
     """TSD rally text -> drive layout lines, with counts of what changed."""
     out, n = [], {"timing": 0, "out": 0, "cp": 0, "sections": 0}
     in_stops = False
@@ -133,18 +143,18 @@ def _from_tsd(body):
         out.append(_fields(mileage, instruction, general))
     changes = []
     if n["timing"]:
-        changes.append(f"Speeds, pauses and suffixes were dropped from {_plural(n['timing'], 'line')}.")
+        changes.append(f"Speeds, pauses and suffixes {_was(2, preview)} dropped from {_plural(n['timing'], 'line')}.")
     if n["out"]:
-        changes.append(f"{_plural(n['out'], 'out point')} became {_notes(n['out'])} (out times and speeds dropped).")
+        changes.append(f"{_plural(n['out'], 'out point')} {_became(preview)} {_notes(n['out'])} (out times and speeds dropped).")
     if n["cp"]:
-        changes.append(f"{_plural(n['cp'], 'checkpoint')} became {_notes(n['cp'])}.")
+        changes.append(f"{_plural(n['cp'], 'checkpoint')} {_became(preview)} {_notes(n['cp'])}.")
     if n["sections"]:
-        changes.append(f"{_plural(n['sections'], 'odometer check or transit zone section')} became route "
+        changes.append(f"{_plural(n['sections'], 'odometer check or transit zone section')} {_became(preview)} route "
                        f"sections with the same heading.")
     return out, changes
 
 
-def _to_tsd(lines):
+def _to_tsd(lines, preview=False):
     """Drive layout lines -> TSD rally lines, with what changed."""
     out, text_lines, n_lines = [], 0, 0
     section = "route"
@@ -185,15 +195,15 @@ def _to_tsd(lines):
         out.append(_fields(parts[0], parts[1], "", "", "", parts[2]) if parts[2] else _fields(parts[0], parts[1]))
     changes = []
     if text_lines:
-        changes.append(f"Before and After text ({_plural(text_lines, 'line')}) is kept as # comment lines: "
+        changes.append(f"Before and After text ({_plural(text_lines, 'line')}) {'will be' if preview else 'is'} kept as # comment lines: "
                        f"TSD sheets have no text boxes.")
     if n_lines:
-        changes.append("Speeds are blank. Fill them in before printing timed sheets; the editor lists "
+        changes.append(f"Speeds {'will be' if preview else 'are'} blank. Fill them in before printing timed sheets; the editor lists "
                        "each line that needs one.")
     return out, changes
 
 
-def _stops(lines, dst):
+def _stops(lines, dst, preview=False):
     """Keep, re-kind or drop [STOPS] lines for route type `dst`."""
     out, dropped, rekinded, in_stops = [], 0, {}, False
     for raw in lines:
@@ -221,22 +231,23 @@ def _stops(lines, dst):
         out.append(raw)
     changes = []
     if dropped:
-        changes.append(f"{_plural(dropped, 'stop')} in [STOPS] {'was' if dropped == 1 else 'were'} dropped: "
+        changes.append(f"{_plural(dropped, 'stop')} in [STOPS] {_was(dropped, preview)} dropped: "
                        f"{kinds.label(dst)} routes can't use them.")
     for (a, b), count in rekinded.items():
-        changes.append(f"{_plural(count, a + ' stop')} became {b} stops.")
+        changes.append(f"{_plural(count, a + ' stop')} {_became(preview)} {b} stops.")
     return out, changes
 
 
-def convert(body, src, dst):
-    """(new body, [what changed]) for route text `body` of type `src` copied as type `dst`."""
+def convert(body, src, dst, preview=False):
+    """(new body, [what changed]) for route text `body` of type `src` copied as type `dst`. preview: the
+    copy isn't made yet (the Copy as page), so the changes are said in the future tense ("will be dropped")."""
     if src == dst:
         return body, []
     lines, changes = (body.splitlines(), [])
     if kinds.layout(src) == "tsd" and kinds.layout(dst) == "drive":
-        lines, changes = _from_tsd(body)
+        lines, changes = _from_tsd(body, preview)
     elif kinds.layout(src) == "drive" and kinds.layout(dst) == "tsd":
-        lines, changes = _to_tsd(lines)
-    lines, stop_changes = _stops(lines, dst)
+        lines, changes = _to_tsd(lines, preview)
+    lines, stop_changes = _stops(lines, dst, preview)
     text = "\n".join(lines).strip("\n") + "\n"
     return text, changes + stop_changes
