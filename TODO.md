@@ -4,8 +4,13 @@ Notes on things to consider doing
 - Fancy start page.
 - Name
 
-- Is there a way to geofence the event?  That way if a team starts going out
-  side the area they are warned and won't get to far off course.
+- When copying a route as to change it's type:
+  - The page that comes up has a "Copy as <type>" button. but the wording on
+    the page makes it ambigous if the copy has been made or not. For example
+    it says:
+       "What changed" not "What will change"
+       "3 stops were dropped" not "3 stops will be dropped"
+       "The copied route" instead of  "?? "
 
 - New event type: monte carlo rally
 
@@ -16,15 +21,10 @@ Notes on things to consider doing
 - Create plugins for TSD events. This would have similar functionallity to
   Richta.
 
-- Can we do turn by turn navigation for a group drive?
-
-- Add join URL to team info for NFC
-- Generate contenstant list / join URL for NFC programming.
-
-- Tutorial needed specifically for non-members (public) on how to
-  find a route, save it, import it into the editor, modify it,
-  and generate a new set of route instructions. This replaces the
-  existing tutorials that are only really valid for members.
+- Can we have voice recognision? When testing an initial route, is it 
+  possible to have the GPS odo running and when at a control point, tell
+  the system to add an instruction at this spot and what the instruction
+  should be. I.E. At a stop sign. Hey CR, add instruction Left at stop.
 
 - Simple route creation for non-members. One of the original goals of the
   rallymaster app was to give rallymasters (new rallymasters) a way to
@@ -46,6 +46,22 @@ to look into moving, probably to a VPS server to host this.
 - Subscriptions / how to monitize this
 
 -----------------------------------------------------------------------------
+
+- measure mode for group drive is applicable for all route types. At least
+  to get the mileage entered.
+
+- Can we do turn by turn navigation for a group drive?
+
+- Add join URL to team info for NFC
+- Generate contenstant list / join URL for NFC programming.
+
+- Tutorial needed specifically for non-members (public) on how to
+  find a route, save it, import it into the editor, modify it,
+  and generate a new set of route instructions. This replaces the
+  existing tutorials that are only really valid for members.
+
+- Is there a way to geofence the event?  That way if a team starts going out
+  side the area they are warned and won't get to far off course.
 
 - New event type: hide and seek 
   Route is basically start and finish location. Teams get a clue at the start
