@@ -148,3 +148,57 @@ def test_which_types_measure(app, client):
     assert f'href="/routes/{trail}/measure"' not in bob.get(f"/routes/{trail}").data.decode()
     ann = client().signup("Ann", "ann@example.com")
     assert ann.get(f"/routes/{rid}/measure").status_code == 403
+
+
+def test_photo_spot_held_capture_and_photo(app, client):
+    import io
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Photos", PHOTO, kind="photo")
+    vid = current(app)["id"]
+    _, _, page = walk_of(bob, rid)
+    assert 'id="ms-cap"' in page and "Take the photo" in page and "gps.js" in page
+    jpeg = b"\xff\xd8\xff\xe0" + b"0" * 200
+    up = bob.c.post(f"/routes/{rid}/measure/photo", data={"photo": (io.BytesIO(jpeg), "p.jpg")},
+                    content_type="multipart/form-data", headers={"X-CSRF-Token": bob.token()})
+    name = up.get_json()["name"]
+    assert up.status_code == 200 and name.endswith(".jpg")
+    bad = bob.c.post(f"/routes/{rid}/measure/photo", data={"photo": (io.BytesIO(b"nope"), "p.jpg")},
+                     content_type="multipart/form-data", headers={"X-CSRF-Token": bob.token()})
+    assert bad.status_code == 400
+    r = post_measure(bob, rid, {"version": vid, "taps": {
+        "S:P1": {"where": "38.9050123,-121.0010456", "mileage": 0.5, "acc": 3.4, "samples": 14, "spread": 1.2, "photo": name},
+        "S:P2": {"where": "38.91,-121.0", "mileage": 1.2, "photo": "0" * 32 + ".jpg"}}})       # not uploaded: ignored
+    assert r.status_code == 200
+    with app.app_context():
+        import db
+        got = {x["stop_key"]: dict(x) for x in db.all("SELECT * FROM route_stops WHERE route_version_id = ?", current(app)["id"])}
+    p1 = got["P1"]
+    assert (p1["lat"], p1["lon"], p1["accuracy_m"], p1["samples"], p1["spread_m"], p1["photo"]) == \
+        (38.9050123, -121.0010456, 3.4, 14, 1.2, name)
+    assert got["P2"]["photo"] is None
+    drive_rid = make_route(bob, "Drive", "[ROUTE]\n0.00 | Start", kind="drive")
+    assert bob.c.post(f"/routes/{drive_rid}/measure/photo", data={"photo": (io.BytesIO(jpeg), "p.jpg")},
+                      content_type="multipart/form-data", headers={"X-CSRF-Token": bob.token()}).status_code == 404
+
+
+QA = """[ROUTE]
+0.00 | Start | START
+1.00 | Left onto Oak Rd | OAK
+[STOPS]
+Q1 | question | @OAK +0.10 | ans=red | What color is the barn?
+Q2 | question | @START | along type=number | How many stop signs?
+"""
+
+
+def test_along_the_way_questions(app, client):
+    import stops
+    found, errors, _ = stops.parse_lines([(1, "Q2 | question | @START | along type=number | How many stop signs?")], ["question"])
+    assert not errors and found[0].along and "along" in stops.to_line(found[0])
+    _, errors, _ = stops.parse_lines([(1, "P1 | photo | | along | Barn")], ["photo"])
+    assert "along is for questions only" in errors[0]
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "QA", QA, kind="hunt")
+    walk, all_stops, _ = walk_of(bob, rid)
+    assert [s["stop"] for s in all_stops] == ["Q1"] and [x.get("stop") or x["text"] for x in walk] == ["Start", "Left onto Oak Rd", "Q1"]
+    page = bob.get(f"/routes/{rid}/questions?q=Q2").data.decode()
+    assert 'name="along" value="1" checked' in page and "along the way" in bob.get(f"/routes/{rid}/questions").data.decode()

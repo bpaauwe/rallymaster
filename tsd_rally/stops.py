@@ -14,6 +14,8 @@ One stop per line:
                         so the stop moves with the line when the route is edited)
            qr or code:  checked in at a staffed stop
   options  shown | hidden (default hidden: teams learn of the stop only when they reach it)
+           along: a question with no one place (counting signs along the way, a picture of a
+                  windmill): a measuring drive doesn't ask for its position
            r=200ft or r=60m: the check-in radius; a bare number is feet
            pts=5 or pts=-3: points (markers and questions)
            branch=NAME: the trap a marker belongs to (one word: Mill-Rd)
@@ -122,6 +124,7 @@ class Stop:
     check: str = ""               # places: the check question (its answers are in answers)
     hint: str = ""                # places: for a team that's stuck
     found: str = ""               # places: button | auto
+    along: bool = False           # questions: no one place (Measure mode doesn't ask for its position)
 
 
 def parse_distance(text):
@@ -178,6 +181,11 @@ def _options(stop, text, errors):
         low = tok.lower()
         if low in ("shown", "hidden"):
             stop.shown = low == "shown"
+            continue
+        if low == "along":
+            if stop.kind != "question":
+                errors.append(f"Line {stop.line_no}: along is for questions only")
+            stop.along = stop.kind == "question"
             continue
         name, eq, value = tok.partition("=")
         name = name.lower()
@@ -421,6 +429,8 @@ def options_of(stop):
     o = {}
     if stop.shown:
         o["shown"] = True
+    if stop.along:
+        o["along"] = True
     for name in ("radius_m", "points", "within", "direction"):
         if getattr(stop, name) is not None:
             o[name] = getattr(stop, name)
@@ -440,6 +450,7 @@ def stop_from(row, n=None):
     _where(stop, row["place"] or "", [])
     o = json.loads(row["options_json"] or "{}")
     stop.shown = bool(o.get("shown"))
+    stop.along = bool(o.get("along")) and stop.kind == "question"
     for name in ("radius_m", "points", "within", "branch", "unlock", "qtype", "how", "direction", "story", "check",
                  "hint", "found"):
         if name in o:
@@ -465,6 +476,8 @@ def _num(x):
 def to_line(stop):
     """A stop as a [STOPS] line, in the order parse_lines() reads (ans= last)."""
     opts = ["shown"] if stop.shown else []
+    if stop.along:
+        opts.append("along")
     if stop.radius_m is not None:
         opts.append(f"r={_num(stop.radius_m)}m")
     if stop.points is not None and not (stop.kind == "question" and stop.points == 1) \

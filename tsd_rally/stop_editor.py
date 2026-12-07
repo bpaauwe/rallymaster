@@ -134,6 +134,8 @@ def questions_now(route):
 def summary(s):
     """'Near 4 · number ±1 · 3 pts · 1887' for a question card."""
     bits = [f"Near {s.near}" if s.near else ("Needs a place" if s.place == "offset" else "Anywhere")]
+    if s.along:
+        bits.append("along the way")
     kind = {"text": "text", "number": "number", "choice": "choice", "photo": "photo"}[s.qtype or "text"]
     if s.qtype == "number" and s.within:
         kind += f" ±{s.within:g}"
@@ -175,13 +177,15 @@ def form_values(sel, form, choices):
              "answers": form.get("answer") or [], "number": form.get("number") or "",
              "within": form.get("within") or "", "choices": form.get("choice") or [],
              "right": int(form["right"]) if (form.get("right") or "").isdigit() else None,
-             "points": form.get("points") or "1", "near": form.get("near") or ""}
+             "points": form.get("points") or "1", "near": form.get("near") or "",
+             "along": form.get("along") == "1"}
     else:
         s = sel["stop"]
         v = {"text": "", "qtype": "text", "answers": [], "number": "", "within": "", "choices": [], "right": None,
-             "points": "1", "near": ""}
+             "points": "1", "near": "", "along": False}
         if s is not None:
-            v.update(text=s.text, qtype=s.qtype or "text", points=str(s.points if s.points is not None else 1))
+            v.update(text=s.text, qtype=s.qtype or "text", points=str(s.points if s.points is not None else 1),
+                     along=s.along)
             if s.qtype == "number":
                 v["number"] = s.answers[0] if s.answers else ""
                 v["within"] = f"{s.within:g}" if s.within is not None else ""
@@ -259,6 +263,7 @@ def question_from_form(route, key, f, base):
     s.text = _clean(f.get("text"), "question", errors, required=True)
     qtype = f.get("qtype") if f.get("qtype") in ("text", "number", "choice", "photo") else "text"
     s.qtype = qtype
+    s.along = f.get("along") == "1"                 # no one place: Measure mode won't ask for its position
     try:
         s.points = int(f.get("points") or 1)
         if not 0 <= s.points <= MAX_PTS:

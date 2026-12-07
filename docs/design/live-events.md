@@ -1470,6 +1470,22 @@ Built Dec 6, 2026 (`measuring.py`; `drive_positions.measure` serves the page; `s
   - 340 tests pass.
 
 
+### As built: held capture, the photo, and Along the way (step 3)
+
+Built Dec 6, 2026.
+
+- **Held capture:** on a photo rally, **Spot P1 here** opens the capture panel, and so does **Here** for a photo spot in Stops….
+  - While it's open, GPS readings no worse than 50 m are collected for up to 30 s, with a bar, the accuracy and the readings so far. **Save the spot** is ready after 3 readings.
+  - The position is worked out as on the Photo spots page (`gps.js`): the best 60% of readings by accuracy, and their median. Its accuracy, readings and scatter are saved with it, so the Photo spots page shows them.
+  - The mileage is the meter's reading when the panel opened.
+- **The photo:** **Take the photo** (optional) opens the camera.
+  - The photo is shrunk on the phone to 1600 px, as on the Photo spots page, and kept in IndexedDB until **Save version**.
+  - At Save version each photo is uploaded first (`POST /routes/<id>/measure/photo`, photo rallies only). The drive then names it, and it becomes the spot's photo.
+  - A photo that didn't upload is reported, and everything stays on the phone.
+- **Along the way:** a question's **Where** is **One place** or **Along the way**, in the Questions editor and as the `along` option on a `[STOPS]` line (questions only). Along-the-way questions are left out of Measure mode, Stops… included, and their card says "along the way".
+- **Checked in Chrome:** a held capture of 12 readings and a 3000 px photo saved P1 with its averaged position (±4.5 m, 8 readings used, 1.6 m scatter) and a 1600 px photo. 342 tests pass.
+
+
 ### Build order
 
 1. This design and the mock-ups.
@@ -1478,7 +1494,7 @@ Built Dec 6, 2026 (`measuring.py`; `drive_positions.measure` serves the page; `s
    - stops between the instructions, with one-tap capture and the **Stops…** list;
    - saving mileages and stop positions;
    - the seventh field for TSD positions (checkpoints and out points), and the **Checkpoints (CSV)** download with Richta types.
-3. Held capture and the optional photo for photo spots, **Along the way** questions, and course markers' direction.
+3. Held capture and the optional photo for photo spots, and **Along the way** questions. (Markers' direction was built in step 2.)
 4. Tutorials (each type's guide gets measuring) and screenshots.
 5. Version 1.2.1, in its own PR.
 
