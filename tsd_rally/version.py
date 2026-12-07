@@ -7,6 +7,9 @@ trails and long lists on My routes & events. 1.1.1 adds the event area (a warnin
 leave it), tutorials for each kind of visitor, and Open in the editor on routes anyone can see.
 1.1.2 adds join links for NFC tags: each team's in its details, and all of them as a CSV. 1.2.0
 adds drive mode for group drives (the route read aloud on each driver's phone, with a map) and
-measuring a group drive on a phone, with each instruction's position.
+measuring a group drive on a phone, with each instruction's position. 1.2.1 brings measuring on a
+phone to every route type but clue trails: each measures its mileages and collects the positions it
+needs (TSD checkpoints and out points, with a Checkpoints CSV for Richta; photo spots, with a held
+capture and photo; card stops; questions; markers with their direction).
 """
-VERSION = "1.2.0"
+VERSION = "1.2.1"
