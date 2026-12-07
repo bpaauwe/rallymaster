@@ -159,6 +159,7 @@ Drive mode for group drives (design for 1.2.0, Dec 6, 2026, `sources/drive_mocku
 - [67. Live board, TSD](live-events/67.%20Live%20board%2C%20TSD.png)
 - [68. Results, TSD](live-events/68.%20Results%2C%20TSD.png)
 - [69. A team's TSD times, set by hand](live-events/69.%20A%20team%27s%20TSD%20times%2C%20set%20by%20hand.png)
+- [70. Phone, TSD off-course checkpoint](live-events/70.%20Phone%2C%20TSD%20off-course%20checkpoint.png)
 
 Names, places, photos and numbers on the screens are placeholders.
 
@@ -1542,7 +1543,7 @@ None. All five were answered on Dec 6.
 
 ## Phase 9: TSD rallies timed by Car Rallys (1.3.0, in design)
 
-Design Dec 6, 2026. Mock-ups 63 to 69 (`sources/tsd_live_mockups.py`).
+Design Dec 6, 2026; decisions the same evening. Mock-ups 63 to 70 (`sources/tsd_live_mockups.py`).
 
 TSD rallies run on Richta today: the app makes the sheets, and Richta's app does the timing and scoring. 1.3.0 lets a TSD event be timed and scored by Car Rallys instead, using the live engine the other types use: teams join on their phones, the phones work without signal, and there's a live board and results. Richta stays: switching clubs over will be slow, so **every TSD event can still be timed by Richta**, exactly as today.
 
@@ -1553,82 +1554,132 @@ TSD rallies run on Richta today: the app makes the sheets, and Richta's app does
   - Switching to Richta hides the phones' timing (the phones say "Timing for this event is by Richta").
   - Switching back to Car Rallys shows it again.
   - Times recorded before a switch are kept.
-- **Scoring is set per event:** by default 1 point per second early or late, with a maximum per checkpoint. The unit can be a second or 1/100 minute.
-- **When teams see a hidden checkpoint's result** is the organizer's choice per event: at the checkpoint, at the next out point, or only after the event.
-- **Times are taken by GPS on the phone.** There are no staffed checkpoints; an organizer can set a time by hand instead (69).
+- **Scoring is set per event:**
+  - points per second or per 1/100 minute early or late;
+  - a maximum per checkpoint;
+  - **a missed checkpoint's score, set separately.**
+- **When teams see a timing control's result** is the organizer's choice per event: at the checkpoint, at the next out point, or only after the event.
+- **Times are taken by GPS on the phone.** There are no staffed checkpoints; an organizer can set a time by hand instead.
+- **Ties are shown as ties** (2=). Within a tie, cars are listed by most checkpoints on time (zeros) first. If that's even too, the car with the worse single checkpoint score is listed lower.
+- **No throw-outs per car.** The organizer can **throw out a checkpoint** for everyone (a misplaced checkpoint, say), with a reason, and the results recalculate.
+- **Classes are a club setting.** The club keeps a list of classes (equipment, or novice and expert). Each team in a live TSD event is given one, and each class has its own results.
+- **The phone never shows which instruction the car is on.**
 
-### Checkpoints and out points
+### Out points
 
-- **Out points**, as the route already has them:
-  - **TOD**: the out time is the time of day plus the car number in minutes (Richta's CZT).
-  - **NEXTMIN**: the next whole minute after the car arrives (Richta's Flying Start Next Minute). The phone takes the arrival time when it passes the out point's position.
-  - The out time starts the section's timing for that car.
-- **Checkpoints, two kinds**, marked in the general field as now:
-  - `CP 2`: **timed since the last checkpoint**, or since the out time for the first in a section. This is today's meaning and Richta's Since last CP. The car is due at its own time at the last checkpoint plus the leg's perfect time (`cp_sec`), so an error at one checkpoint doesn't carry into the next.
-  - `CP 3 from start`: **timed since the start of the rally section**. The car is due at its out time plus the perfect time from the start to here, so errors carry on.
-  - The rally master sheet and the Checkpoints CSV say which kind each checkpoint is.
-- **Positions:** every checkpoint and out point needs a position: from Measure mode (1.2.1), or typed. The event page lists them (63), and the event can't go active while one is missing.
+- **TOD**: the out time is the time of day plus the car number in minutes (Richta's CZT). Car numbers are unique in an event, so so are TOD out times.
+- **NEXTMIN**: the next whole minute after the car arrives (Richta's Flying Start Next Minute). The phone takes the arrival time as the car passes the out point's position. Two rules make it fair:
+  - **A minimum wait**, set per event (none, 15, 30, 45 or 60 s; default 30 s). The out time is the first whole minute at least that long after arriving. With 15 s, arriving at 10:24:50 gives 10:26:00.
+  - **No two cars get the same out time**, as long as the phone has signal.
+    - At arrival the phone asks the server for its out time. The server gives the first minute that meets the minimum and isn't already given to another car at that out point, in one locked write, as card deals are.
+    - Without signal within a few seconds, the phone works it out itself and shows it. The server keeps that time, even if it matches another car's, and the board flags it.
+    - Once shown, an out time never changes: the team is relying on it.
+- The out time starts the section's timing for that car.
 
-### The team's phone (64 to 66)
+### Timing controls and time checks
 
-- **Joining:** teams join as for the other live types (code, QR card, NFC link). TOD out times need **car numbers**, so every team must have one.
+The route's checkpoints are what Richta calls **timing controls**, plus two kinds that aren't timed the usual way:
+
+| Kind | Scored | Due | General field |
+| --- | --- | --- | --- |
+| **Timed from the last checkpoint** | yes | the car's own time at the last checkpoint, plus the leg's perfect time | `CP 2` (today's meaning; Richta's Since last CP) |
+| **Timed from the out** | yes | the car's out time (CZT or NEXTMIN), plus the perfect time from the out point to here | `CP 3 from out` |
+| **Off course** | a penalty, set per event (default the missed checkpoint score) | none | `CP 4 off course` |
+| **Time check** | no | as from the last checkpoint, shown for the team to compare | `TIME CHECK` |
+
+- **"The last checkpoint"** is the last scored or time-check checkpoint the car passed, or the out point if there's none in the section yet. Off-course checkpoints aren't counted for it, since the car shouldn't be there at all.
+- **Off-course checkpoints** sit on a wrong turn (a trap). A car that passes one gets the penalty, and its message.
+- **Time checks** let a team check that the phone is timing and that their own clock agrees. The phone shows the time passed and how early or late the car was, marked **not scored**.
+- **A message for any checkpoint** (optional) is shown on the phone when the car passes it. That's useful on an off-course checkpoint: "Wrong road. Turn around and go back to Oak Rd, then left." It's never printed.
+- **The Checkpoints page:** a new page for a TSD route, like the stop editors.
+  - Each out point and checkpoint is listed with its kind, its message, and its position on a map, with Capture here and Measure on a phone.
+  - It saves to the route text: the kind as the general field's words, and the message as a field after the position (`8.40 | Checkpoint 1 | | | | CP 1 | 38.94,-121.01 | Nice work so far`).
+  - Typing the words in the editor works too.
+- **Richta:** the Checkpoints CSV gives each one's Richta wording: "Timing control, from the last checkpoint", "Timing control, from the out", "Off-course checkpoint", "Time check".
+- **Positions:** every checkpoint and out point needs a position, from Measure mode or the Checkpoints page. The event page lists them (63), and the event can't go active while one is missing.
+
+### The team's phone (64 to 66, 70)
+
+- **Joining:** teams join as for the other live types (code, QR card, NFC link). Every team needs a **car number** and a **class**. A team signing up for itself picks its class.
 - **The run page:**
   - It shows the **rally time** large: the phone's clock, corrected by the server's whenever there's signal ("Your phone's clock is corrected by 2 s").
-  - It shows the car number and team, and the section the car is in with its out time and the next out point.
+  - It shows the car number, team and class, and the section the car is in with its out time and the next out point.
   - It keeps the **checkpoint log**: each checkpoint passed, the time, and (when results are shown) early, late or on time, and the points.
-  - The log and times are kept on the phone and sent when there's signal, like every live type's.
-- **There's no map, and no hint of where a checkpoint is.** The phone has the positions it needs to time, but never shows them. (Richta's app is the same.)
+  - Everything is kept on the phone and sent when there's signal.
+- **No map, no instruction, no hint of where a checkpoint is.** The phone has the positions it needs to time, but never shows them. (Richta's app is the same.)
 - **Coming to an out point (65):**
-  - Within about 400 m of an out point, a card shows its out time. For TOD that's "09:50 + car 7 = 09:57:00". For NEXTMIN it's "You arrived at 11:01:41; out at 11:02:00".
+  - Within about 400 m of an out point, a card shows its out time. For TOD that's "09:50 + car 7 = 09:57:00". For NEXTMIN it's "You arrived at 11:01:41; out at 11:03:00".
   - A countdown runs to the out time.
-- **A checkpoint (66):**
-  - When the car passes a checkpoint, the phone works out the moment it was closest to the checkpoint's position. The time comes from the two GPS readings either side, at about one a second.
-  - It then shows **CP 2 · 3 s late · 3 points** full screen, with a sound. Or it shows only "CP 2 passed at 10:31:14", if results are shown at the next out point or after the event.
-  - "On time" is a difference that scores 0.
-- **Timing needs the screen on:** the phone keeps it awake, as the other types do. A phone that was off at a checkpoint has no time there; the organizer sets one by hand or it's missed (69).
+- **Passing a checkpoint (66, 70):**
+  - The phone works out the moment the car was closest to the checkpoint's position, between the two GPS readings either side, at about one a second.
+  - It shows the result full screen with a sound:
+    - **CP 2 · 3 s late · 3 points**, or only "passed at 10:31:14" if results come later;
+    - **Time check · 2 s early · not scored**;
+    - **Off-course checkpoint · 60 points** (70).
+  - Any of them also shows its message.
+- **Timing needs the screen on:** the phone keeps it awake, as the other types do. A phone that was off at a checkpoint has no time there; the organizer sets one by hand, or it's missed (69).
 
 ### The live board (67)
 
 - **The map:** each car's last position, with the checkpoints shown to organizers only.
 - **The tiles:** cars, checkpoint passes, the rally time, and cars not heard from in 5 minutes.
-- **A row per car:** its last checkpoint, its points so far, its section, and when it was last heard from.
-- **Flags:** more than 30 s off at a checkpoint (often a wrong turn or a missed out point), and no position for 5 minutes.
+- **A row per car:** its class, last checkpoint, points so far, section, and when it was last heard from.
+- **Flags:**
+  - more than 30 s off at a checkpoint;
+  - an off-course checkpoint passed;
+  - a shared NEXTMIN out time (given without signal);
+  - no position for 5 minutes.
 
 ### Results (68, 69)
 
-- **The table:** a grid of cars by checkpoints, with the points for each, the number on time, and the total. Lowest total wins, and ties go to the car with more checkpoints on time.
-- **Missed checkpoints:** a missed checkpoint, where the phone has no time, scores the maximum.
+- **Per class**, each with its own places, and all cars together. A grid of cars by checkpoints shows the points for each, the number on time, and the total.
+  - Lowest total wins.
+  - Ties are shown as ties (2=), ordered within the tie as decided above.
+  - Time checks aren't in the grid.
+  - Off-course checkpoints add their penalty in a column of their own.
+- **Throw out a checkpoint** (organizer, with a reason): it's shown struck through and counts for no one. The results recalculate. Its times still serve as "the last checkpoint" for the next one, since that's how the cars were timed.
+- **A missed checkpoint** (no time from the phone) scores the missed checkpoint score.
 - **The CSV and the teams' results page**, as for the other types.
-- **A team's page (69):** every checkpoint with how it's timed, the due time, the time passed, the difference and the points.
+- **A team's page (69):** every checkpoint with its kind, the due time, the time passed, the difference and the points.
   - **Set by hand…** enters a time, or marks it missed, with a reason.
   - The car's track around the checkpoint is shown as evidence.
 - **Pre-run teams** prove the course as for the other types, and their times are cleared when the route changes.
 
 ### How it's built
 
-- **The event setting:** `settings.timing = "richta" | "app"`, and `settings.tsd = {unit, cap, show}`. `live.is_live()` takes the event, so a TSD event timed by the app is live.
-- **Due times:** per car, from `tsd.compute()` with the car's number and its own out times. A NEXTMIN out time comes from the car's arrival, so each section is computed when the car reaches its out point.
-- **A new table `tsd_times`:** event, team, line, kind (checkpoint, or out point arrival), the official time, the source (gps or hand), a reason, and the evidence (the two readings).
-- **Scores are worked out when shown**, so changing the unit, the cap or a time by hand needs no recalculation.
+- **The event setting:** `settings.timing = "richta" | "app"`, and `settings.tsd = {unit, cap, missed, off_course, show, min_wait, thrown_out: {line: reason}}`. `live.is_live()` takes the event, so a TSD event timed by the app is live.
+- **Classes:** a `club_classes` table, and a class on each team.
+- **Due times:** per car, from `tsd.compute()` with the car's number and its own out times. A NEXTMIN out time comes from the car's arrival, so each section is computed as the car reaches its out point.
+- **Two new tables:**
+  - `tsd_times`: event, team, line, kind (checkpoint, or out point arrival), the official time, the source (gps or hand), a reason, and the evidence (the two readings).
+  - `tsd_outs`: the NEXTMIN out time given to each car at each out point, unique per out point when given by the server.
+- **Scores are worked out when shown**, so changing a setting, throwing out a checkpoint or setting a time by hand needs no recalculation.
 - **Timing on the phone:** a new `static/tsd-run.js`, alongside `track.js`, which keeps sending positions for the board. It computes times with the same closest-approach maths as `checkins_auto.closest_approach`, but between every reading rather than the stored ones (every 20 m or 5 s). Those are too far apart for timing to the second.
 
 ### Build order
 
 1. This design and the mock-ups.
-2. The event setting and switching; checkpoint kinds (`from start`) and positions on the event page; car numbers required; due times per car.
-3. The team's phone: rally time, out points, checkpoint timing, the log, working without signal.
-4. The live board, results, set by hand, and pre-run teams.
-5. A TSD live tutorial (the events guide, and the TSD guide's Richta boxes) and screenshots.
-6. Version 1.3.0, in its own PR.
+2. Timing controls in the route:
+   - the kinds, the message field, and the Checkpoints page;
+   - the CSV with Richta's wording;
+   - due times per car;
+   - club classes.
+3. The event setting and switching, the scoring settings, and teams' car numbers and classes.
+4. The team's phone: rally time, out points (with the minimum wait and server-given NEXTMIN times), timing, messages, the log, working without signal.
+5. The live board, results by class, ties, throw-outs, set by hand, and pre-run teams.
+6. A TSD live tutorial and screenshots.
+7. Version 1.3.0, in its own PR.
 
 ### Open questions
 
-- [ ] **Defaults:** 1 point a second, at most 60 a checkpoint, and a missed checkpoint scoring the maximum?
-- [ ] **Ties:** more checkpoints on time, then shared? Clubs sometimes break ties by the earliest checkpoint scored worse.
-- [ ] **Syntax for the second kind:** `CP 3 from start` in the general field? And what does Richta call that kind, for the Checkpoints CSV?
-- [ ] **Classes:** do events need classes (equipment, or novice and expert) with separate results?
-- [ ] **Throw-outs:** should an event be able to drop each car's worst N checkpoints?
-- [ ] **The phone and the route:** should the run page also show the instruction the car is on, or would that help too much?
+- [ ] **Defaults:**
+  - 1 point a second;
+  - at most 60 a checkpoint;
+  - a missed checkpoint 60;
+  - an off-course checkpoint 60;
+  - a NEXTMIN minimum wait of 30 s.
+- [ ] **All cars together:** should the results also have an overall list across classes, or classes only?
+- [ ] **An off-course checkpoint passed twice** (in and back out of a trap): one penalty, as assumed?
 
 ## Open questions
 

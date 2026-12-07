@@ -1,9 +1,11 @@
 """Live TSD rallies: timing and scoring by Car Rallys instead of Richta (design for 1.3.0, Dec 6, 2026),
-drawn with the app's own styles (as area_mockups.py). Mock-ups 63 to 69.
+drawn with the app's own styles (as area_mockups.py). Mock-ups 63 to 70.
 
 A TSD event picks its timing: Richta (as today) or Car Rallys. With Car Rallys, each team's phone times
 the car at every checkpoint by GPS, shows its out times as it comes to each out point, and keeps a log of
 the checkpoints it has passed, all without signal; the live board and results come from the phones.
+Updated the same evening with the decisions: missed and off-course scores, the NEXTMIN minimum wait,
+timing controls, time checks and off-course checkpoints with messages, classes, ties and throw-outs.
 
 usage: python tsd_live_mockups.py OUT_DIR   (writes the .png images to OUT_DIR)
 """
@@ -46,23 +48,27 @@ event = SITE_HEAD + CSS + """<nav class="small muted">My events / Gold Country L
  <p class="small muted" style="margin:8px 0 0">Car Rallys: each team's phone times its car at the checkpoints by GPS, shows its out times, and works without signal. The sheets print the same either way. You can switch back to Richta until the results are published; nothing recorded is lost.</p>
  <div class="kv">
   <b>Score</b><span><input value="1" style="width:56px"> point per <select><option>second</option><option>1/100 minute</option></select> early or late, at most <input value="60" style="width:64px"> points a checkpoint</span>
-  <b>A missed checkpoint</b><span>scores the most: <b>60</b> points</span>
+  <b>A missed checkpoint</b><span><input value="60" style="width:64px"> points</span>
+  <b>An off-course checkpoint</b><span><input value="60" style="width:64px"> points, once per checkpoint</span>
+  <b>NEXTMIN out times</b><span>at least <select><option>30 s</option></select> after arriving · no two cars get the same minute (when the phone has signal)</span>
   <b>Teams see their result</b><span class="seg3x"><span class="on">At the checkpoint</span><span>At the next out point</span><span>After the event</span></span>
  </div>
  <h3 style="margin:18px 0 6px">Checkpoints and out points</h3>
- <table class="chk"><tr><th></th><th>Where</th><th>Mileage</th><th>Timed</th><th>Position</th></tr>
-  <tr><td><b>Out</b></td><td>Joe's Diner</td><td>0.00</td><td>TOD 09:50 + car number</td><td class="ok">✓ measured</td></tr>
-  <tr><td><b>CP 1</b></td><td>Checkpoint 1</td><td>8.40</td><td>since the out point</td><td class="ok">✓ measured</td></tr>
-  <tr><td><b>CP 2</b></td><td>Checkpoint 2</td><td>14.62</td><td>since CP 1</td><td class="ok">✓ measured</td></tr>
-  <tr><td><b>Out</b></td><td>Fire Station</td><td>16.00</td><td>NEXTMIN: next minute after arriving</td><td class="ok">✓ measured</td></tr>
-  <tr><td><b>CP 3</b></td><td>Checkpoint 3</td><td>21.75</td><td>since the start of the section</td><td class="miss">No position: Measure on a phone</td></tr>
+ <table class="chk"><tr><th></th><th>Where</th><th>Mileage</th><th>Kind</th><th>Message</th><th>Position</th><th></th></tr>
+  <tr><td><b>Out</b></td><td>Joe's Diner</td><td>0.00</td><td>TOD 09:50 + car number (CZT)</td><td></td><td class="ok">✓ measured</td><td></td></tr>
+  <tr><td><b>CP 1</b></td><td>Checkpoint 1</td><td>8.40</td><td>Timing control, from the out</td><td></td><td class="ok">✓ measured</td><td><a>Throw out…</a></td></tr>
+  <tr><td><b>TC</b></td><td>Time check</td><td>11.20</td><td>Time check (not scored)</td><td>Compare with your clock</td><td class="ok">✓ measured</td><td></td></tr>
+  <tr><td><b>CP 2</b></td><td>Checkpoint 2</td><td>14.62</td><td>Timing control, from the last checkpoint</td><td></td><td class="ok">✓ measured</td><td><a>Throw out…</a></td></tr>
+  <tr><td><b>CP 3</b></td><td>Mill Rd</td><td>—</td><td>Off course</td><td>Wrong road: turn around, back to Oak Rd, then left</td><td class="ok">✓ captured</td><td></td></tr>
+  <tr><td><b>Out</b></td><td>Fire Station</td><td>16.00</td><td>NEXTMIN (Flying Start Next Minute)</td><td></td><td class="ok">✓ measured</td><td></td></tr>
+  <tr><td><b>CP 4</b></td><td>Checkpoint 4</td><td>21.75</td><td>Timing control, from the out</td><td></td><td class="miss">No position: Measure on a phone</td><td></td></tr>
  </table>
- <p class="small muted" style="margin:8px 0 0">Every checkpoint and out point needs a position before the event is active. Teams need car numbers: a TOD out time is the time plus the car number in minutes.</p>
+ <p class="small muted" style="margin:8px 0 0">Kinds, messages and positions are set on the route's <a>Checkpoints</a> page. Every checkpoint and out point needs a position before the event is active. Every team needs a car number and a class (the club's classes: Equipped, Unequipped, Novice).</p>
 </section></main></body></html>"""
 
 # 64. The team's phone, running
 running = phone_page(CSS + """<div class="track"><span class="dot"></span>Timing on · keep this screen on</div>
-<div class="eyebrow">Car 7 · Map Readers</div>
+<div class="eyebrow">Car 7 · Map Readers · Equipped</div>
 <div class="clock">10:14:37<small>rally time</small></div>
 <p class="small muted" style="margin:2px 0 10px">Your phone's clock is corrected by 2 s.</p>
 <div class="card2"><span class="h">Now</span><div style="font-size:19px;font-weight:700;margin-top:4px">Rally section 1</div>
@@ -78,10 +84,11 @@ outpt = phone_page(CSS + """<div class="track"><span class="dot"></span>Timing o
 <div class="eyebrow">Car 7 · Map Readers</div>
 <div class="clock">11:02:18<small>rally time</small></div>
 <div class="card2 out"><span class="h">Out point · Fire Station</span>
- <div style="font-size:15px;margin-top:6px">You arrived at <b>11:01:41</b>. Next minute out:</div>
- <div class="bigt">11:02:00</div><div style="font-size:15px">Your out time. Section 2 is timed from it.</div></div>
+ <div style="font-size:15px;margin-top:6px">You arrived at <b>11:01:41</b>. Your out time:</div>
+ <div class="bigt">11:03:00</div><div style="font-size:15px">At least 30 s after arriving, and a minute no other car has. Section 2 is timed from it.</div>
+ <div style="font-size:15px;margin-top:8px;font-weight:700">Leave in 0:42</div></div>
 <div class="card2"><span class="h">Then</span><div style="font-size:17px;font-weight:700;margin-top:4px">Rally section 2</div>
- <div class="small muted">Begins at instruction 24</div></div>
+ <div class="small muted">Timed from your out time</div></div>
 <p class="small muted" style="margin-top:14px">A TOD out point shows its time as you come to it: 09:50 + car 7 = <b>09:57:00</b>.</p>""")
 
 # 66. A hidden checkpoint
@@ -115,19 +122,22 @@ board = SITE_HEAD + AREA_CSS + CSS + """<nav class="small muted">My events / Gol
 <p class="small muted">The map shows checkpoints (to organizers only) and each car's last position. A car more than 30 s off at a checkpoint is flagged, as is one not heard from in 5 minutes.</p>
 </main></body></html>"""
 
-# 68. Results
-cps = ["CP 1", "CP 2", "CP 3", "CP 4", "CP 5"]
-res = [("1", "7", "Map Readers", [0, 3, 1, 0, 2], ""), ("2", "12", "Gravel Travelers", [1, 5, 0, 2, 0], ""),
-       ("3", "5", "Dust Devils", [0, 4, 6, 0, 1], ""), ("4", "21", "Rally Rookies", [41, 8, 3, 5, 2], ""),
-       ("5", "33", "Sidewinders", [2, 60, 7, 4, 9], "hand")]
+# 68. Results: by class, ties shown as ties, a checkpoint thrown out, off-course penalties
+cps = ["CP 1", "CP 2", "CP 4", "CP 5"]
+res = [("1", "7", "Map Readers", [0, 3, 1, 0], 0, 0), ("2=", "12", "Gravel Travelers", [1, 5, 0, 0], 0, 1),
+       ("2=", "5", "Dust Devils", [0, 4, 0, 2], 0, 0), ("4", "21", "Rally Rookies", [41, 8, 3, 5], 0, 6),
+       ("5", "33", "Sidewinders", [2, 60, 7, 4], 60, 9)]
 results = SITE_HEAD + CSS + """<nav class="small muted">My events / Gold Country Loop / results</nav>
 <nav class="live-tabs" style="margin:10px 0 4px"><a>Live board</a><a class="on">Results</a><a>Event page</a></nav>
-<p class="muted" style="margin:4px 0 14px">Lowest total wins: 1 point a second early or late, at most 60 a checkpoint. Ties go to the car with more checkpoints on time.</p>
-<table class="grid"><tr><th>Place</th><th>Car</th><th>Team</th>""" + "".join(f"<th>{c}</th>" for c in cps) + """<th>On time</th><th>Total</th></tr>""" + "".join(
+<div class="seg3x" style="margin:6px 0 10px;grid-template-columns:repeat(4,auto)"><span class="on">Equipped</span><span>Unequipped</span><span>Novice</span><span>All cars</span></div>
+<p class="muted" style="margin:4px 0 14px">Lowest total wins: 1 point a second early or late, at most 60 a checkpoint; missed 60; off course 60. Ties are shared: within one, more checkpoints on time first, then the better worst checkpoint.</p>
+<table class="grid"><tr><th>Place</th><th>Car</th><th>Team</th>""" + "".join(f"<th>{c}</th>" for c in cps[:2]) +     """<th style="color:#94a3b8;text-decoration:line-through" title="Thrown out: the sign was on the wrong side of the bridge">CP 3</th>""" +     "".join(f"<th>{c}</th>" for c in cps[2:]) + """<th>Off course</th><th>On time</th><th>Total</th></tr>""" + "".join(
     f"<tr><td><b>{pl}</b></td><td>{car}</td><td><b>{name}</b></td>" + "".join(
-        f'<td class="{"z" if p == 0 else ""}{" hand" if hand and i == 1 else ""}">{p}</td>' for i, p in enumerate(pts)) +
-    f"<td>{sum(1 for p in pts if p == 0)}</td><td><b>{sum(pts)}</b></td></tr>" for pl, car, name, pts, hand in res) + """</table>
-<p class="small muted" style="margin-top:10px">Shaded: set by hand (Sidewinders' phone lost GPS at CP 2: missed, 60 points, with the reason on their page). Open a team for its times, due times and differences. <a>Download CSV</a></p>
+        f'<td class="{"z" if p == 0 else ""}{" hand" if car == "33" and i == 1 else ""}">{p}</td>' for i, p in enumerate(pts[:2])) +
+    f'<td style="color:#94a3b8;text-decoration:line-through">{thrown}</td>' + "".join(
+        f'<td class="{"z" if p == 0 else ""}">{p}</td>' for p in pts[2:]) +
+    f"<td>{off or ''}</td><td>{sum(1 for p in pts if p == 0)}</td><td><b>{sum(pts) + off}</b></td></tr>" for pl, car, name, pts, off, thrown in res) + """</table>
+<p class="small muted" style="margin-top:10px">CP 3 was thrown out (the sign was on the wrong side of the bridge): it counts for no one. Gravel Travelers and Dust Devils tie on 6; both have two checkpoints on time, and Gravel Travelers' worst is 5 against Dust Devils' 4, so they're listed second. Shaded: set by hand. <a>Download CSV</a></p>
 </main></body></html>"""
 
 # 69. A team's times, and setting one by hand
@@ -146,10 +156,22 @@ team = SITE_HEAD + CSS + """<nav class="small muted">My events / Gold Country Lo
  <button class="primary">Save</button></div>
 </main></body></html>"""
 
+# 70. An off-course checkpoint, with its message
+offc = phone_page(CSS + """<div class="full" style="background:#fff7ed">
+ <div class="eyebrow" style="color:#9a3412">Off-course checkpoint</div>
+ <div style="font:800 64px/1 Inter,Arial">CP 3</div>
+ <div style="font-size:30px;font-weight:800;color:#c2410c">60 points</div>
+ <div style="background:#fff;border:2px solid #fb923c;border-radius:14px;padding:14px;font-size:19px;font-weight:600;line-height:1.35;margin-top:8px">
+  Wrong road. Turn around, go back to Oak Rd, then turn left.</div>
+ <div style="font-size:15px;color:#64748b;margin-top:6px">Passed at 10:44:08</div>
+ <div style="margin-top:18px;width:100%"><div style="border:1px solid #cbd5e1;border-radius:12px;padding:14px;font-weight:700;background:#fff">OK</div></div>
+ <p class="small muted">A time check looks like this too, in grey: "Time check · 2 s early · not scored", with its own message.</p>
+</div>""")
+
 BOARDS = {"63. TSD event, timing and scoring": (event, 1280, 760), "64. Phone, TSD running": (running, 390, 844),
           "65. Phone, TSD out point": (outpt, 390, 844), "66. Phone, TSD checkpoint result": (cp, 390, 844),
           "67. Live board, TSD": (board, 1280, 640), "68. Results, TSD": (results, 1280, 460),
-          "69. A team's TSD times, set by hand": (team, 1280, 640)}
+          "69. A team's TSD times, set by hand": (team, 1280, 640), "70. Phone, TSD off-course checkpoint": (offc, 390, 844)}
 
 if __name__ == "__main__":
     import tempfile
