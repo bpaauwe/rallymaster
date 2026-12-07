@@ -1,8 +1,8 @@
 """Measuring on a phone for every route type (design for 1.2.1, Dec 6, 2026): mock-ups 57 to 62.
 
 Measure mode as built in 1.2.0 (templates/measure.html: dark, one screen, a big Here), with stops between
-the instructions, a held capture for photo spots, markers' direction, a detour for off-course markers,
-TSD checkpoints, and the Questions editor's "Along the way".
+the instructions, a held capture for photo spots, markers' direction, TSD checkpoints, and the Questions editor's "Along the way". (60, a detour for off-course markers, was dropped
+on Dec 6.)
 
 usage: python measure_mockups.py OUT_DIR   (writes the .png images to OUT_DIR)
 """
@@ -78,9 +78,12 @@ capture = screen(TOP.format(name="Foothills Photo Rally", acc=11) + """
  <p>Stand where the photo is taken, and hold the phone still. Readings are averaged for up to 30 seconds.</p>
  <div class="meter"><i></i></div>
  <div style="display:flex;justify-content:space-between;font-size:15px"><b>±4 m</b><span class="muted" style="color:#64748b">14 readings · 18 s</span></div>
+ <div style="display:flex;gap:10px;align-items:center;border:1px dashed #a78bfa;border-radius:12px;padding:10px">
+  <span style="width:64px;height:48px;border-radius:8px;background:linear-gradient(135deg,#94a3b8,#cbd5e1);flex:none"></span>
+  <span style="flex:1;font-size:14px"><b>Take the photo</b> <span style="color:#64748b">(optional)</span><br><span style="color:#64748b">the photo teams will see; or take it later on Photo spots</span></span></div>
  <span class="big p">Save the spot</span>
  <span class="big g">Cancel</span>
- <p style="font-size:13px">The trip meter keeps running: a parked car adds nothing to it. Saving early keeps what it has, with its accuracy.</p>
+ <p style="font-size:13px">The trip meter keeps running: a parked car adds nothing to it. The photo stays on the phone until Save version.</p>
 </div>""")
 
 # 59. Measuring a course marker rally
@@ -95,24 +98,11 @@ marker = screen(TOP.format(name="Gold Country Markers", acc=10) + """
  <div class="li"><span class="ok">&#10003;</span><b>M5</b><span class="t">Mile marker 9</span><span class="arrow">&#8594;</span><span class="muted">9.370</span></div>
 </div>""")
 
-# 60. A detour for off-course markers
-trap = screen(TOP.format(name="Gold Country Markers", acc=12) + """
-<div class="odo"><span class="v held">12.418</span><span class="u">route mileage<br><b style="color:#fbbf24">held</b></span></div>
-<div class="banner"><b>Off course.</b> The route's mileage is held where you left it, and this drive isn't part of the route's line. Tap each trap marker as you reach it.</div>
-<div class="list">
- <div class="li"><span class="tag tr">Mill-Rd</span><b>M8</b><span class="t">Green sign: wrong way</span><span class="b">Here</span></div>
- <div class="li"><span class="tag tr">Mill-Rd</span><b>M9</b><span class="t">Yellow sign</span><span class="b">Here</span></div>
- <div class="li"><span class="tag tr">Quarry</span><b>M12</b><span class="t">Blue sign at the gate</span><span class="b">Here</span></div>
-</div>
-<div style="flex:1"></div>
-<p class="note">Back on the route: you're 0.6 mi from where you left it.</p>
-<div class="row"><span class="save">Back where I left it</span><span>Back at instruction 9</span></div>""")
-
 # 61. Measuring a TSD rally: a checkpoint is next
 tsd = screen(TOP.format(name="Gold Country Loop", acc=9) + """
 <div class="odo"><span class="v">8.371</span><span class="u">miles<br>moving · 41 mph</span></div>
 <div class="next cp"><span class="h"><span class="tag cp">CP 1</span>Checkpoint · hidden from participants · typed 8.40</span>
- <span class="t">Checkpoint 1</span><span class="d">Saves its mileage and where it is, for setting up the checkpoint.</span></div>
+ <span class="t">Checkpoint 1</span><span class="d">Saves its mileage and where it is, for setting up checkpoints in Richta (Since last CP).</span></div>
 <div class="here cp">CP 1 here</div>
 <div class="row"><span>Skip</span><span>Undo</span><span class="save">Done (11)…</span></div>
 <div class="list">
@@ -133,7 +123,7 @@ questions = phone_page("""<div class="bar"><a href="#">&larr; Questions</a><span
 <div class="savebar"><span><b>1 change</b> not saved</span><button>Save version</button></div>""")
 
 BOARDS = {"57. Phone, measuring a photo rally": photo, "58. Phone, photo spot capture": capture,
-          "59. Phone, measuring a course marker rally": marker, "60. Phone, measuring a trap": trap,
+          "59. Phone, measuring a course marker rally": marker,
           "61. Phone, measuring a TSD rally": tsd, "62. Questions editor, along the way": questions}
 
 if __name__ == "__main__":

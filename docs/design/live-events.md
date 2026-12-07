@@ -150,7 +150,6 @@ Drive mode for group drives (design for 1.2.0, Dec 6, 2026, `sources/drive_mocku
 - [57. Phone, measuring a photo rally](live-events/57.%20Phone%2C%20measuring%20a%20photo%20rally.png)
 - [58. Phone, photo spot capture](live-events/58.%20Phone%2C%20photo%20spot%20capture.png)
 - [59. Phone, measuring a course marker rally](live-events/59.%20Phone%2C%20measuring%20a%20course%20marker%20rally.png)
-- [60. Phone, measuring a trap](live-events/60.%20Phone%2C%20measuring%20a%20trap.png)
 - [61. Phone, measuring a TSD rally](live-events/61.%20Phone%2C%20measuring%20a%20TSD%20rally.png)
 - [62. Questions editor, along the way](live-events/62.%20Questions%20editor%2C%20along%20the%20way.png)
 
@@ -1360,7 +1359,7 @@ None.
 
 ## Phase 8: measuring on a phone for every route type (1.2.1, in design)
 
-Design Dec 6, 2026. Mock-ups 57 to 62 (`sources/measure_mockups.py`).
+Design Dec 6, 2026; decisions the same day. Mock-ups 57, 58, 59, 61 and 62 (`sources/measure_mockups.py`; 60, a detour for off-course markers, was dropped).
 
 Measure mode (Phase 7, step 3) is how group drives are measured: a drive with the phone in a mount, tapping **Here** at each instruction for its mileage, to 1/1000 mile, and its position. 1.2.1 brings it to the other route types. Each one measures its route's mileages the same way, and collects the positions that type needs, and only those.
 
@@ -1369,16 +1368,19 @@ Measure mode (Phase 7, step 3) is how group drives are measured: a drive with th
 | Route type | Mileages | Positions collected |
 | --- | --- | --- |
 | Group drive | every instruction | every instruction (as now) |
-| TSD rally | every instruction, odometer check and out points included | checkpoints only |
+| TSD rally | every instruction, odometer check and out points included | checkpoints and out points |
 | Photo rally | every instruction | photo spots only |
 | Poker run | every instruction | card stops only |
 | Q&A rally | every instruction | questions that have one place, if wanted |
-| Course marker rally | every instruction | each marker, with the direction of travel there; off-course markers on a detour |
+| Course marker rally | every instruction | each on-course marker, with the direction of travel there |
 | Clue trail | no change: there's no route to measure | |
 
-Two things weren't answered, so this design assumes:
+### Decided (Dec 6)
 
-- **Photo rallies:** the drive records the mileage at every instruction, as for any route, and the positions of the photo spots only. Tell me if a photo rally should collect the spots and nothing else.
+- **Photo rallies:** the drive records the mileage at every instruction, as for any route, and the positions of the photo spots only.
+- **A photo spot's photo** can be taken at its held capture, as an option.
+- **TSD out points** get positions as well as checkpoints. The Checkpoints CSV gives each one's Richta checkpoint type.
+- **No detour for off-course markers** for now: they're placed on the Markers editor, as today.
 - **How a stop's position is captured:**
   - Most stops get **one tap** from the moving car, which is good to about 5 to 15 m: card stops, checkpoints, markers and questions. They all have a radius of 120 ft or more, and a pin can be moved later on the stop's editor.
   - Photo spots are different: a team's score is its distance from the pin, so a photo spot takes a **held capture**. The driver parks where the photo is taken and lets the phone average its GPS readings (about 30 s, as on the Photo spots page).
@@ -1399,14 +1401,18 @@ Two things weren't answered, so this design assumes:
 
 - **Spot P3 here** opens a capture panel. Park where the photo is taken. It shows the readings building up (±4 m · 14 readings), as on the Photo spots page, and **Save the spot**. Leaving early saves what it has, with its accuracy.
 - The trip meter keeps running underneath. A parked car adds nothing to it, so the mileages after the stop aren't changed.
-- The spot's photo is still taken on the Photo spots page. Taking it in Measure mode too is an open question below.
+- **Take the photo** (optional) opens the camera, as on the Photo spots page. The photo is shrunk on the phone and kept there with the measurements until **Save version**, which uploads it as the spot's photo. A spot can also be captured without one and photographed later on the Photo spots page.
+- **Where it's kept:** the phone's browser storage (IndexedDB), since photos are too big for the storage the measurements use now.
 
 ### TSD rallies: checkpoints (61)
 
 - **Everything is measured:** the odometer check, the rally and transit sections, out points, and hidden (`@`) mileages, which stay hidden. A section that starts again from 0.00 (the out point after the odometer check, say) starts the meter again from zero, as a later `[ROUTE]` section does now.
-- **Checkpoints:** a checkpoint line's button is **CP 1 here**. It saves the checkpoint's mileage and its position.
+- **Checkpoints and out points:** a checkpoint line's button is **CP 1 here**, and an out point's is **Out point here**. Each saves its mileage and its position.
 - **Where positions are kept:** a TSD line gets a seventh field for its position (`8.40 | Checkpoint 1 | | | | CP 1 - hidden | 38.9412,-121.0360`), like a group drive's fourth. It never prints, and it's in the CSV's Position column.
-- **Checkpoints (CSV):** a new download on the route and event pages, with each checkpoint's number, mileage and position. It's for setting up the checkpoints, for example in Richta, or for the checkpoint workers' directions.
+- **Checkpoints (CSV):** a new download on the route and event pages, for setting up checkpoints in Richta or giving checkpoint workers directions. It has one row per out point and checkpoint, in route order, with its number, instruction, mileage, position and Richta checkpoint type:
+  - an out point with `TOD`: CZT;
+  - an out point with `NEXTMIN`: Flying Start Next Minute;
+  - a checkpoint: Since last CP.
 - **Times change:** new mileages change the perfect times, out times and checkpoint times. **Save version** says so, and the rally master sheet should be checked before printing.
 
 ### Poker runs: card stops
@@ -1418,18 +1424,12 @@ Two things weren't answered, so this design assumes:
 - **Some questions have no one place:** "How many stop signs between the bridge and the store?" or "Take a picture of a windmill". The Questions editor gets a new choice for a question: **One place** (the default) or **Along the way**.
 - **Only one-place questions are asked for** in Measure mode, and capturing them is optional: **Skip** is as normal as **Question Q6 here**. Along-the-way questions never appear there.
 
-### Course marker rallies: direction, and off-course markers (59, 60)
+### Course marker rallies: direction (59)
 
 - **On-course markers:** **Marker M4 here** saves the marker's position and its mileage, and the direction of travel there, to set `dir=` (it counts for a car heading within 60° of it).
   - The direction comes from the phone's own course when the car is moving at 7 mph or more. Otherwise it's taken from the last 30 m of the drive.
   - The saved list shows each direction as an arrow, and the Markers editor can change it or set it to Any.
-- **Off-course markers (traps):** markers on a trap's branch (`branch=Mill-Rd`) are off the route, so the measuring drive has to leave the route to reach them. **Off course…** starts a detour (60):
-  - The route's mileage stops at the point where it left the route ("Route mileage held at 12.418"), and the detour isn't part of the route's line.
-  - The screen lists the trap markers, those of the nearest trap first, each with **Marker here**: its position and direction of travel. Markers on traps have no mileage.
-  - **Back on the route** has two choices:
-    - **Where I left it:** the meter carries on from 12.418. It shows how far the car is from that point, so the driver can rejoin it.
-    - **At the next instruction:** when the detour comes back to the route further on, the meter is set to that instruction's mileage. It needs that instruction to have a mileage.
-- Trap markers can also be placed without a detour, as now: on the Markers editor's map, or standing at the marker with Capture here.
+- **Off-course markers (traps)**, the markers on a trap's branch (`branch=Mill-Rd`), aren't asked for, since the measuring drive stays on the route. They're placed as now: on the Markers editor's map, or standing at the marker with Capture here. They're still in **Stops…**, for a driver who goes to one anyway. A detour mode (mock-up 60) was considered and left out for now (decided Dec 6).
 
 ### Where Measure mode is opened
 
@@ -1443,19 +1443,18 @@ Two things weren't answered, so this design assumes:
    - TSD sections, out points and restarts;
    - stops between the instructions, with one-tap capture and the **Stops…** list;
    - saving mileages and stop positions;
-   - the seventh field for TSD positions, and the **Checkpoints (CSV)** download.
-3. Held capture for photo spots, **Along the way** questions, and course markers' direction and detours.
+   - the seventh field for TSD positions (checkpoints and out points), and the **Checkpoints (CSV)** download with Richta types.
+3. Held capture and the optional photo for photo spots, **Along the way** questions, and course markers' direction.
 4. Tutorials (each type's guide gets measuring) and screenshots.
 5. Version 1.2.1, in its own PR.
 
 ### Open questions
 
-- [ ] **Photo rallies:** mileages at every instruction as well as the spots' positions (as assumed), or spots only?
-- [ ] **Capture:** one tap for every stop but photo spots, which get a held capture (as assumed)?
-- [ ] **A photo spot's photo:** take it in Measure mode at the held capture, or keep it on the Photo spots page only?
-- [ ] **TSD out points:** collect their positions as well as the checkpoints'?
-- [ ] **Off-course markers:** is a detour in Measure mode wanted, or is placing them on the Markers editor (map, or Capture here on foot) enough?
- the organizer chooses per event; a shared shoe is the default (decided Dec 2, 2026).
+None. All five were answered on Dec 6.
+
+## Open questions
+
+- [x] **Poker deck:** the organizer chooses per event; a shared shoe is the default (decided Dec 2, 2026).
 - [x] **Course marker rules:** decided Dec 3, 2026: points per marker, once per team, off-course penalties stand, any order, an optional direction per marker. See [Phase 4](#phase-4-course-marker-rallies).
 - [x] **Hosting for automatic check-ins:** stay on GoDaddy, with polling and a load test (decided Dec 2, 2026).
 - [ ] **Native app:** acceptable to start as a web page, given tracking pauses when the screen locks?
