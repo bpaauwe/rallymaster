@@ -182,6 +182,8 @@ def spot(rid, key):
         values["title"] = title[:120]
         values["details"] = " ".join((f.get("details") or "").split())[:400]
     f = stop_editor.read_position(f, values, problems)
+    if "near" in f:
+        stop_editor.apply_near(route, row["key"], f.get("near"), values, problems)
     if f.get("remove_photo"):
         values["photo"] = None
     upload = request.files.get("photo")

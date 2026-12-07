@@ -159,6 +159,64 @@ def near_choices(ins):
     return out
 
 
+def near_of(place, options_json):
+    """The picker's value for a stop as saved: @LABEL, n:N (a line that gets the stop's key as its label on
+    Save version), or '' (anywhere on the route)."""
+    import re
+    lab = json.loads(options_json or "{}").get("label_line")
+    if lab:
+        return f"n:{lab}"
+    m = re.match(r"\s*@\s*([A-Za-z][\w-]*)", place or "")
+    return "@" + m.group(1).upper() if m else ""
+
+
+def near_picker(route, sel, form=None):
+    """For the Near field (templates/_stop_near.html) of the Photo spots, Card stops and Markers editors."""
+    choices = near_choices(instructions(route))
+    if form is not None and "near" in form:
+        value = form.get("near") or ""
+    else:
+        pos = (sel or {}).get("row", {}).get("pos") or {}
+        value = near_of(pos.get("place"), pos.get("options_json"))
+    return {"choices": choices, "value": value, "text": near_text(value, choices), "key": (sel or {}).get("key", "")}
+
+
+def apply_near(route, key, near, values, problems):
+    """Place a stop after an instruction (the Near field): its `where` becomes @LABEL, or @KEY with the line
+    getting KEY as its label on Save version. A typed position in `where` moves to the stop's position
+    first, so it isn't lost. Anywhere clears a placement on a line, and keeps a typed position."""
+    import re
+    near = (near or "").strip()
+    place = (values.get("place") or "").strip()
+    o = json.loads(values.get("options_json") or "{}")
+    o.pop("label_line", None)
+    old = near_of(place, None)
+    coords = re.fullmatch(r"(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)", place)
+    if near and coords and values.get("lat") is None:
+        values["lat"], values["lon"] = float(coords.group(1)), float(coords.group(2))
+    if not near:
+        if old:
+            values["place"] = ""
+    elif near.startswith("@"):
+        if near.upper() != old:                 # the same line keeps its offset (+0.40)
+            values["place"] = near.upper()
+    elif near.startswith("n:"):
+        ins = instructions(route)
+        try:
+            n = int(near[2:])
+        except ValueError:
+            n = 0
+        hit = next((i for i in ins if i["n"] == n), None)
+        if hit is None:
+            problems.append("Pick the instruction again: that one isn't in the route.")
+        else:
+            own = next((lab for lab in labels_of([hit]) if labels_of(ins).get(lab) == n), None)
+            values["place"] = "@" + (own or key)
+            if not own:
+                o["label_line"] = n
+    values["options_json"] = json.dumps(o)
+
+
 def near_text(value, choices):
     if not value:
         return "Anywhere on the route"

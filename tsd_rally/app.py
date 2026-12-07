@@ -119,6 +119,8 @@ def create_app(config=None):
     app.jinja_env.filters["formatted"] = formatted
     app.jinja_env.filters["plain_text"] = plain_text
     import measuring
+    import stop_editor as _se
+    app.jinja_env.globals.update(near_picker=_se.near_picker)
     app.jinja_env.globals.update(measure_kinds=measuring.KINDS, measure_collects={
         "drive": ", and where each one is", "tsd": ", and where the checkpoints and out points are",
         "photo": ", and where the photo spots are", "poker": ", and where the card stops are",

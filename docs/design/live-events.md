@@ -1486,6 +1486,22 @@ Built Dec 6, 2026.
 - **Checked in Chrome:** a held capture of 12 readings and a 3000 px photo saved P1 with its averaged position (±4.5 m, 8 readings used, 1.6 m scatter) and a 1600 px photo. 342 tests pass.
 
 
+### As built: stops that weren't placed (step 3b)
+
+Built Dec 6, 2026, after the tutorial work showed the gap. Only questions had a placement on the route (the Questions editor's **Near**). Photo spots, card stops and markers made in their editors had none, so Measure mode asked for them only in Stops…. Decided Dec 6: both of these.
+
+- **Near in every stop editor:**
+  - The Photo spots, Card stops and Markers editors get the Questions editor's **Near** field and instruction picker (`templates/_stop_near.html`, `static/near-picker.js`; `stop_editor.near_picker()` and `apply_near()`).
+  - A line with its own label is picked by it (`@OAK`). One without gets the stop's key as its label on Save version, as with questions.
+  - Choosing the line a stop is already on keeps its offset (`@OAK +0.20`). **Anywhere on the route** takes it off its line.
+  - A position typed in a stop's `where` (`38.9,-121`) is kept as its position when it's placed on a line.
+- **Nearby stops come up by themselves:**
+  - In Measure mode, a stop that already has a position comes up when the car is within 300 m of it, even without a placement. That position can be captured, adjusted, or typed in the route text.
+  - It shows as the next item ("Card stop C2 · 120 ft away · Skip if not now"), with its own button. **Skip** puts it aside for the rest of the drive, and it goes again past 400 m.
+  - Traps, stops already captured, and the walk's own next stop don't come up this way.
+- **Checked in Chrome** on the poker run example, whose card stops have typed positions only: C1 came up at the start and was captured, C2 came up as the car reached it, and Skip put it aside. 344 tests pass.
+
+
 ### Build order
 
 1. This design and the mock-ups.

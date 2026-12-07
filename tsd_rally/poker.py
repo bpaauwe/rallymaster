@@ -174,6 +174,8 @@ def card_stop(rid, key):
                         "Turn on Shown, or choose Automatic or Staffed.")
     values["options_json"] = json.dumps(opts)
     f = stop_editor.read_position(f, values, problems)
+    if "near" in f:
+        stop_editor.apply_near(route, row["key"], f.get("near"), values, problems)
     if not problems:                         # the same rules as a typed line
         s = fmt.stop_from(dict(values, stop_key=row["key"], kind="card"), 1)
         _, perrs, _ = fmt.parse_lines([(1, fmt.to_line(s))], ["card"])

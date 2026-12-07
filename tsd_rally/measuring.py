@@ -92,6 +92,8 @@ def stops(route, vid, text):
         row = rows.get(s.key)
         lat = row["adj_lat"] if row and row["adj_lat"] is not None else (row["lat"] if row else None)
         lon = row["adj_lon"] if row and row["adj_lon"] is not None else (row["lon"] if row else None)
+        if lat is None and s.lat is not None:           # a position typed in the route text (where = lat,lon)
+            lat, lon = s.lat, s.lon
         trap = s.kind == "marker" and bool(s.branch)
         if s.kind == "question" and s.along:          # no one place: never asked for, not even in Stops...
             continue

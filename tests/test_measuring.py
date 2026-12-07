@@ -202,3 +202,45 @@ def test_along_the_way_questions(app, client):
     assert [s["stop"] for s in all_stops] == ["Q1"] and [x.get("stop") or x["text"] for x in walk] == ["Start", "Left onto Oak Rd", "Q1"]
     page = bob.get(f"/routes/{rid}/questions?q=Q2").data.decode()
     assert 'name="along" value="1" checked' in page and "along the way" in bob.get(f"/routes/{rid}/questions").data.decode()
+
+
+def test_near_picker_places_spots_cards_and_markers(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Photos", PHOTO, kind="photo")
+    page = bob.get(f"/routes/{rid}/photo-spots/P3").data.decode()
+    assert 'id="near-picker"' in page and "near-picker.js" in page and 'name="near" id="near" value=""' in page
+    assert 'data-value="@OAK"' in page and 'data-value="n:1"' in page          # Oak Rd has a label; the start doesn't
+    # P3 near the start (no label yet): the line gets P3 as its label on Save version
+    bob.post(f"/routes/{rid}/photo-spots/P3", {"title": "Bridge", "near": "n:1"})
+    assert 'value="n:1"' in bob.get(f"/routes/{rid}/photo-spots/P3").data.decode()
+    # P1, typed at a mileage, moved near Oak Rd; its typed position isn't lost
+    bob.post(f"/routes/{rid}/photo-spots/P1", {"title": "Red barn", "near": "@OAK", "lat": "38.91", "lon": "-121.0"})
+    bob.post(f"/routes/{rid}/photo-spots/save", {"action": "save"})
+    v = current(app)
+    assert "0.00 | Start at the hall | P3" in v["text"]
+    with app.app_context():
+        import db
+        got = {r_["stop_key"]: dict(r_) for r_ in db.all("SELECT * FROM route_stops WHERE route_version_id = ?", v["id"])}
+    assert got["P3"]["place"] == "@P3" and "label_line" not in got["P3"]["options_json"]
+    assert got["P1"]["place"] == "@OAK" and got["P1"]["lat"] == 38.91
+    assert got["P2"]["place"] == "@OAK +0.20"                                     # untouched: keeps its offset
+    walk, _, _ = walk_of(bob, rid)
+    assert [x.get("stop") or x["text"] for x in walk] == ["Start at the hall", "P3", "Left onto Oak Rd", "P1", "P2", "Right onto Elm St"]
+    # Anywhere takes a stop off its line
+    bob.post(f"/routes/{rid}/photo-spots/P1", {"title": "Red barn", "near": "", "lat": "38.91", "lon": "-121.0"})
+    with app.app_context():
+        import db
+        assert db.one("SELECT place FROM stop_drafts WHERE stop_key = 'P1'")["place"] == ""
+
+
+def test_near_on_card_stops_and_markers(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Markers", MARKERS, kind="markers")
+    assert 'id="near-picker"' in bob.get(f"/routes/{rid}/markers/M1").data.decode()
+    poker = make_route(bob, "Poker", "[ROUTE]\n0.00 | Start\n1.00 | Left | MILL\n[STOPS]\nC1 | card | 38.9,-121 | | Mill", kind="poker")
+    assert 'id="near-picker"' in bob.get(f"/routes/{poker}/card-stops/C1").data.decode()
+    bob.post(f"/routes/{poker}/card-stops/C1", {"title": "Mill", "near": "@MILL", "how": "auto", "radius_ft": "150"})
+    with app.app_context():
+        import db
+        d = db.one("SELECT place, lat, lon FROM stop_drafts WHERE stop_key = 'C1'")
+    assert (d["place"], d["lat"], d["lon"]) == ("@MILL", 38.9, -121.0)          # the typed position kept as its position

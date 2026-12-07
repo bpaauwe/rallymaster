@@ -159,7 +159,7 @@ A group drive line can have a fourth field: where the instruction happens, as la
 - **Q&A rallies:** questions with one place. A question marked **Along the way** isn't asked for.
 - **Course marker rallies:** on-course markers, with the direction of travel.
 
-A stop comes up between the instructions, where it's placed. **Stops…** captures any stop out of order.
+A stop comes up between the instructions, after the instruction it's placed **Near** (every stop editor has the picker). A stop that already has a position also comes up by itself when the car is within 300 m. **Stops…** captures any stop out of order.
 
 **Drive mode** (`drive_mode.py`, `static/drive.js`) uses them: a group drive event's page makes one **drive link** (with printable QR code cards) that participants open on their phones, with no sign-in. It reads each instruction aloud as the car comes up to it and again at it, by position when it has one and by mileage when it doesn't, and shows a map with the car. It works from the event's opening until a week after its date, and nothing is sent back.
 
