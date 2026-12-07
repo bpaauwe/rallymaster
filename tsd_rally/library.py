@@ -275,6 +275,10 @@ def download(rid, fmt):
         text, _ = spreadsheet(sheet_form(route, v))
         return Response(text, mimetype="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{name}_spreadsheet.csv"'})
+    if fmt == "checkpoints" and route["kind"] == "tsd":
+        import measuring
+        return Response(measuring.checkpoints_csv(v["text"], route["name"]), mimetype="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}_checkpoints.csv"'})
     m = re.fullmatch(r"(participant|master|measure|info)\.pdf", fmt)
     if m and not (m.group(1) == "master" and route["kind"] != "tsd"):
         from app import pdf_response

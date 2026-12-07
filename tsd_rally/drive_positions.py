@@ -26,12 +26,12 @@ bp = Blueprint("drive_positions", __name__)
 KINDS = ("drive",)                     # drive mode is for group drives (photo rallies and poker runs later)
 
 
-def editable(rid):
+def editable(rid, kinds=KINDS):
     from library import get_route
     route = get_route(rid)
     if not perms.can_edit_route(route, g.user):
         abort(403)
-    if route["kind"] not in KINDS:
+    if route["kind"] not in kinds:
         abort(404)
     return route
 
@@ -178,54 +178,95 @@ MAX_TRACK_POINTS = 20000               # a long day's drive at one point every 5
 @bp.route("/routes/<int:rid>/measure", methods=["GET", "POST"])
 @auth.login_required
 def measure(rid):
-    """A measuring drive on a phone (static/measure.js keeps the taps and the track on the phone
-    until Save version, so it needs no signal on the road). The save is
-    {"version", "taps": {line: {"where": "lat,lon", "mileage": "1.234" | null}}, "track": [[lat, lon]...],
-     "from_start": whether it measured from the route's first line}. Measuring can start at any line
-    (to measure part of the route, or a part again); only the lines tapped change."""
+    """A measuring drive on a phone, for every route type but clue trails (measuring.py says what each
+    collects). static/measure.js keeps the taps and the track on the phone until Save version, so it
+    needs no signal on the road. The save is {"version", "taps": {key: {"where": "lat,lon", "mileage":
+    1.234 | null, "acc", "dir", "samples"}}, "track": [[lat, lon]...], "from_start": whether it measured
+    from the route's first line}; a key is L<line> for a route line or S:<KEY> for a stop. Measuring can
+    start at any line (to measure part of the route, or a part again); only what's tapped changes."""
     from flask import jsonify
-    route = editable(rid)
+
+    import measuring
+    route = editable(rid, measuring.KINDS)
     cur = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
     meta, body = routeinfo.split_header(cur["text"])
+    back = url_for("drive_positions.page", rid=rid) if route["kind"] == "drive" else url_for("library.route_page", rid=rid)
     if request.method == "GET":
         import live
         import qr
         url = live.public_base() + url_for("drive_positions.measure", rid=rid)
-        return render_template("measure.html", route=route, version=cur, rows=rows(route["kind"], body),
+        walk, all_stops = measuring.items(route, cur["id"], cur["text"])
+        return render_template("measure.html", route=route, version=cur, walk=walk, stops=all_stops, back=back,
                                qr_svg=qr.svg(url, "QR code to open Measure mode on a phone"))
     data = request.get_json(silent=True) or {}
     if data.get("version") != cur["id"]:
         return jsonify(ok=False, error="The route has been saved since you started measuring, so the instructions may "
-                                       "have moved. Your measurements are still on this phone: open Positions to place "
-                                       "them by hand, or Start again."), 409
-    known = {r["line"]: r for r in rows(route["kind"], body)}
-    changes = {}
+                                       "have moved. Your measurements are still on this phone: Start again to measure "
+                                       "the new version."), 409
+    ls = measuring.lines(route["kind"], body)
+    known = {x["line"]: x for x in ls}
+    stop_keys = {x["stop"] for x in measuring.stops(route, cur["id"], cur["text"])}
+    changes, stop_taps, line_mileages = {}, {}, {}
     for k, v in (data.get("taps") or {}).items():
-        try:
-            n = int(k)
-        except (TypeError, ValueError):
-            continue
-        if n not in known or not isinstance(v, dict):
+        if not isinstance(v, dict):
             continue
         p = drive.parse_where(str(v.get("where") or ""))
         if p is None:
             continue
         mileage = None
-        if v.get("mileage") is not None and not known[n]["note"]:
+        if v.get("mileage") is not None:
             try:
-                m = float(v["mileage"])
+                mileage = float(v["mileage"])
             except (TypeError, ValueError):
                 continue
-            if not 0 <= m < 10000:
+            if not 0 <= mileage < 10000:
                 continue
-            mileage = f"{m:.3f}"
-        changes[n] = (drive.fmt_where(*p), mileage)
-    if not changes:
+        k = str(k)
+        if k.startswith("S:"):
+            key = k[2:].upper()
+            if key not in stop_keys:
+                continue
+            t = {"lat": round(p[0], 6), "lon": round(p[1], 6), "mileage": mileage}
+            for name in ("acc", "dir", "samples"):
+                try:
+                    t[name] = float(v[name]) if v.get(name) is not None else None
+                except (TypeError, ValueError):
+                    t[name] = None
+            if t["samples"] is not None:
+                t["samples"] = int(t["samples"])
+            stop_taps[key] = t
+            continue
+        try:
+            n = int(k.lstrip("L"))
+        except ValueError:
+            continue
+        line = known.get(n)
+        if line is None:
+            continue
+        where = drive.fmt_where(*p) if line["pos"] else None
+        mtext = None if line["note"] or mileage is None else f"{mileage:.3f}"
+        if mtext is not None:
+            line_mileages[n] = mileage
+        if where is None and mtext is None:
+            continue
+        changes[n] = (where, mtext)
+    if not changes and not stop_taps:
         return jsonify(ok=False, error="Nothing was measured."), 400
-    text = routeinfo.compose(route["kind"], route["name"], set_fields(body, changes))
-    _, perrors = drive.parse_input(routeinfo.split_header(text)[1], route["kind"])
-    n = len(changes)
-    number = new_version(route, text, f"Measured on a phone: {n} line{'s' if n != 1 else ''}", g.user["id"])
+    text = routeinfo.compose(route["kind"], route["name"], measuring.set_fields(body, route["kind"], changes))
+    if route["kind"] == "tsd":
+        _, perrors = tsd.parse_input(routeinfo.split_header(text)[1])
+    else:
+        _, perrors = drive.parse_input(routeinfo.split_header(text)[1], route["kind"])
+    parts = []
+    if changes:
+        parts.append(f"{len(changes)} line{'s' if len(changes) != 1 else ''}")
+    if stop_taps:
+        parts.append(f"{len(stop_taps)} stop{'s' if len(stop_taps) != 1 else ''}")
+    what = " and ".join(parts)
+    number = new_version(route, text, f"Measured on a phone: {what}", g.user["id"])
+    vid = db.one("SELECT current_version_id AS v FROM routes WHERE id = ?", rid)["v"]
+    if stop_taps:
+        measuring.save_stops(route, vid, stop_taps, ls, line_mileages)
     track = []
     for pt in (data.get("track") or [])[:MAX_TRACK_POINTS]:
         try:
@@ -237,8 +278,9 @@ def measure(rid):
     # The drive becomes the route's line if it measured from the route's start, or if there's no line
     # yet: re-measuring a part of the route keeps the whole line from the last full drive.
     if len(track) >= 2 and (data.get("from_start") or track_of(rid) is None):
-        vid = db.one("SELECT current_version_id AS v FROM routes WHERE id = ?", rid)["v"]
         save_track(rid, vid, track, g.user["id"])
-    flash(f"Saved as version {number}: {n} line{'s' if n != 1 else ''} measured." +
-          (" Check the route: " + perrors[0] if perrors else ""))
-    return jsonify(ok=True, number=number, next=url_for("drive_positions.page", rid=rid))
+    note = ""
+    if route["kind"] == "tsd" and any(m is not None for _, m in changes.values()):
+        note = " The new mileages change the perfect times, out times and checkpoint times: check the rally master sheet before printing."
+    flash(f"Saved as version {number}: {what} measured." + note + (" Check the route: " + perrors[0] if perrors else ""))
+    return jsonify(ok=True, number=number, next=back)

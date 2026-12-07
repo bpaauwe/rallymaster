@@ -26,6 +26,7 @@
   {% if not can_edit and not from_event %}<a class="btn primary" href="{{ url_for('library.open_in_editor', rid=route.id) }}" title="A copy of this route in the editor, to change and print. The route here stays as it is.">Open in the editor</a>{% endif %}
   {% set ed = stop_editor(route.kind) %}{% if can_edit and ed %}<a class="btn" href="{{ url_for(ed.endpoint, rid=route.id) }}">{{ ed.title }}</a>{% endif %}
   {% if can_edit and route.kind == 'drive' %}<a class="btn" href="{{ url_for('drive_positions.page', rid=route.id) }}">Positions</a>{% endif %}
+  {% if can_edit and route.kind in measure_kinds %}<a class="btn" href="{{ url_for('drive_positions.measure', rid=route.id) }}" title="A measuring drive on a phone: every instruction's mileage, to 1/1000 mile{{ measure_collects.get(route.kind, '') }}">Measure on a phone</a>{% endif %}
   {% if can_share %}{{ route_share_menu(route, is_public) }}{% endif %}
   {% if organizer_clubs and not from_event %}<a class="btn" href="{{ url_for('events.new_event', route=route.id) }}">Create an event</a>{% endif %}
   {% if g.user %}
@@ -41,7 +42,8 @@
    <a href="{{ url_for('library.download', rid=route.id, fmt='csv') }}">Route as CSV</a>
    {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='sheet') }}">Spreadsheet with formulas</a>{% endif %}
    <a href="{{ url_for('library.download', rid=route.id, fmt='participant.pdf') }}">{{ 'Participant sheet' if route.kind == 'tsd' else 'Driver sheet' }} (PDF)</a>
-   {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='master.pdf') }}">Rally master sheet (PDF)</a>{% endif %}
+   {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='master.pdf') }}">Rally master sheet (PDF)</a>
+   <a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints') }}">Checkpoints (CSV, for Richta)</a>{% endif %}
    <a href="{{ url_for('library.download', rid=route.id, fmt='measure.pdf') }}">Measure sheet (PDF)</a>
    {% if version.extra_info.strip() %}<a href="{{ url_for('library.download', rid=route.id, fmt='info.pdf') }}">Additional information (PDF)</a>{% endif %}
   </div></details>{% endif %}

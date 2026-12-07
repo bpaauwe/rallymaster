@@ -1,36 +1,64 @@
-// Measure mode (drive_positions.measure): a measuring drive on a phone. The trip meter
-// (static/tripmeter.js) adds up the distance driven, ignoring GPS wander while the car is stopped;
-// Here at each instruction saves where it is and the meter's reading. Everything is kept in
-// localStorage (per route and version) until Save version, so it needs no signal on the road and
-// survives the page being closed.
+// Measure mode (drive_positions.measure, measuring.py): a measuring drive on a phone, for every route
+// type but clue trails. The trip meter (static/tripmeter.js) adds up the distance driven, ignoring GPS
+// wander while the car is stopped. The drive walks the route's lines in order, with the stops between
+// them where they're placed: Here at a line saves the meter's reading (and, for a group drive, a TSD
+// checkpoint or an out point, where it is); a stop's button saves where the stop is (and a marker's
+// direction of travel). Stops... captures any stop out of order. Everything is kept in localStorage
+// (per route and version) until Save version, so it needs no signal on the road and survives the page
+// being closed.
 (function () {
   'use strict';
   const root = document.getElementById('measure');
   if (!root || !window.TripMeter) return;
   const TM = window.TripMeter;
-  const rows = JSON.parse(root.dataset.rows);
-  const KEY = 'measure2:' + root.dataset.route + ':' + root.dataset.version;
+  const walk = JSON.parse(root.dataset.walk);
+  const allStops = JSON.parse(root.dataset.stops || '[]');
+  const KEY = 'measure3:' + root.dataset.route + ':' + root.dataset.version;
   const M_PER_MI = 1609.344;
+  const DIR_SPEED = 3.1;                 // m/s (7 mph): below it, the phone's own course isn't trusted
   const $ = id => document.getElementById(id);
+  const firstLine = walk.findIndex(x => x.type === 'line');
 
-  const blank = () => ({ started: false, from: 0, meter: TM.fresh(), offset: 0, taps: [], track: [] });
+  const blank = () => ({ started: false, from: Math.max(0, firstLine), meter: TM.fresh(), offset: 0, taps: [], extra: {}, track: [] });
   let st = load() || blank();
-  // taps: [{line, where: "lat,lon" | null (skipped), mileage: number | null, offset}]
+  // taps (in walk order): [{key, where: "lat,lon" | null (skipped), mileage, offset, acc, dir, auto}]
+  // extra (from Stops...): {key: {where, mileage, acc, dir}}
   let fix = null, wake = null, moving = false, lastTap = 0;
 
-  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.meter ? s : null; } catch (e) { return null; } }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.meter ? Object.assign({ extra: {} }, s) : null; } catch (e) { return null; } }
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full: keep going in memory */ } }
   const miles = () => Math.max(0, (st.meter.meters - st.offset) / M_PER_MI);
-  const started = () => st.taps.some(t => t.where);   // the route starts at the first Here
-  const nextIndex = () => (st.from || 0) + st.taps.length;     // lines are measured in order, from the chosen one
-  // A line's mileage as a number (the typed or last measured one), or null
+  const isLine = x => x && x.type === 'line';
+  // The route starts at the first Here on a line: before that the phone may be at home, miles away
+  const started = () => st.taps.some(t => t.where && isLine(walk.find(x => x.key === t.key)));
+  const nextIndex = () => (st.from || 0) + st.taps.length;
   const mileageOf = r => { const v = parseFloat(String(r && r.mileage || '').replace(/^@/, '')); return isFinite(v) ? v : null; };
   // The first Here's mileage: the start line's own (0.000 at the route's start, or where a section is re-measured)
-  const startMileage = r => r.restart || rows.indexOf(r) === 0 ? 0 : (mileageOf(r) || 0);
+  const startMileage = r => r.restart || walk.indexOf(r) === firstLine ? 0 : (mileageOf(r) || 0);
+  const here_ = () => fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6);
+
+  // The direction of travel, degrees from north: the phone's course when moving, else the last 30 m driven
+  function bearing(a, b) {
+    const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r);
+    const x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  }
+  function direction() {
+    if (!fix) return null;
+    if (typeof fix.heading === 'number' && isFinite(fix.heading) && (fix.speed || 0) >= DIR_SPEED) return Math.round(fix.heading) % 360;
+    const me = [fix.lat, fix.lon];
+    for (let i = st.track.length - 1; i >= 0; i--) {
+      if (TM.dist(st.track[i], me) >= 30) return Math.round(bearing(st.track[i], me)) % 360;
+    }
+    return null;
+  }
+  const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+  const compass = d => COMPASS[Math.round(d / 45) % 8];
+  const ARROWS = ['\u2191', '\u2197', '\u2192', '\u2198', '\u2193', '\u2199', '\u2190', '\u2196'];
 
   function onFix(p) {
     const c = p.coords;
-    const f = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed, t: p.timestamp || Date.now() };
+    const f = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed, heading: c.heading, t: p.timestamp || Date.now() };
     fix = f;
     const added = TM.step(st.meter, f);
     moving = added > 0 || (typeof c.speed === 'number' && c.speed >= TM.WALK);
@@ -56,69 +84,163 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st.started) awake(); });
 
+  // A stop already captured from Stops... is passed over when the drive comes to it
+  function passCaptured() {
+    let x = walk[nextIndex()];
+    while (x && x.type === 'stop' && st.extra[x.key]) {
+      st.taps.push({ key: x.key, where: null, mileage: null, offset: st.offset, auto: true });
+      x = walk[nextIndex()];
+    }
+  }
+
+  function heading(x) {
+    if (isLine(x)) {
+      // a checkpoint or out point has its tag (CP 1, Out point) beside this
+      let h = x.tag ? (x.tag.startsWith('CP') ? 'Checkpoint \u00b7 ' : '') : (x.note ? 'Note' : 'Instruction ' + x.num) + ' \u00b7 ';
+      if (!x.note) h += 'typed ' + (x.mileage || 'none');
+      else h = 'Note';
+      if (!started()) h += ' \u00b7 sets ' + startMileage(x).toFixed(3);
+      else if (x.restart) h += ' \u00b7 restarts at 0.000';
+      return h;
+    }
+    let h = x.name + (x.kind === 'question' ? ' \u00b7 optional' : '');
+    if (x.at != null) h += ' \u00b7 at ' + x.at.toFixed(2);
+    return h;
+  }
   function paint() {
-    // Before the first Here, the phone may be at home, miles from the start: no mileage yet
+    passCaptured();
     $('ms-odo').textContent = started() ? miles().toFixed(3) : '-.---';
     $('ms-moving').textContent = started() ? (moving ? 'moving' : 'stopped') : 'starts at the first Here';
     if (fix) {
-      $('ms-gps').textContent = 'GPS ±' + Math.round(fix.acc * 3.28084) + ' ft';
+      $('ms-gps').textContent = 'GPS \u00b1' + Math.round(fix.acc * 3.28084) + ' ft';
       $('ms-gps').className = 'gps' + (fix.acc > TM.MAX_ACC ? ' bad' : '');
-    } else if (!$('ms-gps').textContent) $('ms-gps').textContent = 'Waiting for GPS…';
-    const i = nextIndex(), r = rows[i];
-    $('ms-here').disabled = !r || !fix;
-    $('ms-skip').disabled = !r;
-    $('ms-undo').disabled = !st.taps.length;
-    if (r) {
-      $('ms-next-h').textContent = (r.note ? 'Note' : 'Instruction ' + r.num) + (r.note ? '' : ' · typed ' + (r.mileage || 'none')) +
-        (!started() ? ' · sets ' + startMileage(r).toFixed(3) : r.restart ? ' · restarts at 0.000' : '');
-      $('ms-next-t').textContent = r.text;
+    } else if (!$('ms-gps').textContent) $('ms-gps').textContent = 'Waiting for GPS\u2026';
+    const x = walk[nextIndex()];
+    const btn = $('ms-here'), box = $('ms-next');
+    btn.disabled = !x || !fix;
+    $('ms-skip').disabled = !x;
+    $('ms-undo').disabled = !st.taps.some(t => !t.auto);
+    const kind = !x ? '' : x.type === 'stop' ? 'stop' : x.tag ? 'cp' : '';
+    box.className = 'ms-next' + (kind ? ' ' + kind : '');
+    btn.className = 'ms-here' + (kind ? ' ' + kind : '');
+    if (x) {
+      const h = $('ms-next-h');
+      h.replaceChildren();
+      if (x.tag) { const t = document.createElement('span'); t.className = 'ms-tag'; t.textContent = x.tag; h.append(t); }
+      h.append(heading(x));
+      $('ms-next-t').textContent = x.type === 'stop' ? (x.title || x.stop) : x.text;
+      $('ms-next-d').textContent = x.type === 'stop' ? x.details : '';
+      let label = x.label;
+      if (x.kind === 'marker' && fix) { const d = direction(); if (d !== null) label += '\n' + 'heading ' + compass(d) + ', ' + d + '\u00b0'; }
+      btn.textContent = label;
+      btn.style.whiteSpace = 'pre-line';
     } else {
       $('ms-next-h').textContent = 'All done';
-      $('ms-next-t').textContent = 'Every line is measured or skipped. Tap Done to save.';
+      $('ms-next-t').textContent = 'Everything is measured or skipped. Tap Done to save.';
+      $('ms-next-d').textContent = '';
+      btn.textContent = 'Here';
     }
-    const n = st.taps.filter(x => x.where).length;
-    $('ms-open').textContent = n ? 'Done (' + n + ')…' : 'Done…';
+    const n = measured().length;
+    $('ms-open').textContent = n ? 'Done (' + n + ')\u2026' : 'Done\u2026';
     $('ms-save').disabled = !n;
     $('ms-save').textContent = n ? 'Save version (' + n + ' measured)' : 'Save version';
+    paintDone();
+    paintStops();
+  }
+  // What will be saved: [{key, where, mileage, acc, dir}], a stop captured twice keeps the last
+  function measured() {
+    const out = {};
+    st.taps.forEach(t => { if (t.where) out[t.key] = t; });
+    Object.keys(st.extra).forEach(k => { out[k] = st.extra[k]; });
+    return Object.keys(out).map(k => Object.assign({ key: k }, out[k]));
+  }
+  function paintDone() {
     const done = $('ms-done');
     done.replaceChildren();
-    if (!st.taps.length) { const p = document.createElement('p'); p.style.color = '#64748b'; p.textContent = 'Nothing measured yet.'; done.append(p); }
-    st.taps.slice().reverse().forEach(tp => {
-      const row = rows.find(x => x.line === tp.line), d = document.createElement('div');
+    const list = st.taps.filter(t => !t.auto).map(t => ({ t, x: walk.find(y => y.key === t.key) }))
+      .concat(Object.keys(st.extra).map(k => ({ t: st.extra[k], x: allStops.find(y => y.key === k), extra: true })));
+    if (!list.length) { const p = document.createElement('p'); p.style.color = '#64748b'; p.textContent = 'Nothing measured yet.'; done.append(p); }
+    list.reverse().forEach(({ t, x, extra }) => {
+      if (!x) return;
+      const d = document.createElement('div');
       d.className = 'done';
-      const mark = document.createElement('span'); mark.className = tp.where ? 'ok' : 'skip'; mark.textContent = tp.where ? '✓' : '–';
-      const nb = document.createElement('b'); nb.textContent = row.num || '';
-      const t = document.createElement('span'); t.className = 't'; t.textContent = row.text;
+      const mark = document.createElement('span'); mark.className = t.where ? 'ok' : 'skip'; mark.textContent = t.where ? '\u2713' : '\u2013';
+      const nb = document.createElement('b'); nb.textContent = isLine(x) ? (x.tag || x.num || '') : x.stop;
+      const tt = document.createElement('span'); tt.className = 't'; tt.textContent = isLine(x) ? x.text : (x.title || x.name);
       const m = document.createElement('span');
-      m.textContent = tp.where ? (tp.mileage == null ? 'position' : tp.mileage.toFixed(3) + ' (' + (row.mileage || 'none') + ')') : 'skipped';
-      d.append(mark, nb, t, m); done.append(d);
+      if (!t.where) m.textContent = 'skipped';
+      else if (isLine(x)) m.textContent = t.mileage == null ? 'position' : t.mileage.toFixed(3) + ' (' + (x.mileage || 'none') + ')';
+      else m.textContent = (t.dir != null ? ARROWS[Math.round(t.dir / 45) % 8] + ' ' : '') + (t.mileage != null ? t.mileage.toFixed(3) : 'position') + (extra ? ' \u00b7 Stops' : '');
+      d.append(mark, nb, tt, m); done.append(d);
+    });
+  }
+  function paintStops() {
+    const box = $('ms-stop-rows');
+    if (!box) return;
+    const got = {};
+    measured().forEach(m => { got[m.key] = m; });
+    if (box.childElementCount !== allStops.length) {
+      box.replaceChildren(...allStops.map(s => {
+        const d = document.createElement('div'); d.className = 'stop';
+        const k = document.createElement('span'); k.className = 'k'; k.textContent = s.stop;
+        const t = document.createElement('span'); t.className = 't';
+        const small = document.createElement('small');
+        t.append(s.title || s.name, small);
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Here';
+        b.addEventListener('click', () => captureExtra(s));
+        d.append(k, t, b);
+        return d;
+      }));
+    }
+    [...box.children].forEach((d, i) => {
+      const s = allStops[i], g = got[s.key];
+      d.querySelector('small').textContent = g ? '\u2713 captured' + (g.mileage != null ? ' at ' + g.mileage.toFixed(3) : '')
+        : s.trap ? 'On a trap (' + s.key.replace(/^S:/, '') + '): off the route' : s.walk ? 'On the route' + (s.at != null ? ' at ' + s.at.toFixed(2) : '')
+        : 'Not placed on the route';
+      d.querySelector('button').disabled = !fix;
     });
   }
 
-  function here() {
-    const now = Date.now();
-    if (now - lastTap < 700) return;                   // one tap, however the finger lands
-    const r = rows[nextIndex()];
-    if (!r || !fix) return;
-    lastTap = now;
-    if (!started()) {                                  // the start: the line's own mileage here, and the line starts here
-      st.offset = st.meter.meters - startMileage(r) * M_PER_MI;
-      st.track = [[+fix.lat.toFixed(6), +fix.lon.toFixed(6)]];
-    } else if (r.restart) st.offset = st.meter.meters; // a later section: 0.000 again
-    st.taps.push({ line: r.line, where: fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6),
-                   mileage: r.note ? null : +miles().toFixed(3), offset: st.offset });
-    keep(); paint();
+  function tapFeedback() {
     const b = $('ms-here'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180);
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) { /* fine */ } }
   }
+  function here() {
+    const now = Date.now();
+    if (now - lastTap < 700) return;                   // one tap, however the finger lands
+    const x = walk[nextIndex()];
+    if (!x || !fix) return;
+    lastTap = now;
+    if (isLine(x)) {
+      if (!started()) {                                // the start: the line's own mileage here, and the line starts here
+        st.offset = st.meter.meters - startMileage(x) * M_PER_MI;
+        st.track = [[+fix.lat.toFixed(6), +fix.lon.toFixed(6)]];
+      } else if (x.restart) st.offset = st.meter.meters; // a later section: 0.000 again
+      st.taps.push({ key: x.key, where: here_(), mileage: x.note ? null : +miles().toFixed(3), offset: st.offset });
+    } else {
+      st.taps.push({ key: x.key, where: here_(), mileage: started() ? +miles().toFixed(3) : null, offset: st.offset,
+                     acc: Math.round(fix.acc * 10) / 10, dir: x.kind === 'marker' ? direction() : null });
+    }
+    keep(); paint(); tapFeedback();
+  }
+  function captureExtra(s) {
+    if (!fix) return;
+    st.extra[s.key] = { where: here_(), mileage: started() ? +miles().toFixed(3) : null,
+                        acc: Math.round(fix.acc * 10) / 10, dir: s.kind === 'marker' ? direction() : null };
+    keep(); paint();
+    if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) { /* fine */ } }
+  }
   function skip() {
-    const r = rows[nextIndex()];
-    if (!r) return;
-    st.taps.push({ line: r.line, where: null, mileage: null, offset: st.offset });
+    const x = walk[nextIndex()];
+    if (!x) return;
+    st.taps.push({ key: x.key, where: null, mileage: null, offset: st.offset });
     keep(); paint();
   }
   function undo() {
-    if (!st.taps.pop()) return;
+    while (st.taps.length && st.taps[st.taps.length - 1].auto) st.taps.pop();
+    const gone = st.taps.pop();
+    if (!gone) return;
+    while (st.taps.length && st.taps[st.taps.length - 1].auto) st.taps.pop();   // and the stops passed over after it
     const prev = st.taps[st.taps.length - 1];
     st.offset = prev ? prev.offset : 0;
     if (!started()) st.track = [];
@@ -127,15 +249,15 @@
 
   async function save() {
     const taps = {};
-    st.taps.forEach(tp => { if (tp.where) taps[tp.line] = { where: tp.where, mileage: tp.mileage }; });
+    measured().forEach(m => { taps[m.key] = { where: m.where, mileage: m.mileage, acc: m.acc, dir: m.dir }; });
     const say = t => { $('ms-list-status').textContent = t; };
     $('ms-save').disabled = true;
-    say('Saving…');
+    say('Saving\u2026');
     try {
       const res = await fetch(root.dataset.saveUrl, { method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': root.dataset.csrf },
         body: JSON.stringify({ version: +root.dataset.version, taps, track: st.track,
-                               from_start: !(st.from || 0) && !!(st.taps[0] && st.taps[0].where) }) });
+                               from_start: (st.from || 0) <= firstLine && started() }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) { say(j.error || 'It could not be saved (' + res.status + '). Your measurements are kept on this phone.'); paint(); return; }
       localStorage.removeItem(KEY);
@@ -151,24 +273,28 @@
   $('ms-here').addEventListener('click', e => { if (e.detail === 0) here(); });      // the keyboard
   // Start at: any instruction with a mileage, to measure a part of the route or re-measure one
   const pick = $('ms-from');
-  rows.forEach((r, i) => {
-    if (r.note || (i > 0 && !r.restart && mileageOf(r) === null)) return;
+  walk.forEach((r, i) => {
+    if (!isLine(r) || r.note || (i !== firstLine && !r.restart && mileageOf(r) === null)) return;
     const o = document.createElement('option');
     o.value = i;
-    o.textContent = r.num + '. ' + (i === 0 || r.restart ? '0.00' : r.mileage) + ' \u00b7 ' + r.text;
+    o.textContent = (r.tag || r.num) + '. ' + (i === firstLine || r.restart ? '0.00' : r.mileage) + ' \u00b7 ' + r.text;
     pick.append(o);
   });
-  pick.value = String(st.from || 0);
+  pick.value = String(st.from || Math.max(0, firstLine));
   $('ms-start').addEventListener('click', () => { st.from = +pick.value || 0; st.started = true; keep(); show(); });
   $('ms-skip').addEventListener('click', skip);
   $('ms-undo').addEventListener('click', undo);
   $('ms-open').addEventListener('click', () => { $('ms-list-status').textContent = ''; $('ms-list').showModal(); });
   $('ms-close').addEventListener('click', () => $('ms-list').close());
+  if ($('ms-stops')) {
+    $('ms-stops').addEventListener('click', () => $('ms-stop-list').showModal());
+    $('ms-stops-close').addEventListener('click', () => $('ms-stop-list').close());
+  }
   $('ms-save').addEventListener('click', save);
   $('ms-reset').addEventListener('click', () => {
     if (!confirm('Start again? The measurements on this phone are thrown away.')) return;
     st = blank(); keep(); $('ms-list').close();
-    pick.value = '0'; $('ms-run').hidden = true; $('ms-intro').hidden = false;      // choose where to start again
+    pick.value = String(Math.max(0, firstLine)); $('ms-run').hidden = true; $('ms-intro').hidden = false;      // choose where to start again
   });
   let watching = false;
   function show() { $('ms-intro').hidden = true; $('ms-run').hidden = false; if (!watching) { watching = true; begin(); } paint(); }

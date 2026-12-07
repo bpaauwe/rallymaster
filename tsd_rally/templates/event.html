@@ -49,7 +49,8 @@
    <div class="stack fold-body" style="gap:12px">
    <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span>
     <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id, event=e.id) }}">View route</a>
-     <a href="{{ url_for('library.edit_route', rid=route.id, event=e.id) }}">Edit route</a></span></div>
+     <a href="{{ url_for('library.edit_route', rid=route.id, event=e.id) }}">Edit route</a>
+     {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number) }}" title="Each out point and checkpoint with its mileage, position and Richta checkpoint type">Checkpoints (CSV, for Richta)</a>{% endif %}</span></div>
    {% if latest.number > route.version_number %}<div class="notice row between">
     <span><strong>Version {{ latest.number }} is available</strong>{% if latest.note %} · "{{ latest.note }}"{% endif %} · {{ latest.created_at[:10] }}</span>
     {% if redit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

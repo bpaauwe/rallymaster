@@ -1436,6 +1436,40 @@ Measure mode (Phase 7, step 3) is how group drives are measured: a drive with th
 - **Measure on a phone** is on the route page for every type but clue trails, and on each stop editor (Photo spots, Card stops, Questions, Markers). For a group drive it's on the Positions page, as now.
 - It's for the route's editors. On a computer it shows a QR code to open it on a phone, as now.
 
+### As built: Measure mode for every type (step 2)
+
+Built Dec 6, 2026 (`measuring.py`; `drive_positions.measure` serves the page; `static/measure.js`).
+
+- **What's walked:**
+  - `measuring.items()` lists the route's lines, with each stop placed on the route after the line it follows. A stop placed `@LABEL +0.40` follows its labeled line and any lines up to its mileage. A stop placed at a mileage follows the last line at or before it, in the first section.
+  - Notes are walked only on a group drive, since they have no mileage.
+  - On a TSD rally the odometer check, rally and transit lines and out points are all walked. A line whose mileage drops back starts the meter again at 0.000, like the out point after the odometer check.
+- **The buttons:**
+  - **Here** for an instruction; **CP 1 here** and **Out point here** in orange; **Spot P1 here**, **Card stop C2 here**, **Question Q6 here** and **Marker M7 here** in purple, with the stop's name and description.
+  - A marker's button shows the direction of travel. It comes from the phone's course at 7 mph or more, otherwise from the last 30 m driven, and is saved as its `dir=`.
+- **Stops…** lists every stop of the route's kind: on the route, not placed, staffed, or on a trap. Each has **Here**, to capture it out of order. A stop captured there is passed over when the drive reaches it.
+- **Saved as one version** ("Measured on a phone: 2 lines and 3 stops"):
+  - Each line gets its measured mileage. Only a group drive line, a checkpoint or an out point gets its position. Only the measured fields change, so the rest of the line keeps its spacing.
+  - A stop gets its position and accuracy, and its adjusted pin is cleared. A stop placed at a mileage gets the measured one, and `@LABEL +0.40` gets the offset measured from that line.
+  - A stop editor's draft of the same stop is given the new position too.
+  - On a TSD rally, the saved message says the times have changed.
+- **TSD positions:**
+  - A position field after general: seventh on a line, eighth on an out point. It never prints, and it's in the CSV's new Position column.
+  - Something that isn't a position is reported and ignored, and the line is kept.
+- **Checkpoints (CSV, for Richta):**
+  - In the route page's Download menu, and in a TSD event's Route section (the event's version).
+  - One row per out point and checkpoint: Checkpoint, Instruction, Mileage, Latitude, Longitude, Richta checkpoint type (CZT, Flying Start Next Minute, Since last CP), and Out time (TOD or NEXTMIN).
+- **Measure on a phone** is on the route page and in the route editor for every type but clue trails, and on the Photo spots, Card stops, Questions and Markers pages. Leaving Measure mode goes back to the Positions page for a group drive, and to the route page otherwise.
+- The phone keeps a drive under a new storage key (`measure3:`), since an item is now a line or a stop.
+- **Checked:**
+  - In Chrome, with a simulated GPS:
+    - A photo rally's spot P1 came up between its instructions.
+    - P2 was captured from Stops… and passed over later.
+    - The saved version had the measured mileages and the stops' positions, with P1's place at its measured 0.503.
+    - A TSD drive restarted at 0.000 at the out point after the odometer check, then reached CP 1.
+  - 340 tests pass.
+
+
 ### Build order
 
 1. This design and the mock-ups.

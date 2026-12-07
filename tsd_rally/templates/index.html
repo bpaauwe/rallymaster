@@ -129,6 +129,7 @@
    <tr><td>Odometer check or transit zone instruction</td><td><code>mileage | instruction | | | suffix | general</code> &nbsp;(no speed or pause; not timed; no checkpoints)</td></tr>
    <tr><td>Out point (ends an odometer check or transit zone and starts a timed leg)</td><td><code>OUTPOINT | mileage | instruction | out time | speed | suffix | general</code></td></tr>
    <tr><td>Note</td><td><code>NOTE | text | general</code> &mdash; text in the instruction column only: no number, mileage, speed, pause or suffix, and no time calculation. Works in any section; <code>general</code> is an optional rally master note.</td></tr>
+   <tr><td>Position (optional, never printed)</td><td>One more field at the end of a rally instruction or out point: where it happens, as <code>latitude,longitude</code>. Example: <code>8.40 | Checkpoint 1 | | | | CP 1 | 38.9412,-121.0360</code>. <b>Measure on a phone</b> fills it in for checkpoints and out points, and <b>Checkpoints (CSV)</b> lists them, for setting up checkpoints in Richta.</td></tr>
    <tr><td>Section headers</td><td><code>[ODOMETER CHECK]</code> &nbsp; <code>[TRANSIT]</code> &nbsp; <code>[RALLY]</code> &mdash; use as many sections as you need, in order (lines with no header are rally lines). To print your own heading, put it after a colon: <code>[TRANSIT: Lunch stop]</code>. A <code>[RALLY: title]</code> right after another rally section prints its heading partway through the rally, and the timing carries on.</td></tr>
    <tr><td>Comment</td><td>a line starting with <code>#</code> is ignored</td></tr>
   </table>
@@ -392,7 +393,7 @@ function textToCsv(text, head) {
   }
   const rows = head.map(([k, v]) => [k, v]);
   if (data.length) rows.push(layout === 'drive' ? ['Mileage', 'Instruction', 'Label', 'Position']
-                             : ['Mileage', 'Instruction', 'Speed', 'Pause', 'Suffix', 'General']);
+                             : ['Mileage', 'Instruction', 'Speed', 'Pause', 'Suffix', 'General', 'Position']);
   for (const d of data) {
     const cells = d.cells.slice();
     while (d.pad && cells.length < width) cells.push('');
