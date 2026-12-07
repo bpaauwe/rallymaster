@@ -9,7 +9,8 @@ headless Chrome (Playwright). Run it again whenever those pages change:
 
 --leaflet DIR   serve Leaflet from DIR (leaflet.js, leaflet.css) instead of unpkg.com
 --flat-tiles    plain grey map tiles instead of OpenStreetMap's (for machines without network access)
---only SET      take one set: markers, trail, area, routes or drive (the group drive: measuring and drive mode)
+--only SET      take one set: markers, trail, area, routes, drive (the group drive: measuring and drive mode)
+                or measure (measuring the other route types)
 
 Writes tsd_rally/static/tutorial/*.png and the "as built" images in docs/design/.
 """
@@ -295,7 +296,7 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive"], help="take only these pictures")
+    ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure"], help="take only these pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
@@ -304,8 +305,9 @@ def main():
         route_guides(app, bob, cam, tsd_eid)
         cam.close()
         return
-    if args.only in ("markers", "trail", "area", "drive"):
-        {"markers": marker_rally, "trail": clue_trail, "area": event_area, "drive": drive_mode}[args.only](app, bob, cam)
+    if args.only in ("markers", "trail", "area", "drive", "measure"):
+        {"markers": marker_rally, "trail": clue_trail, "area": event_area, "drive": drive_mode,
+         "measure": measuring_shots}[args.only](app, bob, cam)
         cam.close()
         return
     T, L = TUTORIAL, LIVE_DOCS
@@ -396,6 +398,7 @@ def main():
     clue_trail(app, bob, cam)
     event_area(app, bob, cam)
     drive_mode(app, bob, cam)
+    measuring_shots(app, bob, cam)
     route_guides(app, bob, cam, tsd_eid)
     cam.close()
 
@@ -998,6 +1001,90 @@ def drive_mode(app, bob, cam):
                                         "accuracy": 5, "speed": 13.4}); pg.wait_for_timeout(150)
         pg.wait_for_timeout(500)
     cam.shoot(bob, f"/drive/{tok}", [T / "drive-mode.png", L / "53b. Phone, drive mode, driving (as built).png"], width=390, height=844, full=False, wait=600, geo=start, before=driving)
+
+
+def measuring_shots(app, bob, cam):
+    """Measure mode on each route type's example (1.2.1): a TSD checkpoint, a photo spot and its held
+    capture, a card stop and a marker coming up as the car nears them, and a question along the way."""
+    import db
+    import measuring
+    from examples import EXAMPLES
+    T = TUTORIAL
+    print("Measuring")
+    rids = {}
+    for kind, name, ex in (("tsd", "Gold Country Loop", "sample"), ("photo", "Foothills Photo Rally", "photo"),
+                           ("poker", "Foothills Poker Run", "poker"), ("markers", "Gold Country Markers", "markers"),
+                           ("hunt", "Foothills Q&A Rally", "qa")):
+        r = bob.post("/routes/new", {"title": name, "data": EXAMPLES[ex]["text"], "kind": kind, "visibility": "private",
+                                     "action": "save"})
+        rids[kind] = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+
+    def walk_index(kind, text):
+        with app.app_context():
+            route = db.one("SELECT * FROM routes WHERE id = ?", rids[kind])
+            v = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
+            walk, _ = measuring.items(route, v["id"], v["text"])
+        return next(i for i, x in enumerate(walk) if x.get("text", "").startswith(text))
+
+    def drive(pg, frm, to, n, wait=150, speed=None):
+        for i in range(1, n + 1):
+            pg.context.set_geolocation({"latitude": frm[0] + (to[0] - frm[0]) * i / n, "longitude": frm[1] + (to[1] - frm[1]) * i / n,
+                                        "accuracy": 5, **({"speed": speed} if speed else {})})
+            pg.wait_for_timeout(wait)
+
+    def start_at(pg, index):
+        pg.select_option("#ms-from", str(index))
+        pg.tap("#ms-start"); pg.wait_for_timeout(600)
+        pg.locator("#ms-here").dispatch_event("pointerdown"); pg.wait_for_timeout(800)
+
+    a = (38.9300, -121.0400)
+    b = (38.9358, -121.0400)                       # about 0.4 mi north
+
+    def tsd(pg):                                   # from Left at Y (7.80), on toward CP 1 (8.40)
+        start_at(pg, walk_index("tsd", "Left at Y"))
+        drive(pg, a, b, 36, wait=500, speed=20)
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-tsd.png"], width=390, height=844, full=False, wait=700,
+              geo=a, before=tsd)
+
+    def photo(pg):                                 # from Christian Valley Rd (3.20), on toward P3 (@CV +1.20)
+        start_at(pg, walk_index("photo", "RIGHT onto Christian Valley"))
+        drive(pg, a, b, 36, wait=500, speed=20)
+    cam.shoot(bob, f"/routes/{rids['photo']}/measure", [T / "measure-photo.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=photo)
+    from PIL import Image
+    shot = cam.tmp / "mailbox.jpg"
+    Image.new("RGB", (1600, 1200), (120, 140, 110)).save(shot)
+
+    def capture(pg):
+        photo(pg)
+        pg.locator("#ms-here").dispatch_event("pointerdown"); pg.wait_for_timeout(400)
+        import random
+        rnd = random.Random(3)
+        for i in range(14):
+            pg.context.set_geolocation({"latitude": b[0] + rnd.uniform(-2e-5, 2e-5), "longitude": b[1] + rnd.uniform(-2e-5, 2e-5),
+                                        "accuracy": 4 + i % 3})
+            pg.wait_for_timeout(450)
+        pg.set_input_files("#ms-cap-file", str(shot)); pg.wait_for_timeout(1200)
+    cam.shoot(bob, f"/routes/{rids['photo']}/measure", [T / "measure-capture.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=capture)
+    c2 = (38.94310, -121.03130)                    # the examples' C2 card stop, and their M3 marker
+    south = (c2[0] - 0.0045, c2[1])               # 500 m short of it, beyond the 300 m it comes up at
+
+    def nearby(pg):                                # driving north toward a stop that has a position
+        pg.tap("#ms-start"); pg.wait_for_timeout(600)
+        pg.locator("#ms-here").dispatch_event("pointerdown"); pg.wait_for_timeout(600)
+        drive(pg, south, (c2[0] - 0.0014, c2[1]), 34, wait=500, speed=20)
+    cam.shoot(bob, f"/routes/{rids['poker']}/measure", [T / "measure-poker.png"], width=390, height=844, full=False,
+              wait=700, geo=south, before=nearby)
+    cam.shoot(bob, f"/routes/{rids['markers']}/measure", [T / "measure-markers.png"], width=390, height=844, full=False,
+              wait=700, geo=south, before=nearby)
+
+    def along(pg):
+        pg.check("input[name=along][value='1']")
+        pg.locator("input[name=along][value='1']").scroll_into_view_if_needed()
+        pg.evaluate("window.scrollBy(0, 120)")
+    cam.shoot(bob, f"/routes/{rids['hunt']}/questions?q=Q5", [T / "measure-along.png"], width=390, height=844, full=False,
+              wait=500, served=True, before=along)
 
 
 # ---------------------------------------------------------------- the route tutorials
