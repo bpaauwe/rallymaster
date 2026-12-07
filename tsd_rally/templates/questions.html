@@ -18,6 +18,7 @@
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Questions">
  {% include '_stop_list.html' %}
+ <p class="small" style="margin:0 0 6px"><a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>: a measuring drive saves every instruction's mileage, and where each question is as you reach it.</p>
  <p class="small muted">Changes are kept as drafts until you save a version. You can also type or paste <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>; downloaded route files include the questions.</p>
 </section>
 

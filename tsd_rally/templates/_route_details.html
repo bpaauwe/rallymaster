@@ -15,7 +15,8 @@
   <input id="version-note" name="note" form="route-form" placeholder="Note for a new version (optional)" size="28">
   <button type="submit" form="route-form" formaction="{{ save_url }}" formmethod="post" formtarget="_self" name="action" value="new_version" data-save>Save as new version</button>
   <a href="{{ url_for('library.route_page', rid=route.id) }}">View route page</a>
-  {% if route.kind == 'drive' %}<a href="{{ url_for('drive_positions.page', rid=route.id) }}">Positions</a>{% endif %}{% endif %}
+  {% if route.kind == 'drive' %}<a href="{{ url_for('drive_positions.page', rid=route.id) }}">Positions</a>{% endif %}
+  {% if route.kind in measure_kinds %}<a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>{% endif %}{% endif %}
  </div>
 </div>
 {% if back and back.switch_url %}<div class="notice row between" role="status" style="margin:0 0 12px;display:flex;justify-content:space-between;gap:12px;align-items:center">

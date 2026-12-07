@@ -44,7 +44,8 @@ class Row:
     out_kind: str = ""              # 'tod' | 'nextmin' | 'fixed' | 'rel'
     out_time: float | None = None   # clock seconds: the TOD, the arrival to assume, or a fixed time
     out_rel: float | None = None    # legacy '+N': seconds after the start of the preceding section
-    where: tuple | None = None      # group drives: (lat, lon) where the instruction happens, for drive mode
+    where: tuple | None = None      # (lat, lon) where the instruction happens: a group drive's for drive mode,
+                                    # a TSD checkpoint's or out point's from a measuring drive (never printed)
 
 
 @dataclass
@@ -181,14 +182,37 @@ def _finish(row):
     return row
 
 
+WHERE_RE = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
+
+
+def parse_where(s):
+    """'38.9412,-121.0360' -> (38.9412, -121.036); None if it isn't a position."""
+    m = WHERE_RE.match(s or "")
+    if not m:
+        return None
+    lat, lon = float(m.group(1)), float(m.group(2))
+    return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
+
+
+def _where(text, n, errors):
+    """A line's position field: blank, or latitude,longitude (from a measuring drive; never printed).
+    Anything else is reported, and the line is kept without a position."""
+    if not text:
+        return None
+    p = parse_where(text)
+    if p is None:
+        errors.append(f"Line {n}: '{text}' isn't a position (latitude,longitude, like 38.9412,-121.0360), so it's ignored")
+    return p
+
+
 def parse_input(text: str):
     """Returns (segments, errors).
 
     Sections: [ODOMETER CHECK], [TRANSIT], [RALLY]  (lines before any header are rally lines)
                A title after a colon replaces the printed heading: [TRANSIT: Lunch stop]
-    Line:      mileage | instruction | speed | pause | suffix | general
+    Line:      mileage | instruction | speed | pause | suffix | general | position
     Note:      NOTE | text | general   (text in the instruction column only)
-    Out point: OUTPOINT | mileage | instruction | out time | speed | suffix | general
+    Out point: OUTPOINT | mileage | instruction | out time | speed | suffix | general | position
                out time = clock time (09:51:00) or +minutes after the section starts (+20)
     A leading @ on a mileage shows it on the rally master output only.
     Mileages may have up to 3 decimals; calculations and displays use them rounded to 0.01.
@@ -244,7 +268,7 @@ def parse_input(text: str):
                 add(Row(n, 0.0, parts[1], general=parts[2], is_note=True))
                 continue
             if parts[0].upper() == "OUTPOINT":
-                parts += [""] * (7 - len(parts))
+                parts += [""] * (8 - len(parts))
                 if not parts[3] or not parts[4]:
                     raise ValueError("OUTPOINT needs an out time and a speed")
                 speed = float(parts[4])
@@ -254,19 +278,19 @@ def parse_input(text: str):
                 kind, t, rel = parse_out_time(parts[3])
                 out = _finish(Row(n, mile, parts[2], speed=speed, suffix=parts[5], general=parts[6],
                                   is_out=True, out_kind=kind, out_time=t, out_rel=rel,
-                                  hide_mileage=hide, mileage_raw=mtext))
+                                  hide_mileage=hide, mileage_raw=mtext, where=_where(parts[7], n, errors)))
                 if cur is not None and cur.kind in UNTIMED:
                     cur.has_out = True
                 cur = Segment("rally", rows=[out], line_no=n, label=pending)   # an out point always starts a timed leg
                 pending = ""
                 segments.append(cur)
                 continue
-            parts += [""] * (6 - len(parts))
+            parts += [""] * (7 - len(parts))
             if cur is None:
                 begin("rally", n)
             mile, hide, mtext = _mile(parts[0])
             row = Row(n, mile, parts[1], suffix=parts[4], general=parts[5], hide_mileage=hide,
-                      mileage_raw=mtext)
+                      mileage_raw=mtext, where=_where(parts[6], n, errors))
             if cur.kind in UNTIMED:
                 if parts[2] or parts[3]:
                     errors.append(f"Line {n}: speed/pause ignored in {cur.title.lower()}")

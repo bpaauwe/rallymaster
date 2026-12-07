@@ -148,16 +148,8 @@ def parse_route(text, kind="drive"):
     return sections, stops, errors
 
 
-WHERE_RE = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
-
-
-def parse_where(s):
-    """'38.9412,-121.0360' -> (38.9412, -121.036); None if it isn't a position."""
-    m = WHERE_RE.match(s or "")
-    if not m:
-        return None
-    lat, lon = float(m.group(1)), float(m.group(2))
-    return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
+WHERE_RE = tsd.WHERE_RE
+parse_where = tsd.parse_where           # 'lat,lon' -> (lat, lon) or None
 
 
 def fmt_where(lat, lon):

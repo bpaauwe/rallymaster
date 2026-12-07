@@ -159,7 +159,7 @@ def test_downloads(app, client):
     txt = anon.get(f"/routes/{rid}/download/txt")
     assert txt.data.decode().startswith("Type: TSD rally\nTitle: Autumn Classic")
     csv_text = anon.get(f"/routes/{rid}/download/csv").data.decode("utf-8-sig")
-    assert csv_text.startswith("Type,TSD rally\r\nTitle,Autumn Classic\r\nMileage,Instruction,Speed,Pause,Suffix,General\r\n")
+    assert csv_text.startswith("Type,TSD rally\r\nTitle,Autumn Classic\r\nMileage,Instruction,Speed,Pause,Suffix,General,Position\r\n")
     assert "[ODOMETER CHECK]" in csv_text
     assert b"=" in anon.get(f"/routes/{rid}/download/sheet").data      # formulas
     for m in ("participant", "master", "measure"):

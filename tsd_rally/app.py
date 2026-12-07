@@ -118,6 +118,11 @@ def create_app(config=None):
     app.jinja_env.filters["rich"] = rich
     app.jinja_env.filters["formatted"] = formatted
     app.jinja_env.filters["plain_text"] = plain_text
+    import measuring
+    app.jinja_env.globals.update(measure_kinds=measuring.KINDS, measure_collects={
+        "drive": ", and where each one is", "tsd": ", and where the checkpoints and out points are",
+        "photo": ", and where the photo spots are", "poker": ", and where the card stops are",
+        "hunt": ", and where the questions are", "markers": ", and where the markers are, with the direction of travel"})
     app.jinja_env.globals.update(route_types=lambda: dict(sorted(routeinfo_labels().items(), key=lambda kv: kv[0] != "drive")),
                                  csrf_token=auth.csrf_token, today=lambda: date.today().isoformat(),
                                  is_master=auth.is_master, stop_editor=_stop_editor_of,

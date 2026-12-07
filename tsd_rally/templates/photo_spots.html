@@ -21,6 +21,7 @@
 <div class="se-grid">
 <section class="se-listwrap" aria-label="Photo spots">
  {% include '_stop_list.html' %}
+ <p class="small" style="margin:0 0 6px"><a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>: a measuring drive saves every instruction's mileage, and where each photo spot is as you reach it.</p>
  <p class="small muted">Teams see each spot's photo and name, and the description when they open it. Positions and notes are for organizers only.
   Changes are kept as drafts until you save a version; you can also type <code>[STOPS]</code> lines in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">route text</a>.</p>
 </section>

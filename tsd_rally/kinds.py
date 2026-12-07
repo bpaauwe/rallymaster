@@ -28,7 +28,7 @@ class Kind:
 DRIVE_COLUMNS = ("Mileage", "Instruction", "Label", "Position")
 
 KINDS = {k.key: k for k in (
-    Kind("tsd", "TSD rally", "tsd", ("Mileage", "Instruction", "Speed", "Pause", "Suffix", "General")),
+    Kind("tsd", "TSD rally", "tsd", ("Mileage", "Instruction", "Speed", "Pause", "Suffix", "General", "Position")),
     Kind("drive", "Group drive", "drive", DRIVE_COLUMNS),
     Kind("photo", "Photo rally", "drive", DRIVE_COLUMNS, ("photo",)),
     Kind("hunt", "Q&A rally", "drive", DRIVE_COLUMNS, ("question",)),

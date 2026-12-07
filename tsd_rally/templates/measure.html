@@ -21,9 +21,17 @@
  .ms-next{background:#1e293b;border-radius:14px;padding:12px 14px}
  .ms-next .h{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;margin-bottom:4px}
  .ms-next .t{display:block;font-size:20px;font-weight:700;line-height:1.25;max-height:3.75em;overflow:hidden}
+ .ms-next .d{display:block;font-size:14px;color:#cbd5e1;margin-top:4px;max-height:2.8em;overflow:hidden}
+ .ms-next .d:empty{display:none}
+ .ms-next.stop{background:#2e1065;box-shadow:inset 0 0 0 2px #a78bfa} .ms-next.stop .h{color:#c4b5fd}
+ .ms-next.cp{background:#431407;box-shadow:inset 0 0 0 2px #fb923c} .ms-next.cp .h{color:#fdba74}
+ .ms-tag{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;margin-right:6px;background:#a78bfa;color:#1e1b4b;letter-spacing:0}
+ .ms-next.cp .ms-tag{background:#fb923c;color:#431407}
  .ms-here{flex:1;min-height:120px;border:0;border-radius:20px;background:#16a34a;color:#fff;font:800 44px/1 Inter,system-ui,sans-serif;
    touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-shadow:0 4px 0 #14532d}
  .ms-here:active,.ms-here.hit{background:#15803d;transform:translateY(2px);box-shadow:0 2px 0 #14532d}
+ .ms-here.stop{background:#7c3aed;box-shadow:0 4px 0 #4c1d95;font-size:34px} .ms-here.stop:active,.ms-here.stop.hit{background:#6d28d9}
+ .ms-here.cp{background:#ea580c;box-shadow:0 4px 0 #7c2d12;font-size:38px} .ms-here.cp:active,.ms-here.cp.hit{background:#c2410c}
  .ms-here:disabled{background:#334155;color:#94a3b8;box-shadow:none}
  .ms-row{display:flex;gap:8px} .ms-row button{flex:1;min-height:52px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:16px;font-weight:600;touch-action:manipulation}
  .ms-row button:disabled{opacity:.45}
@@ -45,18 +53,29 @@
  .ms-list .acts button,.ms-list .close{min-height:50px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid #cbd5e1;background:#fff;color:#0f172a}
  .ms-list .acts button.primary{background:#2563eb;border-color:#2563eb;color:#fff} .ms-list .acts button:disabled{opacity:.5}
  .ms-list .close{min-height:40px;padding:0 14px}
+ .ms-list .stop{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #e2e8f0;font-size:15px}
+ .ms-list .stop .t{flex:1;min-width:0} .ms-list .stop .t small{display:block;color:#64748b;font-size:13px}
+ .ms-list .stop button{flex:none;min-height:44px;min-width:76px;border-radius:10px;border:0;background:#7c3aed;color:#fff;font-weight:700;font-size:15px}
+ .ms-list .stop button:disabled{background:#cbd5e1}
+ .ms-list .stop .k{flex:none;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:#ede9fe;color:#4c1d95}
 </style>
 </head>
 <body class="ms">
 <div class="ms-screen" id="measure" data-route="{{ route.id }}" data-version="{{ version.id }}" data-save-url="{{ url_for('drive_positions.measure', rid=route.id) }}"
-     data-csrf="{{ csrf_token() }}" data-rows="{{ rows|tojson|forceescape }}">
- <div class="ms-top"><a class="x" href="{{ url_for('drive_positions.page', rid=route.id) }}" aria-label="Leave Measure mode">&#10005;</a>
+     data-csrf="{{ csrf_token() }}" data-kind="{{ route.kind }}" data-walk="{{ walk|tojson|forceescape }}" data-stops="{{ stops|tojson|forceescape }}">
+ <div class="ms-top"><a class="x" href="{{ back }}" aria-label="Leave Measure mode">&#10005;</a>
   <span class="name">{{ route.name }}</span><span class="gps" id="ms-gps"></span></div>
 
  <div class="ms-intro" id="ms-intro">
   <div class="ms-qr">{{ qr_svg|safe }}<span>Measure mode is for a phone in the car. Scan this to open it there.</span></div>
   <h1>Measure the route</h1>
-  <p>Drive the route with this screen open, and tap <b>Here</b> as you reach each instruction. Each tap saves where the instruction is and its mileage, to 1/1000 mile, in place of the typed mileage.</p>
+  <p>Drive the route with this screen open, and tap <b>Here</b> as you reach each instruction. Each tap saves its mileage, to 1/1000 mile, in place of the typed mileage{% if route.kind == 'drive' %}, and where the instruction is{% endif %}.</p>
+  {% set collect = {'tsd': "Checkpoints and out points get their own button, which also saves where they are, for setting up checkpoints in Richta.",
+                    'photo': "Each photo spot gets its own button as you come to it, to save where it is.",
+                    'poker': "Each card stop gets its own button as you come to it, to save where it is.",
+                    'hunt': "Questions placed on the route come up as you reach them: tap to save where each one is, or Skip.",
+                    'markers': "Each marker on the route gets its own button as you come to it: it saves where it is and your direction of travel. Markers on a trap are placed on the Markers page."} %}
+  {% if collect[route.kind] %}<p>{{ collect[route.kind] }}{% if stops %} <b>Stops…</b> lists them all, to capture any one as you reach it.{% endif %}</p>{% endif %}
   <p class="small">You can start this at home: nothing counts until you tap <b>Here</b> at the first instruction you measure, which sets its mileage (0.000 at the route's start), and the route's line on the map starts there too. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
   <label class="ms-from"><span>Start at</span><select id="ms-from" aria-label="The instruction to start measuring at"></select></label>
   <p class="small" style="margin-top:-6px">To measure part of the route, or measure a part again, start at the instruction before it: the trip meter starts from that instruction's mileage. Only the lines you tap change.</p>
@@ -65,9 +84,9 @@
 
  <div id="ms-run" hidden>
   <div class="ms-odo"><span class="v" id="ms-odo">0.000</span><span class="u">miles<br><span id="ms-moving"></span></span></div>
-  <div class="ms-next"><span class="h" id="ms-next-h"></span><span class="t" id="ms-next-t"></span></div>
+  <div class="ms-next" id="ms-next"><span class="h" id="ms-next-h"></span><span class="t" id="ms-next-t"></span><span class="d" id="ms-next-d"></span></div>
   <button type="button" class="ms-here" id="ms-here">Here</button>
-  <div class="ms-row"><button type="button" id="ms-skip">Skip</button><button type="button" id="ms-undo">Undo</button><button type="button" id="ms-open" class="save">Done…</button></div>
+  <div class="ms-row"><button type="button" id="ms-skip">Skip</button><button type="button" id="ms-undo">Undo</button>{% if stops %}<button type="button" id="ms-stops">Stops…</button>{% endif %}<button type="button" id="ms-open" class="save">Done…</button></div>
   <div class="ms-status" id="ms-status" role="status"></div>
  </div>
 </div>
@@ -83,6 +102,12 @@
   <button type="button" id="ms-reset">Start again</button>
  </div>
 </div></dialog>
+{% if stops %}<dialog class="ms-list" id="ms-stop-list"><div class="in">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Stops</b>
+  <button type="button" id="ms-stops-close" class="close">Close</button></div>
+ <p style="font-size:13px;color:#64748b;margin:0 0 6px">Tap Here at any stop as you reach it, even one out of order or not placed on the route.</p>
+ <div class="rows" id="ms-stop-rows"></div>
+</div></dialog>{% endif %}
 <script src="{{ url_for('static', filename='tripmeter.js') }}"></script>
 <script src="{{ url_for('static', filename='measure.js') }}"></script>
 </body></html>
