@@ -10,6 +10,15 @@ def _r(x):
 
 
 CP_RE = re.compile(r"\b(cp|checkpoint|check point)\b", re.I)
+# Checkpoint kinds (1.3.0), from the general field's words: Richta's timing controls, timed from the last
+# checkpoint (CP 2, the default) or from the out (CP 3 from out); off-course checkpoints on a trap (a
+# penalty, never timed); and time checks (timed like CP 2, never scored).
+TIME_CHECK_RE = re.compile(r"\b(time[ -]?check|TC)\b", re.I)
+FROM_OUT_RE = re.compile(r"\bfrom[ -](the[ -])?out\b", re.I)
+OFF_COURSE_RE = re.compile(r"\boff[ -]course\b", re.I)
+CP_KINDS = ("last", "out", "off", "check")
+CP_KIND_NAMES = {"last": "Timing control, from the last checkpoint", "out": "Timing control, from the out",
+                 "off": "Off-course checkpoint", "check": "Time check (not scored)"}
 UNTIMED = ("odo", "transit")                      # sections with no speeds, timing or checkpoints
 TITLES = {"odo": "Odometer Check", "transit": "Transit Zone", "rally": "Rally"}
 NEXTMIN = {"NEXTMIN", "NM", "NEXT MINUTE", "NEXT-MINUTE"}
@@ -32,7 +41,9 @@ class Row:
     depart: float = 0.0          # elapsed seconds after any pause
     arrive_clock: float = 0.0    # absolute clock seconds
     depart_clock: float = 0.0
-    is_cp: bool = False
+    is_cp: bool = False             # any checkpoint: hidden from participants
+    cp_kind: str = ""               # last | out | off | check (CP_KINDS)
+    message: str = ""               # shown on a team's phone when the car passes it (live timing); never printed
     master_only: bool = False
     hide_mileage: bool = False   # mileage shown on rally master output only
     hide_leg: bool = False
@@ -177,9 +188,31 @@ def _finish(row):
     g = row.general
     if g.startswith("@"):                 # legacy marker; general is master-only anyway
         row.master_only, g = True, g[1:].strip()
-    row.is_cp = bool(CP_RE.search(g))
+    row.is_cp = bool(CP_RE.search(g) or TIME_CHECK_RE.search(g))
+    if row.is_cp:
+        row.cp_kind = ("check" if TIME_CHECK_RE.search(g) else "off" if OFF_COURSE_RE.search(g)
+                       else "out" if FROM_OUT_RE.search(g) else "last")
     row.general = g
     return row
+
+
+def set_cp_kind(general, kind):
+    """The general field with its checkpoint words changed to `kind` (CP_KINDS), keeping the rest of it:
+    'CP 2 - hidden' as 'out' is 'CP 2 from out - hidden'; as 'check' it's 'TIME CHECK - hidden'."""
+    g = OFF_COURSE_RE.sub("", FROM_OUT_RE.sub("", general or ""))
+    g = re.sub(r"\s{2,}", " ", g).strip()
+    if kind == "check":
+        if not TIME_CHECK_RE.search(g):
+            g = CP_RE.sub("TIME CHECK", g, count=1) if CP_RE.search(g) else ("TIME CHECK " + g).strip()
+        return re.sub(r"(TIME CHECK)\s+\d+\b", r"\1", g)            # a time check has no CP number
+    g = TIME_CHECK_RE.sub("CP", g, count=1)
+    if not CP_RE.search(g):
+        g = ("CP " + g).strip()
+    word = {"out": " from out", "off": " off course"}.get(kind, "")
+    if word:
+        m = re.search(r"\b(cp|checkpoint|check point)\b(\s*\d+)?", g, re.I)
+        g = g[:m.end()] + word + g[m.end():]
+    return g.strip()
 
 
 WHERE_RE = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
@@ -210,9 +243,12 @@ def parse_input(text: str):
 
     Sections: [ODOMETER CHECK], [TRANSIT], [RALLY]  (lines before any header are rally lines)
                A title after a colon replaces the printed heading: [TRANSIT: Lunch stop]
-    Line:      mileage | instruction | speed | pause | suffix | general | position
+    Line:      mileage | instruction | speed | pause | suffix | general | position | message
     Note:      NOTE | text | general   (text in the instruction column only)
-    Out point: OUTPOINT | mileage | instruction | out time | speed | suffix | general | position
+    Out point: OUTPOINT | mileage | instruction | out time | speed | suffix | general | position | message
+
+    position and message are for live timing (1.3.0): where the line is, and what a team's phone shows when
+    the car passes it. Neither is printed.
                out time = clock time (09:51:00) or +minutes after the section starts (+20)
     A leading @ on a mileage shows it on the rally master output only.
     Mileages may have up to 3 decimals; calculations and displays use them rounded to 0.01.
@@ -268,7 +304,7 @@ def parse_input(text: str):
                 add(Row(n, 0.0, parts[1], general=parts[2], is_note=True))
                 continue
             if parts[0].upper() == "OUTPOINT":
-                parts += [""] * (8 - len(parts))
+                parts += [""] * (9 - len(parts))
                 if not parts[3] or not parts[4]:
                     raise ValueError("OUTPOINT needs an out time and a speed")
                 speed = float(parts[4])
@@ -278,19 +314,20 @@ def parse_input(text: str):
                 kind, t, rel = parse_out_time(parts[3])
                 out = _finish(Row(n, mile, parts[2], speed=speed, suffix=parts[5], general=parts[6],
                                   is_out=True, out_kind=kind, out_time=t, out_rel=rel,
-                                  hide_mileage=hide, mileage_raw=mtext, where=_where(parts[7], n, errors)))
+                                  hide_mileage=hide, mileage_raw=mtext, where=_where(parts[7], n, errors),
+                                  message=parts[8]))
                 if cur is not None and cur.kind in UNTIMED:
                     cur.has_out = True
                 cur = Segment("rally", rows=[out], line_no=n, label=pending)   # an out point always starts a timed leg
                 pending = ""
                 segments.append(cur)
                 continue
-            parts += [""] * (7 - len(parts))
+            parts += [""] * (8 - len(parts))
             if cur is None:
                 begin("rally", n)
             mile, hide, mtext = _mile(parts[0])
             row = Row(n, mile, parts[1], suffix=parts[4], general=parts[5], hide_mileage=hide,
-                      mileage_raw=mtext, where=_where(parts[6], n, errors))
+                      mileage_raw=mtext, where=_where(parts[6], n, errors), message=parts[7])
             if cur.kind in UNTIMED:
                 if parts[2] or parts[3]:
                     errors.append(f"Line {n}: speed/pause ignored in {cur.title.lower()}")
@@ -349,6 +386,10 @@ def compute(segments, errors, start=0.0, car=0):
             seg.base = ref
         speed, elapsed, prev, last_cp = None, 0.0, None, 0.0
         for r in seg.rows:
+            if r.cp_kind == "off":        # on a trap, off the route: never timed, mileage optional
+                r.arrive = r.depart = elapsed
+                r.arrive_clock = r.depart_clock = seg.base + elapsed
+                continue
             if r.mileage is None and not r.is_note:   # needed for timed output only
                 errors.append(f"Line {r.line_no}: mileage is required for participant and rally master output")
                 if r.speed is not None:
@@ -370,7 +411,9 @@ def compute(segments, errors, start=0.0, car=0):
             r.arrive = elapsed
             r.arrive_clock = seg.base + elapsed
             if r.is_cp:                   # time for this checkpoint: from the previous CP, or from
-                r.cp_sec = elapsed - last_cp   # the start / out time if it is the first in the segment
+                # the start / out time if it is the first in the segment; a 'from out' timing control
+                # always from the start / out time
+                r.cp_sec = elapsed if r.cp_kind == "out" else elapsed - last_cp
                 last_cp = elapsed
             if r.speed is not None:
                 speed = r.speed

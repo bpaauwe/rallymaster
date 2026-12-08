@@ -64,7 +64,9 @@ def _formulas(r, refs=()):
     start = "ROUND($B$4*86400,0)"
     ref = f"IF(ISNUMBER(AC{p}),AC{p},{start})"          # when the previous timed section ended
     timed = f'AND(B{r}="RALLY",OR(A{r}="LINE",A{r}="OUTPOINT"))'
-    cp_row = f'AND(A{r}="LINE",K{r}="Y",B{r}="RALLY")'
+    # K: Y a checkpoint timed from the last one, OUT one timed from the out, TC a time check (timed like Y,
+    # not scored). Off-course checkpoints are never timed, so they're written as notes.
+    cp_row = f'AND(A{r}="LINE",OR(K{r}="Y",K{r}="OUT",K{r}="TC"),B{r}="RALLY")'
     pause_bit = (f'IF(H{r}="NEXTMIN","Next minute out",'
                  f'IF(ISNUMBER(H{r}),IF(H{r}>0,"Pause "&H{r},""),""))')
     out_bit = (f'IF(A{r}="OUTPOINT",IF(L{r}="TOD","Out time "&INT({sec("M"+str(r))}/3600)&":"&'
@@ -78,15 +80,17 @@ def _formulas(r, refs=()):
             f'IF(L{r}="NEXTMIN",(INT(ROUND(IF(M{r}<>"",M{r}*86400,{ref}),0)/60)+1)*60,'
             f'IF(M{r}<>"",{sec("M"+str(r))},{ref}))))))')
     return {
-        "C": f'IF(A{r}="OUTPOINT","OUT",IF(A{r}="LINE",IF(K{r}="Y","CP",'
-             f'COUNTIFS(A${FIRST}:A{r},"LINE",K${FIRST}:K{r},"<>Y")),""))',
+        "C": f'IF(A{r}="OUTPOINT","OUT",IF(A{r}="LINE",IF(K{r}="TC","TC",IF(OR(K{r}="Y",K{r}="OUT"),"CP",'
+             f'COUNTIFS(A${FIRST}:A{r},"LINE")-COUNTIFS(A${FIRST}:A{r},"LINE",K${FIRST}:K{r},"Y")'
+             f'-COUNTIFS(A${FIRST}:A{r},"LINE",K${FIRST}:K{r},"OUT")-COUNTIFS(A${FIRST}:A{r},"LINE",K${FIRST}:K{r},"TC"))),""))',
         "N": (f'IF(OR(A{r}="LINE",A{r}="OUTPOINT",A{r}="NOTE"),'
               f'MID(IF(F{r}<>"",", "&{F},"")&IF({pause_bit}<>"",", "&{pause_bit},"")'
               f'&IF({out_bit}<>"",", "&{out_bit},"")&IF({cast_bit}<>"",", "&{cast_bit},"")'
               f'&IF(I{r}<>"",", "&{I},""),3,9999),"")'),
         "O": f'IF({timed},{_hms("W"+str(r))},"")',
         "P": f'IF({timed},{_hms("Y"+str(r))},"")',
-        "Q": f'IF({timed},{_clk("AB"+str(r))}&IF(K{r}="Y"," (CP)",""),"")',
+        "Q": (f'IF({timed},{_clk("AB"+str(r))}&IF(K{r}="Y"," (CP)",IF(K{r}="OUT"," (CP from out)",'
+              f'IF(K{r}="TC"," (TC)",""))),"")'),
         "R": f'IF(AND({timed},A{r}="LINE",Z{r}>0),{_clk("AC"+str(r))},"")',
         "S": f'IF(AE{r}="","",INT(ROUND(AE{r},0)/60)&":"&TEXT(MOD(ROUND(AE{r},0),60),"00"))',
         "T": f'IF(G{r}<>"",G{r},IF(ISNUMBER(T{p}),T{p},""))',
@@ -101,7 +105,7 @@ def _formulas(r, refs=()):
         "AB": f"X{r}+Y{r}",
         "AC": f"X{r}+AA{r}",
         "AD": f'IF(A{r}="OUTPOINT",0,IF({cp_row},Y{r},IF(ISNUMBER(AD{p}),AD{p},0)))',
-        "AE": f'IF({cp_row},Y{r}-IF(ISNUMBER(AD{p}),AD{p},0),"")',
+        "AE": f'IF({cp_row},Y{r}-IF(K{r}="OUT",0,IF(ISNUMBER(AD{p}),AD{p},0)),"")',
     }
 
 
@@ -150,7 +154,7 @@ def build_csv(segments, errors, title, subtitle, date_text, start_sec, car):
         r += 1
         for x in seg.rows:
             inp = {"B": kind, "F": _safe(x.instruction), "J": _safe(x.general)}
-            if x.is_note:
+            if x.is_note or x.cp_kind == "off":           # an off-course checkpoint is never timed
                 inp["A"] = "NOTE"
             else:
                 inp["A"] = "OUTPOINT" if x.is_out else "LINE"
@@ -158,7 +162,7 @@ def build_csv(segments, errors, title, subtitle, date_text, start_sec, car):
                 inp["E"] = "Y" if x.hide_mileage else ""
                 inp["G"] = _num(x.speed)
                 inp["I"] = _safe(x.suffix)
-                inp["K"] = "Y" if x.is_cp else ""
+                inp["K"] = {"last": "Y", "out": "OUT", "check": "TC"}.get(x.cp_kind, "")
                 if x.next_min:
                     inp["H"] = "NEXTMIN"
                 elif x.pause:

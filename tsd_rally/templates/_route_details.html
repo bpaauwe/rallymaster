@@ -16,6 +16,7 @@
   <button type="submit" form="route-form" formaction="{{ save_url }}" formmethod="post" formtarget="_self" name="action" value="new_version" data-save>Save as new version</button>
   <a href="{{ url_for('library.route_page', rid=route.id) }}">View route page</a>
   {% if route.kind == 'drive' %}<a href="{{ url_for('drive_positions.page', rid=route.id) }}">Positions</a>{% endif %}
+  {% if route.kind == 'tsd' %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints</a>{% endif %}
   {% if route.kind in measure_kinds %}<a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>{% endif %}{% endif %}
  </div>
 </div>

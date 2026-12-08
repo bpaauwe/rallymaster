@@ -34,6 +34,21 @@ def plain(text):
     return re.sub(r"\s+", " ", re.sub(r"\*+", "", (text or "").replace("\\n", " "))).strip()
 
 
+def control_tags(segments):
+    """{line: tag} for a TSD route's checkpoints: timing controls and off-course checkpoints are CP 1, CP 2...
+    in route order; time checks TC 1, TC 2..."""
+    tags, cp, tc = {}, 0, 0
+    for seg in segments:
+        for r in seg.rows:
+            if r.cp_kind == "check":
+                tc += 1
+                tags[r.line_no] = f"TC {tc}"
+            elif r.is_cp:
+                cp += 1
+                tags[r.line_no] = f"CP {cp}"
+    return tags
+
+
 def _mileage_text(r):
     return r.mileage_raw or ("" if r.mileage is None else f"{r.mileage:.2f}")
 
@@ -47,18 +62,18 @@ def lines(kind, body):
     if kind == "tsd":
         segments, _ = tsd.parse_input(body)
         tsd.number_rows(segments)
-        cps, prev = 0, None
+        tags, prev = control_tags(segments), None
         for seg in segments:
             for r in seg.rows:
-                if r.is_note:                       # nothing to measure on a TSD note
-                    continue
+                if r.is_note or r.cp_kind == "off":  # nothing to measure on a note; an off-course checkpoint
+                    continue                         # is off the route (placed on the Checkpoints page)
                 restart = prev is not None and r.mileage is not None and r.mileage < prev - 0.005
                 if r.mileage is not None:
                     prev = r.mileage
                 tag = label = ""
                 if r.is_cp:
-                    cps += 1
-                    tag, label = f"CP {cps}", f"CP {cps} here"
+                    tag = tags[r.line_no]
+                    label = ("Time check" if r.cp_kind == "check" else tag) + " here"
                 elif r.is_out:
                     tag, label = "Out point", "Out point here"
                 out.append({"key": f"L{r.line_no}", "line": r.line_no, "num": r.num, "note": False, "restart": restart,
@@ -238,26 +253,30 @@ def save_stops(route, vid, taps, ls, line_mileages):
 # ---------------------------------------------------------------- TSD checkpoints for Richta
 
 RICHTA = {"tod": "CZT", "nextmin": "Flying Start Next Minute"}
+RICHTA_CP = {"last": "Timing control, from the last checkpoint", "out": "Timing control, from the out",
+             "off": "Off-course checkpoint", "check": "Time check"}
 
 
 def checkpoints(text):
-    """A TSD route's out points and checkpoints, in route order: [{n, what, instruction, mileage, lat, lon,
-    richta}]. Richta's checkpoint types: an out point with TOD is CZT (Car Zero Time), with NEXTMIN Flying
-    Start Next Minute; a checkpoint is Since last CP."""
+    """A TSD route's out points and checkpoints, in route order: [{line, n, kind, instruction, mileage, lat,
+    lon, richta, out, message, general}]. In Richta's words: an out point with TOD is CZT (Car Zero Time), with
+    NEXTMIN Flying Start Next Minute; a checkpoint is a timing control (from the last checkpoint, or from the
+    out), an off-course checkpoint, or a time check."""
     segments, _ = tsd.parse_input(routeinfo.split_header(text)[1])
     tsd.number_rows(segments)
-    out, cps = [], 0
+    tags = control_tags(segments)
+    out = []
     for seg in segments:
         for r in seg.rows:
             if not (r.is_cp or r.is_out):
                 continue
-            if r.is_cp:
-                cps += 1
-            out.append({"n": f"CP {cps}" if r.is_cp else "Out point", "instruction": plain(r.instruction),
-                        "mileage": _mileage_text(r).lstrip("@"),
+            out.append({"line": r.line_no, "n": tags.get(r.line_no, "Out point"), "kind": r.cp_kind or "outpoint",
+                        "instruction": plain(r.instruction), "mileage": _mileage_text(r).lstrip("@"),
                         "lat": f"{r.where[0]:.6f}" if r.where else "", "lon": f"{r.where[1]:.6f}" if r.where else "",
-                        "richta": "Since last CP" if r.is_cp else RICHTA.get(r.out_kind, ""),
-                        "out": ("NEXTMIN" if r.out_kind == "nextmin" else "TOD" if r.out_kind == "tod" else "") if r.is_out else ""})
+                        "where": list(r.where) if r.where else None,
+                        "richta": RICHTA_CP.get(r.cp_kind, "") if r.is_cp else RICHTA.get(r.out_kind, ""),
+                        "out": ("NEXTMIN" if r.out_kind == "nextmin" else "TOD" if r.out_kind == "tod" else "") if r.is_out else "",
+                        "message": r.message, "general": r.general})
     return out
 
 
@@ -267,7 +286,8 @@ def checkpoints_csv(text, title):
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\r\n")
     w.writerow(["Route", title])
-    w.writerow(["Checkpoint", "Instruction", "Mileage", "Latitude", "Longitude", "Richta checkpoint type", "Out time"])
+    w.writerow(["Checkpoint", "Instruction", "Mileage", "Latitude", "Longitude", "Richta checkpoint type", "Out time",
+                "Message"])
     for c in checkpoints(text):
-        w.writerow([c["n"], c["instruction"], c["mileage"], c["lat"], c["lon"], c["richta"], c["out"]])
+        w.writerow([c["n"], c["instruction"], c["mileage"], c["lat"], c["lon"], c["richta"], c["out"], c["message"]])
     return "﻿" + buf.getvalue()
