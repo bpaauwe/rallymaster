@@ -1543,7 +1543,7 @@ None. All five were answered on Dec 6.
 
 ## Phase 9: TSD rallies timed by Car Rallys (1.3.0, in design)
 
-Design Dec 6, 2026; decisions the same evening. Mock-ups 63 to 70 (`sources/tsd_live_mockups.py`).
+Design Dec 6, 2026; decisions Dec 6 and 8. Mock-ups 63 to 70 (`sources/tsd_live_mockups.py`).
 
 TSD rallies run on Richta today: the app makes the sheets, and Richta's app does the timing and scoring. 1.3.0 lets a TSD event be timed and scored by Car Rallys instead, using the live engine the other types use: teams join on their phones, the phones work without signal, and there's a live board and results. Richta stays: switching clubs over will be slow, so **every TSD event can still be timed by Richta**, exactly as today.
 
@@ -1564,6 +1564,14 @@ TSD rallies run on Richta today: the app makes the sheets, and Richta's app does
 - **No throw-outs per car.** The organizer can **throw out a checkpoint** for everyone (a misplaced checkpoint, say), with a reason, and the results recalculate.
 - **Classes are a club setting.** The club keeps a list of classes (equipment, or novice and expert). Each team in a live TSD event is given one, and each class has its own results.
 - **The phone never shows which instruction the car is on.**
+- **Defaults** (Dec 8):
+  - 1 point a second;
+  - at most 60 a checkpoint;
+  - a missed checkpoint 60;
+  - an off-course checkpoint 60;
+  - a NEXTMIN minimum wait of 30 s.
+- **Results by class and for all cars** (Dec 8).
+- **A checkpoint counts once** (Dec 8). Once a car has passed a checkpoint of any kind, passing it again is ignored. An off-course checkpoint passed into a trap and back out is one penalty; a timing control driven past twice keeps its first time.
 
 ### Out points
 
@@ -1632,7 +1640,7 @@ The route's checkpoints are what Richta calls **timing controls**, plus two kind
 
 ### Results (68, 69)
 
-- **Per class**, each with its own places, and all cars together. A grid of cars by checkpoints shows the points for each, the number on time, and the total.
+- **Per class**, each with its own places, and **All cars** together. A grid of cars by checkpoints shows the points for each, the number on time, and the total.
   - Lowest total wins.
   - Ties are shown as ties (2=), ordered within the tie as decided above.
   - Time checks aren't in the grid.
@@ -1672,14 +1680,7 @@ The route's checkpoints are what Richta calls **timing controls**, plus two kind
 
 ### Open questions
 
-- [ ] **Defaults:**
-  - 1 point a second;
-  - at most 60 a checkpoint;
-  - a missed checkpoint 60;
-  - an off-course checkpoint 60;
-  - a NEXTMIN minimum wait of 30 s.
-- [ ] **All cars together:** should the results also have an overall list across classes, or classes only?
-- [ ] **An off-course checkpoint passed twice** (in and back out of a trap): one penalty, as assumed?
+None. All were answered by Dec 8.
 
 ## Open questions
 
