@@ -100,7 +100,8 @@ def club(slug):
     return render_template("club.html", club=c, role=role, admin=admin, organizer=perms.is_organizer(g.user, c["id"]),
                            site_admin=perms.is_site_admin(g.user), member_roles=member_roles(g.user),
                            members=members, pending=pending, mine=mine, n_routes=n_routes, ROLES=ROLES,
-                           gis=gi_versions(c["id"]) if role or admin else [], MAX_GI=MAX_GI)
+                           gis=gi_versions(c["id"]) if role or admin else [], MAX_GI=MAX_GI,
+                           classes=db.all("SELECT * FROM club_classes WHERE club_id = ? ORDER BY position, id", c["id"]))
 
 
 def member_roles(user):
@@ -189,6 +190,52 @@ def members(slug):
             db.update("club_members", "club_id = ? AND user_id = ?", [c["id"], uid], role=f["role"])
             flash("Role changed.")
     return redirect(url_for("clubs.club", slug=slug))
+
+
+@bp.route("/clubs/<slug>/classes", methods=["POST"])
+@auth.login_required
+def save_classes(slug):
+    """The club's classes for TSD rallies timed by Car Rallys (club admins): add, rename, move up, remove.
+    A removed class is taken off its teams."""
+    c = get_club(slug)
+    if not perms.is_club_admin(g.user, c["id"]):
+        abort(403)
+    f = request.form
+    back = redirect(url_for("clubs.club", slug=slug) + "#classes")
+    action, name = f.get("action"), (f.get("name") or "").strip()[:40]
+    rows = db.all("SELECT * FROM club_classes WHERE club_id = ? ORDER BY position, id", c["id"])
+    cls = next((r for r in rows if r["id"] == f.get("class_id", type=int)), None)
+    taken = {r["name"].lower(): r["id"] for r in rows}
+    if action == "add":
+        if not name:
+            flash("Give the class a name.")
+        elif name.lower() in taken:
+            flash(f"The club already has a class called {name}.")
+        else:
+            db.insert("club_classes", club_id=c["id"], name=name, position=len(rows))
+            flash(f"Added the {name} class.")
+        return back
+    if cls is None:
+        abort(404)
+    if action == "rename":
+        if not name or taken.get(name.lower(), cls["id"]) != cls["id"]:
+            flash("That name is empty or already used.")
+        else:
+            db.update("club_classes", "id = ?", [cls["id"]], name=name)
+            flash(f"Renamed it {name}.")
+    elif action == "up":
+        i = [r["id"] for r in rows].index(cls["id"])
+        if i:
+            order = [r["id"] for r in rows]
+            order[i - 1], order[i] = order[i], order[i - 1]
+            for pos, cid in enumerate(order):
+                db.update("club_classes", "id = ?", [cid], position=pos)
+    elif action == "remove":
+        n = db.one("SELECT COUNT(*) AS n FROM teams WHERE class_id = ?", cls["id"])["n"]
+        db.run("UPDATE teams SET class_id = NULL WHERE class_id = ?", cls["id"])
+        db.run("DELETE FROM club_classes WHERE id = ?", cls["id"])
+        flash(f"Removed the {cls['name']} class" + (f"; {n} team{'s' if n != 1 else ''} need{'' if n != 1 else 's'} another." if n else "."))
+    return back
 
 
 @bp.route("/clubs/<slug>/settings", methods=["POST"])

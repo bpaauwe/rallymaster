@@ -175,6 +175,9 @@ def create_app(config=None):
     app.register_blueprint(share.bp)
     import tsd_checkpoints
     app.register_blueprint(tsd_checkpoints.bp)
+    import tsd_live
+    app.register_blueprint(tsd_live.bp)
+    app.jinja_env.globals.update(team_classes=tsd_live.team_classes)
     register_sheet_routes(app)
     import importer
     app.cli.add_command(importer.import_routes)

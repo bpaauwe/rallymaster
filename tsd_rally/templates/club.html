@@ -82,6 +82,25 @@
     <tr><td>{{ what }}</td><td>{{ m }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</tbody></table>
    <p class="tiny muted" style="margin:12px 0 0">Separately, every route has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
   </section>
+  {% if admin or classes %}<section class="card stack" id="classes" style="gap:10px">
+   <div><h2 style="margin:0">Classes</h2><span class="small muted">For TSD rallies timed by Car Rallys: each team is given one, and each class has its own results{% if not classes %}, as well as all cars together{% endif %}.</span></div>
+   {% for c in classes %}
+   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+    {% if admin %}<form method="post" action="{{ url_for('clubs.save_classes', slug=club.slug) }}" class="row" style="gap:6px;flex:1;min-width:14rem">
+     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="class_id" value="{{ c.id }}">
+     <input name="name" value="{{ c.name }}" maxlength="40" aria-label="Class name" style="flex:1;min-width:0">
+     <button class="small" name="action" value="rename">Rename</button>
+     {% if not loop.first %}<button class="small" name="action" value="up" aria-label="Move {{ c.name }} up">↑</button>{% endif %}
+     <button class="small" name="action" value="remove" onclick="return confirm('Remove the {{ c.name }} class? Teams in it will need another.')">Remove</button></form>
+    {% else %}<span>{{ c.name }}</span>{% endif %}
+   </div>
+   {% else %}<p class="small muted" style="margin:0">No classes yet: every car is in one list.</p>
+   {% endfor %}
+   {% if admin %}<form method="post" action="{{ url_for('clubs.save_classes', slug=club.slug) }}" class="row" style="gap:6px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add">
+    <input name="name" maxlength="40" placeholder="Equipped, Unequipped, Novice…" aria-label="New class" style="flex:1;min-width:0">
+    <button class="small">Add a class</button></form>{% endif %}
+  </section>{% endif %}
   {% if admin %}<section class="card">
    <h2>Club settings</h2>
    <form method="post" action="{{ url_for('clubs.settings', slug=club.slug) }}" class="stack" style="gap:12px">

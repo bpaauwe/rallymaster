@@ -1699,6 +1699,35 @@ Built Dec 8, 2026.
 - 351 tests pass.
 
 
+### As built: the event's timing, scoring and classes (step 3)
+
+Built Dec 9, 2026 (`tsd_live.py`).
+
+- **Timing and scoring**, a section on a TSD event's page in every stage:
+  - **Timing: Richta / Car Rallys** with **Switch**. It's `settings.timing`, Richta by default, and can be switched either way until the event closes. Switching to Richta hides the live sections, with the teams and anything recorded kept; switching back shows them again.
+  - The scoring settings (`settings.tsd`): points per second or per 1/100 minute, the cap, the missed and off-course scores, the NEXTMIN minimum wait, and when teams see their result. The defaults are 1, second, 60, 60, 60, 30 s, and at the checkpoint. Nonsense values keep the old ones.
+  - The route's out points and checkpoints: kind, message, and whether each has a position. Links to the Checkpoints page, Measure on a phone, and the Checkpoints CSV.
+- **Live when timed by Car Rallys:** `live.event_is_live(e, kind)` replaces `is_live(kind)` wherever an event is at hand, so a TSD event timed by Car Rallys has teams, sign-up, the board and the stages' live rules.
+- **Going active** is blocked, with the reasons on the page and in the message, until:
+  - the route has a checkpoint, and every out point and checkpoint has a position;
+  - every team has a car number;
+  - every team has a class, if the club has classes.
+- **Club classes:**
+  - A Classes section on the club's page. Club admins add, rename, move up and remove; others see the list.
+  - A removed class is taken off its teams.
+  - Table `club_classes`; `teams.class_id`.
+- **A team's class:**
+  - A Class field in the event page's add and edit team forms, shown when the event is timed by Car Rallys and the club has classes.
+  - Self sign-up asks for it ("Choose your class").
+  - The live board's team form leaves it as it is.
+- **The team's phone** (`play/tsd.html`), for now:
+  - its car number and class;
+  - "Timing for this event is by Richta" when switched to Richta;
+  - otherwise what the phone will do on the day. The timing itself is step 4.
+- **A fix on the way:** the Checkpoints page now leaves a checkpoint's position or message alone when the form doesn't send it.
+- 356 tests pass.
+
+
 ### Build order
 
 1. This design and the mock-ups.

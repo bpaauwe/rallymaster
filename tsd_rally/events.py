@@ -393,6 +393,7 @@ def event(eid):
         pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
         kind_label=route_kinds.label(route["kind"]), live=lv, stage=stage, n_teams=n_teams,
         units_label=units.SYSTEMS, unit=live.units_of(e), drive=__import__("drive_mode").context(e, can_edit),
+        timing=__import__("tsd_live").context(e, route, can_edit),
         results=_results_summary(e, route) if lv and st == "closed" else None)
 
 
@@ -428,11 +429,17 @@ def change_stage(eid):
     e = editable_event(eid)
     st = stages.status(e)
     route = route_for_version(e["route_version_id"])
-    is_live = live.is_live(route["kind"])
+    is_live = live.event_is_live(e, route["kind"])
     action = request.form.get("action")
     back = redirect(url_for("events.event", eid=eid))
     if action == "forward" and stages.FORWARD.get(st):
         to = stages.FORWARD[st]
+        if to == "active" and route["kind"] == "tsd" and is_live:
+            import tsd_live
+            blocks = tsd_live.active_blocks(e)
+            if blocks:
+                flash("The event can't go active yet. " + " ".join(blocks))
+                return back
         if to == "active" and is_live:
             n_tests, n_marks = stages.test_summary(eid)
             if n_tests:
@@ -472,7 +479,7 @@ def copy(eid):
     skip = {"id", "status", "live_status", "join_code", "created_by", "created_at", "updated_at", "title"}
     values = {k: e[k] for k in e.keys() if k not in skip}
     route = route_for_version(e["route_version_id"])
-    if live.is_live(route["kind"]):
+    if live.event_is_live(e, route["kind"]):
         values["car_count"] = 1
     new = db.insert("events", **values, title=f"{e['title']} (copy)", status="draft", live_status="viewing",
                     created_by=g.user["id"], created_at=stamp, updated_at=stamp)
@@ -481,7 +488,7 @@ def copy(eid):
         db.insert("event_organizers", event_id=new, user_id=o["user_id"], role=o["role"])
     for d in db.all("SELECT * FROM event_documents WHERE event_id = ?", eid):
         row = {k: d[k] for k in d.keys() if k != "event_id"}
-        if live.is_live(route["kind"]) and row["kind"] in stages.PER_CAR:
+        if live.event_is_live(e, route["kind"]) and row["kind"] in stages.PER_CAR:
             row["copies"] = 1
         db.insert("event_documents", event_id=new, **row)
     flash("Copied to a new draft event. Set its date, then open it when you're ready.")
@@ -505,7 +512,7 @@ def details(eid):
         return redirect(url_for("events.event", eid=eid))
     f = request.form
     route = route_for_version(e["route_version_id"])
-    is_live = live.is_live(route["kind"])
+    is_live = live.event_is_live(e, route["kind"])
     source = f.get("logo_source") if f.get("logo_source") in ("club", "own", "none") else e["logo_source"]
     logo = f["logo"] if sheet.logo_bytes(f.get("logo")) else e["logo"]
     if source == "own" and not logo:

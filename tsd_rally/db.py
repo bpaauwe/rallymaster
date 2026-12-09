@@ -179,6 +179,16 @@ BEGIN DELETE FROM share_links WHERE kind = 'event' AND target_id = OLD.id; END;
 -- Live events (photo rally, poker run...): the teams that run them from their phones. No accounts:
 -- a phone joins a team with the team's code (from its printed card), or the team signs itself up
 -- with the event's code when the organizer allows it.
+-- A club's classes for TSD rallies timed by Car Rallys (equipment, or novice and expert): each team in
+-- such an event has one, and each class has its own results.
+CREATE TABLE IF NOT EXISTS club_classes (
+    id INTEGER PRIMARY KEY,
+    club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (club_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS teams (
     id INTEGER PRIMARY KEY,
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -502,6 +512,8 @@ ADDED_COLUMNS = [
     ("checkins", "note", "TEXT NOT NULL DEFAULT ''"),
     # event stages (stages.py)
     ("teams", "prerun", "INTEGER NOT NULL DEFAULT 0"),             # may run the event before it's active
+    # live TSD rallies (tsd_live.py): a team's class, one of its club's
+    ("teams", "class_id", "INTEGER REFERENCES club_classes(id) ON DELETE SET NULL"),
     # stops in a table (stopstore.py): drafts become whole stops; the old text is kept for one release
     ("stop_drafts", "kind", "TEXT"),
     ("stop_drafts", "seq", "INTEGER"),

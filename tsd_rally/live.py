@@ -43,8 +43,15 @@ BASE_RE = re.compile(r"^https?://[A-Za-z0-9._~:/\-\[\]@%]+$")
 
 
 def is_live(route_kind):
-    """Does this route type run live from phones?"""
+    """Does this route type run live from phones? (A TSD rally runs live when its event is timed by Car
+    Rallys: event_is_live.)"""
     return bool(kinds.get(route_kind).stop_kinds)
+
+
+def event_is_live(e, route_kind):
+    """Does this event run live from phones: a live route type, or a TSD rally timed by Car Rallys?"""
+    import tsd_live
+    return is_live(route_kind) or tsd_live.app_timed(e, route_kind)
 
 
 def settings(e):
@@ -130,7 +137,7 @@ def organizer_event(eid, edit=True, content=True):
         abort(403)
     if not edit and content and not perms.can_see_event_content(e, g.user):
         abort(403)
-    if not is_live(route["kind"]):
+    if not event_is_live(e, route["kind"]):
         abort(404)
     return e, route
 
@@ -141,7 +148,7 @@ def teams_of(eid):
 
 def event_context(e, route):
     """What the event page's Live event section needs (None for a printed-only event)."""
-    if not is_live(route["kind"]):
+    if not event_is_live(e, route["kind"]):
         return None
     import photo
     teams = [dict(t) for t in teams_of(e["id"])]
@@ -243,6 +250,14 @@ def _team_values(f):
             "navigator": (f.get("navigator") or "").strip()[:80]}, None
 
 
+def _with_class(e, f, values):
+    """A team's class, for a TSD event timed by Car Rallys (tsd_live): kept as it is when the form has none."""
+    import tsd_live
+    if "class_id" in f:
+        values["class_id"] = tsd_live.class_id_from(e, f.get("class_id"))
+    return values
+
+
 def _prerun(e, f, team=None):
     """A team's pre-run permission: given while the event is open (and taken away when it goes active)."""
     if stages.status(e) != "open":
@@ -309,6 +324,7 @@ def save_team(eid):
     if problem:
         flash(problem)
         return back
+    values = _with_class(e, f, values)
     if _car_taken(eid, values["car_no"], team["id"] if team else None):
         flash(f"Car {values['car_no']} is already in this event.")
         return back
@@ -484,6 +500,11 @@ def signup(code):
         values, problem = _team_values(form)
         if not problem and values["car_no"] is None:
             problem = "Enter your car number."
+        if not problem:
+            import tsd_live
+            values = _with_class(e, form, values)
+            if tsd_live.team_classes(e) and not values.get("class_id"):
+                problem = "Choose your class."
         if not problem and _car_taken(e["id"], values["car_no"]):
             problem = f"Car {values['car_no']} has already signed up. Check your number, or ask the organizer."
         if not problem:

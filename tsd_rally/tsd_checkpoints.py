@@ -65,8 +65,12 @@ def page(rid):
             if c["kind"] != "outpoint" and kind in tsd.CP_KINDS and kind != c["kind"]:
                 f["general"] = tsd.set_cp_kind(c["general"], kind)
             msg = (request.form.get(f"msg_{n}") or "").strip()
-            if msg != c["message"]:
+            if f"msg_{n}" in request.form and msg != c["message"]:
                 f["message"] = msg
+            if f"lat_{n}" not in request.form and f"lon_{n}" not in request.form:    # not on the form: as it is
+                if f:
+                    changes[n] = f
+                continue
             lat, lon = (request.form.get(f"lat_{n}") or "").strip(), (request.form.get(f"lon_{n}") or "").strip()
             where = ""
             if lat or lon:
