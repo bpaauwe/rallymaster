@@ -11,6 +11,8 @@
   <label class="f" style="min-width:0"><span>Car number</span><input name="car_no" inputmode="numeric" value="{{ form.car_no or '' }}" required></label>
   <label class="f" style="min-width:0"><span>Team name</span><input name="name" value="{{ form.name or '' }}" required></label>
  </div>
+ {% set cls = team_classes(e) %}{% if cls %}<label class="f"><span>Class</span><select name="class_id" required><option value="">Choose your class…</option>
+  {% for c in cls %}<option value="{{ c.id }}"{% if form.class_id|string == c.id|string %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>{% endif %}
  <label class="f"><span>Driver <span class="muted">(optional)</span></span><input name="driver" value="{{ form.driver or '' }}"></label>
  <label class="f"><span>Navigator <span class="muted">(optional)</span></span><input name="navigator" value="{{ form.navigator or '' }}"></label>
  <span class="tiny muted">Car numbers are unique in this event.</span>

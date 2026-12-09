@@ -181,6 +181,59 @@
 </details>{% endif %}
 {% endmacro %}
 
+{% macro sec_timing(open=false) %}
+{% if timing %}{% set tm = timing %}{% set sc = tm.scoring %}<details class="card fold" id="timing"{% if open %} open{% endif %}>
+ <summary><h2>Timing and scoring</h2><span class="peek">{{ 'by Car Rallys' if tm.timing == 'app' else 'by Richta' }}</span></summary>
+ <div class="stack fold-body" style="gap:12px">
+  {% if tm.can_edit and tm.can_switch %}
+  <form method="post" action="{{ url_for('tsd_live.save', eid=e.id) }}" class="row" style="gap:10px;flex-wrap:wrap;align-items:center"
+        onsubmit="return confirm(this.timing.value === 'app' ? 'Time this event with Car Rallys? Teams join on their phones, which time each car at the checkpoints.' : 'Time this event with Richta? The phones stop timing; anything they recorded is kept, in case you switch back.')">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="switch">
+   <b>Timing</b>
+   <label class="row" style="gap:6px"><input type="radio" name="timing" value="richta"{% if tm.timing != 'app' %} checked{% endif %}> Richta</label>
+   <label class="row" style="gap:6px"><input type="radio" name="timing" value="app"{% if tm.timing == 'app' %} checked{% endif %}> Car Rallys</label>
+   <button class="small">Switch</button>
+  </form>
+  {% else %}<p style="margin:0"><b>Timing: {{ 'Car Rallys' if tm.timing == 'app' else 'Richta' }}.</b></p>{% endif %}
+  <p class="small muted" style="margin:0">{% if tm.timing == 'app' %}Each team's phone times its car at the checkpoints by GPS, shows its out times, and works without signal; the live board and results come from the phones.{% else %}Richta does the timing and scoring, as before. Car Rallys can do it instead: each team's phone times its car at the checkpoints.{% endif %}
+   The sheets print the same either way, and the timing can be switched until the event closes; nothing recorded is lost.</p>
+  {% if tm.timing == 'app' %}
+  <form method="post" action="{{ url_for('tsd_live.save', eid=e.id) }}" class="stack" style="gap:10px">
+   <style>.tsd-sc{display:grid;grid-template-columns:13rem 1fr;gap:10px;align-items:center}.tsd-sc span{display:flex;gap:6px;flex-wrap:wrap;align-items:center}@media (max-width:640px){.tsd-sc{grid-template-columns:1fr;gap:4px}}</style>
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="scoring">
+   {% set ro = not (tm.can_edit and tm.can_switch) %}
+   <div class="tsd-sc"><b>Score</b><span>
+    <input name="points" value="{{ sc.points }}" inputmode="decimal" style="width:4rem" aria-label="Points"{% if ro %} disabled{% endif %}> point{{ 's' if sc.points != 1 }} per
+    <select name="unit" aria-label="Unit"{% if ro %} disabled{% endif %}>{% for k, u in tm.units.items() %}<option value="{{ k }}"{% if k == sc.unit %} selected{% endif %}>{{ u[0] }}</option>{% endfor %}</select>
+    early or late, at most <input name="cap" value="{{ sc.cap }}" inputmode="numeric" style="width:4.5rem" aria-label="Most points a checkpoint"{% if ro %} disabled{% endif %}> a checkpoint</span></div>
+   <div class="tsd-sc"><b>A missed checkpoint</b><span><input name="missed" value="{{ sc.missed }}" inputmode="numeric" style="width:4.5rem" aria-label="Missed checkpoint points"{% if ro %} disabled{% endif %}> points</span></div>
+   <div class="tsd-sc"><b>An off-course checkpoint</b><span><input name="off_course" value="{{ sc.off_course }}" inputmode="numeric" style="width:4.5rem" aria-label="Off-course checkpoint points"{% if ro %} disabled{% endif %}> points, once</span></div>
+   <div class="tsd-sc"><b>NEXTMIN out times</b><span>at least
+    <select name="min_wait" aria-label="Minimum wait"{% if ro %} disabled{% endif %}>{% for m in tm.min_waits %}<option value="{{ m }}"{% if m == sc.min_wait %} selected{% endif %}>{{ m }} s</option>{% endfor %}</select>
+    after arriving; no two cars get the same minute when the phone has signal</span></div>
+   <div class="tsd-sc"><b>Teams see their result</b><span>
+    <select name="show" aria-label="Teams see their result"{% if ro %} disabled{% endif %}>{% for k, v in tm.show.items() %}<option value="{{ k }}"{% if k == sc.show %} selected{% endif %}>{{ v|lower if not loop.first else v }}</option>{% endfor %}</select></span></div>
+   {% if not ro %}<div><button class="primary">Save scoring</button></div>{% endif %}
+  </form>
+  {% endif %}
+  <div>
+   <h3 style="margin:4px 0 6px;font-size:16px">Checkpoints and out points</h3>
+   {% if tm.controls %}
+   <div style="overflow-x:auto"><table class="t small"><tr><th></th><th>Where</th><th>Mileage</th><th>Kind</th><th>Message</th><th>Position</th></tr>
+    {% for c in tm.controls %}<tr><td><b>{{ c.n }}</b></td><td>{{ c.instruction }}</td><td>{{ c.mileage or '—' }}</td><td>{{ c.richta }}{% if c.out %} ({{ c.out }}){% endif %}</td>
+     <td>{{ c.message }}</td><td>{% if c.where %}<span style="color:#15803d;font-weight:600">✓</span>{% else %}<span style="color:#b45309;font-weight:600">none</span>{% endif %}</td></tr>{% endfor %}</table></div>
+   {% else %}<p class="small muted" style="margin:0">The route has no out points or checkpoints.</p>{% endif %}
+   <p class="small" style="margin:6px 0 0">{% if tm.can_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number) }}">Checkpoints (CSV, for Richta)</a>
+    {% if tm.timing == 'app' and tm.missing %}<br><span class="muted">Positions are saved as a new version of the route: use that version for the event.</span>{% endif %}</p>
+  </div>
+  {% if tm.timing == 'app' %}
+   <p class="small muted" style="margin:0">Every team needs a car number{% if tm.classes %} and a class ({{ tm.classes|map(attribute='name')|join(', ') }}){% else %}. Classes, with results of their own, are set on the <a href="{{ url_for('clubs.club', slug=tm.club.slug) }}#classes">club's page</a>{% endif %}.</p>
+   {% if tm.blocks %}<div class="notice small" style="margin:0"><b>Before the event can go active:</b><ul style="margin:4px 0 0;padding-left:1.2rem">{% for b in tm.blocks %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
+  {% endif %}
+ </div>
+</details>{% endif %}
+{% endmacro %}
+
 {% macro sec_area(open=false) %}
 {% if live and live.area %}{% set ar = live.area %}{% set aro = '' if ar.editable else ' disabled' %}
 <details class="card fold" id="area"{% if open %} open{% endif %}>
@@ -340,6 +393,7 @@
     <label class="f"><span>Car</span><input name="car_no" inputmode="numeric" value="{{ t.car_no if t.car_no is not none else '' }}"></label>
     <label class="f"><span>Team name</span><input name="name" value="{{ t.name }}" required maxlength="80"></label>
    </div>
+   {% with team = t %}{% include '_team_class.html' %}{% endwith %}
    <div class="add-grid even">
     <label class="f"><span>Driver <span class="opt">(optional)</span></span><input name="driver" value="{{ t.driver }}" maxlength="80"></label>
     <label class="f"><span>Navigator <span class="opt">(optional)</span></span><input name="navigator" value="{{ t.navigator }}" maxlength="80"></label>
@@ -373,6 +427,7 @@
    <label class="f"><span>Car</span><input name="car_no" inputmode="numeric"></label>
    <label class="f"><span>Team name</span><input name="name" required></label>
   </div>
+  {% with team = none %}{% include '_team_class.html' %}{% endwith %}
   <div class="add-grid even">
    <label class="f"><span>Driver <span class="opt">(optional)</span></span><input name="driver"></label>
    <label class="f"><span>Navigator <span class="opt">(optional)</span></span><input name="navigator"></label>
@@ -486,16 +541,16 @@
   <div class="notice">You're a helper for this event. Its route, photos, live board and print list open to you when the event is active.</div>
   {% if live %}{{ sec_teams(true) }}{% endif %}
  {% elif st == 'draft' %}
-  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_area() }}{{ sec_drive() }}{{ sec_print() }}
+  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_timing(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_area() }}{{ sec_drive() }}{{ sec_print() }}
  {% elif st == 'open' %}
-  {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_live(true) }}{{ sec_area() }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
-  {% else %}{{ sec_details(true) }}{{ sec_drive(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
+  {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_timing() }}{{ sec_live(true) }}{{ sec_area() }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+  {% else %}{{ sec_details(true) }}{{ sec_timing(true) }}{{ sec_drive(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
  {% elif st == 'active' %}
-  {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_area() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}
-  {% else %}{{ sec_print(true) }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+  {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_timing() }}{{ sec_area() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}
+  {% else %}{{ sec_print(true) }}{{ sec_timing() }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
  {% else %}
-  {% if live %}{{ sec_results() }}{% if results is none %}{{ sec_links() }}{% endif %}{{ sec_print() }}{{ sec_details() }}{{ sec_teams() }}{{ sec_route() }}
-  {% else %}{{ sec_print(true) }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+  {% if live %}{{ sec_results() }}{% if results is none %}{{ sec_links() }}{% endif %}{{ sec_print() }}{{ sec_timing() }}{{ sec_details() }}{{ sec_teams() }}{{ sec_route() }}
+  {% else %}{{ sec_print(true) }}{{ sec_timing() }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
  {% endif %}
  </div>
 

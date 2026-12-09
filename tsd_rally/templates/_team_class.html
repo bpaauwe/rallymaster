@@ -1,0 +1,4 @@
+{# A team's class, in the team forms of a TSD event timed by Car Rallys (tsd_live.team_classes): one of the
+   club's classes. Needs: e; team (or none) for its current class. #}
+{% set cls = team_classes(e) %}{% if cls %}<label class="f"><span>Class</span><select name="class_id" required>
+ <option value="">Choose…</option>{% for c in cls %}<option value="{{ c.id }}"{% if team and team.class_id == c.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>{% endif %}

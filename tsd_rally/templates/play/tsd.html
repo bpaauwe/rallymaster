@@ -1,0 +1,18 @@
+{% extends 'play/base.html' %}
+{% from 'play/_run.html' import top %}
+{% block title %}{{ team.name }} - Car Rallys{% endblock %}
+{% block main %}
+{# A TSD rally team's phone (1.3.0). Step 3: who they are and the event's timing; the timing itself comes in step 4. #}
+{{ top(cfg) }}
+{% if new %}<div class="flash" role="status" style="margin-bottom:14px">You're signed up as {% if team.car_no %}car {{ team.car_no }}, {% endif %}{{ team.name }}.</div>{% endif %}
+{% if e.event_date %}<div class="eyebrow">{{ e.event_date|long_date }}</div>{% endif %}
+<h1>{{ e.title }}</h1>
+<div class="chips"><span class="chip">{{ status }}</span>{% if team.car_no %}<span class="chip">Car {{ team.car_no }}</span>{% endif %}{% if cls %}<span class="chip">{{ cls }}</span>{% endif %}</div>
+<div class="card stack" style="gap:8px;margin-top:14px">
+ {% if timing != 'app' %}<p style="margin:0"><b>Timing for this event is by Richta.</b> This phone isn't timing it: use the Richta app, as the organizers have asked.</p>
+ {% elif stage == 'cancelled' %}<p style="margin:0">This event has been cancelled.</p>
+ {% elif stage == 'closed' %}<p style="margin:0">This event is over. Results appear here when the organizers publish them.</p>
+ {% else %}<p style="margin:0">You're signed up. On the day, this phone times your car at each checkpoint and shows your out times: keep this page open, with the phone where it can see the sky.</p>
+  <p class="small muted" style="margin:0">Keep this page saved to your home screen, or join again on the day with your team code.</p>{% endif %}
+</div>
+{% endblock %}

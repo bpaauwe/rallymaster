@@ -197,6 +197,11 @@ def home():
                  f"QR code to join {team['name']}") if new else None
     sees = stages.team_sees_route(e, team)
     kind = route_of(e)["kind"]
+    if kind == "tsd":                            # a TSD rally timed by Car Rallys (tsd_live), or switched to Richta
+        import tsd_live
+        cls = db.one("SELECT name FROM club_classes WHERE id = ?", team["class_id"]) if team["class_id"] else None
+        return render_template("play/tsd.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
+                               new=new, cfg=page_config(e, team), timing=tsd_live.timing(e), cls=cls["name"] if cls else "")
     stops = team_stops(e, team) if sees and kind != "hunt" else []
     questions = team_questions(e, team) if sees and kind == "hunt" else []
     poker = poker_deal.team_view(e, team) if kind == "poker" and (sees or stages.results_public(e)) else None
