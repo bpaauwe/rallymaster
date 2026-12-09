@@ -1,0 +1,84 @@
+"""Due times for a TSD rally timed by Car Rallys (1.3.0; docs/design/live-events.md, Phase 9).
+
+The route's perfect times come from tsd.compute(). Each car is then due at each checkpoint at a time of its
+own:
+
+  out point, TOD       the time of day plus the car number in minutes (Richta's CZT)
+  out point, NEXTMIN   the out time given to the car when it arrived (first whole minute at least the
+                       event's minimum wait after arriving, and not already given to another car); until it
+                       arrives, its section has no due times
+  timing control,      the car's own time at the last timing control or time check it passed in the section
+  from the last          (or its out time, if none yet) plus the leg's perfect time; a missed one is taken as
+  checkpoint             passed on time, so one miss doesn't spoil the next
+  timing control,      the car's out time plus the perfect time from the out point to here
+  from the out
+  time check           as from the last checkpoint (shown to the team, never scored)
+  off course           never due: passing one is a penalty
+
+Times are clock seconds (seconds since midnight), like tsd.compute()'s.
+"""
+import tsd
+
+
+def timed_route(body):
+    """(segments, errors) for a TSD route body, computed with car 0: the perfect times every car shares."""
+    segments, errors = tsd.parse_input(body)
+    tsd.number_rows(segments)
+    tsd.compute(segments, errors)
+    return segments, errors
+
+
+def section_base(seg, car, outs, prev_end):
+    """When car `car` starts timed section `seg`: its out time, or None for a NEXTMIN out point it hasn't
+    reached (outs: {out point line: out time given}). prev_end: when its previous timed section ended."""
+    first = seg.rows[0]
+    if not first.is_out:
+        return prev_end
+    k = first.out_kind
+    if k == "tod":
+        return first.out_time + car * 60
+    if k == "nextmin":
+        return outs.get(first.line_no)
+    if k == "rel":
+        return None if prev_end is None else prev_end + first.out_rel
+    return first.out_time                               # a fixed clock time (older form)
+
+
+def due_times(segments, car, outs=None, passed=None, start=0.0):
+    """{line: due clock seconds or None} for car `car` at every checkpoint (off-course ones are None),
+    given its NEXTMIN out times `outs` {out point line: clock} and the times it passed checkpoints
+    `passed` {line: clock}. `segments` from timed_route()."""
+    outs, passed = outs or {}, passed or {}
+    due, prev_end = {}, start
+    for seg in segments:
+        if seg.kind != "rally" or not seg.rows:
+            continue
+        base = section_base(seg, car, outs, prev_end)
+        last = base                                     # the car's own time at the last checkpoint
+        for r in seg.rows:
+            if not r.is_cp:
+                continue
+            if base is None or r.cp_kind == "off" or r.cp_sec is None:
+                due[r.line_no] = None
+                continue
+            if r.cp_kind == "out":
+                d = base + r.arrive
+            else:                                       # from the last checkpoint, or a time check
+                d = last + r.cp_sec
+            due[r.line_no] = d
+            last = passed.get(r.line_no, d)             # missed: as if on time
+        if base is not None and seg.rows:
+            prev_end = base + seg.rows[-1].depart
+        else:
+            prev_end = None
+    return due
+
+
+def nextmin_out(arrived, min_wait=30, taken=()):
+    """A NEXTMIN out time: the first whole minute at least `min_wait` seconds after `arrived` (clock
+    seconds) that isn't in `taken`."""
+    t = int(-(-(arrived + min_wait) // 60) * 60)        # round up to a whole minute
+    taken = set(taken)
+    while t in taken:
+        t += 60
+    return t

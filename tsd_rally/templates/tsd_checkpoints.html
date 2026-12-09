@@ -1,0 +1,66 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
+{% block title %}Checkpoints - {{ route.name }} - Car Rallys{% endblock %}
+{% from '_route_crumbs.html' import route_crumbs %}
+{% block main %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+ .cp-grid{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:18px;align-items:start}
+ .cp-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff;cursor:pointer}
+ .cp-card.sel{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}
+ .cp-card .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+ .cp-card .tag{font-weight:800;min-width:4.5rem} .cp-card .mi{color:var(--muted);font-variant-numeric:tabular-nums}
+ .cp-card .fields{display:grid;grid-template-columns:7.5rem 1fr;gap:8px 10px;align-items:center;margin-top:10px;font-size:14px}
+ .cp-card select,.cp-card input[type=text]{width:100%;box-sizing:border-box}
+ .cp-card .pos{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .cp-card .pos input{width:8.5rem}
+ .cp-card .none{color:#b45309;font-weight:600}
+ #cp-map{height:620px;border-radius:12px;border:1px solid var(--line);position:sticky;top:12px}
+ .cp-pin{background:#ea580c;color:#fff;border:2px solid #fff;border-radius:12px;box-shadow:0 1px 3px #0004;font:700 10px/18px Inter,Arial;text-align:center;white-space:nowrap;padding:0 4px}
+ .cp-pin.out{background:#0f172a} .cp-pin.off{background:#b91c1c} .cp-pin.check{background:#64748b} .cp-pin.sel{outline:3px solid #2563eb}
+ @media (max-width:900px){.cp-grid{grid-template-columns:1fr} #cp-map{height:380px;position:static}}
+</style>
+{% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
+{{ route_crumbs(route, 'checkpoints') }}
+<h1 style="margin:8px 0 4px">Checkpoints</h1>
+<p class="muted" style="margin:0 0 12px;max-width:62rem">For a TSD event timed by Car Rallys: each checkpoint's kind, the message a team's phone shows when the car passes it, and where it is.
+ Every out point and checkpoint needs a position. <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> captures them as you drive the route;
+ here you can place one on the map (pick a checkpoint, then click the map), type it, or capture it standing there. An off-course checkpoint is a line in the route like
+ <code>| Mill Rd | | | | CP off course</code>, typed in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">editor</a>. None of this is printed.</p>
+{% if not controls %}
+<div class="card"><p style="margin:0">This route has no out points or checkpoints yet. A checkpoint is a line with <b>CP</b> in its general field; an out point is an <code>OUTPOINT</code> line.</p></div>
+{% else %}
+<form method="post" id="cp-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ version.id }}">
+<div class="row between" style="margin:0 0 10px;gap:10px;flex-wrap:wrap">
+ <span class="small muted">{{ n_placed }} of {{ controls|length }} have a position</span>
+ <button class="primary">Save version</button>
+</div>
+<div class="cp-grid">
+ <div id="cp-list">
+ {% for c in controls %}
+  <div class="cp-card" data-line="{{ c.line }}" data-tag="{{ c.n }}" data-kind="{{ c.kind }}">
+   <div class="top"><span class="tag">{{ c.n }}</span><span class="mi">{{ c.mileage or '—' }}</span><b>{{ c.instruction }}</b></div>
+   <div class="fields">
+    {% if c.kind == 'outpoint' %}
+     <span class="muted">Out point</span><span>{{ c.richta }} ({{ c.out }})</span>
+    {% else %}
+     <label for="kind_{{ c.line }}">Kind</label>
+     <select name="kind_{{ c.line }}" id="kind_{{ c.line }}">{% for k, name in kinds.items() %}<option value="{{ k }}"{% if k == c.kind %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    {% endif %}
+    <label for="msg_{{ c.line }}">Message</label>
+    <input type="text" name="msg_{{ c.line }}" id="msg_{{ c.line }}" value="{{ c.message }}" maxlength="300" placeholder="Shown on the phone when the car passes it (optional)">
+    <span>Position</span>
+    <span class="pos"><input type="text" name="lat_{{ c.line }}" value="{{ c.lat }}" placeholder="latitude" aria-label="Latitude for {{ c.n }}">
+     <input type="text" name="lon_{{ c.line }}" value="{{ c.lon }}" placeholder="longitude" aria-label="Longitude for {{ c.n }}">
+     <button type="button" data-capture>Capture here</button>{% if not c.where %} <span class="none">none yet</span>{% endif %}</span>
+   </div>
+  </div>
+ {% endfor %}
+ </div>
+ <div id="cp-map"></div>
+</div>
+</form>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='tsd-checkpoints.js') }}"></script>
+{% endif %}
+{% endblock %}

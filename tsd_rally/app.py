@@ -173,6 +173,8 @@ def create_app(config=None):
     app.register_blueprint(admin.bp)
     app.register_blueprint(bulk.bp)
     app.register_blueprint(share.bp)
+    import tsd_checkpoints
+    app.register_blueprint(tsd_checkpoints.bp)
     register_sheet_routes(app)
     import importer
     app.cli.add_command(importer.import_routes)

@@ -81,10 +81,10 @@ def test_tsd_walk_and_save(app, client):
     assert b"38.94" not in bob.get(f"/routes/{rid}/download/master.pdf").data
     csv_text = bob.get(f"/routes/{rid}/download/checkpoints").data.decode("utf-8-sig")
     assert csv_text.splitlines()[1:] == [
-        "Checkpoint,Instruction,Mileage,Latitude,Longitude,Richta checkpoint type,Out time",
-        "Out point,Out point: Joe's Diner,0.000,38.920000,-121.000000,CZT,TOD",
-        "CP 1,Checkpoint 1,8.371,38.940000,-121.010000,Since last CP,",
-        "Out point,Out point: Fire Station,9.004,38.950000,-121.020000,Flying Start Next Minute,NEXTMIN"]
+        "Checkpoint,Instruction,Mileage,Latitude,Longitude,Richta checkpoint type,Out time,Message",
+        "Out point,Out point: Joe's Diner,0.000,38.920000,-121.000000,CZT,TOD,",
+        "CP 1,Checkpoint 1,8.371,38.940000,-121.010000,\"Timing control, from the last checkpoint\",,",
+        "Out point,Out point: Fire Station,9.004,38.950000,-121.020000,Flying Start Next Minute,NEXTMIN,"]
     assert "Checkpoints (CSV, for Richta)" in bob.get(f"/routes/{rid}").data.decode()
 
 

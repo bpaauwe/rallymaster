@@ -1664,6 +1664,41 @@ The route's checkpoints are what Richta calls **timing controls**, plus two kind
 - **Scores are worked out when shown**, so changing a setting, throwing out a checkpoint or setting a time by hand needs no recalculation.
 - **Timing on the phone:** a new `static/tsd-run.js`, alongside `track.js`, which keeps sending positions for the board. It computes times with the same closest-approach maths as `checkins_auto.closest_approach`, but between every reading rather than the stored ones (every 20 m or 5 s). Those are too far apart for timing to the second.
 
+### As built: timing controls in the route (step 2)
+
+Built Dec 8, 2026.
+
+- **Kinds** (`tsd.py`): a checkpoint line's general field gives its `cp_kind`:
+  - `CP 2` is `last`;
+  - `CP 3 from out` is `out`;
+  - `CP 4 off course` is `off`;
+  - `TIME CHECK` (or `TC`) is `check`, hidden from participants like every checkpoint.
+  - `tsd.set_cp_kind()` rewrites the words and keeps the rest of the field.
+- **Timing:**
+  - A from-out checkpoint's `cp_sec` is the time since the section's out.
+  - An off-course checkpoint is never timed and needs no mileage, so it doesn't break the mileage order.
+  - The rally master sheet marks each one: (CP), (CP from out), (TC), or "off course".
+- **The message** is a field after the position: the eighth on a line, the ninth on an out point. It's never printed.
+- **The formula spreadsheet:**
+  - The Checkpoint column takes Y, OUT or TC, and off-course checkpoints are written as notes.
+  - In LibreOffice, it gave the same checkpoint times as the app.
+- **Measure mode and the Checkpoints CSV:**
+  - Checkpoints are numbered by kind: timing controls and off-course checkpoints CP 1, CP 2…; time checks TC 1….
+  - Off-course checkpoints aren't in a measuring drive's walk.
+  - The CSV gives Richta's wording and a Message column.
+- **Each car's due times** (`tsd_timing.py`):
+  - `due_times(segments, car, outs, passed)`: TOD out plus the car number. NEXTMIN out times are given per car, and a section has no due times until the car is out.
+  - From the last checkpoint means the car's own time there. A missed one counts as on time, so one miss doesn't spoil the next.
+  - From the out means the out time plus the perfect time.
+  - `nextmin_out(arrived, min_wait, taken)`: the first whole minute at least the minimum wait after arriving, not already taken.
+- **The Checkpoints page** (`/routes/<id>/checkpoints`, `tsd_checkpoints.py`, `static/tsd-checkpoints.js`):
+  - Each out point and checkpoint has its kind, message and position: pick one and click the map, drag its pin, type it, or **Capture here** (about 15 s of readings averaged).
+  - **Save version** changes only those fields of the lines.
+  - It's linked from the route page and the editor.
+- **Moved to step 3:** club classes, since they go with teams.
+- 351 tests pass.
+
+
 ### Build order
 
 1. This design and the mock-ups.

@@ -233,13 +233,14 @@ def _build_sheet(f):
                 cells.append({"t": "" if blank else "%.2f" % leg, "cls": "n"})
             cells.append({"lines": r.raw_lines})
             if master:
-                timed = not r.is_note
+                timed = not r.is_note and r.cp_kind != "off"      # an off-course checkpoint is never timed
+                mark = {"last": " (CP)", "out": " (CP from out)", "check": " (TC)"}.get(r.cp_kind, "")
                 cells += [
                     {"t": elapsed(r.leg_sec) if timed else "", "cls": "n"},
                     {"t": elapsed(r.arrive) if timed else "", "cls": "n"},
-                    {"t": (clock(r.arrive_clock) + (" (CP)" if r.is_cp else "")) if timed else "", "cls": "n"},
+                    {"t": (clock(r.arrive_clock) + mark) if timed else ("off course" if r.cp_kind == "off" else ""), "cls": "n"},
                     {"t": clock(r.depart_clock) if timed and r.depart != r.arrive else "", "cls": "n"},
-                    {"t": cptime(r.cp_sec) if r.is_cp else "", "cls": "n"},
+                    {"t": cptime(r.cp_sec) if r.is_cp and r.cp_sec is not None else "", "cls": "n"},
                     {"t": r.general, "rich": True},
                 ]
             cls = "out" if r.is_out else ("cp" if r.is_cp and mode in ("master", "measure") else "")
