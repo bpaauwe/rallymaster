@@ -74,11 +74,11 @@ def lines(kind, body):
                 if r.is_cp:
                     tag = tags[r.line_no]
                     label = ("Time check" if r.cp_kind == "check" else tag) + " here"
-                elif r.is_out:
+                elif r.is_out or r.next_min:
                     tag, label = "Out point", "Out point here"
                 out.append({"key": f"L{r.line_no}", "line": r.line_no, "num": r.num, "note": False, "restart": restart,
                             "mileage": _mileage_text(r), "text": plain(r.instruction),
-                            "where": list(r.where) if r.where else None, "pos": bool(r.is_cp or r.is_out),
+                            "where": list(r.where) if r.where else None, "pos": bool(r.is_cp or r.is_out or r.next_min),
                             "label": label or "Here", "tag": tag})
         return out
     sections, _, _ = drive.parse_route(body, kind)
@@ -184,6 +184,10 @@ def set_fields(body, kind, changes):
         if mileage is not None and head != "NOTE":
             put(mi_at, ("@" if cells[mi_at].strip().startswith("@") else "") + mileage + (" " if mi_at == 0 else ""))
         if where is not None:
+            if kind == "tsd" and len(cells) > where_at:     # a measured position keeps the radius, direction and pin
+                old, _ = tsd.parse_position(cells[where_at].strip())
+                old["where"] = tsd.parse_where(where)
+                where = tsd.fmt_position(**old)
             put(where_at, where)
         while len(cells) > 2 and not cells[-1].strip():
             cells.pop()
@@ -268,14 +272,17 @@ def checkpoints(text):
     out = []
     for seg in segments:
         for r in seg.rows:
-            if not (r.is_cp or r.is_out):
+            nm = r.next_min and not r.is_out              # NEXTMIN in the pause field: an out point too
+            if not (r.is_cp or r.is_out or nm):
                 continue
             out.append({"line": r.line_no, "n": tags.get(r.line_no, "Out point"), "kind": r.cp_kind or "outpoint",
                         "instruction": plain(r.instruction), "mileage": _mileage_text(r).lstrip("@"),
                         "lat": f"{r.where[0]:.6f}" if r.where else "", "lon": f"{r.where[1]:.6f}" if r.where else "",
                         "where": list(r.where) if r.where else None,
-                        "richta": RICHTA_CP.get(r.cp_kind, "") if r.is_cp else RICHTA.get(r.out_kind, ""),
-                        "out": ("NEXTMIN" if r.out_kind == "nextmin" else "TOD" if r.out_kind == "tod" else "") if r.is_out else "",
+                        "richta": RICHTA_CP.get(r.cp_kind, "") if r.is_cp else RICHTA["nextmin"] if nm else RICHTA.get(r.out_kind, ""),
+                        "out": "NEXTMIN" if nm else ("NEXTMIN" if r.out_kind == "nextmin" else "TOD" if r.out_kind == "tod" else "") if r.is_out else "",
+                        "pin": list(r.pin) if r.pin else None, "captured": list(r.captured) if r.captured else None,
+                        "radius_ft": r.radius_ft, "direction": r.direction,
                         "message": r.message, "general": r.general})
     return out
 

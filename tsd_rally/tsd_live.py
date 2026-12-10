@@ -161,6 +161,11 @@ def points(diff, sc):
     return min(int(sc["cap"]), int(math.floor(abs(diff) / unit_s * float(sc["points"]) + 0.5)))
 
 
+def _aim(r):
+    """A checkpoint's or out point's own radius (m) and direction for the phone; None: the defaults."""
+    return {"radius_m": round(r.radius_ft * 0.3048, 1) if r.radius_ft else None, "dir": r.direction}
+
+
 def phone_data(e, team):
     """What a team's phone needs to time its car: the route's timed sections (out points and checkpoints,
     their positions and messages), the car's TOD out times, the scoring, and what it has recorded. With
@@ -188,7 +193,7 @@ def phone_data(e, team):
                                  "untimed": True,
                                  "controls": [{"line": r.line_no, "tag": tags[r.line_no], "kind": "check",
                                                "name": measuring.plain(r.instruction), "where": list(r.where) if r.where else None,
-                                               "message": r.message, "cp_sec": None, "elapsed": None} for r in checks]})
+                                               "message": r.message, "cp_sec": None, "elapsed": None, **_aim(r)} for r in checks]})
             continue
         n_rally += 1
         first = seg.rows[0]
@@ -198,11 +203,11 @@ def phone_data(e, team):
                    "where": list(first.where) if first.where else None, "message": first.message,
                    "clock": (first.out_time + car * 60) if first.out_kind == "tod" else
                             (first.out_time if first.out_kind not in ("nextmin", "rel") else None),
-                   "rel": first.out_rel if first.out_kind == "rel" else None}
+                   "rel": first.out_rel if first.out_kind == "rel" else None, **_aim(first)}
         controls = [{"line": r.line_no, "tag": tags[r.line_no], "kind": r.cp_kind, "name": measuring.plain(r.instruction),
                      "where": list(r.where) if r.where else None, "message": r.message,
                      "cp_sec": None if hide or r.cp_kind == "off" else r.cp_sec,
-                     "elapsed": None if hide or r.cp_kind == "off" else r.arrive}
+                     "elapsed": None if hide or r.cp_kind == "off" else r.arrive, **_aim(r)}
                     for r in seg.rows if r.is_cp]
         label = seg.label or f"Rally section {n_rally}"
         sections.append({"label": label, "out": out, "end": None if hide else seg.rows[-1].depart, "controls": controls})

@@ -1841,6 +1841,31 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
   - It writes 17 tutorial pictures and the as-built 63b–70b (not 64b's mock-up layout: the as-built phone shows the log).
 - **A fix in the results:** the Off course column is struck through when every off-course checkpoint is thrown out.
 
+### As built: fixes from testing (after step 6)
+
+- **The Checkpoints page is a stop editor now** (`tsd_checkpoints.py`). It has a list with a map of every out point and checkpoint; one is opened at a time.
+  - It has the markers editor's parts:
+    - kind and message;
+    - **radius** (200 ft by default, 30–600);
+    - **direction** (Any, Set with a draggable arrow, Use my travel);
+    - **position**: capture, typed, or pasted as a pair and split; or a map to click for one with no position;
+    - an **adjusted pin**.
+  - Changes are drafts (`tsd_cp_drafts`) until **Save version**. Drafts made on an older version are dropped.
+  - They're written into the line's position field: `38.940570,-121.060000 r=150ft dir=45 pin=38.9406,-121.0601` (`tsd.parse_position`, `tsd.fmt_position`). Every part is optional.
+  - The pin, when set, is the point the phones time against.
+  - Measure mode keeps the radius, direction and pin when it writes a new position.
+- **The phone** uses each checkpoint's radius. With a direction, it times a checkpoint only while the car is heading within 60° of it (checked in Chrome: a car going the other way isn't timed).
+  - The "Checkpoints are found by GPS…" line is gone.
+- **NEXTMIN in a line's pause field** is an out point for live timing, as an `OUTPOINT … NEXTMIN` line is:
+  - `tsd_timing.timed_route` splits the section there and counts the times after it from it;
+  - it's listed on the Checkpoints page and in Timing and scoring, and Measure mode captures it.
+- **Pasting a position:** a pair pasted into Latitude is split at once. One typed a key at a time is split when the field is left, so it no longer splits at "38.9, -1" (`photo-spot.js`, every stop editor).
+- **Event page buttons:**
+  - **Results** for course marker rallies, clue trails and TSD events timed by Car Rallys, as for the other types;
+  - **Checkpoints** for TSD;
+  - a closed TSD event's results summary.
+- **The event area** of a TSD event is the rectangle around its out points and checkpoints.
+
 
 ### Build order
 

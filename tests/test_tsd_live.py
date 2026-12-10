@@ -87,7 +87,9 @@ def test_classes_and_going_active(app, client, tsd_event):
     t = row(app, "SELECT id FROM teams WHERE name = 'Dust Devils'")["id"]
     bob.post(f"/events/{eid}/teams", {"action": "save", "team_id": t, "name": "Dust Devils", "car_no": "5", "class_id": str(ids[2])})
     vid = row(app, "SELECT current_version_id AS v FROM routes")["v"]
-    bob.post(f"/routes/{rid}/checkpoints", {"version": vid, "lat_4": "38.95", "lon_4": "-121.02"})
+    bob.post(f"/routes/{rid}/checkpoints/4", {"lat": "38.95", "lon": "-121.02", "radius_ft": "200", "dir_mode": "any"})
+    bob.post(f"/routes/{rid}/checkpoints/save", {"action": "save"})
+    assert vid != row(app, "SELECT current_version_id AS v FROM routes")["v"]
     newv = row(app, "SELECT current_version_id AS v FROM routes")["v"]
     with app.app_context():
         import db

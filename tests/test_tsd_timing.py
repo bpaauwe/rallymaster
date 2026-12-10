@@ -87,29 +87,80 @@ def test_sheets_show_the_kinds(client):
 
 
 def test_checkpoints_page(app, client):
+    """The Checkpoints page: a list and a map; one at a time, its kind, message, position (a pair pasted into
+    Latitude is split), pin, radius and direction, kept as drafts until Save version."""
     from test_route_management import make_route, row
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Loop", ROUTE, kind="tsd")
     page = bob.get(f"/routes/{rid}/checkpoints").data.decode()
-    assert page.count('class="cp-card"') == 8 and 'name="kind_3"' in page and 'name="kind_2"' not in page
+    assert page.count('<li id="cp') == 8 and 'id="cp-map"' in page
     assert f'href="/routes/{rid}/checkpoints"' in bob.get(f"/routes/{rid}").data.decode()
+    one = bob.get(f"/routes/{rid}/checkpoints/3").data.decode()
+    assert 'name="kind"' in one and 'id="radius_ft"' in one and 'name="dir_mode"' in one and 'id="adj-start"' in one
+    out = bob.get(f"/routes/{rid}/checkpoints/2").data.decode()
+    assert 'name="kind"' not in out and 'name="dir_mode"' not in out and 'id="radius_ft"' in out    # an out point
+    assert 'name="note"' not in one
     vid = row(app, "SELECT current_version_id AS v FROM routes")["v"]
-    bob.post(f"/routes/{rid}/checkpoints", {
-        "version": vid, "kind_3": "out", "msg_3": "Nice | work", "lat_3": "38.95", "lon_3": "-121.02",
-        "kind_4": "check", "msg_4": "Compare with your clock", "lat_4": "38.9", "lon_4": "-121",
-        "kind_5": "off", "msg_5": "Wrong road: turn around", "lat_5": "38.91", "lon_5": "-121.01",
-        "kind_6": "check", "lat_2": "38.80", "lon_2": "-121.10", "msg_2": "Leave on your minute"})
+    base = {"radius_ft": "200", "dir_mode": "any"}
+    bob.post(f"/routes/{rid}/checkpoints/3", dict(base, kind="out", message="Nice | work", lat="38.95, -121.02",
+                                                     radius_ft="150", dir_mode="set", direction="45"))
+    bob.post(f"/routes/{rid}/checkpoints/4", dict(base, kind="check", message="Compare with your clock", lat="38.9", lon="-121"))
+    bob.post(f"/routes/{rid}/checkpoints/5", dict(base, kind="off", message="Wrong road: turn around", lat="38.91", lon="-121.01",
+                                                     adj_lat="38.9101", adj_lon="-121.0102"))
+    bob.post(f"/routes/{rid}/checkpoints/6", dict(base, kind="check"))
+    bob.post(f"/routes/{rid}/checkpoints/2", dict(base, lat="38.80", lon="-121.10", message="Leave on your minute"))
+    assert row(app, "SELECT current_version_id AS v FROM routes")["v"] == vid                  # drafts, no version yet
+    page = bob.get(f"/routes/{rid}/checkpoints").data.decode()
+    assert "4 changes</b> not saved" in page and "heading northeast" in page
+    r = bob.post(f"/routes/{rid}/checkpoints/7", dict(base, radius_ft="5"))
+    assert r.status_code == 400 and "The radius must be" in r.data.decode()
+    bob.post(f"/routes/{rid}/checkpoints/save", {"action": "save"})
     text = row(app, "SELECT text FROM route_versions WHERE id = (SELECT current_version_id FROM routes)")["text"]
     lines = text.splitlines()
     assert "OUTPOINT | 0.00 | Out: Joe's Diner | TOD 09:50 | 30 |  |  | 38.800000,-121.100000 | Leave on your minute" in lines
-    assert "2.00 | Left at the Y | | | | CP 1 from out | 38.950000,-121.020000 | Nice / work" in lines
+    assert "2.00 | Left at the Y | | | | CP 1 from out | 38.950000,-121.020000 r=150ft dir=45 | Nice / work" in lines
     assert "4.00 | Left at the church | | | | TIME CHECK" in lines
     assert "3.00 | Right at the barn | | | | TIME CHECK | 38.9,-121 | Compare with your clock" in lines     # unchanged
-    assert bob.post(f"/routes/{rid}/checkpoints", {"version": vid}).status_code == 302           # stale: nothing saved
+    assert " | Mill Rd | | | | CP 2 off course | 38.910000,-121.010000 pin=38.910100,-121.010200 | Wrong road: turn around" in lines
+    assert row(app, "SELECT COUNT(*) n FROM tsd_cp_drafts")["n"] == 0
+    import routeinfo
+    segs, errors = tt.timed_route(routeinfo.split_header(text)[1])
+    r5 = next(r for s in segs for r in s.rows if r.line_no == 5)
+    assert r5.where == (38.9101, -121.0102) and r5.captured == (38.91, -121.01)            # the pin counts
+    bob.post(f"/routes/{rid}/checkpoints/3", dict(base, kind="out"))                       # a draft on an old version...
+    with app.app_context():
+        import db
+        db.run("UPDATE tsd_cp_drafts SET base_version_id = 1")
+    assert "made on an older version" in bob.get(f"/routes/{rid}/checkpoints", follow_redirects=True).data.decode()
     ann = client().signup("Ann", "ann@example.com")
     assert ann.get(f"/routes/{rid}/checkpoints").status_code == 403
     drive_rid = make_route(bob, "Drive", "[ROUTE]\n0.00 | Start", kind="drive")
     assert bob.get(f"/routes/{drive_rid}/checkpoints").status_code == 404
+
+
+def test_position_options_and_a_nextmin_pause():
+    """A position field's radius, direction and pin; and NEXTMIN in a line's pause field, an out point for live
+    timing: the section splits there."""
+    import measuring
+    import tsd
+    p, problems = tsd.parse_position("38.9,-121.0 r=150ft dir=45 pin=38.91,-121.01")
+    assert p == {"where": (38.9, -121.0), "pin": (38.91, -121.01), "radius_ft": 150, "direction": 45.0} and problems == []
+    assert tsd.parse_position("38.9,-121 r=5ft")[1] and tsd.parse_position("38.9,-121 wobble")[1]
+    assert tsd.fmt_position(**p) == "38.900000,-121.000000 r=150ft dir=45 pin=38.910000,-121.010000"
+    route = """[RALLY]
+OUTPOINT | 0.00 | Out | TOD 09:50 | 30
+2.00 | Left at the Y | | | | CP 1 | 38.9,-121.0 r=150ft
+3.00 | Stop at the store | | NEXTMIN | | | 38.92,-121.0
+4.00 | Left | | | | CP 2
+5.00 | Right | | | | CP 3 from out
+"""
+    segs, errors = tt.timed_route(route)
+    assert errors == [] and len(segs) == 2 and segs[1].rows[0].is_out and segs[1].rows[0].out_kind == "nextmin"
+    assert [(r.line_no, r.cp_sec) for r in segs[1].rows if r.is_cp] == [(5, 120), (6, 240)]
+    assert tt.due_times(segs, 7, {4: 36000}) == {3: 9 * 3600 + 57 * 60 + 240, 5: 36120, 6: 36240}
+    assert [(c["n"], c["out"]) for c in measuring.checkpoints(route) if c["kind"] == "outpoint"] == [("Out point", "TOD"), ("Out point", "NEXTMIN")]
+    moved = measuring.set_fields(route, "tsd", {3: ("39.000000,-121.500000", None)})
+    assert "CP 1 | 39.000000,-121.500000 r=150ft" in moved                                  # measuring keeps the radius
 
 
 def test_nextmin_still_to_come():

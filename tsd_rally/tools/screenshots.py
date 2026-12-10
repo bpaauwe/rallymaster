@@ -949,8 +949,12 @@ def tsd_live(app, bob, cam):
                                  "action": "save"})
     rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
     cam.shoot(bob, "/editor?example=tsdlive", [T / "tsdlive-editor.png"], height=820, full=False)
-    cam.shoot(bob, f"/routes/{rid}/checkpoints", [T / "tsdlive-checkpoints.png"], height=900, full=False, wait=900)
-    cam.shoot(bob, f"/routes/{rid}/checkpoints", [T / "tsdlive-checkpoints-phone.png"], width=390, height=844, full=False, wait=900)
+    bob.post(f"/routes/{rid}/checkpoints/9", {"kind": "last", "message": "Nice driving. Next: watch for the red barn.",
+                                             "lat": "38.94057", "lon": "-121.06", "radius_ft": "150", "dir_mode": "set", "direction": "0"})
+    bob.post(f"/routes/{rid}/checkpoints/save", {"action": "save"})
+    cam.shoot(bob, f"/routes/{rid}/checkpoints/9", [T / "tsdlive-checkpoints.png"], height=900, full=False, wait=900, served=True)
+    cam.shoot(bob, f"/routes/{rid}/checkpoints/9", [T / "tsdlive-checkpoints-phone.png"], width=390, height=844, full=False, wait=900,
+              served=True, before=lambda pg: pg.evaluate("document.querySelector('#rad-l').scrollIntoView({block: 'start'})"))
     with app.app_context():
         slug = db.one("SELECT slug FROM clubs WHERE id = 1")["slug"]
     for name in ("Equipped", "Unequipped", "Novice"):
