@@ -256,12 +256,26 @@ def save_stops(route, vid, taps, ls, line_mileages):
 
 # ---------------------------------------------------------------- TSD checkpoints for Richta
 
-RICHTA = {"tod": "CZT", "nextmin": "Flying Start Next Minute"}
+RICHTA = {"tod": "CZT", "czt": "CZT", "nextmin": "Flying Start Next Minute"}
 RICHTA_CP = {"last": "Timing control, from the last checkpoint", "out": "Timing control, from the out",
              "off": "Off-course checkpoint", "check": "Time check"}
 
 
-def checkpoints(text):
+def out_text(r, czt=None):
+    """How an out point's time is written: 'CZT +20' (with its time when the car zero time is known:
+    'CZT +20 (09:50 + car)'), 'TOD 09:50' or 'NEXTMIN'."""
+    if r.out_kind == "czt":
+        return tsd.fmt_czt(r.out_rel) + (f" ({tsd.fmt_tod(czt + r.out_rel)} + car)" if czt is not None else "")
+    if r.out_kind == "tod":
+        return f"TOD {tsd.fmt_tod(r.out_time)}"
+    if r.out_kind == "nextmin" or (r.next_min and not r.is_out):
+        return "NEXTMIN"
+    if r.out_kind == "rel":
+        return "+%g" % (r.out_rel / 60)
+    return tsd.fmt_tod(r.out_time) if r.out_time is not None else ""
+
+
+def checkpoints(text, czt=None):
     """A TSD route's out points and checkpoints, in route order: [{line, n, kind, instruction, mileage, lat,
     lon, richta, out, message, general}]. In Richta's words: an out point with TOD is CZT (Car Zero Time), with
     NEXTMIN Flying Start Next Minute; a checkpoint is a timing control (from the last checkpoint, or from the
@@ -280,14 +294,17 @@ def checkpoints(text):
                         "lat": f"{r.where[0]:.6f}" if r.where else "", "lon": f"{r.where[1]:.6f}" if r.where else "",
                         "where": list(r.where) if r.where else None,
                         "richta": RICHTA_CP.get(r.cp_kind, "") if r.is_cp else RICHTA["nextmin"] if nm else RICHTA.get(r.out_kind, ""),
-                        "out": "NEXTMIN" if nm else ("NEXTMIN" if r.out_kind == "nextmin" else "TOD" if r.out_kind == "tod" else "") if r.is_out else "",
+                        "out": "NEXTMIN" if nm else ("NEXTMIN" if r.out_kind == "nextmin" else "TOD" if r.out_kind == "tod"
+                                                     else "CZT" if r.out_kind == "czt" else "") if r.is_out else "",
+                        "out_text": out_text(r, czt) if (r.is_out or nm) else "", "out_kind": r.out_kind if r.is_out else "",
+                        "out_rel": r.out_rel, "out_time": r.out_time,
                         "pin": list(r.pin) if r.pin else None, "captured": list(r.captured) if r.captured else None,
                         "radius_ft": r.radius_ft, "direction": r.direction,
                         "message": r.message, "general": r.general})
     return out
 
 
-def checkpoints_csv(text, title):
+def checkpoints_csv(text, title, czt=None):
     import csv
     import io
     buf = io.StringIO()
@@ -295,6 +312,6 @@ def checkpoints_csv(text, title):
     w.writerow(["Route", title])
     w.writerow(["Checkpoint", "Instruction", "Mileage", "Latitude", "Longitude", "Richta checkpoint type", "Out time",
                 "Message"])
-    for c in checkpoints(text):
-        w.writerow([c["n"], c["instruction"], c["mileage"], c["lat"], c["lon"], c["richta"], c["out"], c["message"]])
+    for c in checkpoints(text, czt):
+        w.writerow([c["n"], c["instruction"], c["mileage"], c["lat"], c["lon"], c["richta"], c["out_text"], c["message"]])
     return "﻿" + buf.getvalue()

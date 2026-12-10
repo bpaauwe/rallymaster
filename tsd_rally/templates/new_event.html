@@ -13,7 +13,7 @@
   <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the route name"></label>
   <label class="f"><span>Club <span class="muted" style="font-weight:400">(where you organize)</span></span><select name="club_id">{% for c in org_clubs %}<option value="{{ c.id }}"{% if c.id|string == (f.club_id or '')|string %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
   <label class="f"><span>Date</span><input type="date" name="event_date" value="{{ f.event_date or '' }}"></label>
-  <label class="f"><span>First car out</span><input type="time" step="1" name="start_time" value="{{ f.start_time or '09:00:00' }}"></label>
+  <label class="f"><span>Car zero time</span><input type="time" step="1" name="start_time" value="{{ f.start_time or '09:00:00' }}"></label>
   <label class="f" id="ne-cars"><span>Number of cars</span><input type="number" name="car_count" min="1" value="{{ f.car_count or 20 }}"></label>
  </div>
  <p class="muted small" id="ne-live-note" hidden style="margin:0">A live event's number of cars follows its teams, so there's nothing to set here.</p>

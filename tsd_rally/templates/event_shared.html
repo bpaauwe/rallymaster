@@ -7,7 +7,7 @@
   <div class="stack" style="gap:6px">
    <h1 style="margin:0">{{ e.title }}</h1>
    {% if e.subtitle %}<span style="font-size:18px">{{ e.subtitle }}</span>{% endif %}
-   <span class="muted">{{ pretty_date or 'Date to be announced' }}{% if route.kind == 'tsd' and e.start_time %} · first car out {{ e.start_time[:5] }}{% endif %} · {{ club.name }}</span>
+   <span class="muted">{{ pretty_date or 'Date to be announced' }}{% if route.kind == 'tsd' and e.start_time %} · car zero time {{ e.start_time[:5] }}{% endif %} · {{ club.name }}</span>
    <span class="muted">Route: {% if route_visible %}<a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a>{% else %}{{ route.name }}{% endif %}
     ({{ 'TSD rally' if route.kind == 'tsd' else 'group drive' }})</span>
   </div>

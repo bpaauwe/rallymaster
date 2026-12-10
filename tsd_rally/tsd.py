@@ -52,7 +52,7 @@ class Row:
     is_out: bool = False         # out point that starts a timed leg
     heading: str = ""            # a title printed above this line (from a [RALLY: title] header that
                                  # continues the rally before it, so the timing runs on)
-    out_kind: str = ""              # 'tod' | 'nextmin' | 'fixed' | 'rel'
+    out_kind: str = ""              # 'tod' | 'czt' | 'nextmin' | 'fixed' | 'rel'
     out_time: float | None = None   # clock seconds: the TOD, the arrival to assume, or a fixed time
     out_rel: float | None = None    # legacy '+N': seconds after the start of the preceding section
     where: tuple | None = None      # (lat, lon) where the instruction happens: a group drive's for drive mode,
@@ -106,7 +106,7 @@ def parse_clock(text: str) -> float:
     return parts[0] * 3600 + parts[1] * 60 + parts[2]
 
 
-HEADER_RE = re.compile(r"^\s*(title|subtitle|date|start(?:\s*time)?|type)\s*:\s*(.*?)\s*$", re.I)
+HEADER_RE = re.compile(r"^\s*(title|subtitle|date|start(?:\s*time)?|car\s*zero(?:\s*time)?|type)\s*:\s*(.*?)\s*$", re.I)
 # Group drive free-text sections: a line like 'Start: Bel Air Market' there is text, not a header
 TEXT_SECTION_RE = re.compile(r"^\s*\[\s*(before|after)\b[^\]]*\]\s*$", re.I)
 
@@ -122,7 +122,7 @@ def extract_header(text: str):
             in_text = bool(TEXT_SECTION_RE.match(line))
         m = None if in_text else HEADER_RE.match(line)
         if m and "|" not in line:
-            key = "start" if m.group(1).lower().startswith("start") else m.group(1).lower()
+            key = "start" if m.group(1).lower().startswith(("start", "car zero")) else m.group(1).lower()
             meta[key] = m.group(2)
             out.append("")
         else:
@@ -147,6 +147,8 @@ def parse_time_text(s: str) -> float:
 def parse_out_time(text: str):
     """Out time of an OUTPOINT. Returns (kind, clock_seconds, relative_seconds).
 
+      CZT +20         car zero time plus 20 minutes plus car number: the out time moves with the event's car
+                      zero time (relative_seconds = the 20 minutes; `CZT` alone is +0)
       TOD 09:50       time of day plus car number: out time = 09:50 + car number (minutes)
                       (also written 'TOD + car number 09:50' or '09:50 + car')
       NEXTMIN [t]     Flying Start Next Minute (Richta): the next whole minute after arrival; optional t =
@@ -154,8 +156,11 @@ def parse_out_time(text: str):
       09:51:00        fixed clock time for every car (older form)
       +20             minutes after the preceding section starts (older form)"""
     s = text.strip()
-    bad = ValueError(f"can't read out time '{text}' (use TOD 09:50 or NEXTMIN)")
+    bad = ValueError(f"can't read out time '{text}' (use CZT +20, TOD 09:50 or NEXTMIN)")
     try:
+        m = re.fullmatch(r"CZT\s*(?:\+\s*(\d+(?:\.\d+)?))?", s.upper())
+        if m:
+            return "czt", None, float(m.group(1) or 0) * 60
         if s.startswith("+"):
             return "rel", None, float(s[1:]) * 60
         up = s.upper()
@@ -428,7 +433,8 @@ def parse_input(text: str):
 def compute(segments, errors, start=0.0, car=0):
     """Fill in leg and clock times for each timed (rally) segment. Odometer checks and
     transit zones are never calculated; their OUTPOINT sets the next timed segment's clock.
-    `start` is the clock (seconds) that relative out times in the first section count from;
+    `start` is the car zero time (seconds): CZT out points count from it, and so do relative out times in
+    the first section;
     `car` is the car number added to 'TOD + car number' out times."""
     ref = start
     for seg in segments:
@@ -437,7 +443,10 @@ def compute(segments, errors, start=0.0, car=0):
         first = seg.rows[0]
         if first.is_out:
             k = first.out_kind
-            if k == "tod":                # time of day + car number (minutes)
+            if k == "czt":                # car zero time (`start`) + minutes + car number
+                first.out_time = start + first.out_rel
+                seg.base = first.out_time + car * 60
+            elif k == "tod":              # time of day + car number (minutes)
                 seg.base = first.out_time + car * 60
             elif k == "nextmin":          # next whole minute after arrival
                 seg.out_arrival = first.out_time if first.out_time is not None else ref
@@ -574,6 +583,11 @@ def fmt_clock(t: float, decimal=False) -> str:
     h, rem = divmod(t, 3600)
     m, s = divmod(rem, 60)
     return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def fmt_czt(rel_sec: float) -> str:
+    """A CZT out time as written: 'CZT +20' (minutes after car zero time)."""
+    return "CZT +%g" % round(rel_sec / 60, 2)
 
 
 def fmt_tod(sec: float) -> str:

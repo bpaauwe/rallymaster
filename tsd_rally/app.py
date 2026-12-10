@@ -179,7 +179,7 @@ def create_app(config=None):
     import tsd_results
     app.register_blueprint(tsd_live.bp)
     app.register_blueprint(tsd_results.bp)
-    app.jinja_env.globals.update(team_classes=tsd_live.team_classes)
+    app.jinja_env.globals.update(team_classes=tsd_live.team_classes, czt_hint=tsd_live.czt_hint)
     register_sheet_routes(app)
     import importer
     app.cli.add_command(importer.import_routes)

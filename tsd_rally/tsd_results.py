@@ -48,7 +48,7 @@ def final(e):
 def controls(e):
     """(segments, [control]) for the event's route: every checkpoint, with its tag, kind and section."""
     v = db.one("SELECT text FROM route_versions WHERE id = ?", e["route_version_id"])
-    segments, _ = tsd_timing.timed_route(routeinfo.split_header(v["text"])[1])
+    segments, _ = tsd_timing.timed_route(routeinfo.split_header(v["text"])[1], tsd_live.car_zero(e))
     tags = measuring.control_tags(segments)
     out = []
     for si, seg in enumerate(segments):

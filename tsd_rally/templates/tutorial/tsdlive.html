@@ -60,7 +60,7 @@
 {{ shot('tsdlive-classes.png', "Classes on the club's page") }}
 
 <h2 id="l5">5. Create the event: timing and scoring <span class="stage">Draft</span></h2>
-<p>Create the event from the route as for any event. Its <b>Timing and scoring</b> section has the switch: choose <b>Car Rallys</b> and press <b>Switch</b>. Then set the scoring:</p>
+<p>Create the event from the route as for any event, with its <b>Car zero time</b>: car N leaves at it + N minutes, and every out point written <code>CZT +20</code> counts from it, so moving the start moves them all. An out point written as a clock time (<code>TOD 09:50</code>) doesn't move: the Timing table flags it, and <b>Make it CZT +N</b> rewrites it. The event's <b>Timing and scoring</b> section has the switch: choose <b>Car Rallys</b> and press <b>Switch</b>. Then set the scoring:</p>
 {{ shot('tsdlive-timing.png', 'Timing and scoring on the event page') }}
 <ul>
  <li><b>Score</b>: points per second (or per 1/100 minute) early or late, and the most a checkpoint can cost (60 unless you change it).</li>
@@ -77,7 +77,7 @@
 <p>Make the event active and switch the <b>Live phase</b> to <b>Running</b>. Each phone shows the rally time in large type, checked against the server's clock, and the GPS's accuracy. Nothing needs pressing: checkpoints are found by GPS, at the moment the car comes closest. Each counts once, so passing it again changes nothing.</p>
 <ul>
  <li><b>The time check at the start</b> comes up as the car waits by it: proof, before the car leaves, that the phone is timing.</li>
- <li><b>Out points</b>: the phone shows the out point ahead and how far, and once the car stops there, "You're at the out point", the out time and a countdown. A TOD out time is the time plus the car number (car 33 with <code>TOD 09:50</code> goes out at 10:23:00). At a NEXTMIN out point, the out time comes from the server when the car arrives; a phone without signal works one out itself.</li>
+ <li><b>Out points</b>: the phone shows the out point ahead and how far, and once the car stops there, "You're at the out point", the out time and a countdown. A CZT out time is the event's car zero time, plus its minutes, plus the car number: car 33 with <code>CZT +20</code> and a car zero time of 09:30 goes out at 10:23:00. At a NEXTMIN out point, the out time comes from the server when the car arrives; a phone without signal works one out itself.</li>
  <li><b>Checkpoints</b> fill the screen as the car passes: on time, or so many seconds early or late, the points and the checkpoint's message (when results are shown later, just the time it passed). An off-course checkpoint shows its penalty and its message: how to get back on the route.</li>
 </ul>
 <div class="phones">

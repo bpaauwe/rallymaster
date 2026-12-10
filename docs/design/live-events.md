@@ -1866,6 +1866,73 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
   - a closed TSD event's results summary.
 - **The event area** of a TSD event is the rectangle around its out points and checkpoints.
 
+### Car zero time and test runs (design, Dec 10)
+
+**The problem.** A TOD out point holds a clock time (`TOD 09:50`): car N leaves at 09:50 + N minutes. The event's start time ("First car out") isn't used for it. So moving the start means editing every out point in the route, and a route run at another event carries the old times. A TOD time is really an offset from car zero's start.
+
+**Car zero time.**
+- The event's "First car out" becomes **Car zero time** (the same stored value, `events.start_time`).
+- Car N leaves the start at car zero time + N minutes. The event page shows car 1's and the last car's times beside it.
+- The editor's and route page's **Start time** (for printing sheets) is renamed **Car zero time** too.
+- **Existing events:** the value is kept as it is. Before, it meant car 1's time only to people (the app didn't use it for TOD out points), so nothing changes on the sheets or phones.
+
+**CZT out points** (mock-up 71).
+- `OUTPOINT | 0.00 | Out: Ophir Rd | CZT +20 | 30` means car N's out time is car zero time + 20 minutes + N minutes. `CZT` alone is +0.
+- `tsd.parse_out_time` gains the kind `czt`, holding the offset.
+- The minutes can be fractional (`CZT +20.5`), as TOD clock times can have seconds.
+- Where each kind gets car zero time from:
+  - the rally master sheet: the Car zero time field (the event's, on an event's print list);
+  - the phones and results: the event's.
+- `TOD 09:50` and `NEXTMIN` stay as they are.
+- In Richta's terms a CZT out point is a CZT checkpoint. The Checkpoints CSV gives its time as car zero time + offset when it comes from an event, and "CZT +20" from a route.
+- The Timing and scoring table gets an **Out times** column.
+  - For a `TOD` clock time it warns that it doesn't move with the car zero time, and offers **Make it CZT +N**, which saves a new route version with the offset worked out.
+  - For an event that uses an older route version, it offers that on the route's current version.
+
+**Test runs: a pre-run team starts when it's ready** (mock-ups 72, 73).
+- While the event is open, a pre-run team's phone shows **Start when ready** at the first out point of the first timed section, if that out point is TOD or CZT.
+- Pressing it gives the team the next whole minute as its out time there, with a countdown. There's no least lead: pressed a second before the minute, the team just leaves (it isn't timed until its first checkpoint).
+- That minute minus the event's own out time for the team's car is the team's **shift**. Every TOD, CZT and fixed out time and every due time for that team moves by the shift.
+  - NEXTMIN out points work as always, from the arrival.
+  - The team's checkpoint times are real clock times, so its results come out as they would on the day.
+- The shift is set by the server (`teams.tsd_shift`, seconds), or by the phone when it has no signal and sent later. It shows on the board and the team's times page.
+- **Start again** (on the phone, and on the team's times page) clears the team's times, out times and shift for another run.
+- Real teams never see Start when ready, and a pre-run team doesn't see it once the event is active. Pre-run teams' results are still cleared when the event goes active.
+
+**Decided Dec 10:**
+- A participant sheet printed from an event shows a CZT out point's actual time ("Out time 09:50 + car number"); the rally master sheet adds "CZT +20".
+- Start when ready has no least lead: the next whole minute, however close.
+
+### As built: car zero time and CZT out points (step 2)
+
+- **Parsing and timing:**
+  - `tsd.parse_out_time("CZT +20")` returns `("czt", None, 1200)`. `CZT` alone is +0, and fractional minutes work.
+  - `tsd.compute(..., start)` treats `start` as the car zero time: a CZT out point's `out_time` is start + offset, and car N leaves at it + N minutes.
+  - `tsd_timing.timed_route(body, czt)` takes the event's car zero time (`tsd_live.car_zero(e)`), so the phones, due times and results use it.
+- **Sheets:**
+  - Participants see "Out time 9:50 + car number". The rally master sheet's banner adds "CZT +20: 9:50 + car number 7".
+  - The formula spreadsheet has an out type `CZT` (M = minutes), and its B4 is labeled "Car zero time". Checked in LibreOffice: the same times as the app.
+- **The Checkpoints CSV:**
+  - Its Out time column reads "CZT +20". From an event it adds that event's time: "CZT +20 (9:50 + car)".
+  - Richta's type is CZT.
+- **Labels:** "First car out" and "Start time" are now **Car zero time** on the new event page, the event page, the editor, the route page's print form and the shared event page.
+  - A `Car zero time:` header line is read as the start time. Saved files still write `Start time:`.
+  - The event page shows "Car 1 leaves at 09:31:00, car 12 at 09:42:00", from the teams' car numbers.
+- **The Timing table's Out times column:**
+  - It shows each out point's times.
+  - A `TOD` clock time is flagged, with **Make it CZT +N** (`POST /events/<eid>/tsd/czt`). It works for the route's editors while the event is a draft or open and uses the route's current version. It saves a new version, which the event then uses.
+- **Tutorials:** the TSD rally guide documents CZT, and the Gold Country Loop example uses `CZT +20` with a car zero time of 09:30.
+
+**Build order.**
+1. This design and mock-ups 71–73.
+2. Car zero time and CZT out points:
+   - parser, sheets, phones, results and the Checkpoints CSV;
+   - the Out times column and Make it CZT;
+   - the renamed fields;
+   - the tutorials' wording.
+3. Test runs: Start when ready, the shift, and Start again.
+4. Then version 1.3.0, in its own PR.
+
 
 ### Build order
 

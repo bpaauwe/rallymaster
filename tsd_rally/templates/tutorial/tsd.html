@@ -55,7 +55,7 @@
 <p>Click <b>Print</b> at the top of the sheet (the button itself doesn't print), or <b>Download PDF</b> to save it as a PDF with the same layout and its own page numbers. Page numbers appear in the footer in Chrome and Edge (version 131 or newer); in other browsers turn on &ldquo;Headers and footers&rdquo; in the print dialog.</p>
 
 <h2 id="s5">5. Generate the rally master instructions</h2>
-<p>Open <b>Rally master settings</b> under the Output row and check the <b>Start time</b> (09:30:00 here). Because this route has no out point, the times count from the start time. Choose <b>Rally master</b> and click <b>Generate printable output</b>.</p>
+<p>Open <b>Rally master settings</b> under the Output row and check the <b>Car zero time</b> (09:30:00 here). Because this route has no out point, the times count from it. Choose <b>Rally master</b> and click <b>Generate printable output</b>.</p>
 {{ preview('simple_master','Rally master sheet for the simple route', 360) }}
 <table class="ref">
  <tr><th>Column</th><th>What it shows</th></tr>
@@ -125,21 +125,22 @@
 17.40 | Right at T onto Fire Station Rd | | | | TZ1</pre>
 <h3>Out points</h3>
 <pre class="code">OUTPOINT | mileage | instruction | out time | speed | suffix | general</pre>
-<p>The out point's <b>speed</b> is the speed for the first leg after it. The <b>out time</b> is one of two types, and participants are shown the matching wording automatically:</p>
+<p>The out point's <b>speed</b> is the speed for the first leg after it. The <b>out time</b> is one of three types, and participants are shown the matching wording automatically:</p>
 <table class="ref">
  <tr><th>Out time</th><th>Meaning</th><th>Participants see</th></tr>
- <tr><td><code>TOD 09:50</code></td><td>Time of day plus car number: car 1 goes out at 09:51, car 2 at 09:52.</td><td>Out time 9:50 + car number</td></tr>
+ <tr><td><code>CZT +20</code></td><td>Car zero time plus 20 minutes plus car number. With a car zero time of 09:30, car 1 goes out at 09:51, car 2 at 09:52. Change the car zero time and the out point moves with it, so the route works for any event.</td><td>Out time 9:50 + car number</td></tr>
+ <tr><td><code>TOD 09:50</code></td><td>A time of day plus car number: car 1 goes out at 09:51, car 2 at 09:52, whatever the car zero time.</td><td>Out time 9:50 + car number</td></tr>
  <tr><td><code>NEXTMIN</code></td><td>The car goes out at the next whole minute after it arrives.</td><td>Next minute out</td></tr>
 </table>
 <p>You can also put <code>NEXTMIN</code> in the <b>pause</b> field of an ordinary rally line for a next-minute out partway through a leg.</p>
-<p>The rally master sheet needs a clock time to count from. The <b>Start time</b> and <b>Car number</b> under <b>Rally master settings</b> supply it: for example with <code>TOD 09:50</code> and car number 1, the sheet is worked out from 09:51:00. For <code>NEXTMIN</code> you can add the arrival time to assume after the word (<code>NEXTMIN 10:12:50</code>); without it the sheet uses the time the car left the previous timed section.</p>
+<p>The rally master sheet needs a clock time to count from. The <b>Car zero time</b> and <b>Car number</b> under <b>Rally master settings</b> supply it: car N leaves at car zero time + N minutes. For example with <code>CZT +20</code>, a car zero time of 09:30 and car number 1, the sheet is worked out from 09:51:00 (and the same with <code>TOD 09:50</code>). An event has its own car zero time, used for its sheets and, when Car Rallys times it, the phones. For <code>NEXTMIN</code> you can add the arrival time to assume after the word (<code>NEXTMIN 10:12:50</code>); without it the sheet uses the time the car left the previous timed section.</p>
 {{ preview('sample_master','Rally master sheet for the sample route', 520) }}
 {{ preview('sample_participant','Participant sheet for the sample route', 520) }}
 <div class="richta"><span class="tag">Richta</span>
  <p>The out point types and checkpoints in this app map to Richta checkpoint types like this:</p>
  <table class="ref">
   <tr><th>In this app</th><th>Richta checkpoint type</th></tr>
-  <tr><td>Out point with <code>TOD</code></td><td><b>CZT</b> &mdash; the Car Zero Time at the out point plus the car number.</td></tr>
+  <tr><td>Out point with <code>CZT +20</code> or <code>TOD</code></td><td><b>CZT</b> &mdash; the Car Zero Time at the out point plus the car number (for <code>CZT +20</code>, the car zero time + 20 minutes).</td></tr>
   <tr><td>Out point with <code>NEXTMIN</code></td><td><b>Flying Start Next Minute</b></td></tr>
   <tr><td>Checkpoint (<code>CP</code> in the general field), timed since the previous checkpoint, the start or an out point. Its perfect time is the <b>CP time</b>.</td><td><b>Since last CP</b></td></tr>
  </table>
