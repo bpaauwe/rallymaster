@@ -1891,7 +1891,7 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
 
 **Test runs: a pre-run team starts when it's ready** (mock-ups 72, 73).
 - While the event is open, a pre-run team's phone shows **Start when ready** at the first out point of the first timed section, if that out point is TOD or CZT.
-- Pressing it gives the team the next whole minute at least 15 s ahead as its out time there, with a countdown.
+- Pressing it gives the team the next whole minute as its out time there, with a countdown. There's no least lead: pressed a second before the minute, the team just leaves (it isn't timed until its first checkpoint).
 - That minute minus the event's own out time for the team's car is the team's **shift**. Every TOD, CZT and fixed out time and every due time for that team moves by the shift.
   - NEXTMIN out points work as always, from the arrival.
   - The team's checkpoint times are real clock times, so its results come out as they would on the day.
@@ -1899,9 +1899,9 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
 - **Start again** (on the phone, and on the team's times page) clears the team's times, out times and shift for another run.
 - Real teams never see Start when ready, and a pre-run team doesn't see it once the event is active. Pre-run teams' results are still cleared when the event goes active.
 
-**Open questions.**
-1. When a CZT out point comes from an event, should the printed participant sheet say "Out time 09:50 + car number", the event's actual time? Proposed: yes, with "CZT +20" on the rally master sheet.
-2. Is 15 s the right least lead for Start when ready? (NEXTMIN uses 10 s plus the minimum wait.)
+**Decided Dec 10:**
+- A participant sheet printed from an event shows a CZT out point's actual time ("Out time 09:50 + car number"); the rally master sheet adds "CZT +20".
+- Start when ready has no least lead: the next whole minute, however close.
 
 **Build order.**
 1. This design and mock-ups 71–73.
