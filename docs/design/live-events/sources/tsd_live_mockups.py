@@ -1,5 +1,6 @@
 """Live TSD rallies: timing and scoring by Car Rallys instead of Richta (design for 1.3.0, Dec 6, 2026),
-drawn with the app's own styles (as area_mockups.py). Mock-ups 63 to 70.
+drawn with the app's own styles (as area_mockups.py). Mock-ups 63 to 70; 71 to 73 (Dec 10): car zero time,
+CZT out points, and a pre-run team's test run started when it's ready.
 
 A TSD event picks its timing: Richta (as today) or Car Rallys. With Car Rallys, each team's phone times
 the car at every checkpoint by GPS, shows its out times as it comes to each out point, and keeps a log of
@@ -172,6 +173,53 @@ BOARDS = {"63. TSD event, timing and scoring": (event, 1280, 760), "64. Phone, T
           "65. Phone, TSD out point": (outpt, 390, 844), "66. Phone, TSD checkpoint result": (cp, 390, 844),
           "67. Live board, TSD": (board, 1280, 640), "68. Results, TSD": (results, 1280, 460),
           "69. A team's TSD times, set by hand": (team, 1280, 640), "70. Phone, TSD off-course checkpoint": (offc, 390, 844)}
+
+# 71. The event page: car zero time, and out points counted from it (CZT +20)
+czt_event = SITE_HEAD + CSS + """<nav class="small muted">My events / Gold Country Loop</nav>
+<h1 style="margin:10px 0 4px">Gold Country Loop</h1><p class="muted" style="margin:0 0 16px">TSD rally · Sat Oct 23, 2027 · Open</p>
+<section class="card"><h2 style="margin-top:0">Event details</h2>
+ <div class="kv" style="grid-template-columns:200px 1fr">
+  <b>Date</b><span><input value="10/23/2027" style="width:140px"></span>
+  <b>Car zero time</b><span><input value="09:30:00" style="width:120px"> <span class="small muted">Car 1 leaves at 09:31:00, car 12 at 09:42:00. Out points written <code>CZT +20</code> count from it.</span></span>
+ </div></section>
+<section class="card" style="margin-top:16px"><h2 style="margin-top:0">Timing and scoring</h2>
+ <h3 style="margin:6px 0 6px">Checkpoints and out points</h3>
+ <table class="chk"><tr><th></th><th>Where</th><th>Mileage</th><th>Kind</th><th>Out times</th><th>Position</th></tr>
+  <tr><td><b>Out</b></td><td>Ophir Rd at the old school</td><td>0.00</td><td>CZT +0</td><td>09:30 + car number · car 1 09:31:00</td><td class="ok">✓</td></tr>
+  <tr><td><b>CP 1</b></td><td>Checkpoint 1</td><td>2.80</td><td>Timing control, from the last checkpoint</td><td></td><td class="ok">✓</td></tr>
+  <tr><td><b>Out</b></td><td>Lunch at the park</td><td>12.40</td><td>CZT +75</td><td>10:45 + car number · car 1 10:46:00</td><td class="ok">✓</td></tr>
+  <tr><td><b>Out</b></td><td>Fire Station</td><td>16.00</td><td>NEXTMIN</td><td>the next free minute, 30 s after arriving</td><td class="ok">✓</td></tr>
+  <tr><td><b>Out</b></td><td>Joe's Diner</td><td>21.00</td><td>TOD 11:50</td><td style="color:#b45309"><b>A clock time: it doesn't move with the car zero time.</b> 140 min after it now; <a>make it CZT +140</a></td><td class="ok">✓</td></tr>
+ </table>
+ <p class="small muted" style="margin:8px 0 0">Change the car zero time and every CZT out point moves with it, on the phones and the rally master sheet. In Richta, a CZT out point is a CZT checkpoint at car zero time + 20 min.</p>
+</section></main></body></html>"""
+
+# 72. A pre-run team's phone: Start when ready
+test_ready = phone_page(CSS + """<div class="track"><span class="dot"></span>Timing on · keep this screen on</div>
+<div class="eyebrow">Car 99 · Course Crew · <span class="pill" style="background:#fef3c7;color:#92400e">Test run</span></div>
+<div class="clock">13:40:22<small>rally time</small></div>
+<p class="small muted" style="margin:2px 0 10px">Your phone's clock is right.</p>
+<div class="card2 out"><span class="h">Test run · Out: Ophir Rd at the old school</span>
+ <div style="font-size:15px;margin-top:6px">You're a pre-run team, so you start when you're ready: your out time is the next whole minute after you press Start. Every out time and checkpoint after it moves with it.</div>
+ <div style="margin-top:12px;border-radius:12px;padding:16px;font-weight:800;font-size:19px;text-align:center;background:#2563eb;color:#fff">Start when ready</div>
+ <div class="small muted" style="margin-top:8px">The event's own time for car 99 is 11:09:00.</div></div>
+<div class="card2"><span class="h">Checkpoints · 0 of 4</span><p class="small muted" style="margin:6px 0 0">TC 1 at the start: passed 13:39:50 · not scored</p></div>""")
+
+# 73. ...and its countdown
+test_count = phone_page(CSS + """<div class="track"><span class="dot"></span>Timing on · keep this screen on</div>
+<div class="eyebrow">Car 99 · Course Crew · <span class="pill" style="background:#fef3c7;color:#92400e">Test run</span></div>
+<div class="clock">13:40:31<small>rally time</small></div>
+<div class="card2 out"><span class="h">Test run · Out: Ophir Rd at the old school</span>
+ <div style="font-size:15px;margin-top:6px">Your out time:</div>
+ <div class="bigt">13:41:00</div><div style="font-size:15px;font-weight:700">Leave in 0:29</div>
+ <div class="small muted" style="margin-top:8px">2 h 32 min after the event's time for car 99: every out time and checkpoint is moved by that much. <a>Start again</a> clears this run.</div></div>
+<div class="card2"><span class="h">Now</span><div style="font-size:19px;font-weight:700;margin-top:4px">Rally section 1</div>
+ <div class="small muted">Out at 13:41:00 · next out point: Lunch at the park, 14:55:00</div></div>""")
+
+BOARDS.update({"71. TSD event, car zero time and CZT out points": (czt_event, 1280, 700),
+               "72. Phone, TSD test run, start when ready": (test_ready, 390, 844),
+               "73. Phone, TSD test run, countdown": (test_count, 390, 844)})
+
 
 if __name__ == "__main__":
     import tempfile
