@@ -1814,6 +1814,33 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
 - **Checked in Chrome:** five cars in one class with a tie (2=, ordered by the worst checkpoint), a thrown-out off-course checkpoint, CP 2 set missed by hand with the track evidence, the board's rows and flags, and the results on a team's phone.
   - 370 tests pass.
 
+### As built: the tutorial (step 6)
+
+- **A new guide**, `/tutorial/tsdlive` ("TSD rally, timed by Car Rallys"), in the Events group after Events, with a hub card. The TSD rally tutorial's Next section links to it.
+- **The Gold Country Loop example** (`examples.TSDLIVE`, `/editor?example=tsdlive`):
+  - a time check at the start, before the odometer check;
+  - a TOD out;
+  - CP 1 from the last checkpoint, CP 2 off course, CP 3 from the out;
+  - a NEXTMIN out at the Fire Station;
+  - CP 4.
+  - Every checkpoint has a position, and some have messages.
+- **Ten steps:**
+  1. what you need;
+  2. the four checkpoint kinds and messages;
+  3. the Checkpoints page;
+  4. club classes;
+  5. Timing and scoring;
+  6. the phone (the time check, out points, checkpoints, off course, NEXTMIN, the log);
+  7. the live board;
+  8. set by hand;
+  9. results, ties and throw-outs;
+  10. closing, switching back to Richta, and privacy.
+- **Screenshots:** `tools/screenshots.py --only tsdlive`.
+  - One car (Sidewinders, car 33) is driven on a phone, with a fake clock and simulated GPS (`Camera.timed_phone`, `Camera.snap`).
+  - The other cars' times, out times and last positions are seeded.
+  - It writes 17 tutorial pictures and the as-built 63b–70b (not 64b's mock-up layout: the as-built phone shows the log).
+- **A fix in the results:** the Off course column is struck through when every off-course checkpoint is thrown out.
+
 
 ### Build order
 

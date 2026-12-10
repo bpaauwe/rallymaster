@@ -1,0 +1,111 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}TSD rally timed by Car Rallys tutorial{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>TSD rally timed by Car Rallys: from checkpoints to results</h1>
+<p>A TSD rally's sheets are the same however it's timed. What changes is who keeps the time. With <b>Richta</b>, teams time themselves in the Richta app and you score from it. With <b>Car Rallys</b>, each team's phone times its car at every checkpoint by GPS, shows its out times, and sends the times here: you watch the cars on a live board, and the results, by class, are ready when the last car is in.</p>
+<p>This tutorial follows the <b>Gold Country Loop</b> example: a time check at the start, a TOD out point, four checkpoints (one of them off course) and a NEXTMIN out point. Every picture on this page is the app itself. Writing the route and printing its sheets are in the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> tutorial; stages, teams and cards are in the <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> and <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> tutorials.</p>
+
+<nav class="toc"><b>Steps</b><ol>
+ <li><a href="#l1">What you need</a></li>
+ <li><a href="#l2">Checkpoints in the route: the four kinds</a></li>
+ <li><a href="#l3">The Checkpoints page: kinds, messages and positions</a></li>
+ <li><a href="#l4">Classes, in the club</a></li>
+ <li><a href="#l5">Create the event: timing and scoring</a></li>
+ <li><a href="#l6">On the day: what the teams' phones do</a></li>
+ <li><a href="#l7">Watch the live board</a></li>
+ <li><a href="#l8">Set a time by hand</a></li>
+ <li><a href="#l9">Results: classes, ties and throwing out a checkpoint</a></li>
+ <li><a href="#l10">Closing, switching back to Richta, and privacy</a></li>
+</ol></nav>
+
+<h2 id="l1">1. What you need</h2>
+<ul>
+ <li>An account in a club, as an organizer or admin.</li>
+ <li>A TSD route with its mileages measured, and a <b>position for every out point and checkpoint</b>. <b>Measure on a phone</b> captures them as you drive the route (see the <a href="{{ url_for('tutorial_guide', guide='tsd') }}#s9-phone">TSD rally</a> tutorial), or place them on the Checkpoints page (step 3).</li>
+ <li>One phone per car, with the event open and its screen on, in a mount where it can see the sky. Teams join with a code or QR card, or sign themselves up; they don't need accounts.</li>
+ <li>A car number for every team, and a class if your club has classes (step 4).</li>
+</ul>
+
+<h2 id="l2">2. Checkpoints in the route: the four kinds</h2>
+<p>A checkpoint is a line with a word in its <b>general</b> field, as in any TSD route. The word says how it's timed. These are the kinds Richta calls timing controls, and the same words print on the rally master sheet:</p>
+<table class="ref">
+ <tr><th>General field</th><th>Kind</th><th>How it's scored</th></tr>
+ <tr><td><code>CP 1</code></td><td>Timing control, from the last checkpoint</td><td>Seconds early or late against the perfect time since the car's own time at the last checkpoint (or the out).</td></tr>
+ <tr><td><code>CP 3 from out</code></td><td>Timing control, from the out</td><td>Seconds early or late against the perfect time since the section's out time.</td></tr>
+ <tr><td><code>CP 2 off course</code></td><td>Off-course checkpoint</td><td>A penalty if the car passes it, once. Put it on a wrong road; its line has no mileage.</td></tr>
+ <tr><td><code>TIME CHECK</code></td><td>Time check</td><td>Never scored: the phone shows the car how it's doing. One at the start, before the odometer check, shows each team that its phone is timing before it leaves.</td></tr>
+</table>
+<p>After the position, a line can carry a <b>message</b> that the phone shows when the car passes it: "Nice driving. Next: watch for the red barn." It's never printed. The phone never shows an instruction or a map: the sheets are still the route.</p>
+<pre class="code">{{ ex.tsdlive }}</pre>
+<p><a class="btn" href="{{ url_for('editor', example='tsdlive') }}" target="_blank">Open this route in the app</a></p>
+{{ shot('tsdlive-editor.png', 'The example in the editor') }}
+
+<h2 id="l3">3. The Checkpoints page: kinds, messages and positions</h2>
+<p>On the route's page, open <b>Checkpoints</b>. Each out point and checkpoint has its kind, its message and its position. Place one by picking it and clicking the map (or dragging its pin), type or paste the position, or stand there with a phone and press <b>Capture here</b>. Changes are kept until <b>Save version</b>.</p>
+{{ shot('tsdlive-checkpoints.png', 'The Checkpoints page on a computer') }}
+<div class="phones">{{ phone('tsdlive-checkpoints-phone.png', 'The Checkpoints page on a phone') }}</div>
+<div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b> on the route and event pages lists the same out points and checkpoints with Richta's names for them (CZT, Flying Start Next Minute, Since last CP), so the route works with either.</div>
+
+<h2 id="l4">4. Classes, in the club</h2>
+<p>Classes belong to the club, so every event uses the same ones. On your club's page, add them under <b>Classes</b> (Equipped, Unequipped, Novice, say), and rename or reorder them there. Each team then gets a class when it's added or signs itself up, and the results show each class and all cars. A club with no classes has one list.</p>
+{{ shot('tsdlive-classes.png', "Classes on the club's page") }}
+
+<h2 id="l5">5. Create the event: timing and scoring <span class="stage">Draft</span></h2>
+<p>Create the event from the route as for any event. Its <b>Timing and scoring</b> section has the switch: choose <b>Car Rallys</b> and press <b>Switch</b>. Then set the scoring:</p>
+{{ shot('tsdlive-timing.png', 'Timing and scoring on the event page') }}
+<ul>
+ <li><b>Score</b>: points per second (or per 1/100 minute) early or late, and the most a checkpoint can cost (60 unless you change it).</li>
+ <li><b>A missed checkpoint</b>, and <b>an off-course checkpoint</b>: 60 each unless you change them.</li>
+ <li><b>NEXTMIN out times</b>: how long a car must wait after arriving at a NEXTMIN out point (30 s unless you change it). A car arriving at 10:24:50 goes out at 10:26:00. No two cars are given the same minute when their phones have signal.</li>
+ <li><b>Teams see their result</b>: at the checkpoint, at the next out point, or only after the event.</li>
+</ul>
+<p>The table under it lists every out point and checkpoint with its kind, message and whether it has a position. To make the event active, every one needs a position and every team a car number (and a class, when the club has classes); the section says what's missing.</p>
+<p>Open the event, add teams (or turn on self sign-up) and print their cards. Until the event is running, a team's phone says it's signed up:</p>
+<div class="phones">{{ phone('tsdlive-phone-waiting.png', 'A phone before the event is running') }}</div>
+
+<h2 id="l6">6. On the day: what the teams' phones do <span class="stage">Active</span></h2>
+<p>Make the event active and switch the <b>Live phase</b> to <b>Running</b>. Each phone shows the rally time in large type, checked against the server's clock, and the GPS's accuracy. Nothing needs pressing: checkpoints are found by GPS, at the moment the car comes closest. Each counts once, so passing it again changes nothing.</p>
+<ul>
+ <li><b>The time check at the start</b> comes up as the car waits by it: proof, before the car leaves, that the phone is timing.</li>
+ <li><b>Out points</b>: the phone shows the out point ahead and how far, and once the car stops there, "You're at the out point", the out time and a countdown. A TOD out time is the time plus the car number (car 33 with <code>TOD 09:50</code> goes out at 10:23:00). At a NEXTMIN out point, the out time comes from the server when the car arrives; a phone without signal works one out itself.</li>
+ <li><b>Checkpoints</b> fill the screen as the car passes: on time, or so many seconds early or late, the points and the checkpoint's message (when results are shown later, just the time it passed). An off-course checkpoint shows its penalty and its message: how to get back on the route.</li>
+</ul>
+<div class="phones">
+ {{ phone('tsdlive-phone-tc.png', 'The time check at the start') }}
+ {{ phone('tsdlive-phone-out.png', 'At the out point: car 33 goes out at 10:23:00') }}
+ {{ phone('tsdlive-phone-cp.png', 'A checkpoint passed 2 s late') }}
+ {{ phone('tsdlive-phone-offcourse.png', 'An off-course checkpoint') }}
+ {{ phone('tsdlive-phone-nextmin.png', 'At a NEXTMIN out point: the out time from the server') }}
+ {{ phone('tsdlive-phone-log.png', 'The log of checkpoints') }}
+</div>
+<p>The log lists every checkpoint passed, newest first, with the running total. Times are kept on the phone and sent whenever there's signal, so a canyon with no signal loses nothing.</p>
+
+<h2 id="l7">7. Watch the live board</h2>
+<p>The <b>Live board</b> has a row for each car: its last checkpoint and how it went, its points so far, and when its phone was last heard. The map shows the checkpoints (to organizers and helpers only) and where each car's phone last was. A car is <b>flagged</b> when it was more than 30 s off at its last checkpoint, passed an off-course checkpoint, shares a NEXTMIN out time with another car (two phones without signal can pick the same minute), or hasn't sent a position for 5 minutes.</p>
+{{ shot('tsdlive-board.png', 'The live board') }}
+
+<h2 id="l8">8. Set a time by hand</h2>
+<p><b>Times…</b> on a car's row, or its name in the results, opens its times: every checkpoint with how it's timed, when the car was due and passed, how far off, and the points. If a phone missed a checkpoint (a dead battery, no GPS in a canyon), press <b>Set by hand…</b>, enter the time from the checkpoint worker's sheet, or mark it missed, and give a reason. The car's track near the checkpoint is shown as evidence: where its phone was before and after. A time set by hand is shaded in the results; <b>Go back to the phone's time</b> undoes it.</p>
+{{ shot('tsdlive-set-by-hand.png', 'Setting a time by hand') }}
+
+<h2 id="l9">9. Results: classes, ties and throwing out a checkpoint</h2>
+<p>Switch the live phase to <b>Scoring</b> when the last car is in: from then, a checkpoint a car never reached counts as missed. <b>Results</b> has a tab for each class and one for all cars, with a column for each checkpoint. The lowest total wins.</p>
+<ul>
+ <li><b>Ties are shown as ties</b> (2=). Within one, the car with more checkpoints on time is listed first, then the one whose worst checkpoint is better.</li>
+ <li><b>Throw out a checkpoint</b> that was wrong for everyone (a sign down, a road closed): give a reason and it counts for no car, and the results recalculate. Its times still time the next checkpoint, as they did on the day. <b>Put back</b> undoes it.</li>
+ <li><b>Download CSV</b> has every car's place, class place and points at each checkpoint.</li>
+</ul>
+{{ shot('tsdlive-results.png', 'Results for one class, with a checkpoint thrown out') }}
+{{ shot('tsdlive-results-all.png', 'All cars') }}
+
+<h2 id="l10">10. Closing, switching back to Richta, and privacy <span class="stage">Closed</span></h2>
+<p>Press <b>Close the event</b> when the results are right. Each team's phone then shows its place in its class and of all cars, its checkpoints, and the lists.</p>
+<div class="phones">{{ phone('tsdlive-phone-results.png', "A team's results, once the event is closed") }}</div>
+<ul>
+ <li><b>Switching back</b>: the timing can be switched to Richta and back until the event closes. Nothing recorded is lost, and the phones say which is timing.</li>
+ <li><b>Pre-run teams</b> can drive the route before the day; their times are cleared when the event starts, or when you switch the event to another version of the route.</li>
+ <li><b>Positions</b> are sent only while the event is running, are seen only by the event's organizers, and are deleted a set number of days after the event closes (<b>Keep positions for</b> under Live settings). The times and results stay.</li>
+</ul>
+{% endblock %}

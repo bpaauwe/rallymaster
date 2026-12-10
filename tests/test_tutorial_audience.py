@@ -12,7 +12,8 @@ def test_hub_for_a_visitor(client):
     assert guides_on(page) == ["find", "tsd", "drive"]
     assert "Sign up free" in page and "Show all tutorials" in page
     page = client().get("/tutorial?all=1").data.decode()
-    assert guides_on(page) == ["find", "routes", "tsd", "drive", "events", "photo", "qa", "poker", "markers", "trail"]
+    assert guides_on(page) == ["find", "routes", "tsd", "drive", "events", "tsdlive", "photo", "qa", "poker", "markers",
+                               "trail"]
     assert "Show only the route tutorials" in page
 
 
@@ -23,13 +24,13 @@ def test_hub_for_an_account_and_an_organizer(app, client, make_club):
     bob = client().signup("Bob", "bob@example.com")
     make_club("Example SCC", "bob@example.com")
     page = bob.get("/tutorial").data.decode()
-    assert guides_on(page)[:5] == ["find", "routes", "tsd", "drive", "events"] and len(guides_on(page)) == 10
+    assert guides_on(page)[:5] == ["find", "routes", "tsd", "drive", "events"] and len(guides_on(page)) == 11
     assert "Show all tutorials" not in page and '<h2 class="grp">Events</h2>' in page
 
 
 def test_every_guide_opens_and_its_menu(client):
     c = client()
-    for g in ("find", "routes", "tsd", "drive", "events", "photo", "qa", "poker", "markers", "trail"):
+    for g in ("find", "routes", "tsd", "drive", "events", "tsdlive", "photo", "qa", "poker", "markers", "trail"):
         assert c.get(f"/tutorial/{g}").status_code == 200
     page = c.get("/tutorial/trail").data.decode()
     menu = page.split('<nav class="guides"')[1].split("</nav>")[0]
