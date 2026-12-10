@@ -224,3 +224,33 @@ def test_points():
     assert [tsd_live.points(d, sc) for d in (0, 0.4, 0.5, -3.2, 59.6, 400)] == [0, 0, 1, 3, 60, 60]
     sc.update(unit="hund", points=1)
     assert tsd_live.points(3, sc) == 5 and tsd_live.points(-0.6, sc) == 1
+
+
+START_TC = """[ODOMETER CHECK]
+0.00 | Time check at the start | | | | TIME CHECK | 38.80,-121.0995 | If you see this, your phone is timing
+0.00 | Start of odometer check
+1.00 | End of odometer check
+OUTPOINT | 0.00 | Out: Joe's Diner | TOD 09:50 | 30 |  |  | 38.80,-121.10
+[RALLY]
+2.00 | Left at the Y | | | | CP 1 | 38.90,-121.00
+"""
+
+
+def test_a_time_check_at_the_start(app, client, make_club):
+    """A time check before the car leaves, in the odometer check or before any section, shows the phone is
+    timing: it's allowed there, untimed, and sent to the phone."""
+    import tsd_timing
+    segs, errors = tsd_timing.timed_route(START_TC)
+    assert errors == [] and [(r.line_no, r.cp_kind, r.cp_sec) for s in segs for r in s.rows if r.is_cp] == [(2, "check", None), (7, "last", 240)]
+    segs, errors = tsd_timing.timed_route("0.00 | Time check | | | | TIME CHECK | 38.8,-121.1\n" + START_TC)
+    assert errors == []
+    _, errors = tsd_timing.timed_route(START_TC.replace("TIME CHECK", "CP 9"))
+    assert "checkpoints are not allowed in a odometer check" in errors[0]                  # only time checks
+    bob, eid, (p7, _) = running(app, client, make_club, route=START_TC)
+    import html
+    data = json.loads(html.unescape(p7.get("/team/").data.decode().split('data-data="')[1].split('"')[0]))
+    first, rally = data["sections"]
+    assert first["label"] == "At the start" and first["untimed"] and first["controls"][0]["tag"] == "TC 1"
+    assert first["controls"][0]["message"] == "If you see this, your phone is timing"
+    assert rally["label"] == "Rally section 1" and rally["controls"][0]["cp_sec"] == 240
+    assert post_json(p7, "/team/tsd/times", {"times": [{"line": 2, "at": 35000}]}).get_json()["saved"] == [2]

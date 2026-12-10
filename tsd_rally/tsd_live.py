@@ -172,10 +172,23 @@ def phone_data(e, team):
     sc = scoring(e)
     hide = sc["show"] == "after"
     car = team["car_no"] or 0
-    sections = []
+    sections, n_rally = [], 0
     for seg in segments:
-        if seg.kind != "rally" or not seg.rows:
+        if not seg.rows:
             continue
+        untimed = seg.kind != "rally" or all(r.cp_kind == "check" and r.cp_sec is None for r in seg.rows)
+        if untimed:
+            # an odometer check, a transit zone, or lines before the first section: only time checks are
+            # here, untimed (one at the start shows the phone is timing before the car leaves)
+            checks = [r for r in seg.rows if r.cp_kind == "check"]
+            if checks:
+                sections.append({"label": "At the start" if not sections else seg.heading, "out": None, "end": None,
+                                 "untimed": True,
+                                 "controls": [{"line": r.line_no, "tag": tags[r.line_no], "kind": "check",
+                                               "name": measuring.plain(r.instruction), "where": list(r.where) if r.where else None,
+                                               "message": r.message, "cp_sec": None, "elapsed": None} for r in checks]})
+            continue
+        n_rally += 1
         first = seg.rows[0]
         out = None
         if first.is_out:
@@ -189,7 +202,8 @@ def phone_data(e, team):
                      "cp_sec": None if hide or r.cp_kind == "off" else r.cp_sec,
                      "elapsed": None if hide or r.cp_kind == "off" else r.arrive}
                     for r in seg.rows if r.is_cp]
-        sections.append({"out": out, "end": None if hide else seg.rows[-1].depart, "controls": controls})
+        label = seg.label or f"Rally section {n_rally}"
+        sections.append({"label": label, "out": out, "end": None if hide else seg.rows[-1].depart, "controls": controls})
     times = {r["line"]: r["at"] for r in db.all("SELECT line, at FROM tsd_times WHERE team_id = ?", team["id"])}
     outs = {r["line"]: r["out"] for r in db.all("SELECT line, out FROM tsd_outs WHERE team_id = ?", team["id"])}
     return {"car": car, "sections": sections, "times": times, "outs": outs,

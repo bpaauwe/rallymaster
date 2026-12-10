@@ -58,6 +58,7 @@
     const due = {};
     let prevEnd = null;
     secs.forEach((s, i) => {
+      if (s.untimed) { s.controls.forEach(c => { due[c.line] = null; }); return; }   // keeps prevEnd as it was
       const base = outClock(i, prevEnd);
       let last = base;
       s.controls.forEach(c => {
@@ -211,6 +212,7 @@
       else if (c.kind !== 'off') add('div', '', r.pts + ' point' + (r.pts === 1 ? '' : 's'));
       void x;
     }
+    if (!r && c.kind === 'check') add('div', '', 'not scored \u00b7 the phone is timing');
     add('div', '', 'Passed at ' + hms(at) + (r && r.due != null ? ' · due ' + hms(r.due) : ''));
     if (c.message) add('div', 'msg', c.message);
     const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'OK';
@@ -223,7 +225,7 @@
     const now = clockOf(nowMs());
     $('tsd-clock').firstChild.nodeValue = hms(now);
     const cur = section(), s = secs[cur];
-    $('tsd-sec').textContent = 'Rally section ' + (cur + 1);
+    $('tsd-sec').textContent = s ? s.label : '';
     const base = s ? outClock(cur, null) : null;
     const next = secs.slice(cur + 1).find(x => x.out);
     $('tsd-sec-d').textContent = (s && s.out ? s.out.name + (base != null ? ' \u00b7 out at ' + hms(base) : '') : '') +
@@ -273,7 +275,8 @@
         const sp = document.createElement('span'); sp.className = r.cls; sp.textContent = r.text; cell.append(sp);
         if (r.pts != null) { cell.append(' · ' + r.pts); total += r.pts; }
         else if (c.kind === 'check') cell.append(' · not scored');
-      } else { cell.textContent = st.times[c.line].sent ? '' : 'not sent yet'; if (c.kind !== 'check') all = false; }
+      } else if (c.kind === 'check') cell.textContent = 'not scored' + (st.times[c.line].sent ? '' : ' \u00b7 not sent yet');
+      else { cell.textContent = st.times[c.line].sent ? '' : 'not sent yet'; all = false; }
       tbl.append(tr);
     });
     if (!rows.length) { const tr = document.createElement('tr'), x = document.createElement('td'); x.className = 'muted'; x.textContent = 'None yet.'; tr.append(x); tbl.append(tr); }

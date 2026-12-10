@@ -1754,6 +1754,13 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
   - A NEXTMIN out time comes from `POST /team/tsd/out`, which picks the minute in one locked write; a repeat gets the same answer. With no answer in 5 s the phone works it out ("Worked out on this phone (no signal)") and sends it with its times; the server keeps it as source `phone`.
 - **Sending:** times are kept in localStorage and sent every 10 s, and when the phone comes back online, to `POST /team/tsd/times`. Sending twice is harmless.
 - **Tables:** `tsd_times` (one per car and line) and `tsd_outs` (unique per out point when given by the server: a partial unique index).
+- **A time check at the start** (fixed after the first real test). One before the car leaves shows the team the phone is timing. It never reached the phone, because the phone only timed rally sections, and the odometer check refused checkpoints. Now:
+  - A **time check** is allowed in an odometer check or transit zone, and before any section.
+  - Other checkpoints are still refused there.
+  - It's untimed: no due time.
+  - The phone gets such sections ("At the start", or the section's title) with their time checks, and shows "TC 1 · not scored · the phone is timing" and the message.
+  - Put it on its own line (`0.00 | Time check | | | | TIME CHECK`), since a checkpoint's line is hidden from participants.
+- Rally sections on the phone are named "Rally section N", or by their own title.
 - **Checked in Chrome**, with a fake clock and simulated GPS:
   - the TOD out card at 09:57:00 (car 7);
   - CP 1 at 10:01:04, due 10:01:00: 4 s late, 4 points, with its message;
