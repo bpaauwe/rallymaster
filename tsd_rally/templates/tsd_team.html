@@ -15,6 +15,10 @@
 <p class="muted" style="margin:0 0 14px">Total {{ card.total }} point{{ 's' if card.total != 1 }} · {{ place }} of all cars · {{ card.zeros }} on time
  {% if card.outs %}· out times given at NEXTMIN out points: {% for line, o in card.outs|dictsort %}{{ clock(o) }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>
 
+{% if test or can_restart %}<div class="notice small" style="margin:0 0 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+ <span>{{ test or "A pre-run team: its phone shows Start when ready at the first out point, and its times move with when it starts." }}</span>
+ {% if can_restart %}<form method="post" action="{{ url_for('tsd_results.restart', eid=e.id, tid=team.id) }}" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button>Start again</button></form>{% endif %}</div>{% endif %}
 <section class="card" style="padding:0"><div class="scroll"><table class="list tsd-res">
  <thead><tr><th>Checkpoint</th><th>Timed</th><th>Due</th><th>Passed</th><th>Off</th><th>Points</th><th></th></tr></thead>
  <tbody>{% for x in card.rows %}<tr id="cp{{ x.c.line }}"{% if x.thrown %} class="thrown"{% endif %}>

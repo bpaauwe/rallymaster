@@ -57,32 +57,43 @@ def timed_route(body, czt=0.0):
     return out, errors
 
 
-def section_base(seg, car, outs, prev_end):
+def section_base(seg, car, outs, prev_end, shift=0.0):
     """When car `car` starts timed section `seg`: its out time, or None for a NEXTMIN out point it hasn't
-    reached (outs: {out point line: out time given}). prev_end: when its previous timed section ended."""
+    reached (outs: {out point line: out time given}). prev_end: when its previous timed section ended.
+    shift: a pre-run team's test run moves its TOD, CZT and fixed out times by this (seconds)."""
     first = seg.rows[0]
     if not first.is_out:
         return prev_end
     k = first.out_kind
     if k in ("tod", "czt"):                             # (a CZT out point's out_time: car zero time + offset)
-        return first.out_time + car * 60
+        return first.out_time + car * 60 + shift
     if k == "nextmin":
         return outs.get(first.line_no)
     if k == "rel":
         return None if prev_end is None else prev_end + first.out_rel
-    return first.out_time                               # a fixed clock time (older form)
+    return first.out_time + shift                       # a fixed clock time (older form)
 
 
-def due_times(segments, car, outs=None, passed=None, start=0.0):
+def first_out(segments):
+    """The out point a test run starts at: the first timed section's, if it's TOD, CZT or a fixed clock time
+    (a row), else None."""
+    for seg in segments:
+        if seg.kind == "rally" and seg.rows:
+            first = seg.rows[0]
+            return first if first.is_out and first.out_kind in ("tod", "czt", "fixed") else None
+    return None
+
+
+def due_times(segments, car, outs=None, passed=None, start=0.0, shift=0.0):
     """{line: due clock seconds or None} for car `car` at every checkpoint (off-course ones are None),
     given its NEXTMIN out times `outs` {out point line: clock} and the times it passed checkpoints
-    `passed` {line: clock}. `segments` from timed_route()."""
+    `passed` {line: clock}. `segments` from timed_route(). shift: a pre-run team's test run (seconds)."""
     outs, passed = outs or {}, passed or {}
     due, prev_end = {}, start
     for seg in segments:
         if seg.kind != "rally" or not seg.rows:
             continue
-        base = section_base(seg, car, outs, prev_end)
+        base = section_base(seg, car, outs, prev_end, shift)
         last = base                                     # the car's own time at the last checkpoint
         for r in seg.rows:
             if not r.is_cp:

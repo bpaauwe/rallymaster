@@ -99,3 +99,46 @@ def test_make_it_czt(app, client, make_club):
     assert bob.post(f"/events/{eid}/tsd/czt", {"line": 4}).status_code == 400          # not a TOD one now
     ann = client().signup("Ann", "ann@example.com")
     assert ann.post(f"/events/{eid}/tsd/czt", {"line": 4}).status_code in (403, 404)
+
+
+def test_a_pre_run_teams_test_run(app, client, make_club):
+    """Start when ready: a pre-run team's out time at the first out point is the minute it chose, and every
+    out time and due time for it moves with it; Start again clears the run. Real teams don't get it."""
+    bob, rid, eid = event(app, client, make_club, CZT_ROUTE)
+    set_stage(bob, eid, "open")
+    bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Course Crew", "car_no": "99", "prerun": "1"})
+    bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Map Readers", "car_no": "7"})
+    crew_id = row(app, "SELECT id FROM teams WHERE car_no = 99")["id"]
+    phones = {}
+    for car in (99, 7):
+        phones[car] = client()
+        phones[car].post(f"/join/{row(app, f'SELECT join_code FROM teams WHERE car_no = {car}')['join_code']}")
+    import html
+    data = lambda p: json.loads(html.unescape(p.get("/team/").data.decode().split('data-data="')[1].split('"')[0]))  # noqa: E731
+    assert data(phones[99])["test"]["line"] == 2 and data(phones[99])["test"]["shift"] is None
+    assert post_json(phones[99], "/team/tsd/start", {"out": T(13, 41, 30)}).status_code == 400     # not a whole minute
+    r = post_json(phones[99], "/team/tsd/start", {"out": T(13, 41)}).get_json()
+    planned = T(9, 30) + 20 * 60 + 99 * 60                                                   # 11:29:00
+    assert r == {"ok": True, "shift": T(13, 41) - planned}
+    assert post_json(phones[99], "/team/tsd/start", {"out": T(14, 0)}).get_json()["shift"] == r["shift"]  # the first counts
+    assert data(phones[99])["test"]["shift"] == r["shift"]
+    post_json(phones[99], "/team/tsd/times", {"times": [{"line": 3, "at": T(13, 45, 2)}]})          # CP 1 due 13:45:00
+    import tsd_results
+    with app.app_context():
+        import db
+        d = tsd_results.standings(db.one("SELECT * FROM events WHERE id = ?", eid))
+    assert d["cards"][crew_id]["by"][3]["diff"] == 2 and d["cards"][crew_id]["by"][3]["points"] == 2
+    page = bob.get(f"/events/{eid}/tsd/team/{crew_id}").data.decode()
+    assert "Test run: every out time and due time is moved 2 h 12 min after the event&#39;s time for car 99." in page
+    assert "Start again" in page
+    assert "data-data" not in phones[7].get("/team/").data.decode()                           # a real team: not timing yet
+    assert post_json(phones[7], "/team/tsd/start", {"out": T(13, 41)}).status_code == 403
+    assert post_json(phones[99], "/team/tsd/restart", {}).get_json() == {"ok": True}
+    assert row(app, f"SELECT tsd_shift s FROM teams WHERE id = {crew_id}")["s"] is None
+    assert row(app, f"SELECT COUNT(*) n FROM tsd_times WHERE team_id = {crew_id}")["n"] == 0
+    post_json(phones[99], "/team/tsd/start", {"out": T(15, 0)})
+    bob.post(f"/events/{eid}/tsd/team/{crew_id}/restart")                                      # the organizer's Start again
+    assert row(app, f"SELECT tsd_shift s FROM teams WHERE id = {crew_id}")["s"] is None
+    post_json(phones[99], "/team/tsd/start", {"out": T(15, 0)})
+    set_stage(bob, eid, "active", "running")                                                   # no test runs once active
+    assert post_json(phones[7], "/team/tsd/restart", {}).status_code == 403

@@ -560,6 +560,7 @@ ADDED_COLUMNS = [
     ("teams", "prerun", "INTEGER NOT NULL DEFAULT 0"),             # may run the event before it's active
     # live TSD rallies (tsd_live.py): a team's class, one of its club's
     ("teams", "class_id", "INTEGER REFERENCES club_classes(id) ON DELETE SET NULL"),
+    ("teams", "tsd_shift", "REAL"),     # a pre-run TSD team's test run: seconds its out and due times move by
     # stops in a table (stopstore.py): drafts become whole stops; the old text is kept for one release
     ("stop_drafts", "kind", "TEXT"),
     ("stop_drafts", "seq", "INTEGER"),

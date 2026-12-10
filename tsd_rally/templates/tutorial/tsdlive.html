@@ -72,6 +72,9 @@
 <p>The event page has big buttons for the <b>Live board</b>, <b>Results</b> and <b>Checkpoints</b>. Turn on the <b>Event area</b> to warn a team whose phone leaves the rectangle around the out points and checkpoints.</p>
 <p>Open the event, add teams (or turn on self sign-up) and print their cards. Until the event is running, a team's phone says it's signed up:</p>
 <div class="phones">{{ phone('tsdlive-phone-waiting.png', 'A phone before the event is running') }}</div>
+<p><b>Test runs.</b> A <b>pre-run team</b> (tick Pre-run on the team) can drive the route while the event is open, whenever it likes. Its phone shows <b>Start when ready</b> at the first out point: pressed, the next whole minute is its out time there, and every out time and checkpoint after it moves by the same amount. Car zero at 09:30 and a start at 13:41 work just as the day will, results included. <b>Start again</b>, on the phone or on the team's times page, clears the run to try another.</p>
+<div class="phones">{{ phone('tsdlive-phone-test-ready.png', "A pre-run team's phone: Start when ready") }}
+ {{ phone('tsdlive-phone-test-countdown.png', 'Started: its out time and how far its times have moved') }}</div>
 
 <h2 id="l6">6. On the day: what the teams' phones do <span class="stage">Active</span></h2>
 <p>Make the event active and switch the <b>Live phase</b> to <b>Running</b>. Each phone shows the rally time in large type, checked against the server's clock, and the GPS's accuracy. Nothing needs pressing: checkpoints are found by GPS, at the moment the car comes closest. Each counts once, so passing it again changes nothing.</p>
@@ -113,7 +116,7 @@
 <div class="phones">{{ phone('tsdlive-phone-results.png', "A team's results, once the event is closed") }}</div>
 <ul>
  <li><b>Switching back</b>: the timing can be switched to Richta and back until the event closes. Nothing recorded is lost, and the phones say which is timing.</li>
- <li><b>Pre-run teams</b> can drive the route before the day; their times are cleared when the event starts, or when you switch the event to another version of the route.</li>
+ <li><b>Pre-run teams</b> can drive the route while the event is open, at any time: their times are cleared when the event goes active, or when you switch the event to another version of the route.</li>
  <li><b>Positions</b> are sent only while the event is running, are seen only by the event's organizers, and are deleted a set number of days after the event closes (<b>Keep positions for</b> under Live settings). The times and results stay.</li>
 </ul>
 {% endblock %}

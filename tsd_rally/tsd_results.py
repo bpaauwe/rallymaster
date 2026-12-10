@@ -76,7 +76,7 @@ def team_card(e, team, segments, cs, sc, thrown, is_final, times=None, outs=None
     times = times if times is not None else {r["line"]: r for r in db.all("SELECT * FROM tsd_times WHERE team_id = ?", team["id"])}
     outs = outs if outs is not None else {r["line"]: r["out"] for r in db.all("SELECT * FROM tsd_outs WHERE team_id = ?", team["id"])}
     passed = {line: t["at"] for line, t in times.items() if t["at"] is not None}
-    due = tsd_timing.due_times(segments, team["car_no"] or 0, outs, passed)
+    due = tsd_timing.due_times(segments, team["car_no"] or 0, outs, passed, shift=team["tsd_shift"] or 0)
     rows, total, zeros, scored = [], 0, 0, []
     for c in cs:
         t = times.get(c["line"])
@@ -200,6 +200,8 @@ def team_times(eid, tid):
     fixes = db.all("SELECT lat, lon, at_ms FROM track_fixes WHERE event_id = ? AND team_id = ? AND flagged = 0 ORDER BY at_ms",
                    eid, tid)
     return render_template("tsd_team.html", e=e, team=team, card=card, place=place, d=d, clock=_clock,
+                           test=test_text(e, team), can_restart=bool(team["prerun"]) and stages.status(e) == "open"
+                           and perms.can_edit_event(e, g.user),
                            can_edit=perms.can_edit_event(e, g.user) and stages.status(e) in ("open", "active"),
                            edit=request.args.get("line", type=int), evidence=_evidence(card, fixes))
 
@@ -301,6 +303,32 @@ def set_time(eid, tid):
     return back
 
 
+@bp.route("/events/<int:eid>/tsd/team/<int:tid>/restart", methods=["POST"])
+@auth.login_required
+def restart(eid, tid):
+    """Start again: clear a pre-run team's test run (its times, out times and start), so it can drive again."""
+    e, route = tsd_event(eid, edit=True)
+    team = db.one("SELECT * FROM teams WHERE id = ? AND event_id = ?", tid, eid)
+    if team is None:
+        abort(404)
+    if not team["prerun"] or stages.status(e) != "open":
+        abort(403)
+    tsd_live.restart(team)
+    flash(f"{team['name']}'s test run is cleared: it can start again when it's ready.")
+    return redirect(url_for("tsd_results.team_times", eid=eid, tid=tid))
+
+
+def test_text(e, team):
+    """'Test run: started 13:41:00, 4 h 10 min after the event's time for car 99.' or ''."""
+    if not team["prerun"] or team["tsd_shift"] is None:
+        return ""
+    sh = team["tsd_shift"]
+    m = int(round(abs(sh) / 60))
+    span = (f"{m // 60} h {m % 60} min" if m >= 60 else f"{m} min") if m else "on"
+    when = "after" if sh > 0 else "before"
+    return f"Test run: every out time and due time is moved {span} {when} the event's time for car {team['car_no'] or 0}."
+
+
 @bp.route("/events/<int:eid>/tsd/throw", methods=["POST"])
 @auth.login_required
 def throw(eid):
@@ -359,7 +387,7 @@ def board_part(e, teams, can_edit, running, last_fix_row):
                "tsd_last_state": last["state"] if last else "",
                "tsd_last_diff": round(last["diff"]) if last and last["diff"] is not None else None,
                "tsd_points": card["total"], "tsd_passed": n_passed, "tsd_off": offc, "tsd_far": far,
-               "tsd_shared": t["id"] in shared,
+               "tsd_shared": t["id"] in shared, "tsd_test": test_text(e, t),
                "times_url": url_for("tsd_results.team_times", eid=e["id"], tid=t["id"])}
         row.update(last_fix_row(e, t, tracks, running))
         per_team[t["id"]] = row

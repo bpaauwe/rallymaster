@@ -984,6 +984,28 @@ def tsd_live(app, bob, cam):
         codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
     phones = {name: join(app, codes[name]) for name, _, _ in teams}
     cam.shoot(phones["Sidewinders"], "/team/", [T / "tsdlive-phone-waiting.png"], width=390, height=844, full=False)
+
+    # a pre-run team's test run, at 13:40 instead of its time on the day: Start when ready, then its out time
+    bob.post(ev("/teams"), {"action": "add", "name": "Course Crew", "car_no": "99", "prerun": "1", "class_id": str(cls["Novice"])})
+    with app.app_context():
+        crew = db.one("SELECT * FROM teams WHERE event_id = ? AND name = 'Course Crew'", eid)
+    crew_phone = join(app, crew["join_code"])
+    segs0, _ = tsd_timing.timed_route(TSDLIVE, 9 * 3600 + 30 * 60)
+    out1 = next(r for sg in segs0 for r in sg.rows if r.is_out).where
+    t0 = dt.datetime.fromisoformat(day).replace(hour=13, minute=40, second=20, tzinfo=dt.timezone(dt.timedelta(hours=-7)))
+    tp = cam.timed_phone(crew_phone, "/team/", t0, (out1[0] - 60 / 111320, out1[1]))
+    tp.context.set_geolocation({"latitude": out1[0] - 60 / 111320, "longitude": out1[1], "accuracy": 5})
+    tp.clock.run_for(2000)
+    tp.wait_for_timeout(300)
+    cam.snap(tp, [T / "tsdlive-phone-test-ready.png", L / "72b. Phone, TSD test run, start when ready (as built).png"])
+    tp.get_by_role("button", name="Start when ready").click()
+    tp.wait_for_timeout(400)
+    tp.clock.run_for(9000)
+    tp.wait_for_timeout(300)
+    cam.snap(tp, [T / "tsdlive-phone-test-countdown.png", L / "73b. Phone, TSD test run, countdown (as built).png"])
+    tp.context.close()
+    with app.app_context():                             # the test run done with, the crew isn't in the results
+        db.run("DELETE FROM teams WHERE id = ?", crew["id"])
     bob.post(ev("/stage"), {"action": "forward"})
     bob.post(ev("/phase"), {"phase": "running"})
 
