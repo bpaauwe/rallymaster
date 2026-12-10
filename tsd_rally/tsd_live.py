@@ -143,6 +143,8 @@ def save(eid):
            "min_wait": int(f.get("min_wait")) if f.get("min_wait") in {str(m) for m in MIN_WAITS} else old["min_wait"]}
     if new["points"] == int(new["points"]):
         new["points"] = int(new["points"])
+    if (s.get("tsd") or {}).get("thrown_out"):          # checkpoints thrown out (tsd_results.throw) stay so
+        new["thrown_out"] = s["tsd"]["thrown_out"]
     s["tsd"] = new
     db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
     flash("Scoring saved.")

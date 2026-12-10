@@ -204,7 +204,9 @@ def home():
         on = timing == "app" and can_mark(e, team)
         return render_template("play/tsd.html", team=team, e=e, stage=stages.status(e), status=live.team_status(e, team),
                                new=new, cfg=page_config(e, team), timing=timing, cls=cls["name"] if cls else "", on=on,
-                               data=tsd_live.phone_data(e, team) if on else None)
+                               data=tsd_live.phone_data(e, team) if on else None,
+                               results_url=url_for("photo.team_results") if stages.results_public(e)
+                               and tsd_live.app_timed(e, kind) else None)
     stops = team_stops(e, team) if sees and kind != "hunt" else []
     questions = team_questions(e, team) if sees and kind == "hunt" else []
     poker = poker_deal.team_view(e, team) if kind == "poker" and (sees or stages.results_public(e)) else None
@@ -393,7 +395,9 @@ def offline_manifest():
         else:
             pages += [url_for("run.stop", token=s["token"]) for s in team_stops(e, team)]
             media = [s["photo"] for s in team_stops(e, team) if s["photo"]]
-    if stages.results_public(e) and route_of(e)["kind"] in ("photo", "hunt", "poker", "markers", "trail"):
+    import tsd_live
+    if stages.results_public(e) and (route_of(e)["kind"] in ("photo", "hunt", "poker", "markers", "trail")
+                                     or tsd_live.app_timed(e, route_of(e)["kind"])):
         pages.append(url_for("photo.team_results"))
     assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js", "marker-found.js", "tsd-run.js",
                                                                  "apple-touch-icon.png")]

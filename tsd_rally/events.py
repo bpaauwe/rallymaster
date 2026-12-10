@@ -574,6 +574,10 @@ def _switch_to(e, vid, fresh=False):
     if vid == e["route_version_id"]:
         return
     stages.clear_results([t["id"] for t in db.all("SELECT id FROM teams WHERE event_id = ? AND prerun = 1", eid)])
+    s = live.settings(e)
+    if (s.get("tsd") or {}).get("thrown_out"):          # TSD checkpoints thrown out: by line, which may now be another
+        s["tsd"] = {k: v for k, v in s["tsd"].items() if k != "thrown_out"}
+        db.update("events", "id = ?", [eid], settings_json=json.dumps(s))
     if fresh:
         db.run("DELETE FROM qa_rulings WHERE event_id = ?", eid)
         db.run("DELETE FROM event_stop_overrides WHERE event_id = ?", eid)

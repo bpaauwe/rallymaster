@@ -341,6 +341,10 @@ def results(eid):
     if route["kind"] == "trail":                # a clue trail's in trail.py
         import trail
         return trail.results_view(e, route)
+    if route["kind"] == "tsd":                  # a TSD rally timed by Car Rallys: tsd_results.py
+        import tsd_results
+        tsd_results.tsd_event(eid)
+        return tsd_results.results_view(e, route)
     e, _ = photo_event(eid)
     d = compute(e)
     u = live.units_of(e)
@@ -405,6 +409,10 @@ def results_csv(eid):
     if route["kind"] == "trail":
         import trail
         return trail.results_csv(e)
+    if route["kind"] == "tsd":
+        import tsd_results
+        tsd_results.tsd_event(eid)
+        return tsd_results.results_csv(e)
     e, _ = photo_event(eid)
     d = compute(e)
     buf = io.StringIO()
@@ -426,8 +434,15 @@ def team_results():
     team, e = live.current_team()
     if team is None:
         return redirect(url_for("live.join"))
-    if not stages.results_public(e) or event_route(e)["kind"] not in ("photo", "hunt", "poker", "markers", "trail"):
+    kind = event_route(e)["kind"]
+    if not stages.results_public(e) or kind not in ("photo", "hunt", "poker", "markers", "trail", "tsd"):
         return redirect(url_for("run.home"))
+    if kind == "tsd":
+        import tsd_live
+        import tsd_results
+        if not tsd_live.app_timed(e, kind):
+            return redirect(url_for("run.home"))
+        return tsd_results.team_results(team, e)
     if event_route(e)["kind"] == "poker":
         import poker_hands
         import poker_results

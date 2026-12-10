@@ -139,6 +139,9 @@ def clear_results(team_ids):
     db.run(f"DELETE FROM answers WHERE team_id IN ({marks})", *team_ids)
     db.run(f"DELETE FROM track_fixes WHERE team_id IN ({marks})", *team_ids)     # and where they drove
     db.run(f"DELETE FROM award_removals WHERE team_id IN ({marks})", *team_ids)
+    n += db.one(f"SELECT COUNT(*) AS n FROM tsd_times WHERE team_id IN ({marks})", *team_ids)["n"]
+    db.run(f"DELETE FROM tsd_times WHERE team_id IN ({marks})", *team_ids)        # a TSD car's times
+    db.run(f"DELETE FROM tsd_outs WHERE team_id IN ({marks})", *team_ids)         # and its out times
     import poker_deal
     poker_deal.clear(team_ids)                                                    # and their test cards
     import trail_play
