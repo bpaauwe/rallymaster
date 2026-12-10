@@ -13,6 +13,7 @@
   const LEAVE_M = 25;        // ...and timed once the car is this much further from it than its closest
   const NEAR_OUT_M = 400;    // an out point's card shows within this
   const MAX_ACC = 30, MAX_GAP_MS = 60000;
+  const DWELL_MS = 8000;     // an untimed time check (at the start) counts after this long near it: teams wait there
   const $ = id => document.getElementById(id);
 
   // ---------- what's kept on the phone ----------
@@ -112,28 +113,33 @@
   let prev = null;
   function targets() {
     const cur = section(), out = [];
-    controls.forEach(c => { if (c.where && c.sec <= cur && !st.times[c.line]) out.push({ line: c.line, where: c.where, c }); });
+    controls.forEach(c => { if (c.where && c.sec <= cur && !st.times[c.line]) out.push({ line: c.line, where: c.where, c, dwell: !!secs[c.sec].untimed }); });
     secs.forEach((s, i) => { if (i && s.out && s.out.where && i <= cur + 1 && !st.times[s.out.line]) out.push({ line: s.out.line, where: s.out.where, out: s.out, sec: i }); });
     return out;
   }
+  let gps = null;                  // the last reading's accuracy, for the GPS line
   function onFix(p) {
     // the reading's own time, unless it's far from the phone's clock (some phones' are odd)
     const t = p.timestamp && Math.abs(p.timestamp - Date.now()) < 10000 ? p.timestamp : Date.now();
     const f = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, ms: t + st.offset };
+    gps = f.acc;
     if (f.acc > MAX_ACC) { paint(); return; }
     targets().forEach(t => {
       const here = dist([f.lat, f.lon], t.where);
+      let c = null;
       if (prev && f.ms - prev.ms <= MAX_GAP_MS) {
-        const c = closest(prev, f, t.where);
-        if (c.d <= R_M && (!best[t.line] || c.d < best[t.line].d)) {
-          best[t.line] = { d: c.d, ms: prev.ms + c.f * (f.ms - prev.ms),
-                           ev: [[prev.lat, prev.lon, Math.round(prev.ms)], [f.lat, f.lon, Math.round(f.ms)]] };
-        }
-      } else if (here <= R_M && (!best[t.line] || here < best[t.line].d)) {
-        best[t.line] = { d: here, ms: f.ms, ev: [[f.lat, f.lon, Math.round(f.ms)]] };
-      }
+        const a = closest(prev, f, t.where);
+        c = { d: a.d, ms: prev.ms + a.f * (f.ms - prev.ms), ev: [[prev.lat, prev.lon, Math.round(prev.ms)], [f.lat, f.lon, Math.round(f.ms)]] };
+      } else c = { d: here, ms: f.ms, ev: [[f.lat, f.lon, Math.round(f.ms)]] };
+      // a new closest (by a metre or more: a parked car's readings wander), or the first time in range
+      if (c.d <= R_M && (!best[t.line] || c.d < best[t.line].d - 1)) best[t.line] = Object.assign(c, { since: f.ms });
       const b = best[t.line];
-      if (b && (here > R_M || here > b.d + LEAVE_M)) { delete best[t.line]; passed(t, b); }
+      if (!b) return;
+      // passed: out of range, or well past its closest; an untimed time check also once the car has
+      // waited near it (at the start, before leaving)
+      if (here > R_M || here > b.d + LEAVE_M || (t.dwell && here <= R_M && f.ms - b.since >= DWELL_MS)) {
+        delete best[t.line]; passed(t, b);
+      }
     });
     prev = f;
     paint();
@@ -224,12 +230,28 @@
   function paint() {
     const now = clockOf(nowMs());
     $('tsd-clock').firstChild.nodeValue = hms(now);
+    const g = $('tsd-gps');
+    if (gps == null) { g.textContent = 'Waiting for GPS\u2026'; g.className = 'small muted'; }
+    else if (gps > MAX_ACC) { g.textContent = 'GPS too rough to time (\u00b1' + Math.round(gps) + ' m): the phone needs to see the sky.'; g.className = 'small tsd-off'; }
+    else { g.textContent = 'GPS \u00b1' + Math.round(gps) + ' m'; g.className = 'small muted'; }
     const cur = section(), s = secs[cur];
     $('tsd-sec').textContent = s ? s.label : '';
     const base = s ? outClock(cur, null) : null;
     const next = secs.slice(cur + 1).find(x => x.out);
+    // an untimed time check (at the start) isn't scored, so how far it is gives nothing away: it helps
+    // a team see the phone is about to find it
+    const tc = s && s.untimed ? s.controls.find(c => c.where && !st.times[c.line]) : null;
+    if (tc) {
+      const d = prev ? Math.round(dist([prev.lat, prev.lon], tc.where)) : null;
+      $('tsd-sec-d').textContent = tc.tag + ': ' + (d == null ? 'waiting for GPS' : d <= R_M ? d + ' m away: wait a few seconds, or drive past it'
+        : d + ' m away: come within ' + R_M + ' m');
+      return paintRest(now, cur);
+    }
     $('tsd-sec-d').textContent = (s && s.out ? s.out.name + (base != null ? ' \u00b7 out at ' + hms(base) : '') : '') +
       (next ? (s && s.out ? ' \u00b7 ' : '') + 'Next out point: ' + next.out.name + (next.out.kind === 'nextmin' ? ' (NEXTMIN)' : '') : '');
+    paintRest(now, cur);
+  }
+  function paintRest(now, cur) {
     // the out card: an out point close by that the car hasn't left yet
     let card = null;
     if (prev) {

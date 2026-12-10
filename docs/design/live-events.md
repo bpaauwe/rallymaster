@@ -1761,6 +1761,11 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
   - The phone gets such sections ("At the start", or the section's title) with their time checks, and shows "TC 1 · not scored · the phone is timing" and the message.
   - Put it on its own line (`0.00 | Time check | | | | TIME CHECK`), since a checkpoint's line is hidden from participants.
 - Rally sections on the phone are named "Rally section N", or by their own title.
+- **Waiting at the start** (fixed after the second test): a checkpoint is timed once the car moves away from it, so a team parked by the start time check never saw it count. Now:
+  - An untimed time check also counts after 8 s within 60 m: a new closest reading has to be a metre closer, so a parked car's wandering readings don't keep resetting it.
+  - Timed checkpoints still wait for the car to move away, so a car stopped near one is timed at its closest.
+  - The phone shows the GPS accuracy, and warns when it's too rough to time (worse than 30 m).
+  - At the start it shows how far the time check is ("TC 1: 150 m away: come within 60 m"), which gives nothing away, since it isn't scored.
 - **Checked in Chrome**, with a fake clock and simulated GPS:
   - the TOD out card at 09:57:00 (car 7);
   - CP 1 at 10:01:04, due 10:01:00: 4 s late, 4 points, with its message;
