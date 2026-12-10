@@ -9,8 +9,8 @@ headless Chrome (Playwright). Run it again whenever those pages change:
 
 --leaflet DIR   serve Leaflet from DIR (leaflet.js, leaflet.css) instead of unpkg.com
 --flat-tiles    plain grey map tiles instead of OpenStreetMap's (for machines without network access)
---only SET      take one set: markers, trail, area, routes, drive (the group drive: measuring and drive mode)
-                or measure (measuring the other route types)
+--only SET      take one set: markers, trail, area, routes, drive (the group drive: measuring and drive mode),
+                measure (measuring the other route types) or tsdlive (a TSD rally timed by Car Rallys)
 
 Writes tsd_rally/static/tutorial/*.png and the "as built" images in docs/design/.
 """
@@ -286,6 +286,45 @@ class Camera:
         (pg.context.close() if geo else pg.close())
         print("  ", ", ".join(str(o.relative_to(REPO)) for o in outs))
 
+    def timed_phone(self, client, url, clock, geo):
+        """A phone page with GPS at `geo` and its clock set to `clock` (an aware datetime), served from the app,
+        for a TSD phone driven by hand: move it with pg.context.set_geolocation and pg.clock.run_for. The server's
+        time isn't asked for, so the fake clock stays as set; snap() shows the line a phone with signal shows."""
+        host = "http://localhost"
+        ctx = self.browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
+                                       has_touch=True, permissions=["geolocation"], timezone_id="America/Los_Angeles",
+                                       geolocation={"latitude": geo[0], "longitude": geo[1], "accuracy": 5})
+        pg = ctx.new_page()
+
+        def answer(route):
+            req = route.request
+            r = client.c.open(req.url.split(host, 1)[1], method=req.method, data=req.post_data_buffer,
+                              headers={k: v for k, v in req.headers.items() if k.lower() in ("accept", "content-type")})
+            route.fulfill(status=r.status_code, body=r.data, headers={"Content-Type": r.headers.get("Content-Type", "text/html")})
+        pg.route(host + "/**", answer)
+        pg.route(host + "/team/tsd/time", lambda r: r.fulfill(json={"ok": False}))
+        pg.clock.install(time=clock)
+        pg.goto(host + url)
+        pg.wait_for_timeout(500)
+        pg.evaluate("""() => { const b = document.getElementById('track-bar');
+            if (b) { b.hidden = false; b.classList.remove('off');
+                     b.querySelector('[data-track-text]').textContent = 'Tracking on \u00b7 keep this screen on'; } }""")
+        return pg
+
+    def snap(self, pg, outs, full=False):
+        pg.evaluate("""() => { const s = document.getElementById('tsd-sync');
+            if (s) s.textContent = "Your phone's clock is right.";
+            document.querySelectorAll('p, span, div').forEach(el => {
+                if (el.children.length === 0 && /^Offline use (isn't available|needs a secure)/.test(el.textContent))
+                    el.textContent = 'Saved for offline use \u2713'; });
+            const b = document.getElementById('track-bar');
+            if (b) { b.hidden = false; b.classList.remove('off');
+                     b.querySelector('[data-track-text]').textContent = 'Tracking on \u00b7 keep this screen on'; } }""")
+        for out in outs:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            pg.screenshot(path=str(out), full_page=full)
+        print("  ", ", ".join(str(o.relative_to(REPO)) for o in outs))
+
     def close(self):
         self.browser.close()
         self.pw.stop()
@@ -296,7 +335,7 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure"], help="take only these pictures")
+    ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure", "tsdlive"], help="take only these pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
@@ -305,9 +344,9 @@ def main():
         route_guides(app, bob, cam, tsd_eid)
         cam.close()
         return
-    if args.only in ("markers", "trail", "area", "drive", "measure"):
+    if args.only in ("markers", "trail", "area", "drive", "measure", "tsdlive"):
         {"markers": marker_rally, "trail": clue_trail, "area": event_area, "drive": drive_mode,
-         "measure": measuring_shots}[args.only](app, bob, cam)
+         "measure": measuring_shots, "tsdlive": tsd_live}[args.only](app, bob, cam)
         cam.close()
         return
     T, L = TUTORIAL, LIVE_DOCS
@@ -399,6 +438,7 @@ def main():
     event_area(app, bob, cam)
     drive_mode(app, bob, cam)
     measuring_shots(app, bob, cam)
+    tsd_live(app, bob, cam)
     route_guides(app, bob, cam, tsd_eid)
     cam.close()
 
@@ -890,6 +930,203 @@ def clue_trail(app, bob, cam):
     bob.post(ev("/stage"), {"action": "forward"})
     cam.shoot(dd, "/team/results", [T / "trail-phone-results.png"], width=390, height=844, full=False)
 
+
+
+# ---------------------------------------------------------------- a TSD rally timed by Car Rallys
+
+def tsd_live(app, bob, cam):
+    """A TSD rally timed by Car Rallys (1.3.0), from the Gold Country Loop example: the Checkpoints page, club
+    classes, the event's Timing and scoring, one car driven on a phone with a fake clock and GPS (a time check at
+    the start, its out time, a checkpoint, an off-course checkpoint, a NEXTMIN out, the log), the other cars'
+    times seeded, the live board, a time set by hand, a checkpoint thrown out, the results and a team's results."""
+    import datetime as dt
+    import db
+    import tsd_timing
+    from examples import TSDLIVE
+    T, L = TUTORIAL, LIVE_DOCS
+    print("TSD timed by Car Rallys")
+    r = bob.post("/routes/new", {"title": "Gold Country Loop", "data": TSDLIVE, "kind": "tsd", "visibility": "private",
+                                 "action": "save"})
+    rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
+    cam.shoot(bob, "/editor?example=tsdlive", [T / "tsdlive-editor.png"], height=820, full=False)
+    cam.shoot(bob, f"/routes/{rid}/checkpoints", [T / "tsdlive-checkpoints.png"], height=900, full=False, wait=900)
+    cam.shoot(bob, f"/routes/{rid}/checkpoints", [T / "tsdlive-checkpoints-phone.png"], width=390, height=844, full=False, wait=900)
+    with app.app_context():
+        slug = db.one("SELECT slug FROM clubs WHERE id = 1")["slug"]
+    for name in ("Equipped", "Unequipped", "Novice"):
+        bob.post(f"/clubs/{slug}/classes", {"action": "add", "name": name})
+    cam.shoot(bob, f"/clubs/{slug}", [T / "tsdlive-classes.png"], clip="#classes")
+    with app.app_context():
+        cls = {r["name"]: r["id"] for r in db.all("SELECT id, name FROM club_classes")}
+    day = "2027-10-16"
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Gold Country Loop", "event_date": day})
+    with app.app_context():
+        eid = db.one("SELECT MAX(id) AS id FROM events WHERE title = 'Gold Country Loop'")["id"]
+
+    def ev(url=""):
+        return f"/events/{eid}{url}"
+
+    bob.post(ev("/timing"), {"action": "switch", "timing": "app"})
+    cam.shoot(bob, ev(), [T / "tsdlive-timing.png", L / "63b. TSD event, timing and scoring (as built).png"], clip="#timing",
+              before=lambda pg: pg.evaluate("document.querySelector('#timing').open = true"))
+    bob.post(ev("/stage"), {"action": "forward"})
+    teams = (("Map Readers", 7, "Equipped"), ("Gravel Travelers", 12, "Equipped"), ("Dust Devils", 5, "Equipped"),
+             ("Rally Rookies", 21, "Novice"), ("Sidewinders", 33, "Unequipped"))
+    for name, car, c in teams:
+        bob.post(ev("/teams"), {"action": "add", "name": name, "car_no": str(car), "class_id": str(cls[c])})
+    with app.app_context():
+        tid = {r["name"]: r["id"] for r in db.all("SELECT id, name FROM teams WHERE event_id = ?", eid)}
+        codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
+    phones = {name: join(app, codes[name]) for name, _, _ in teams}
+    cam.shoot(phones["Sidewinders"], "/team/", [T / "tsdlive-phone-waiting.png"], width=390, height=844, full=False)
+    bob.post(ev("/stage"), {"action": "forward"})
+    bob.post(ev("/phase"), {"phase": "running"})
+
+    segs, _ = tsd_timing.timed_route(TSDLIVE)
+    rows = {r.line_no: r for s in segs for r in s.rows}
+    where = {n: r.where for n, r in rows.items() if r.where}
+    TC, OUT1, CP1, CP2, CP3, OUT2, CP4 = 2, 6, 9, 11, 13, 14, 16
+    pdt = dt.timezone(dt.timedelta(hours=-7))
+    base = dt.datetime.fromisoformat(day).replace(tzinfo=pdt)
+    sec = lambda d: (d - base).total_seconds()                                    # noqa: E731
+    M = 1 / 111320                                                                # a meter of latitude
+
+    # Sidewinders (car 33), driven on its phone: out at 10:23:00
+    car = 33
+    clock = {"t": base + dt.timedelta(hours=10, minutes=20, seconds=30)}
+    pg = cam.timed_phone(phones["Sidewinders"], "/team/", clock["t"], (where[TC][0] - 300 * M, where[TC][1]))
+
+    def at(lat, lon, secs=1.0):
+        pg.context.set_geolocation({"latitude": lat, "longitude": lon, "accuracy": 5})
+        pg.clock.run_for(int(secs * 1000))
+        clock["t"] += dt.timedelta(seconds=secs)
+        pg.wait_for_timeout(120)
+
+    def until(t, lat, lon):
+        at(lat, lon, max(1.0, sec(base) + t - sec(clock["t"])))
+
+    def through(line, when, east=0.0):
+        """Drive north through a checkpoint at 10 m/s, closest to it at `when` (clock seconds)."""
+        lat, lon = where[line]
+        until(when - 10, lat - 100 * M, lon + east * M)
+        for k in range(-9, 8):
+            at(lat + k * 10 * M, lon + east * M)
+
+    def ok():
+        if pg.is_visible("#tsd-hit"):
+            pg.locator("#tsd-hit button").click()
+            pg.wait_for_timeout(150)
+
+    at(where[TC][0] - 10 * M, where[TC][1], 2)                                    # parked at the start's time check
+    for _ in range(10):
+        at(where[TC][0] - 10 * M, where[TC][1])
+    cam.snap(pg, [T / "tsdlive-phone-tc.png"])
+    ok()
+    at(where[OUT1][0] - 400 * M, where[OUT1][1], 20)
+    for k in range(-30, 1, 10):
+        at(where[OUT1][0] + k * M, where[OUT1][1])
+    for _ in range(6):
+        at(where[OUT1][0], where[OUT1][1])
+    until(10 * 3600 + 22 * 60 + 18, *where[OUT1])
+    cam.snap(pg, [T / "tsdlive-phone-out.png", L / "65b. Phone, TSD out point (as built).png"])
+    due = tsd_timing.due_times(segs, car, {}, {})
+    through(CP1, due[CP1] - 2)                                                  # the steps take a few seconds
+    pg.wait_for_timeout(300)
+    cam.snap(pg, [T / "tsdlive-phone-cp.png", L / "66b. Phone, TSD checkpoint result (as built).png"])
+    ok()
+    through(CP2, due[CP1] + 140)
+    pg.wait_for_timeout(300)
+    cam.snap(pg, [T / "tsdlive-phone-offcourse.png", L / "70b. Phone, TSD off-course checkpoint (as built).png"])
+    ok()
+    through(CP3, due[CP3] - 7)
+    ok()
+    arrive = due[CP3] + 95
+    lat, lon = where[OUT2]
+    until(arrive - 6, lat - 60 * M, lon)
+    for k in range(-50, 1, 10):
+        at(lat + k * M, lon)
+    for _ in range(8):
+        at(lat, lon)
+    pg.wait_for_timeout(600)
+    pg.clock.run_for(500)
+    cam.snap(pg, [T / "tsdlive-phone-nextmin.png"])
+    with app.app_context():
+        out2 = db.one("SELECT out FROM tsd_outs WHERE team_id = ?", tid["Sidewinders"])
+    out2 = out2["out"] if out2 else None
+    if out2:
+        due = tsd_timing.due_times(segs, car, {OUT2: out2}, {})
+        through(CP4, due[CP4] - 10)
+        ok()
+    pg.clock.run_for(11000)
+    pg.wait_for_timeout(800)
+    cam.snap(pg, [T / "tsdlive-phone-log.png", L / "64b. Phone, TSD running (as built).png"], full=True)
+    pg.context.close()
+
+    # the other cars' times: (CP 1, CP 3, CP 4) seconds off; None: not there yet
+    seeded = {"Map Readers": (0, 1, 0), "Gravel Travelers": (1, 0, None), "Dust Devils": (3, 0, 0),
+              "Rally Rookies": (-41, None, None)}
+    with app.app_context():
+        for name, offs in seeded.items():
+            t = db.one("SELECT * FROM teams WHERE id = ?", tid[name])
+            outs, passed = {}, {}
+            for line, off in zip((CP1, CP3, CP4), offs):
+                d = tsd_timing.due_times(segs, t["car_no"], outs, passed)[line]
+                if off is None:
+                    break
+                passed[line] = d + off
+                db.run("INSERT INTO tsd_times (event_id, team_id, line, kind, at, source, evidence, created_at) "
+                       "VALUES (?, ?, ?, 'cp', ?, 'gps', '[]', ?)", eid, t["id"], line, d + off, db.now())
+                lat, lon = where[line]
+                fix_at = int((base.timestamp() + d + off) * 1000)
+                db.run("INSERT INTO track_fixes (event_id, team_id, at_ms, lat, lon, accuracy_m, server_ts) "
+                       "VALUES (?, ?, ?, ?, ?, 5, ?)", eid, t["id"], fix_at, lat + 0.0004, lon, db.now())
+                if line == CP3:                          # on to the Fire Station, out at the next free minute
+                    arrived = d + off + 95
+                    taken = [r["out"] for r in db.all("SELECT out FROM tsd_outs WHERE event_id = ? AND line = ?", eid, OUT2)]
+                    o = tsd_timing.nextmin_out(arrived, 30, taken)
+                    db.run("INSERT INTO tsd_outs (event_id, team_id, line, arrived, out, source, created_at) "
+                           "VALUES (?, ?, ?, ?, ?, 'server', ?)", eid, t["id"], OUT2, arrived, o, db.now())
+                    outs[OUT2] = o
+        # where each phone was last heard, a minute or two ago (Rally Rookies' 9 minutes ago, near CP 1)
+        db.run("DELETE FROM track_fixes WHERE event_id = ?", eid)
+        now_ms = int(dt.datetime.now(dt.timezone.utc).timestamp() * 1000)
+        last = {"Map Readers": (where[CP4][0] + 0.0050, where[CP4][1] + 0.0060, 1),
+                "Dust Devils": (where[CP4][0] + 0.0060, where[CP4][1] - 0.0070, 2),
+                "Gravel Travelers": ((where[CP3][0] + where[OUT2][0]) / 2, where[CP3][1] + 0.0004, 1),
+                "Rally Rookies": (where[CP1][0] + 0.0020, where[CP1][1] - 0.0006, 9),
+                "Sidewinders": (where[CP4][0] - 0.0040, where[CP4][1] - 0.0003, 0)}
+        for name, (lat, lon, ago) in last.items():
+            db.run("INSERT INTO track_fixes (event_id, team_id, at_ms, lat, lon, accuracy_m, server_ts) VALUES (?, ?, ?, ?, ?, 5, ?)",
+                   eid, tid[name], now_ms - ago * 60000 - 20000, lat, lon, db.now())
+        db.run("UPDATE teams SET joined_at = datetime('now', '-90 minutes'), last_seen_at = datetime('now') WHERE event_id = ?", eid)
+        # Gravel Travelers' phone lost GPS in the canyon around CP 4: a fix before it and one after, this morning
+        from zoneinfo import ZoneInfo
+        la = dt.datetime.now(ZoneInfo("America/Los_Angeles")).replace(hour=0, minute=0, second=0, microsecond=0)
+        for mins, back in ((16 * 60 + 9, 0.0080), (20 * 60 + 47, -0.0062), (24 * 60 + 30, -0.0150)):
+            db.run("INSERT INTO track_fixes (event_id, team_id, at_ms, lat, lon, accuracy_m, server_ts) VALUES (?, ?, ?, ?, ?, 6, ?)",
+                   eid, tid["Gravel Travelers"], int((la + dt.timedelta(hours=10, seconds=mins)).timestamp() * 1000),
+                   where[CP4][0] - back, where[CP4][1], db.now())
+    cam.shoot(bob, ev("/board"), [T / "tsdlive-board.png", L / "67b. Live board, TSD (as built).png"], full=False, wait=900, served=True)
+
+    gt = tid["Gravel Travelers"]
+    with app.app_context():
+        t = db.one("SELECT * FROM teams WHERE id = ?", gt)
+        times = {r["line"]: r["at"] for r in db.all("SELECT line, at FROM tsd_times WHERE team_id = ?", gt)}
+        outs = {r["line"]: r["out"] for r in db.all("SELECT line, out FROM tsd_outs WHERE team_id = ?", gt)}
+        hand = int(tsd_timing.due_times(segs, t["car_no"], outs, times)[CP4] + 2)
+    hms = f"{hand // 3600:02d}:{hand // 60 % 60:02d}:{hand % 60:02d}"
+    reason = f"Phone lost GPS in the canyon; worker's sheet: {hms}"
+    cam.shoot(bob, ev(f"/tsd/team/{gt}?line={CP4}"), [T / "tsdlive-set-by-hand.png", L / "69b. A team's TSD times, set by hand (as built).png"],
+              height=760, full=False, served=True,
+              before=lambda pg: (pg.fill("#at", hms), pg.fill("#reason", reason)))
+    bob.post(ev(f"/tsd/team/{gt}/set"), {"line": CP4, "at": hms, "reason": reason, "action": "set"})
+    bob.post(ev("/phase"), {"phase": "scoring"})
+    bob.post(ev("/tsd/throw"), {"line": CP2, "action": "throw",
+                                "reason": "The Mill Rd sign was down, so cars couldn't tell it was the wrong road"})
+    cam.shoot(bob, ev("/results"), [T / "tsdlive-results.png", L / "68b. Results, TSD (as built).png"], height=1000, full=False)
+    cam.shoot(bob, ev("/results?class=all"), [T / "tsdlive-results-all.png"], height=560, full=False)
+    bob.post(ev("/stage"), {"action": "forward"})
+    cam.shoot(phones["Sidewinders"], "/team/results", [T / "tsdlive-phone-results.png"], width=390, height=844, full=False)
 
 
 # ---------------------------------------------------------------- the event area

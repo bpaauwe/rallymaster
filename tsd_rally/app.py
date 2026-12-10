@@ -301,8 +301,8 @@ def register_sheet_routes(app):
     # signed out, the route guides anyone can follow; signed in, also Your routes; a club organizer
     # (or site admin), everything. ?all=1 shows everything to anyone, and every guide opens by address.
     ROUTE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("tsd", "TSD rally"), ("drive", "Group drive"))
-    EVENT_GUIDES = (("events", "Events"), ("photo", "Photo rally"), ("qa", "Q&A rally"), ("poker", "Poker run"),
-                    ("markers", "Course markers"), ("trail", "Clue trail"))
+    EVENT_GUIDES = (("events", "Events"), ("tsdlive", "TSD, timed live"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
+                    ("poker", "Poker run"), ("markers", "Course markers"), ("trail", "Clue trail"))
     TUTORIALS = tuple(k for k, _ in ROUTE_GUIDES + EVENT_GUIDES)
 
     def tutorial_audience():

@@ -227,6 +227,27 @@ P5 | place | 38.91944,-121.04811 | pts=15 | The stone bridge | Three arches carr
 P6 | place | 38.92402,-121.04276 | | Bear River park | Last one: where the ferry crossed before the bridge. | Welcome to the finish! Lunch is under the oaks.
 """
 
+# A TSD rally timed by Car Rallys (1.3.0): a time check at the start, a TOD out, checkpoints of each kind
+# (from the last checkpoint, from the out, off course) with positions and messages, and a NEXTMIN out.
+TSDLIVE = r"""[ODOMETER CHECK]
+0.00 | Time check at the start | | | | TIME CHECK | 38.89500,-121.06500 | If you see this, your phone is timing. Good luck!
+0.00 | START: Leave the Fairgrounds lot, right on Washington St
+1.00 | Left at the stop onto Ophir Rd
+2.00 | End of odometer check at the Ophir Rd sign
+OUTPOINT | 0.00 | Out: Ophir Rd at the old school | TOD 09:50 | 30 | | | 38.90000,-121.06000
+[RALLY]
+1.50 | Right onto Lozanos Rd
+2.80 | Checkpoint 1 | | | | CP 1 | 38.94057,-121.06000 | Nice driving. Next: watch for the red barn.
+3.40 | Left at the red barn onto Bell Rd | 35
+ | Wrong road: Mill Rd | | | | CP 2 off course | 38.95000,-121.04500 | Wrong road. Turn around, go back to Bell Rd, then turn left.
+4.60 | Right at the church to stay on Bell Rd
+5.20 | Checkpoint 3 | | | | CP 3 from out | 38.97535,-121.06000
+OUTPOINT | 6.00 | Out: Fire Station | NEXTMIN | 30 | | | 38.98694,-121.06000
+7.00 | Straight past the pond
+8.00 | Checkpoint 4 | | | | CP 4 | 39.01592,-121.06000 | That's the last one. Lunch is at the park.
+8.50 | FINISH at Bear River park
+"""
+
 EXAMPLES = {
     "drive": {"text": DRIVE, "title": "Fall Colors Drive", "subtitle": "A Group Drive", "start_time": "09:00:00",
               "kind": "drive"},
@@ -237,6 +258,7 @@ EXAMPLES = {
                 "kind": "markers"},
     "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",
               "kind": "photo"},
+    "tsdlive": {"text": TSDLIVE, "title": "Gold Country Loop", "subtitle": "Timed by Car Rallys", "start_time": "09:50:00"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},
     "simple": {"text": SIMPLE, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
     "extras": {"text": EXTRAS, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},

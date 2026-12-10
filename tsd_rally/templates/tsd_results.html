@@ -32,7 +32,7 @@
 <section class="card" style="padding:0"><div class="scroll"><table class="list tsd-res">
  <thead><tr><th class="l">Place</th><th>Car</th><th class="l">Team</th>
   {% for c in cols %}<th{% if c.line in d.thrown %} class="thrown" title="Thrown out: {{ d.thrown[c.line] }}"{% endif %}>{{ c.tag }}</th>{% endfor %}
-  {% if offs %}<th title="{% for c in offs %}{{ c.tag }}{{ ', ' if not loop.last }}{% endfor %}">Off course</th>{% endif %}
+  {% if offs %}{% set all_out = offs|rejectattr('line', 'in', d.thrown)|list|length == 0 %}<th{% if all_out %} class="thrown"{% endif %} title="{% for c in offs %}{{ c.tag }}{% if c.line in d.thrown %} (thrown out){% endif %}{{ ', ' if not loop.last }}{% endfor %}">Off course</th>{% endif %}
   <th>On time</th><th>Total</th></tr></thead>
  <tbody>{% for r in shown.rows %}<tr>
   <td class="l"><strong>{{ r.place }}</strong></td><td>{{ r.team.car_no or '' }}</td>
