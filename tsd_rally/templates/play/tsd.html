@@ -13,7 +13,8 @@
 <div class="card stack" style="gap:8px;margin-top:14px">
  {% if timing != 'app' %}<p style="margin:0"><b>Timing for this event is by Richta.</b> This phone isn't timing it: use the Richta app, as the organizers have asked.</p>
  {% elif stage == 'cancelled' %}<p style="margin:0">This event has been cancelled.</p>
- {% elif stage == 'closed' %}<p style="margin:0">This event is over. Results appear here when the organizers publish them.</p>
+ {% elif stage == 'closed' %}<p style="margin:0">This event is over.</p>
+  {% if results_url %}<p style="margin:0"><a class="btn primary tall" href="{{ results_url }}">See results</a></p>{% endif %}
  {% elif stage == 'active' %}<p style="margin:0">Timing is paused while the organizers {{ 'check the results' if e.live_status == 'scoring' else 'get ready' }}.</p>
  {% else %}<p style="margin:0">You're signed up. On the day, this phone times your car at each checkpoint and shows your out times: keep this page open, with the phone where it can see the sky.</p>
   <p class="small muted" style="margin:0">Keep this page saved to your home screen, or join again on the day with your team code.</p>{% endif %}

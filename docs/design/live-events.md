@@ -1781,6 +1781,39 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
   - the log and total, and the server's copy.
   - 361 tests pass.
 
+### As built: the board, results, throw-outs and set by hand (step 5)
+
+- **`tsd_results.py`** works out every car's points when a page is shown, so nothing needs recalculating after a setting, a time or a throw-out changes.
+  - `team_card()`: for each checkpoint, its due time (`tsd_timing.due_times` with the car's out times and checkpoint times), the time passed, the difference and the points.
+    - Timing control: `tsd_live.points()`.
+    - Off course: the penalty if passed, else nothing.
+    - Time check: shown, never scored.
+    - **Missed:** no time once the event is scoring or closed, or marked missed by hand. While the event runs, a checkpoint not reached yet isn't counted.
+    - Passed but its section's out time unknown: shown, not scored.
+  - `ranked()`: lowest total first; equal totals share a place ("2="); within one, more checkpoints on time first, then the better worst checkpoint, then the next worst.
+  - `standings()`: All cars, and one list per club class (plus "No class" when some teams have none).
+- **Results page** (`/events/<eid>/results`, through `photo.results`):
+  - a tab per class and All cars;
+  - a column per timing control, an Off course column, On time and Total;
+  - green for on time, shaded for times set by hand, struck through for thrown out;
+  - the CSV (place, class place, class, car, team, total, on time, a column per scored checkpoint).
+- **Throw out a checkpoint** (`POST /events/<eid>/tsd/throw`), with a reason, or put it back.
+  - Stored in `settings.tsd.thrown_out` `{line: reason}`. Saving the scoring keeps it; switching the event's route clears it, since lines may then name other checkpoints.
+  - It counts for no car. Its times still time the next checkpoint.
+- **A car's times** (`/events/<eid>/tsd/team/<tid>`): every checkpoint with how it's timed, due, passed, the difference and the points.
+  - **Set by hand…** (`POST …/set`): a time (hh:mm:ss) or missed, with a reason (required). Stored with source `hand`; the phone's own time is kept in the evidence, so **Go back to the phone's time** restores it (or removes the row if there was none).
+  - The evidence shown: the phone's closest position to the checkpoint, and the positions either side (a long gap means it lost signal).
+  - A late phone sending a time for a checkpoint set by hand doesn't change it (the first time counts).
+- **The live board** for a TSD event timed by Car Rallys:
+  - tiles: Cars, Phones joined, Checkpoint passes, Flagged, No position 5+ min;
+  - a row per car: its last checkpoint and how it went, points so far, when its phone was last heard, and Times…;
+  - flags: more than 30 s off at its last checkpoint; passed an off-course checkpoint (not one thrown out); shares a NEXTMIN out time (given by a phone without signal); no position for 5 minutes;
+  - the map shows the checkpoints and each car's last position. No check-in by hand.
+- **Teams' results** (`/team/results`, once the event is closed): their place in their class and of all cars, their class's list, their checkpoints, and All cars. The phone's closed page links to them.
+- **Pre-run teams:** their TSD times and out times are cleared with their other results (`stages.clear_results`), including when the route changes.
+- **Checked in Chrome:** five cars in one class with a tie (2=, ordered by the worst checkpoint), a thrown-out off-course checkpoint, CP 2 set missed by hand with the track evidence, the board's rows and flags, and the results on a team's phone.
+  - 370 tests pass.
+
 
 ### Build order
 

@@ -36,6 +36,12 @@
         tile('On one clue ' + 30 + '+ min', c.stuck, '', c.stuck > 0));
       return;
     }
+    if (data.kind === 'tsd') {
+      put(tile('Cars', c.teams), tile('Phones joined', c.joined, 'of ' + c.teams),
+        tile('Checkpoint passes', c.reached), tile('Flagged', c.flagged, '', c.flagged > 0),
+        tile('No position ' + data.no_fix_min + '+ min', c.stale, '', c.stale > 0));
+      return;
+    }
     if (data.kind === 'markers') {
       put(tile('Teams', c.teams), tile('Phones joined', c.joined, 'of ' + c.teams),
         tile('Markers found', c.reached), tile('Off course', c.off, '', false),
@@ -279,9 +285,42 @@
     return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
   }
 
+  // ---------- TSD rallies timed by Car Rallys: one row per car, its last checkpoint and its points ----------
+  function tsdLast(t) {
+    if (!t.tsd_last) return 'no checkpoints yet';
+    const d = t.tsd_last_diff, st = t.tsd_last_state;
+    const how = st === 'off' ? 'off course' : st === 'missed' ? 'missed' : st === 'nodue' ? 'passed' :
+      d === null || d === undefined ? 'passed' : d === 0 ? 'on time' : Math.abs(d) + ' s ' + (d < 0 ? 'early' : 'late');
+    return t.tsd_last + ' \u00b7 ' + how + (t.tsd_last_at ? ' \u00b7 ' + t.tsd_last_at : '');
+  }
+  function tsdList() {
+    const rows = data.teams.map(t => {
+      const head = el('div', { class: 'team-head' },
+        el('strong', { class: 'who', text: t.label }),
+        t.test ? el('span', { class: 'badge warn', text: 'Test' }) : '',
+        el('span', { class: 'tr-look small', text: tsdLast(t) }),
+        el('span', { class: 'mk-total', text: t.tsd_points + ' pts' }),
+        el('span', { class: 'muted small', text: t.last_fix ? 'heard ' + clock(t.last_fix) : '' }),
+        el('span', { class: 'flags' }, outFlag(t),
+          t.tsd_far ? el('span', { class: 'stale', text: t.tsd_last + ': ' + Math.abs(t.tsd_last_diff) + ' s ' + (t.tsd_last_diff < 0 ? 'early' : 'late') }) : '',
+          ...t.tsd_off.map(tag => el('span', { class: 'stale', text: 'passed ' + tag + ' (off course)' })),
+          t.tsd_shared ? el('span', { class: 'stale', text: 'shares an out time' }) : '',
+          t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet \u00b7 ') + t.idle_min + ' min' }) : ''),
+        el('span', { class: 'acts' }, el('a', { class: 'small', href: t.times_url, text: 'Times\u2026' })));
+      return el('li', { class: 'team-row' }, head);
+    });
+    return rows.length ? rows : [el('li', { class: 'empty', text: 'No cars yet.' })];
+  }
+
   function feed() {
     toGrade();
     const list = $('feed');
+    if (data.kind === 'tsd') {
+      list.className = 'teams-list';
+      list.replaceChildren(...tsdList());
+      $('alerts').replaceChildren();
+      return;
+    }
     if (data.kind === 'trail') {
       list.className = 'teams-list';
       list.replaceChildren(...trailList());

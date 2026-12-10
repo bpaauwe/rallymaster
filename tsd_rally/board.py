@@ -24,6 +24,7 @@ import photo_scoring as geo
 import positions
 import run
 import stages
+import tsd_live
 import units
 
 bp = Blueprint("board", __name__)
@@ -40,7 +41,7 @@ def live_tabs(e):
     """The tabs across a live event's board, results and grading pages (_live_tabs.html)."""
     route = live.event_and_route(e["id"])[1]
     tabs = {"board": url_for("board.board", eid=e["id"]), "results": None, "grading": None, "pending": 0}
-    if route["kind"] in ("photo", "hunt", "poker", "markers", "trail"):
+    if route["kind"] in ("photo", "hunt", "poker", "markers", "trail") or tsd_live.app_timed(e, route["kind"]):
         tabs["results"] = url_for("photo.results", eid=e["id"])
     if route["kind"] == "hunt" and perms.can_edit_event(e, g.user):
         import qa_views
@@ -155,7 +156,10 @@ def board_data(e, route):
     qa_part = _qa_board(e, teams, team_by_id, can_edit) if route["kind"] == "hunt" else None
     poker_part = (_poker_board(e, teams, can_edit, running) if route["kind"] == "poker"
                   else _markers_board(e, teams, can_edit, running) if route["kind"] == "markers"
-                  else _trail_board(e, teams, can_edit, running) if route["kind"] == "trail" else None)
+                  else _trail_board(e, teams, can_edit, running) if route["kind"] == "trail"
+                  else _tsd_board(e, teams, can_edit, running) if tsd_live.app_timed(e, route["kind"]) else None)
+    if poker_part and "stops" in poker_part:            # a TSD rally: its checkpoints, not the route's stops
+        stops = poker_part["stops"]
     if poker_part:
         for r in team_rows:
             r.update(poker_part["per_team"][r["id"]])
@@ -179,6 +183,8 @@ def board_data(e, route):
                       flagged=sum(1 for r in team_rows if r["missed_flag"]))
         if route["kind"] == "markers":
             counts.update(possible=0, off=poker_part["off"])
+        if route["kind"] == "tsd":
+            counts.update(possible=0, reached=poker_part["passes"], off=poker_part["off"], flagged=poker_part["flagged"])
         if route["kind"] == "trail":
             counts.update(possible=0, started=poker_part["started"], finished=poker_part["finished"],
                           lost=poker_part["lost"], stuck=poker_part["stuck"])
@@ -193,10 +199,11 @@ def board_data(e, route):
         "now": _iso(now), "poll_s": POLL_S, "stale_min": STALE_MIN, "units": u,
         "unit_label": "m" if u == "metric" else "ft",
         "can_edit": can_edit and stages.teams_open(e),
-        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] not in ("hunt", "poker", "markers", "trail"),
-        "stop_word": {"photo": "spot", "hunt": "question", "poker": "card stop", "markers": "marker", "trail": "place"}.get(route["kind"], "stop"),
+        "can_check_in": stages.status(e) == "active" and stages.phase(e) in ("running", "scoring") and route["kind"] not in ("hunt", "poker", "markers", "trail", "tsd"),
+        "stop_word": {"photo": "spot", "hunt": "question", "poker": "card stop", "markers": "marker", "trail": "place",
+                      "tsd": "checkpoint"}.get(route["kind"], "stop"),
         "shoe": poker_part.get("shoe") if poker_part else None, "no_fix_min": NO_FIX_MIN,
-        "kind": route["kind"], "map": route["kind"] != "hunt" or box is not None,   # a Q&A rally places nothing
+        "kind": route["kind"] if route["kind"] != "tsd" or tsd_live.app_timed(e, "tsd") else "tsd-richta", "map": route["kind"] != "hunt" or box is not None,   # a Q&A rally places nothing
         "area": list(box) if box else None,
         "questions": qa_part["questions"] if qa_part else 0,
         "grading_url": url_for("qa.grading", eid=e["id"]) if qa_part and can_edit else "",
@@ -376,6 +383,15 @@ def _trail_board(e, teams, can_edit, running):
             "started": started, "finished": finished, "lost": lost, "stuck": stuck}
 
 
+def _tsd_board(e, teams, can_edit, running):
+    """A TSD rally timed by Car Rallys: tsd_results.board_part, with the fields every board row has."""
+    import tsd_results
+    part = tsd_results.board_part(e, teams, can_edit, running, _last_fix_row)
+    for r in part["per_team"].values():
+        r.update(missed=0, missed_flag=r["tsd_far"] or bool(r["tsd_off"]) or r["tsd_shared"], finished=False, evidence=[])
+    return part
+
+
 def _qa_board(e, teams, team_by_id, can_edit):
     """A Q&A rally's part of the board: every answer as it came in, how many questions each team has
     answered, and how many answers wait to be graded."""
@@ -425,7 +441,8 @@ def board(eid):
     e, route = board_event(eid)
     data = board_data(e, route)
     return render_template("board.html", e=e, route=route, data=data,
-                           results_url=url_for("photo.results", eid=eid) if route["kind"] in ("photo", "hunt", "poker", "markers", "trail") else None)
+                           results_url=url_for("photo.results", eid=eid) if route["kind"] in ("photo", "hunt", "poker", "markers", "trail")
+                           or tsd_live.app_timed(e, route["kind"]) else None)
 
 
 @bp.route("/events/<int:eid>/board.json")

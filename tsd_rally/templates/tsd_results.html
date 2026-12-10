@@ -1,0 +1,61 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Results - {{ e.title }} - Car Rallys{% endblock %}
+{% block main %}
+{# A TSD rally's results, timed by Car Rallys (tsd_results.results_view): a tab per class and All cars,
+   ties shown as ties, thrown-out checkpoints struck through, times set by hand shaded. #}
+<style>
+ .tsd-res td,.tsd-res th{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .tsd-res td.l,.tsd-res th.l{text-align:left}
+ .tsd-res td.z{color:#15803d;font-weight:700} .tsd-res td.hand{background:#fef3c7}
+ .tsd-res .thrown{color:#94a3b8;text-decoration:line-through}
+ .tsd-tabs{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content;max-width:100%;margin:4px 0 12px}
+ .tsd-tabs a{padding:8px 14px;font-weight:600;color:#475569;text-decoration:none;border-left:1px solid var(--line)}
+ .tsd-tabs a:first-child{border-left:0} .tsd-tabs a[aria-current]{background:#2563eb;color:#fff}
+ .tsd-throw{display:grid;grid-template-columns:5rem 1fr auto;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+ .tsd-throw:first-of-type{border-top:0}
+</style>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+{% set active = 'results' %}{% include '_live_tabs.html' %}
+{% set sc = d.scoring %}
+<div class="row between top" style="margin:10px 0 8px">
+ <div><h1>Results</h1>
+  <p class="muted" style="margin:6px 0 0">Lowest total wins: {{ sc.points }} point{{ 's' if sc.points != 1 }} a {{ 'second' if sc.unit == 's' else '1/100 minute' }} early or late, at most {{ sc.cap }} a checkpoint; missed {{ sc.missed }}; off course {{ sc.off_course }}.
+   Ties are shared: within one, more checkpoints on time first, then the better worst checkpoint.
+   {% if stage == 'open' %}<strong>Test results</strong> from pre-run teams.{% elif stage != 'closed' %}<strong>Not final</strong>{% if not d.final %}: a checkpoint a car hasn't reached yet counts as missed once you start scoring{% endif %}; teams see results when you close the event.{% endif %}</p></div>
+ <a class="btn" href="{{ url_for('photo.results_csv', eid=e.id) }}">Download CSV</a>
+</div>
+
+{% if d.classes %}<nav class="tsd-tabs" aria-label="Classes">{% for k in tabs %}
+ <a href="{{ url_for('photo.results', eid=e.id, **{'class': k.key}) }}"{% if k.key == tab %} aria-current="page"{% endif %}>{{ k.name }}</a>{% endfor %}</nav>{% endif %}
+{% set cols = d.scored|rejectattr('kind', 'equalto', 'off')|list %}{% set offs = d.scored|selectattr('kind', 'equalto', 'off')|list %}
+
+<section class="card" style="padding:0"><div class="scroll"><table class="list tsd-res">
+ <thead><tr><th class="l">Place</th><th>Car</th><th class="l">Team</th>
+  {% for c in cols %}<th{% if c.line in d.thrown %} class="thrown" title="Thrown out: {{ d.thrown[c.line] }}"{% endif %}>{{ c.tag }}</th>{% endfor %}
+  {% if offs %}<th title="{% for c in offs %}{{ c.tag }}{{ ', ' if not loop.last }}{% endfor %}">Off course</th>{% endif %}
+  <th>On time</th><th>Total</th></tr></thead>
+ <tbody>{% for r in shown.rows %}<tr>
+  <td class="l"><strong>{{ r.place }}</strong></td><td>{{ r.team.car_no or '' }}</td>
+  <td class="l"><a href="{{ url_for('tsd_results.team_times', eid=e.id, tid=r.team.id) }}">{{ r.team.name }}</a>{% if r.team.prerun %} <span class="badge warn">Test</span>{% endif %}</td>
+  {% for c in cols %}{% set x = r.by[c.line] %}<td class="{{ 'z' if x.points == 0 }}{{ ' hand' if x.hand }}{{ ' thrown' if x.thrown }}"
+   title="{{ x.state }}{% if x.diff is not none %} · {{ x.diff|round|int }} s{% endif %}{% if x.hand %} · set by hand: {{ x.reason }}{% endif %}">{{ '—' if x.points is none else x.points }}</td>{% endfor %}
+  {% if offs %}<td>{{ r.off_points or '' }}</td>{% endif %}
+  <td>{{ r.zeros }}</td><td><b>{{ r.total }}</b></td>
+ </tr>{% else %}<tr><td colspan="{{ 5 + cols|length + (1 if offs else 0) }}" class="muted">No cars{{ ' in this class' if shown.key != 'all' }} yet.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<p class="small muted" style="margin-top:8px">Green: on time. Shaded: set by hand. Struck through: thrown out, counts for no one. A team's name opens its times, where you can set one by hand.</p>
+
+<h2 style="margin:24px 0 8px">Throw out a checkpoint</h2>
+<section class="card">
+ <p class="small muted" style="margin:0 0 6px">A checkpoint thrown out counts for no car (the results recalculate). Its times still time the next checkpoint, as they did on the day.</p>
+ {% for c in d.scored %}<form method="post" action="{{ url_for('tsd_results.throw', eid=e.id) }}" class="tsd-throw">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="line" value="{{ c.line }}"><input type="hidden" name="tab" value="{{ tab }}">
+  <b{% if c.line in d.thrown %} class="thrown"{% endif %}>{{ c.tag }}</b>
+  {% if c.line in d.thrown %}<span>Thrown out: {{ d.thrown[c.line] }}</span>
+   {% if can_edit %}<button name="action" value="restore">Put back</button>{% else %}<span></span>{% endif %}
+  {% else %}<span><span class="small muted">{{ c.name }} · {{ kind_name(c.kind) }}</span>
+   {% if can_edit %}<input name="reason" placeholder="Reason, e.g. the sign was on the wrong side of the bridge" style="width:100%;margin-top:4px" aria-label="Reason for throwing out {{ c.tag }}">{% endif %}</span>
+   {% if can_edit %}<button name="action" value="throw">Throw out</button>{% else %}<span></span>{% endif %}{% endif %}
+ </form>{% else %}<p class="muted" style="margin:0">The route has no scored checkpoints.</p>{% endfor %}
+</section>
+{% endblock %}

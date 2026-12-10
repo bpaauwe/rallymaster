@@ -1,0 +1,39 @@
+{% extends 'play/base.html' %}
+{% block title %}Results - {{ e.title }}{% endblock %}
+{% block main %}
+{# A TSD team's results on its phone (tsd_results.team_results): its place, its class's standings, its checkpoints. #}
+<p><a href="{{ url_for('run.home') }}">&larr; Your rally</a></p>
+<h1>Results</h1>
+<div class="card stack" style="gap:6px;margin-top:12px">
+ <span class="small muted">Your team</span>
+ <strong style="font-size:22px">{% if cls and d.classes %}{{ (cls.rows|selectattr('team.id', 'equalto', team.id)|first).place }} in {{ cls.name }} · {% endif %}{{ place }} of all cars</strong>
+ <span class="small muted">{{ card.total }} point{{ 's' if card.total != 1 }} · {{ card.zeros }} on time · lowest wins</span>
+</div>
+{% set rows = cls.rows if cls else d.all %}
+<h2 class="list-head">{{ cls.name if cls else 'All cars' }}</h2>
+<div class="card" style="padding:0"><table class="list">
+ <thead><tr><th>Place</th><th>Car</th><th>Points</th></tr></thead>
+ <tbody>{% for r in rows %}<tr{% if r.team.id == team.id %} class="hl"{% endif %}><td>{{ r.place }}</td>
+  <td>{% if r.team.car_no %}{{ r.team.car_no }} · {% endif %}{{ r.team.name }}<div class="small muted">{{ r.zeros }} on time</div></td>
+  <td><b>{{ r.total }}</b></td></tr>{% endfor %}</tbody>
+</table></div>
+{% if cls %}<p class="small muted"><a href="#all">All cars</a></p>{% endif %}
+<h2 class="list-head">Your checkpoints</h2>
+{% for x in card.rows %}<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)">
+ <span><b>{{ x.c.tag }}</b> <span class="small muted">{{ x.c.name }}</span>
+  {% if x.thrown %}<div class="small muted">Thrown out: {{ d.thrown[x.c.line] }}</div>{% endif %}</span>
+ <span class="small" style="text-align:right">{% if x.thrown %}not counted
+  {% elif x.state == 'check' %}time check{% if x.diff is not none %} · {{ x.diff|round|int|abs }} s {{ 'early' if x.diff < 0 else 'late' }}{% endif %}
+  {% elif x.state == 'missed' %}missed · <b>{{ x.points }}</b>
+  {% elif x.state == 'off' %}off course · <b>{{ x.points }}</b>
+  {% elif x.c.kind == 'off' %}not passed
+  {% elif x.diff is not none %}{{ 'on time' if x.state == 'ontime' else (x.diff|round|int|abs|string) + ' s ' + x.state }} · <b>{{ x.points }}</b>
+  {% else %}—{% endif %}</span>
+</div>{% endfor %}
+{% if cls %}<h2 class="list-head" id="all">All cars</h2>
+<div class="card" style="padding:0"><table class="list">
+ <thead><tr><th>Place</th><th>Car</th><th>Points</th></tr></thead>
+ <tbody>{% for r in d.all %}<tr{% if r.team.id == team.id %} class="hl"{% endif %}><td>{{ r.place }}</td>
+  <td>{% if r.team.car_no %}{{ r.team.car_no }} · {% endif %}{{ r.team.name }}</td><td><b>{{ r.total }}</b></td></tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+{% endblock %}
