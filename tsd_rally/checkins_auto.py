@@ -319,7 +319,10 @@ def purge(now=None):
 
 def tracks(e):
     """Whether this event's phones should send where they are: it has automatic stops, it's a clue
-    trail (the board shows where teams are), or it has an event area (teams are warned outside it)."""
+    trail (the board shows where teams are), it has an event area (teams are warned outside it), or it's
+    a TSD rally timed by Car Rallys (the board shows where cars are)."""
     import area
     import run
-    return bool(auto_stops(e)) or run.route_of(e)["kind"] == "trail" or area.of(e) is not None
+    import tsd_live
+    kind = run.route_of(e)["kind"]
+    return bool(auto_stops(e)) or kind == "trail" or area.of(e) is not None or tsd_live.app_timed(e, kind)

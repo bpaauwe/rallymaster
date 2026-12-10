@@ -204,6 +204,40 @@ CREATE TABLE IF NOT EXISTS teams (
 );
 CREATE INDEX IF NOT EXISTS ix_teams_event ON teams(event_id);
 
+-- Live TSD (tsd_live.py): when each car passed each checkpoint, or arrived at an out point, in clock
+-- seconds of the event's day (the phone's clock, corrected by the server's). The first time counts: a
+-- checkpoint passed again is ignored. source: gps (the phone) | hand (an organizer, with a reason).
+CREATE TABLE IF NOT EXISTS tsd_times (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    line INTEGER NOT NULL,                    -- the checkpoint's or out point's line in the route
+    kind TEXT NOT NULL,                       -- cp | arrive (at an out point)
+    at REAL,                                  -- clock seconds; NULL: missed (set by hand)
+    source TEXT NOT NULL DEFAULT 'gps',
+    reason TEXT NOT NULL DEFAULT '',
+    evidence TEXT NOT NULL DEFAULT '',        -- the GPS readings either side, as JSON
+    recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (team_id, line)
+);
+CREATE INDEX IF NOT EXISTS ix_tsd_times_event ON tsd_times(event_id);
+
+-- A car's NEXTMIN out time at an out point. Given by the server (source 'server'), no two cars share one;
+-- worked out by a phone without signal (source 'phone'), it's kept even if it does.
+CREATE TABLE IF NOT EXISTS tsd_outs (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    line INTEGER NOT NULL,
+    arrived REAL NOT NULL,
+    out INTEGER NOT NULL,                     -- clock seconds, a whole minute
+    source TEXT NOT NULL DEFAULT 'server',
+    created_at TEXT NOT NULL,
+    UNIQUE (team_id, line)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_tsd_outs_given ON tsd_outs(event_id, line, out) WHERE source = 'server';
+
 -- A team reaching a stop. 'mark': the team stopped and pressed Mark, and the phone sent the median
 -- of a few seconds of GPS readings (as photo-rally does). Every mark is kept; each event type decides
 -- which one counts. client_uuid makes a resend from the phone's offline queue harmless.

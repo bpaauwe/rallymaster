@@ -1728,6 +1728,41 @@ Built Dec 9, 2026 (`tsd_live.py`).
 - 356 tests pass.
 
 
+### As built: the team's phone (step 4)
+
+Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's half of `tsd_live.py`).
+
+- **The page:** while timing is on (the event is running, or a pre-run team while it's open) it shows:
+  - the car, team and class;
+  - the **rally time**: the phone's clock, corrected by `GET /team/tsd/time` every minute, with the round trip halved and only if it's under 3 s;
+  - the section, with its out point, out time and the next out point;
+  - the **checkpoint log** and the total so far.
+  - Otherwise it says why: timed by Richta, paused, not yet, or over.
+  - `track.js` runs too, so the board has positions (`checkins_auto.tracks` counts a TSD event timed by Car Rallys).
+- **Timing:**
+  - Every GPS reading no worse than 30 m is checked against each out point and checkpoint not yet passed, in the car's current section or earlier.
+  - The time is the moment of closest approach on the line between two readings (at most 60 s apart) within 60 m. It's taken once the car is out of the 60 m, or 25 m further than its closest.
+  - A reading's own time is used, unless it's more than 10 s from the phone's clock (then the clock's).
+  - The **first time counts**; a checkpoint passed again is ignored.
+- **A checkpoint passed:**
+  - A full-screen card with a sound and a buzz: its tag, early or late, the points, the time passed and the due time, and its message.
+  - An off-course checkpoint shows its penalty, and a time check says "not scored".
+  - With results "at the next out point" it shows only the time until the car reaches the next out point. With "after the event", the phone isn't even sent the perfect times.
+- **Due times on the phone** are worked out as `tsd_timing.due_times` does, from the car's own times, and the points as `tsd_live.points()` does: per unit, rounded half up, capped.
+- **Out points:**
+  - Within 400 m, an out card shows the out time and counts down: "Your out time (car 7): 09:57:00, Leave in 0:27".
+  - A NEXTMIN out time comes from `POST /team/tsd/out`, which picks the minute in one locked write; a repeat gets the same answer. With no answer in 5 s the phone works it out ("Worked out on this phone (no signal)") and sends it with its times; the server keeps it as source `phone`.
+- **Sending:** times are kept in localStorage and sent every 10 s, and when the phone comes back online, to `POST /team/tsd/times`. Sending twice is harmless.
+- **Tables:** `tsd_times` (one per car and line) and `tsd_outs` (unique per out point when given by the server: a partial unique index).
+- **Checked in Chrome**, with a fake clock and simulated GPS:
+  - the TOD out card at 09:57:00 (car 7);
+  - CP 1 at 10:01:04, due 10:01:00: 4 s late, 4 points, with its message;
+  - the NEXTMIN out point reached at 10:24:52, out at 10:26:00 from the server (30 s wait), and again from the phone with no signal;
+  - CP 2 due 10:28:00, timed from that out;
+  - the log and total, and the server's copy.
+  - 361 tests pass.
+
+
 ### Build order
 
 1. This design and the mock-ups.

@@ -134,3 +134,93 @@ def test_other_types_have_no_timing_section(app, client, make_club):
     eid = row(app, "SELECT id FROM events")["id"]
     assert 'id="timing"' not in bob.get(f"/events/{eid}").data.decode()
     assert bob.post(f"/events/{eid}/timing", {"action": "switch", "timing": "app"}).status_code == 404
+
+
+ROUTE2 = """[RALLY]
+OUTPOINT | 0.00 | Out: Joe's Diner | TOD 09:50 | 30 |  |  | 38.80,-121.10
+2.00 | Left at the Y | | | | CP 1 | 38.90,-121.00 | Nice work
+OUTPOINT | 3.00 | Out: Fire Station | NEXTMIN | 30 |  |  | 38.92,-121.00
+4.00 | Left at the church | | | | CP 2 | 38.95,-121.02
+"""
+
+
+def running(app, client, make_club, route=ROUTE2, show=None):
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    rid = make_route(bob, "Loop", route, kind="tsd")
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Gold Country Loop", "event_date": "2030-10-17"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    bob.post(f"/events/{eid}/timing", {"action": "switch", "timing": "app"})
+    if show:
+        bob.post(f"/events/{eid}/timing", {"action": "scoring", "show": show, "min_wait": "30"})
+    set_stage(bob, eid, "open")
+    teams = []
+    for car, name in ((7, "Map Readers"), (12, "Gravel Travelers")):
+        bob.post(f"/events/{eid}/teams", {"action": "add", "name": name, "car_no": str(car)})
+        code = row(app, f"SELECT join_code FROM teams WHERE car_no = {car}")["join_code"]
+        phone = client()
+        phone.post(f"/join/{code}")
+        teams.append(phone)
+    set_stage(bob, eid, "active", "running")
+    return bob, eid, teams
+
+
+def post_json(c, url, data):
+    return c.c.post(url, json=data)
+
+
+def test_phone_page_and_data(app, client, make_club):
+    bob, eid, (p7, p12) = running(app, client, make_club)
+    page = p7.get("/team/").data.decode()
+    assert "tsd-run.js" in page and 'id="tsd-clock"' in page and "track.js" in page
+    import html
+    data = json.loads(html.unescape(page.split('data-data="')[1].split('"')[0]))
+    s0, s1 = data["sections"]
+    assert data["car"] == 7 and s0["out"]["clock"] == 9 * 3600 + 57 * 60                      # TOD 09:50 + car 7
+    assert s0["controls"][0]["cp_sec"] == 240 and s0["controls"][0]["message"] == "Nice work"
+    assert s1["out"]["kind"] == "nextmin" and s1["out"]["clock"] is None
+    assert p7.get("/team/tsd/time").get_json()["ms"] > 0
+
+
+def test_nextmin_out_times_are_unique(app, client, make_club):
+    bob, eid, (p7, p12) = running(app, client, make_club)
+    arrived = 10 * 3600 + 24 * 60 + 50                                                          # 10:24:50
+    a = post_json(p7, "/team/tsd/out", {"line": 4, "arrived": arrived}).get_json()
+    b = post_json(p12, "/team/tsd/out", {"line": 4, "arrived": arrived + 2}).get_json()
+    assert a["out"] == 10 * 3600 + 26 * 60 and b["out"] == 10 * 3600 + 27 * 60                  # 30 s wait; not shared
+    assert post_json(p7, "/team/tsd/out", {"line": 4, "arrived": arrived + 99}).get_json()["out"] == a["out"]   # the same
+    assert post_json(p7, "/team/tsd/out", {"line": 3, "arrived": arrived}).status_code == 400   # a checkpoint
+    assert row(app, "SELECT at FROM tsd_times WHERE line = 4 AND team_id = (SELECT id FROM teams WHERE car_no = 7)")["at"] == arrived
+
+
+def test_times_count_once_and_phone_outs(app, client, make_club):
+    bob, eid, (p7, p12) = running(app, client, make_club)
+    r = post_json(p7, "/team/tsd/times", {"times": [{"line": 3, "at": 36000.5, "evidence": [[38.9, -121, 1]]},
+                                                      {"line": 99, "at": 1}, {"line": 3, "at": 36100}]})
+    assert r.get_json()["saved"] == [3, 3]
+    assert row(app, "SELECT at FROM tsd_times WHERE line = 3")["at"] == 36000.5                  # the first counts
+    post_json(p12, "/team/tsd/times", {"times": [{"line": 4, "at": 37000, "out": 37080}]})        # worked out offline
+    o = row(app, "SELECT out, source FROM tsd_outs")
+    assert (o["out"], o["source"]) == (37080, "phone")
+    set_stage(bob, eid, "active", "scoring")
+    assert post_json(p7, "/team/tsd/times", {"times": [{"line": 5, "at": 1}]}).status_code == 403
+    set_stage(bob, eid, "active", "running")
+    bob.post(f"/events/{eid}/timing", {"action": "switch", "timing": "richta"})
+    assert post_json(p7, "/team/tsd/times", {"times": [{"line": 5, "at": 1}]}).status_code == 409
+
+
+def test_results_after_the_event_hide_the_perfect_times(app, client, make_club):
+    bob, eid, (p7, _) = running(app, client, make_club, show="after")
+    import html
+    page = p7.get("/team/").data.decode()
+    data = json.loads(html.unescape(page.split('data-data="')[1].split('"')[0]))
+    assert all(c["cp_sec"] is None and c["elapsed"] is None for s in data["sections"] for c in s["controls"])
+    assert data["scoring"]["show"] == "after"
+
+
+def test_points():
+    import tsd_live
+    sc = dict(tsd_live.DEFAULTS)
+    assert [tsd_live.points(d, sc) for d in (0, 0.4, 0.5, -3.2, 59.6, 400)] == [0, 0, 1, 3, 60, 60]
+    sc.update(unit="hund", points=1)
+    assert tsd_live.points(3, sc) == 5 and tsd_live.points(-0.6, sc) == 1
