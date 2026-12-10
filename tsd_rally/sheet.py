@@ -149,7 +149,7 @@ def _build_sheet(f):
                 bits.append("**Next minute out**")
             elif r.pause:
                 bits.append("**Pause %g**" % r.pause)
-            if r.is_out and r.out_kind == "tod":
+            if r.is_out and r.out_kind in ("tod", "czt"):   # a CZT one at its time from the car zero time
                 bits.append("**Out time %s + car number**" % tsd.fmt_tod(r.out_time))
             elif r.is_out and r.out_kind == "nextmin":
                 bits.append("**Next minute out**")
@@ -198,6 +198,8 @@ def _build_sheet(f):
         if first.is_out and master:
             if first.out_kind == "tod":
                 note = f"TOD {tsd.fmt_tod(first.out_time)} + car number {car}"
+            elif first.out_kind == "czt":
+                note = f"{tsd.fmt_czt(first.out_rel)}: {tsd.fmt_tod(first.out_time)} + car number {car}"
             elif first.out_kind == "nextmin":
                 note = "next minute after arrival; times assume arrival at " + clock(seg.out_arrival)
             else:

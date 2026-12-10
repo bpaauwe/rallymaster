@@ -150,11 +150,12 @@
  <details class="acc sub"><summary>Out times (OUTPOINT)</summary>
   <table class="ref">
    <tr><th>Out time</th><th>Meaning</th></tr>
-   <tr><td><code>TOD 09:50</code></td><td>Time of day plus car number: car 1 goes out at 09:51, car 2 at 09:52. Participants see <code>Out time 9:50 + car number</code>.</td></tr>
+   <tr><td><code>CZT +20</code></td><td>Car zero time plus 20 minutes plus car number (Richta: CZT). With a car zero time of 09:30, car 1 goes out at 09:51, car 2 at 09:52. Participants see <code>Out time 9:50 + car number</code>. Change the car zero time (an event's, or under Rally master settings) and every CZT out point moves with it. <code>CZT</code> alone is +0: the start.</td></tr>
+   <tr><td><code>TOD 09:50</code></td><td>A time of day plus car number: car 1 goes out at 09:51, car 2 at 09:52, whatever the car zero time. Participants see <code>Out time 9:50 + car number</code>.</td></tr>
    <tr><td><code>NEXTMIN</code></td><td>Flying Start Next Minute (the Richta checkpoint type): the car goes out at the next whole minute after it arrives. Participants see <code>Next minute out</code>. Add the arrival time to assume for the master sheet (<code>NEXTMIN 10:12:50</code>).</td></tr>
    <tr><td>Older forms</td><td>A plain clock time (<code>09:51:00</code>) or <code>+20</code> (minutes after the section starts) also still work.</td></tr>
   </table>
-  <p>Without a clock, <code>NEXTMIN</code> uses the time the car left the previous timed section (or the Start time under Rally master settings). The <b>Car number</b> under Rally master settings sets which car the times are shown for.</p>
+  <p>Without a clock, <code>NEXTMIN</code> uses the time the car left the previous timed section (or the Car zero time under Rally master settings). The <b>Car number</b> under Rally master settings sets which car the times are shown for.</p>
  </details>
 
  <details class="acc sub"><summary>Text markup and mileage markers</summary>
@@ -315,10 +316,10 @@
 
  <details class="acc tsd-only" id="master-settings"><summary>Rally master settings</summary>
   <p class="hint">Used by the rally master sheet and the spreadsheet download. The participant and measure sheets show no clock times.</p>
-  <div class="set"><label>Start time <input type="time" step="1" name="start_time" id="start_time" value="{{ form.start_time }}"></label>
-   <span class="hint">The clock the times count from when the route has no OUTPOINT, and where a NEXTMIN out point with no clock starts from.</span></div>
+  <div class="set"><label title="Car N leaves at car zero time + N minutes; CZT out points count from it">Car zero time <input type="time" step="1" name="start_time" id="start_time" value="{{ form.start_time }}"></label>
+   <span class="hint">Car N leaves at car zero time + N minutes: out points written <code>CZT +20</code> count from it. It's also the clock the times count from when the route has no OUTPOINT, and where a NEXTMIN out point with no clock starts from.</span></div>
   <div class="set"><label>Car number <input type="number" name="car" id="car" value="1" min="0" style="width:4.5em"></label>
-   <span class="hint">The car the times are worked out for. It only matters for out points written as <code>TOD</code> (out time = time of day + car number minutes): with <code>TOD 09:50</code>, car 1 goes out at 09:51 and car 2 at 09:52.</span></div>
+   <span class="hint">The car the times are worked out for. It only matters for out points written as <code>CZT</code> or <code>TOD</code> (out time + car number minutes): with <code>CZT +20</code> and a car zero time of 09:30, or <code>TOD 09:50</code>, car 1 goes out at 09:51 and car 2 at 09:52.</span></div>
   <div class="set" id="opt-resolution"><label>Time resolution
    <select name="resolution"><option value="second">Seconds</option><option value="decimal">Decimal minutes (1/100 min)</option></select></label>
    <span class="hint">Rally master times as hh:mm:ss, or as hh:mm.hh with durations in decimal minutes (1/100 of a minute). Available when the output is Rally master.</span></div>
@@ -369,7 +370,7 @@ function csvToText(text) {
     if (cells.length === 1 && SECTION_RE.test(cells[0])) inText = TEXT_SECTION_RE.test(cells[0]);
     else if (inText) { out.push(cells.join(', ')); continue; }
     if (/^(mile(s|age)?|odo(meter)?|dist(ance)?)$/i.test(cells[0])) continue;   // header row
-    if (/^(title|subtitle|date|start( time)?|type)$/i.test(cells[0]) && cells.length >= 2) {   // title-area row
+    if (/^(title|subtitle|date|start( time)?|car zero( time)?|type)$/i.test(cells[0]) && cells.length >= 2) {   // title-area row
       out.push(cells[0] + ': ' + cells[1]); continue;
     }
     out.push(cells.join(' | '));
@@ -404,8 +405,8 @@ function textToCsv(text, head) {
 //</csv
 
 //<hdr
-// "Title: ...", "Subtitle: ...", "Date: ...", "Start time: ..." lines at the top of the text.
-const HEADER_RE = /^\s*(title|subtitle|date|start(?:\s*time)?|type)\s*:\s*(.*?)\s*$/i;
+// "Title: ...", "Subtitle: ...", "Date: ...", "Start time: ..." (or "Car zero time: ...") lines at the top.
+const HEADER_RE = /^\s*(title|subtitle|date|start(?:\s*time)?|car\s*zero(?:\s*time)?|type)\s*:\s*(.*?)\s*$/i;
 const SECTION_RE = /^\s*\[.*\]\s*$/, TEXT_SECTION_RE = /^\s*\[\s*(before|after|stops)\b/i;   // kept as one-cell CSV rows
 function splitHeader(text) {
   const found = {}, rest = [];
@@ -414,7 +415,7 @@ function splitHeader(text) {
     if (SECTION_RE.test(line)) inText = TEXT_SECTION_RE.test(line);
     const m = inText ? null : HEADER_RE.exec(line);
     if (m && !line.includes('|')) {
-      const k = m[1].toLowerCase().startsWith('start') ? 'start' : m[1].toLowerCase();
+      const k = /^(start|car\s*zero)/i.test(m[1]) ? 'start' : m[1].toLowerCase();
       found[k] = m[2];
     } else rest.push(line);
   }

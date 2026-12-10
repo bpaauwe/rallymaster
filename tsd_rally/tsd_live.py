@@ -45,6 +45,30 @@ def classes(club_id):
     return db.all("SELECT * FROM club_classes WHERE club_id = ? ORDER BY position, id", club_id)
 
 
+def car_zero(e):
+    """An event's car zero time, clock seconds (events.start_time): car N leaves at it + N minutes, and CZT
+    out points count from it."""
+    import tsd
+    try:
+        return float(tsd.parse_clock(e["start_time"] or "09:00:00"))
+    except (ValueError, TypeError):
+        return 9 * 3600.0
+
+
+def czt_hint(e):
+    """'Car 1 leaves at 09:31:00, car 12 at 09:42:00.' for the event page, from its teams' car numbers
+    (or its number of cars)."""
+    import tsd
+    cz = car_zero(e)
+    cars = [r["car_no"] for r in db.all("SELECT car_no FROM teams WHERE event_id = ? AND car_no IS NOT NULL", e["id"])]
+    last = max(cars) if cars else (e["car_count"] or 1)
+    first = min(cars) if cars else 1
+    text = f"Car {first} leaves at {tsd.fmt_clock(cz + first * 60)}"
+    if last != first:
+        text += f", car {last} at {tsd.fmt_clock(cz + last * 60)}"
+    return text + ". Out points written CZT +20 count from it."
+
+
 def team_classes(e):
     """The classes a team in this event picks from: its club's, when the event is a TSD rally timed by Car
     Rallys (for the team forms; [] otherwise)."""
@@ -62,8 +86,23 @@ def class_id_from(e, value):
 
 
 def controls(e):
+    """The event's out points and checkpoints (measuring.checkpoints), with each out point's times for the
+    event: out_times ('09:30 + car number · car 1 09:31:00'), and for a TOD clock time, czt_fix: the CZT
+    offset it is from the car zero time (Make it CZT +N)."""
+    import tsd
     v = db.one("SELECT text FROM route_versions WHERE id = ?", e["route_version_id"])
-    return measuring.checkpoints(v["text"]) if v else []
+    cz = car_zero(e)
+    out = measuring.checkpoints(v["text"], cz) if v else []
+    for c in out:
+        c["out_times"], c["czt_fix"] = "", None
+        if c["out_kind"] == "czt" or (c["out_kind"] == "tod" and c["out_time"] is not None):
+            t = c["out_time"] if c["out_kind"] == "tod" else cz + c["out_rel"]
+            c["out_times"] = f"{tsd.fmt_tod(t)} + car number · car 1 {tsd.fmt_clock(t + 60)}"
+            if c["out_kind"] == "tod":
+                c["czt_fix"] = round((c["out_time"] - cz) / 60, 2)
+        elif c["out"] == "NEXTMIN":
+            c["out_times"] = f"the next free minute, {scoring(e)['min_wait']} s after arriving"
+    return out
 
 
 def active_blocks(e):
@@ -97,7 +136,9 @@ def context(e, route, can_edit):
             "controls": cs, "missing": [c for c in cs if not c["where"]], "can_edit": can_edit,
             "can_switch": st not in ("closed", "cancelled"), "classes": classes(e["club_id"]),
             "club": db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]),
-            "blocks": active_blocks(e) if timing(e) == "app" and st in ("draft", "open") else []}
+            "blocks": active_blocks(e) if timing(e) == "app" and st in ("draft", "open") else [],
+            "can_fix_czt": can_edit and st in ("draft", "open") and perms.can_edit_route(route, g.user)
+                           and e["route_version_id"] == route["current_version_id"]}
 
 
 def _number(f, name, lo, hi, default):
@@ -106,6 +147,48 @@ def _number(f, name, lo, hi, default):
     except (TypeError, ValueError):
         return default
     return v if lo <= v <= hi else default
+
+
+@bp.route("/events/<int:eid>/tsd/czt", methods=["POST"])
+@auth.login_required
+def make_czt(eid):
+    """Make a TOD out point a CZT one: `TOD 09:50` with car zero time 09:30 becomes `CZT +20`, saved as a new
+    version of the route, which the event then uses. Only for the route's current version, by its editors."""
+    import routeinfo
+    import tsd
+    from drive_positions import new_version
+    e, route = live.event_and_route(eid)
+    if not perms.can_view_event(e, g.user) or route["kind"] != "tsd":
+        abort(404)
+    back = redirect(url_for("events.event", eid=eid) + "#timing")
+    if not perms.can_edit_event(e, g.user) or not perms.can_edit_route(route, g.user):
+        abort(403)
+    if stages.status(e) not in ("draft", "open"):
+        flash("The route can't change once the event is active.")
+        return back
+    if e["route_version_id"] != route["current_version_id"]:
+        flash("The event uses an older version of the route: use the newest version first, then change the out point.")
+        return back
+    line = request.form.get("line", type=int)
+    c = next((x for x in controls(e) if x["line"] == line and x["czt_fix"] is not None), None)
+    if c is None:
+        abort(400)
+    if c["czt_fix"] < 0:
+        flash(f"TOD {tsd.fmt_tod(c['out_time'])} is before the car zero time: change the car zero time first.")
+        return back
+    v = db.one("SELECT * FROM route_versions WHERE id = ?", e["route_version_id"])
+    _, body = routeinfo.split_header(v["text"])
+    lines = body.split("\n")
+    cells = lines[line - 1].split("|")
+    cells[3] = " " + tsd.fmt_czt(c["czt_fix"] * 60) + " "
+    lines[line - 1] = "|".join(cells)
+    text = routeinfo.compose(route["kind"], route["name"], "\n".join(lines))
+    number = new_version(route, text, f"Out point on line {line}: {tsd.fmt_czt(c['czt_fix'] * 60)}", g.user["id"])
+    import events
+    events._switch_to(e, db.one("SELECT current_version_id FROM routes WHERE id = ?", route["id"])["current_version_id"])
+    flash(f"The out point is now {tsd.fmt_czt(c['czt_fix'] * 60)}: it moves with the car zero time. "
+          f"Saved as version {number} of the route; the event uses it.")
+    return back
 
 
 @bp.route("/events/<int:eid>/timing", methods=["POST"])
@@ -174,7 +257,7 @@ def phone_data(e, team):
     import tsd_timing
     import routeinfo
     v = db.one("SELECT text FROM route_versions WHERE id = ?", e["route_version_id"])
-    segments, _ = tsd_timing.timed_route(routeinfo.split_header(v["text"])[1])
+    segments, _ = tsd_timing.timed_route(routeinfo.split_header(v["text"])[1], car_zero(e))
     tags = measuring.control_tags(segments)
     sc = scoring(e)
     hide = sc["show"] == "after"
@@ -201,7 +284,7 @@ def phone_data(e, team):
         if first.is_out:
             out = {"line": first.line_no, "kind": first.out_kind, "name": measuring.plain(first.instruction),
                    "where": list(first.where) if first.where else None, "message": first.message,
-                   "clock": (first.out_time + car * 60) if first.out_kind == "tod" else
+                   "clock": (first.out_time + car * 60) if first.out_kind in ("tod", "czt") else
                             (first.out_time if first.out_kind not in ("nextmin", "rel") else None),
                    "rel": first.out_rel if first.out_kind == "rel" else None, **_aim(first)}
         controls = [{"line": r.line_no, "tag": tags[r.line_no], "kind": r.cp_kind, "name": measuring.plain(r.instruction),
@@ -245,7 +328,7 @@ def _lines(e):
     import tsd_timing
     import routeinfo
     v = db.one("SELECT text FROM route_versions WHERE id = ?", e["route_version_id"])
-    segments, _ = tsd_timing.timed_route(routeinfo.split_header(v["text"])[1])
+    segments, _ = tsd_timing.timed_route(routeinfo.split_header(v["text"])[1], car_zero(e))
     out = {}
     for seg in segments:
         for r in seg.rows:

@@ -81,7 +81,7 @@
     let cur = 0;
     secs.forEach((s, i) => {
       if (!i || !s.out) return;
-      if (st.times[s.out.line] || (s.out.kind === 'tod' && clockOf(nowMs()) >= s.out.clock)) cur = i;
+      if (st.times[s.out.line] || ((s.out.kind === 'tod' || s.out.kind === 'czt') && clockOf(nowMs()) >= s.out.clock)) cur = i;
     });
     return cur;
   }
@@ -284,7 +284,7 @@
       else line(o.kind === 'nextmin' ? 'Stop at the out point. Your out time is given when you arrive: the next minute at least '
                                        + SC.min_wait + ' s after.' : 'Stop at the out point.');
       if (card.oc != null) {
-        line(o.kind === 'tod' ? 'Your out time (car ' + D.car + '):' : 'Your out time:');
+        line(o.kind === 'tod' || o.kind === 'czt' ? 'Your out time (car ' + D.car + '):' : 'Your out time:');
         const big = document.createElement('div'); big.className = 'tsd-big'; big.textContent = hms(card.oc); body.append(big);
         const left = card.oc - now;
         line(left > 0 ? 'Leave in ' + Math.floor(left / 60) + ':' + pad(Math.floor(left % 60)) : 'Go!').style.fontWeight = '700';

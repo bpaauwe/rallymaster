@@ -94,7 +94,7 @@
     </div>
     <span class="small muted">For your own run of this route. Nothing here is saved{% if g.user %}; create an event to keep it{% endif %}.</span>
     {% if route.kind == 'tsd' %}<div class="row">
-     <label>Start time <input type="time" step="1" name="start_time" value="09:00:00"></label>
+     <label>Car zero time <input type="time" step="1" name="start_time" value="09:00:00"></label>
      <label>Car number <input type="number" name="car" value="1" min="0" style="width:5em"></label>
      <label>Time resolution <select name="resolution"><option value="second">Seconds</option><option value="decimal">Decimal minutes</option></select></label>
     </div>{% endif %}

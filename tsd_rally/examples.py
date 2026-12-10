@@ -234,7 +234,7 @@ TSDLIVE = r"""[ODOMETER CHECK]
 0.00 | START: Leave the Fairgrounds lot, right on Washington St
 1.00 | Left at the stop onto Ophir Rd
 2.00 | End of odometer check at the Ophir Rd sign
-OUTPOINT | 0.00 | Out: Ophir Rd at the old school | TOD 09:50 | 30 | | | 38.90000,-121.06000
+OUTPOINT | 0.00 | Out: Ophir Rd at the old school | CZT +20 | 30 | | | 38.90000,-121.06000
 [RALLY]
 1.50 | Right onto Lozanos Rd
 2.80 | Checkpoint 1 | | | | CP 1 | 38.94057,-121.06000 | Nice driving. Next: watch for the red barn.
@@ -258,7 +258,7 @@ EXAMPLES = {
                 "kind": "markers"},
     "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",
               "kind": "photo"},
-    "tsdlive": {"text": TSDLIVE, "title": "Gold Country Loop", "subtitle": "Timed by Car Rallys", "start_time": "09:50:00"},
+    "tsdlive": {"text": TSDLIVE, "title": "Gold Country Loop", "subtitle": "Timed by Car Rallys", "start_time": "09:30:00"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},
     "simple": {"text": SIMPLE, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
     "extras": {"text": EXTRAS, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},

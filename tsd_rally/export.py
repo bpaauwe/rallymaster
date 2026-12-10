@@ -13,17 +13,17 @@ import tsd
 FIRST = 8                      # first data row
 HEADERS = [
     "Type", "Section", "RI #", "Mileage", "Hide mileage", "Instruction", "Speed", "Pause", "Suffix",
-    "General", "Checkpoint", "Out type", "Out clock (minutes if REL)",
+    "General", "Checkpoint", "Out type", "Out clock (minutes if REL or CZT)",
     "Full instruction", "Time to instr.", "Elapsed", "Perfect time", "Out time", "CP time",
     "Speed in effect (mph)", "Last mileage", "Leg distance", "Time to instr. (sec)",
     "Segment start clock (sec)", "Arrival elapsed (sec)", "Pause (sec)", "Departure elapsed (sec)",
     "Arrival clock (sec)", "Departure clock (sec)", "Last CP elapsed (sec)", "CP time (sec)",
 ]
 HELP = [
-    "Edit the input columns A-M (and B4 start time, B5 car number). Columns N onward are formulas and recalculate. Mileages are kept as entered; calculations round them to 0.01 mile.",
+    "Edit the input columns A-M (and B4 car zero time, B5 car number). Columns N onward are formulas and recalculate. Mileages are kept as entered; calculations round them to 0.01 mile.",
     "Type: SECTION, LINE, NOTE or OUTPOINT. Section: ODO, TRANSIT or RALLY. Checkpoint / Hide mileage: Y or blank.",
     "Pause: seconds, or NEXTMIN for a next-minute out (Richta: Flying Start Next Minute). Speed: mph, applies from that line on (CAST).",
-    "Out type (OUTPOINT rows): TOD (out clock + car number minutes), NEXTMIN, FIXED, or REL (minutes after previous section).",
+    "Out type (OUTPOINT rows): CZT (minutes after the car zero time, plus car number minutes), TOD (out clock + car number minutes), NEXTMIN, FIXED, or REL (minutes after previous section).",
     "Markup in text: **bold**, *italic*, and \\n for a new line. <TZ1> in an instruction shows the RI # of the row with TZ1 in General. Columns O-S are display text; T-AE are the seconds-based helpers.",
 ]
 
@@ -69,16 +69,19 @@ def _formulas(r, refs=()):
     cp_row = f'AND(A{r}="LINE",OR(K{r}="Y",K{r}="OUT",K{r}="TC"),B{r}="RALLY")'
     pause_bit = (f'IF(H{r}="NEXTMIN","Next minute out",'
                  f'IF(ISNUMBER(H{r}),IF(H{r}>0,"Pause "&H{r},""),""))')
+    czt = f"({start}+ROUND(M{r}*60,0))"                  # a CZT out point's clock: car zero time + M minutes
     out_bit = (f'IF(A{r}="OUTPOINT",IF(L{r}="TOD","Out time "&INT({sec("M"+str(r))}/3600)&":"&'
                f'TEXT(MOD(INT({sec("M"+str(r))}/60),60),"00")&" + car number",'
-               f'IF(L{r}="NEXTMIN","Next minute out","")),"")')
+               f'IF(L{r}="CZT","Out time "&INT({czt}/3600)&":"&TEXT(MOD(INT({czt}/60),60),"00")&" + car number",'
+               f'IF(L{r}="NEXTMIN","Next minute out",""))),"")')
     cast_bit = f'IF(G{r}<>"","CAST "&G{r},"")'
     base = (f'IF(A{r}<>"OUTPOINT",IF(ISNUMBER(X{p}),X{p},{start}),'
             f'IF(L{r}="TOD",{sec("M"+str(r))}+$B$5*60,'
+            f'IF(L{r}="CZT",{czt}+$B$5*60,'
             f'IF(L{r}="FIXED",{sec("M"+str(r))},'
             f'IF(L{r}="REL",{ref}+M{r}*60,'
             f'IF(L{r}="NEXTMIN",(INT(ROUND(IF(M{r}<>"",M{r}*86400,{ref}),0)/60)+1)*60,'
-            f'IF(M{r}<>"",{sec("M"+str(r))},{ref}))))))')
+            f'IF(M{r}<>"",{sec("M"+str(r))},{ref})))))))')
     return {
         "C": f'IF(A{r}="OUTPOINT","OUT",IF(A{r}="LINE",IF(K{r}="TC","TC",IF(OR(K{r}="Y",K{r}="OUT"),"CP",'
              f'COUNTIFS(A${FIRST}:A{r},"LINE")-COUNTIFS(A${FIRST}:A{r},"LINE",K${FIRST}:K{r},"Y")'
@@ -133,7 +136,7 @@ def build_csv(segments, errors, title, subtitle, date_text, start_sec, car):
         ["Title", _safe(title), "", HELP[0]],
         ["Subtitle", _safe(subtitle), "", HELP[1]],
         ["Date", _safe(date_text), "", HELP[2]],
-        ["Start time", _clock_text(start_sec), "", HELP[3]],
+        ["Car zero time", _clock_text(start_sec), "", HELP[3]],
         ["Car number", car, "", HELP[4]],
         ["WARNING: not exported: " + " | ".join(errors) if errors else ""],
         HEADERS,
@@ -169,7 +172,7 @@ def build_csv(segments, errors, title, subtitle, date_text, start_sec, car):
                     inp["H"] = _num(x.pause)
                 if x.is_out:
                     inp["L"] = x.out_kind.upper()
-                    if x.out_kind == "rel":
+                    if x.out_kind in ("rel", "czt"):
                         inp["M"] = _num(x.out_rel / 60)
                     elif x.out_time is not None:
                         inp["M"] = _clock_text(x.out_time)

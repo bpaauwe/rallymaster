@@ -963,7 +963,8 @@ def tsd_live(app, bob, cam):
     with app.app_context():
         cls = {r["name"]: r["id"] for r in db.all("SELECT id, name FROM club_classes")}
     day = "2027-10-16"
-    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Gold Country Loop", "event_date": day})
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Gold Country Loop", "event_date": day,
+                             "start_time": "09:30:00"})
     with app.app_context():
         eid = db.one("SELECT MAX(id) AS id FROM events WHERE title = 'Gold Country Loop'")["id"]
 
@@ -986,7 +987,7 @@ def tsd_live(app, bob, cam):
     bob.post(ev("/stage"), {"action": "forward"})
     bob.post(ev("/phase"), {"phase": "running"})
 
-    segs, _ = tsd_timing.timed_route(TSDLIVE)
+    segs, _ = tsd_timing.timed_route(TSDLIVE, 9 * 3600 + 30 * 60)          # the event's car zero time, 09:30
     rows = {r.line_no: r for s in segs for r in s.rows}
     where = {n: r.where for n, r in rows.items() if r.where}
     TC, OUT1, CP1, CP2, CP3, OUT2, CP4 = 2, 6, 9, 11, 13, 14, 16

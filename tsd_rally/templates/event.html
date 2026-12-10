@@ -20,7 +20,7 @@
      <label class="f"><span>Event title</span><input name="title" value="{{ e.title }}" required{{ dro }}></label>
      <label class="f"><span>Subtitle</span><input name="subtitle" value="{{ e.subtitle }}" placeholder="(optional)"{{ dro }}></label>
      <label class="f"><span>Event date</span><input type="date" name="event_date" value="{{ e.event_date or '' }}"{{ dro }}></label>
-     {% if route.kind == 'tsd' %}<label class="f"><span>First car out (start time)</span><input type="time" step="1" name="start_time" value="{{ e.start_time }}"{{ dro }}></label>{% endif %}
+     {% if route.kind == 'tsd' %}<label class="f"><span>Car zero time</span><input type="time" step="1" name="start_time" value="{{ e.start_time }}"{{ dro }}>{% set cz = czt_hint(e) %}{% if cz %}<span class="small muted">{{ cz }}</span>{% endif %}</label>{% endif %}
      {% if live %}<label class="f"><span>Distances shown in</span><select name="units"{{ dro }}>{% for k, l in units_label.items() %}<option value="{{ k }}"{% if k == unit %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
      <label class="f"><span>Number of cars</span><input value="Follows the teams ({{ n_teams }})" disabled aria-describedby="cars-note"></label>
      {% else %}<label class="f"><span>Number of cars</span><input type="number" min="1" name="car_count" value="{{ e.car_count }}"{{ dro }}></label>{% endif %}
@@ -50,7 +50,7 @@
    <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span>
     <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id, event=e.id) }}">View route</a>
      <a href="{{ url_for('library.edit_route', rid=route.id, event=e.id) }}">Edit route</a>
-     {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number) }}" title="Each out point and checkpoint with its mileage, position and Richta checkpoint type">Checkpoints (CSV, for Richta)</a>{% endif %}</span></div>
+     {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}" title="Each out point and checkpoint with its mileage, position and Richta checkpoint type">Checkpoints (CSV, for Richta)</a>{% endif %}</span></div>
    {% if latest.number > route.version_number %}<div class="notice row between">
     <span><strong>Version {{ latest.number }} is available</strong>{% if latest.note %} · "{{ latest.note }}"{% endif %} · {{ latest.created_at[:10] }}</span>
     {% if redit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -219,11 +219,15 @@
   <div>
    <h3 style="margin:4px 0 6px;font-size:16px">Checkpoints and out points</h3>
    {% if tm.controls %}
-   <div style="overflow-x:auto"><table class="t small"><tr><th></th><th>Where</th><th>Mileage</th><th>Kind</th><th>Message</th><th>Position</th></tr>
-    {% for c in tm.controls %}<tr><td><b>{{ c.n }}</b></td><td>{{ c.instruction }}</td><td>{{ c.mileage or '—' }}</td><td>{{ c.richta }}{% if c.out %} ({{ c.out }}){% endif %}</td>
+   <div style="overflow-x:auto"><table class="t small"><tr><th></th><th>Where</th><th>Mileage</th><th>Kind</th><th>Out times</th><th>Message</th><th>Position</th></tr>
+    {% for c in tm.controls %}<tr><td><b>{{ c.n }}</b></td><td>{{ c.instruction }}</td><td>{{ c.mileage or '—' }}</td><td>{{ c.out_text.split(' (')[0] if c.out_text else c.richta }}</td>
+     <td>{{ c.out_times }}{% if c.czt_fix is not none %}<div style="color:#b45309"><b>A clock time: it doesn't move with the car zero time.</b>
+      {% if c.czt_fix >= 0 %}It's {{ '%g'|format(c.czt_fix) }} min after it now.{% if tm.can_fix_czt %}
+      <form method="post" action="{{ url_for('tsd_live.make_czt', eid=e.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="line" value="{{ c.line }}"><button style="background:none;border:0;padding:0;color:var(--accent,#2563eb);text-decoration:underline;cursor:pointer;font:inherit">Make it CZT +{{ '%g'|format(c.czt_fix) }}</button></form>{% endif %}
+      {% else %}It's before the car zero time.{% endif %}</div>{% endif %}</td>
      <td>{{ c.message }}</td><td>{% if c.where %}<span style="color:#15803d;font-weight:600">✓</span>{% else %}<span style="color:#b45309;font-weight:600">none</span>{% endif %}</td></tr>{% endfor %}</table></div>
    {% else %}<p class="small muted" style="margin:0">The route has no out points or checkpoints.</p>{% endif %}
-   <p class="small" style="margin:6px 0 0">{% if tm.can_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number) }}">Checkpoints (CSV, for Richta)</a>
+   <p class="small" style="margin:6px 0 0">{% if tm.can_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}">Checkpoints (CSV, for Richta)</a>
     {% if tm.timing == 'app' and tm.missing %}<br><span class="muted">Positions are saved as a new version of the route: use that version for the event.</span>{% endif %}</p>
   </div>
   {% if tm.timing == 'app' %}

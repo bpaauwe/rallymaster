@@ -20,8 +20,9 @@ Times are clock seconds (seconds since midnight), like tsd.compute()'s.
 import tsd
 
 
-def timed_route(body):
+def timed_route(body, czt=0.0):
     """(segments, errors) for a TSD route body, computed with car 0: the perfect times every car shares.
+    `czt`: the event's car zero time (clock seconds), which CZT out points count from.
 
     A NEXTMIN in the pause field of an ordinary line (a flying start next minute partway through a section)
     is an out point for live timing, as an OUTPOINT line with NEXTMIN is: the section is split there, and
@@ -29,7 +30,7 @@ def timed_route(body):
     import dataclasses
     segments, errors = tsd.parse_input(body)
     tsd.number_rows(segments)
-    tsd.compute(segments, errors)
+    tsd.compute(segments, errors, czt)
     out = []
     for seg in segments:
         if seg.kind != "rally":
@@ -63,7 +64,7 @@ def section_base(seg, car, outs, prev_end):
     if not first.is_out:
         return prev_end
     k = first.out_kind
-    if k == "tod":
+    if k in ("tod", "czt"):                             # (a CZT out point's out_time: car zero time + offset)
         return first.out_time + car * 60
     if k == "nextmin":
         return outs.get(first.line_no)
