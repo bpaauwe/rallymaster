@@ -332,9 +332,9 @@ def parse_input(text: str):
                 if parts[2] or parts[3]:
                     errors.append(f"Line {n}: speed/pause ignored in {cur.title.lower()}")
                 _finish(row)
-                if row.is_cp:
-                    errors.append(f"Line {n}: checkpoints are not allowed in a {cur.title.lower()}")
-                    row.is_cp = False
+                if row.is_cp and row.cp_kind != "check":     # a time check may be anywhere (one at the start
+                    errors.append(f"Line {n}: checkpoints are not allowed in a {cur.title.lower()}")  # shows a
+                    row.is_cp, row.cp_kind = False, ""      # phone is timing); it's untimed here
                 add(row)
                 continue
             if parts[3].upper() in NEXTMIN:
@@ -386,7 +386,9 @@ def compute(segments, errors, start=0.0, car=0):
             seg.base = ref
         speed, elapsed, prev, last_cp = None, 0.0, None, 0.0
         for r in seg.rows:
-            if r.cp_kind == "off":        # on a trap, off the route: never timed, mileage optional
+            if r.cp_kind == "off" or (r.cp_kind == "check" and speed is None and r.speed is None):
+                # an off-course checkpoint is on a trap, off the route: never timed, mileage optional; a
+                # time check before any speed (at the start, say) only shows the phone is timing
                 r.arrive = r.depart = elapsed
                 r.arrive_clock = r.depart_clock = seg.base + elapsed
                 continue

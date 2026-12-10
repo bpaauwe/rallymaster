@@ -110,3 +110,9 @@ def test_checkpoints_page(app, client):
     assert ann.get(f"/routes/{rid}/checkpoints").status_code == 403
     drive_rid = make_route(bob, "Drive", "[ROUTE]\n0.00 | Start", kind="drive")
     assert bob.get(f"/routes/{drive_rid}/checkpoints").status_code == 404
+
+
+def test_nextmin_still_to_come():
+    # arrived 10:24:55 with no wait, seen at 10:25:03: not 10:25:00, already gone
+    assert tt.nextmin_out(hms("10:24:55"), 0, not_before=hms("10:25:03")) == hms("10:26:00")
+    assert tt.nextmin_out(hms("10:24:20"), 30, not_before=hms("10:24:25")) == hms("10:25:00")

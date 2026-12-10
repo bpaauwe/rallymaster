@@ -74,10 +74,17 @@ def due_times(segments, car, outs=None, passed=None, start=0.0):
     return due
 
 
-def nextmin_out(arrived, min_wait=30, taken=()):
+LEAD = 10        # a NEXTMIN out time is at least this many seconds after the phone saw the car arrive
+
+
+def nextmin_out(arrived, min_wait=30, taken=(), not_before=None):
     """A NEXTMIN out time: the first whole minute at least `min_wait` seconds after `arrived` (clock
-    seconds) that isn't in `taken`."""
-    t = int(-(-(arrived + min_wait) // 60) * 60)        # round up to a whole minute
+    seconds) that isn't in `taken`, and at least LEAD seconds after `not_before` (when the phone saw the
+    arrival: a car that waited a few seconds to be seen mustn't get a minute that's already gone)."""
+    earliest = arrived + min_wait
+    if not_before is not None:
+        earliest = max(earliest, not_before + LEAD)
+    t = int(-(-earliest // 60) * 60)                    # round up to a whole minute
     taken = set(taken)
     while t in taken:
         t += 60
