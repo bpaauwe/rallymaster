@@ -21,11 +21,39 @@ import tsd
 
 
 def timed_route(body):
-    """(segments, errors) for a TSD route body, computed with car 0: the perfect times every car shares."""
+    """(segments, errors) for a TSD route body, computed with car 0: the perfect times every car shares.
+
+    A NEXTMIN in the pause field of an ordinary line (a flying start next minute partway through a section)
+    is an out point for live timing, as an OUTPOINT line with NEXTMIN is: the section is split there, and
+    that line starts the next one (is_out, out_kind 'nextmin'), with the times after it counted from it."""
+    import dataclasses
     segments, errors = tsd.parse_input(body)
     tsd.number_rows(segments)
     tsd.compute(segments, errors)
-    return segments, errors
+    out = []
+    for seg in segments:
+        if seg.kind != "rally":
+            out.append(seg)
+            continue
+        cur = dataclasses.replace(seg, rows=[])
+        out.append(cur)
+        for r in seg.rows:
+            if r.next_min and not r.is_out and cur.rows:
+                cur = dataclasses.replace(seg, rows=[], label="")
+                out.append(cur)
+                r.is_out, r.out_kind = True, "nextmin"
+            cur.rows.append(r)
+    for seg in out:                                     # the split-off sections: times from their out point
+        first = seg.rows[0] if seg.rows else None
+        if first is None or not (first.next_min and first.is_out and first.depart):
+            continue
+        zero, last = first.depart, 0.0
+        for r in seg.rows:
+            r.arrive, r.depart = (0.0, 0.0) if r is first else (r.arrive - zero, r.depart - zero)
+            if r.is_cp and r.cp_sec is not None:
+                r.cp_sec = r.arrive if r.cp_kind == "out" else r.arrive - last
+                last = r.arrive
+    return out, errors
 
 
 def section_base(seg, car, outs, prev_end):

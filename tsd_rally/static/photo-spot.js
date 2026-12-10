@@ -227,15 +227,21 @@
     if (adjMk) { map.removeLayer(adjMk); adjMk = null; }
     drawRing();
   });
-  [F.lat, F.lon].forEach(el => el.addEventListener('change', showOriginal));
   // Typed or pasted by hand: "38.7421, -120.7987" in Latitude is split, and an earlier capture's
   // accuracy and readings no longer describe the position, so they're cleared.
-  [F.lat, F.lon, A.lat].forEach(el => el.addEventListener('input', () => {
+  // Typed a key at a time, a pair isn't split until the field is left (it would split at "38.9, -1").
+  const split = (el, e) => {
+    if (e.type === 'input' && e.inputType && e.inputType.startsWith('insertText')) return;
     const m = el.value.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
     if (m) {
       el.value = m[1];
       (el === A.lat ? A.lon : F.lon).value = m[2];
     }
+  };
+  [F.lat, A.lat].forEach(el => el.addEventListener('change', e => split(el, e)));
+  [F.lat, F.lon].forEach(el => el.addEventListener('change', showOriginal));
+  [F.lat, F.lon, A.lat].forEach(el => el.addEventListener('input', e => {
+    split(el, e);
     if (el === A.lat) return;
     F.acc.value = F.spread.value = F.n.value = '';
     const sum = $('gps-summary');

@@ -1,66 +1,99 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' if back_to_event(route.id) else 'library' %}
-{% block title %}Checkpoints - {{ route.name }} - Car Rallys{% endblock %}
+{# A TSD route's Checkpoints page (tsd_checkpoints.py): the out points and checkpoints, with a map of them all;
+   one opened, its kind, message, position (captured, typed, placed on the map), pin, radius and direction. #}
+{% set p = sel.p if sel else None %}
+{% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
+{% block title %}{% if sel %}{{ sel.n }} - {% endif %}Checkpoints - {{ route.name }} - Car Rallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
+<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
- .cp-grid{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:18px;align-items:start}
- .cp-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff;cursor:pointer}
- .cp-card.sel{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}
- .cp-card .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
- .cp-card .tag{font-weight:800;min-width:4.5rem} .cp-card .mi{color:var(--muted);font-variant-numeric:tabular-nums}
- .cp-card .fields{display:grid;grid-template-columns:7.5rem 1fr;gap:8px 10px;align-items:center;margin-top:10px;font-size:14px}
- .cp-card select,.cp-card input[type=text]{width:100%;box-sizing:border-box}
- .cp-card .pos{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .cp-card .pos input{width:8.5rem}
- .cp-card .none{color:#b45309;font-weight:600}
- #cp-map{height:620px;border-radius:12px;border:1px solid var(--line);position:sticky;top:12px}
  .cp-pin{background:#ea580c;color:#fff;border:2px solid #fff;border-radius:12px;box-shadow:0 1px 3px #0004;font:700 10px/18px Inter,Arial;text-align:center;white-space:nowrap;padding:0 4px}
- .cp-pin.out{background:#0f172a} .cp-pin.off{background:#b91c1c} .cp-pin.check{background:#64748b} .cp-pin.sel{outline:3px solid #2563eb}
- @media (max-width:900px){.cp-grid{grid-template-columns:1fr} #cp-map{height:380px;position:static}}
+ .cp-pin.outpoint{background:#0f172a} .cp-pin.off{background:#b91c1c} .cp-pin.check{background:#64748b} .cp-pin.sel{outline:3px solid #2563eb}
+ #cp-map{height:420px;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}
+ #place-map{height:260px;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+ .se-list .num.cp{width:auto;min-width:34px;padding:0 6px;font-size:13px}
+ .se-list .num.outpoint{background:#0f172a;color:#fff} .se-list .num.off{background:#fee2e2;color:#991b1b} .se-list .num.check{background:#f1f5f9;color:#475569}
+ .se-list li.none .meta{color:#b45309}
 </style>
+<div class="se{% if sel %} se-has-sel{% endif %}">
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
-{{ route_crumbs(route, 'checkpoints') }}
-<h1 style="margin:8px 0 4px">Checkpoints</h1>
-<p class="muted" style="margin:0 0 12px;max-width:62rem">For a TSD event timed by Car Rallys: each checkpoint's kind, the message a team's phone shows when the car passes it, and where it is.
- Every out point and checkpoint needs a position. <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> captures them as you drive the route;
- here you can place one on the map (pick a checkpoint, then click the map), type it, or capture it standing there. An off-course checkpoint is a line in the route like
- <code>| Mill Rd | | | | CP off course</code>, typed in the <a href="{{ url_for('library.edit_route', rid=route.id) }}">editor</a>. None of this is printed.</p>
-{% if not controls %}
-<div class="card"><p style="margin:0">This route has no out points or checkpoints yet. A checkpoint is a line with <b>CP</b> in its general field; an out point is an <code>OUTPOINT</code> line.</p></div>
-{% else %}
-<form method="post" id="cp-form">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ version.id }}">
-<div class="row between" style="margin:0 0 10px;gap:10px;flex-wrap:wrap">
- <span class="small muted">{{ n_placed }} of {{ controls|length }} have a position</span>
- <button class="primary">Save version</button>
+{{ route_crumbs(route, 'checkpoints', 'se-crumbs') }}
+<div class="se-head">
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ <h1>Checkpoints</h1>
+ <p class="muted small">Version {{ route.version_number }} · {{ n_placed }} of {{ cs|length }} placed. For a TSD event timed by Car Rallys: each out point and
+  checkpoint's kind, the message a team's phone shows when the car passes it, where it is, how close counts and which way the car must be going.
+  None of this is printed. An off-course checkpoint is a line in the route like <code>| Mill Rd | | | | CP off course</code>, typed in the
+  <a href="{{ url_for('library.edit_route', rid=route.id) }}">editor</a>.</p>
 </div>
-<div class="cp-grid">
- <div id="cp-list">
- {% for c in controls %}
-  <div class="cp-card" data-line="{{ c.line }}" data-tag="{{ c.n }}" data-kind="{{ c.kind }}">
-   <div class="top"><span class="tag">{{ c.n }}</span><span class="mi">{{ c.mileage or '—' }}</span><b>{{ c.instruction }}</b></div>
-   <div class="fields">
-    {% if c.kind == 'outpoint' %}
-     <span class="muted">Out point</span><span>{{ c.richta }} ({{ c.out }})</span>
-    {% else %}
-     <label for="kind_{{ c.line }}">Kind</label>
-     <select name="kind_{{ c.line }}" id="kind_{{ c.line }}">{% for k, name in kinds.items() %}<option value="{{ k }}"{% if k == c.kind %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
-    {% endif %}
-    <label for="msg_{{ c.line }}">Message</label>
-    <input type="text" name="msg_{{ c.line }}" id="msg_{{ c.line }}" value="{{ c.message }}" maxlength="300" placeholder="Shown on the phone when the car passes it (optional)">
-    <span>Position</span>
-    <span class="pos"><input type="text" name="lat_{{ c.line }}" value="{{ c.lat }}" placeholder="latitude" aria-label="Latitude for {{ c.n }}">
-     <input type="text" name="lon_{{ c.line }}" value="{{ c.lon }}" placeholder="longitude" aria-label="Longitude for {{ c.n }}">
-     <button type="button" data-capture>Capture here</button>{% if not c.where %} <span class="none">none yet</span>{% endif %}</span>
-   </div>
-  </div>
- {% endfor %}
- </div>
- <div id="cp-map"></div>
+<div class="se-grid">
+<section class="se-listwrap" aria-label="Out points and checkpoints">
+ {% if cs %}<div id="cp-map" data-pins="{{ cs|map(attribute='aim')|list|tojson|forceescape }}"></div>{% endif %}
+ <ol class="se-list" id="cp-list">
+ {% for c in cs %}<li id="cp{{ c.line }}" data-line="{{ c.line }}" data-tag="{{ c.n }}" data-kind="{{ c.kind if c.kind == 'outpoint' else c.v.kind }}"
+   data-url="{{ url_for('tsd_checkpoints.control', rid=route.id, line=c.line) }}"{% if c.aim %} data-at="{{ c.aim|tojson|forceescape }}"{% endif %}
+   class="{{ 'changed' if c.draft }}{{ ' none' if not c.aim }}{% if sel and sel.line == c.line %} on{% endif %}">
+  <span class="num cp {{ c.kind if c.kind == 'outpoint' else c.v.kind }}">{{ 'Out' if c.kind == 'outpoint' else c.n }}</span>
+  <a class="body" href="{{ url_for('tsd_checkpoints.control', rid=route.id, line=c.line) }}">
+   <span class="q">{{ c.instruction or c.n }}</span>{% if c.draft %} <span class="tag chg">Changed</span>{% endif %}
+   <span class="meta">{% if c.mileage %}{{ c.mileage }} mi · {% endif %}{{ meta(c) }}{% if c.v.message %} · “{{ c.v.message|truncate(60) }}”{% endif %}</span></a>
+ </li>{% else %}<li class="card">This route has no out points or checkpoints yet. A checkpoint is a line with <b>CP</b> in its general field; an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field.</li>{% endfor %}
+ </ol>
+ <p class="small" style="margin:10px 0 6px"><a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>: a measuring drive saves every instruction's mileage, and where each checkpoint and out point is as you pass it.</p>
+ <p class="small muted">Changes are kept as drafts until you save a version.</p>
+</section>
+
+{% if sel %}<section class="se-formwrap" aria-label="{{ sel.n }}">
+ <form id="cp-form" class="se-form" method="post" action="{{ url_for('tsd_checkpoints.control', rid=route.id, line=sel.line) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="se-formhead"><a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">&larr; Checkpoints</a><span class="keyc">line {{ sel.line }}</span></div>
+  <div class="eyebrow">{{ 'Out point' if sel.kind == 'outpoint' else sel.n }} · {{ sel.idx }} of {{ sel.total }}</div>
+  <h2 style="margin:2px 0 0">{{ sel.instruction }}</h2>
+  <p class="small muted" style="margin:4px 0 0">{{ (([sel.mileage ~ ' mi'] if sel.mileage else []) + ([sel.richta ~ ' (' ~ sel.out ~ ')'] if sel.kind == 'outpoint' else []))|join(' · ') }}</p>
+  {% if errors %}<div class="se-errors" role="alert"><b>Not saved yet:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  {% if sel.kind != 'outpoint' %}<label class="fld"><b>Kind</b>
+   <select name="kind">{% for k, name in kinds.items() %}<option value="{{ k }}"{% if k == sel.d.kind %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+   <span class="hint">How it's timed. The same words go in the line's general field.</span></label>{% endif %}
+  <label class="fld"><b>Message <span class="muted" style="font-weight:400">(optional)</span></b>
+   <textarea name="message" rows="2" maxlength="300" placeholder="Shown on the phone when the car passes it">{{ sel.d.message }}</textarea></label>
+
+  <div class="fld"><b id="rad-l">Radius</b>
+   <div class="radrow"><span class="stepper"><button type="button" data-rstep="-10" aria-label="10 ft less">−</button><input id="radius_ft" name="radius_ft" type="number" min="{{ radius_range[0] }}" max="{{ radius_range[1] }}" step="1" value="{{ sel.d.radius_ft }}" inputmode="numeric" aria-labelledby="rad-l"><button type="button" data-rstep="10" aria-label="10 ft more">+</button></span>
+    <span class="small muted">ft · {{ radius_range[0] }} to {{ radius_range[1] }}</span></div>
+   <span class="hint">How close counts. {{ default_radius }} ft suits most; less where another road runs close by, more where GPS is poor.</span></div>
+
+  {% if sel.kind != 'outpoint' %}<fieldset class="fld"><legend><b>Direction</b></legend>
+   <div class="seg three" id="dir-seg">{% for k, label in (('any', 'Any'), ('set', 'Set'), ('travel', 'Use my travel')) %}
+    <label><input type="radio" name="dir_mode" value="{{ k }}"{% if sel.d.dir_mode == k %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+   <div class="radrow" id="dir-row" style="margin-top:8px"><input id="direction" name="direction" type="number" min="0" max="359" step="1" value="{{ sel.d.direction }}" inputmode="numeric" aria-label="Direction, degrees from north" style="width:6.5rem">
+    <span class="small muted" id="dir-word"></span></div>
+   <span class="hint" id="dir-hint"></span></fieldset>{% endif %}
+
+  {% with no_note=true, stand_hint='Stand where the car passes it, at the side of the road, and hold still.', pin_use='timing' %}{% include '_stop_position.html' %}{% endwith %}
+  <div id="place-wrap"{% if p and (p.lat is not none or p.adj_lat is not none) %} hidden{% endif %}>
+   <b class="small">Or place it on the map</b>
+   <div id="place-map" data-others="{{ others|tojson|forceescape }}"></div>
+   <span class="hint">Click (or tap) where it is. Drag the pin above afterwards to fine-tune it.</span></div>
+
+  <div class="foot"><button class="primary" name="then" value="list">Save</button>
+   {% if next_line %}<button name="then" value="next">Save &amp; next</button>{% endif %}</div>
+  {% if sel.draft %}<p class="center"><button name="action" value="revert" class="linkish" formnovalidate>Undo the changes to {{ sel.n }}</button></p>{% endif %}
+ </form>
+</section>{% endif %}
 </div>
-</form>
+{% if n_drafts %}<form class="se-savebar" method="post" action="{{ url_for('tsd_checkpoints.save', rid=route.id) }}">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <span><b>{{ n_drafts }} change{{ 's' if n_drafts != 1 }}</b> not saved</span>
+ <span class="se-savebar-btns"><button name="action" value="discard" class="se-ghost" data-confirm="Discard the unsaved changes to the checkpoints?">Discard</button>
+ <button name="action" value="save">Save version</button></span>
+</form>{% endif %}
+</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='stop-editor.js') }}"></script>
 <script src="{{ url_for('static', filename='tsd-checkpoints.js') }}"></script>
-{% endif %}
+{% if sel %}<script src="{{ url_for('static', filename='gps.js') }}"></script>
+<script src="{{ url_for('static', filename='photo-spot.js') }}"></script>{% endif %}
 {% endblock %}

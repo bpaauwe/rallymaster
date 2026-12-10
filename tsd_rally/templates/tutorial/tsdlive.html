@@ -23,7 +23,7 @@
 <h2 id="l1">1. What you need</h2>
 <ul>
  <li>An account in a club, as an organizer or admin.</li>
- <li>A TSD route with its mileages measured, and a <b>position for every out point and checkpoint</b>. <b>Measure on a phone</b> captures them as you drive the route (see the <a href="{{ url_for('tutorial_guide', guide='tsd') }}#s9-phone">TSD rally</a> tutorial), or place them on the Checkpoints page (step 3).</li>
+ <li>A TSD route with its mileages measured, and a <b>position for every out point and checkpoint</b> (an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field). <b>Measure on a phone</b> captures them as you drive the route (see the <a href="{{ url_for('tutorial_guide', guide='tsd') }}#s9-phone">TSD rally</a> tutorial), or place them on the Checkpoints page (step 3).</li>
  <li>One phone per car, with the event open and its screen on, in a mount where it can see the sky. Teams join with a code or QR card, or sign themselves up; they don't need accounts.</li>
  <li>A car number for every team, and a class if your club has classes (step 4).</li>
 </ul>
@@ -43,9 +43,16 @@
 {{ shot('tsdlive-editor.png', 'The example in the editor') }}
 
 <h2 id="l3">3. The Checkpoints page: kinds, messages and positions</h2>
-<p>On the route's page, open <b>Checkpoints</b>. Each out point and checkpoint has its kind, its message and its position. Place one by picking it and clicking the map (or dragging its pin), type or paste the position, or stand there with a phone and press <b>Capture here</b>. Changes are kept until <b>Save version</b>.</p>
-{{ shot('tsdlive-checkpoints.png', 'The Checkpoints page on a computer') }}
-<div class="phones">{{ phone('tsdlive-checkpoints-phone.png', 'The Checkpoints page on a phone') }}</div>
+<p>On the route's page (or the event's), open <b>Checkpoints</b>. It lists every out point and checkpoint, with a map of them all; open one to change it. It's made for a phone at the place itself, as the other stop editors are, and works on a computer too.</p>
+<ul>
+ <li><b>Kind</b> and <b>Message</b>, as in step 2.</li>
+ <li><b>Radius</b>: how close counts, 200 ft unless you change it. Less where another road runs close by; more where GPS is poor.</li>
+ <li><b>Direction</b>: <b>Any</b>, or <b>Set</b> (type degrees, or drag the arrow on the map), or <b>Use my travel</b> while driving past it slowly. With a direction, a car passing the other way, or coming back from a wrong turn, isn't timed there.</li>
+ <li><b>Position</b>: <b>Capture here</b> standing at it, type it, or paste it as copied from a map ("38.9406, -121.0600" in Latitude is split for you). One with no position yet has a map to click. <b>Adjust pin</b> moves the point the phones time against, keeping the position captured.</li>
+</ul>
+<p>Changes are kept until <b>Save version</b>, which makes one new version of the route with all of them. They're written into each line's position field (<code>38.940570,-121.060000 r=150ft dir=0</code>), so <b>Measure on a phone</b> can also capture the positions as you drive the route, keeping the radius and direction.</p>
+{{ shot('tsdlive-checkpoints.png', 'The Checkpoints page on a computer, with CP 1 open') }}
+<div class="phones">{{ phone('tsdlive-checkpoints-phone.png', 'CP 1 on a phone: radius and direction') }}</div>
 <div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b> on the route and event pages lists the same out points and checkpoints with Richta's names for them (CZT, Flying Start Next Minute, Since last CP), so the route works with either.</div>
 
 <h2 id="l4">4. Classes, in the club</h2>
@@ -62,6 +69,7 @@
  <li><b>Teams see their result</b>: at the checkpoint, at the next out point, or only after the event.</li>
 </ul>
 <p>The table under it lists every out point and checkpoint with its kind, message and whether it has a position. To make the event active, every one needs a position and every team a car number (and a class, when the club has classes); the section says what's missing.</p>
+<p>The event page has big buttons for the <b>Live board</b>, <b>Results</b> and <b>Checkpoints</b>. Turn on the <b>Event area</b> to warn a team whose phone leaves the rectangle around the out points and checkpoints.</p>
 <p>Open the event, add teams (or turn on self sign-up) and print their cards. Until the event is running, a team's phone says it's signed up:</p>
 <div class="phones">{{ phone('tsdlive-phone-waiting.png', 'A phone before the event is running') }}</div>
 

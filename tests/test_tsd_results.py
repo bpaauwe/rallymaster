@@ -153,3 +153,36 @@ def test_prerun_times_cleared(app, client, make_club):
     assert row(app, f"SELECT COUNT(*) n FROM tsd_times WHERE team_id = {team_id(app, 7)}")["n"] == 0
     assert row(app, "SELECT COUNT(*) n FROM tsd_outs")["n"] == 0
     assert row(app, f"SELECT COUNT(*) n FROM tsd_times WHERE team_id = {team_id(app, 12)}")["n"] == 1
+
+
+def test_event_page_area_and_phone(app, client, make_club):
+    """Fixes from testing: the event page's Results and Checkpoints buttons, the event area from a TSD route's
+    out points and checkpoints, and the phone's radius and direction (and no help line taking up the screen)."""
+    bob, eid, (p7, p12) = running(app, client, make_club)
+    page = bob.get(f"/events/{eid}").data.decode()
+    rid = row(app, "SELECT id FROM routes")["id"]
+    assert f'href="/events/{eid}/results"' in page and f'href="/routes/{rid}/checkpoints?event={eid}"' in page
+    import area
+    with app.app_context():
+        import db
+        e = db.one("SELECT * FROM events WHERE id = ?", eid)
+        area.forget()
+        sh = area.shape(e, fresh=True)
+    assert sh and sh["n"] == 4                                    # the two out points and two checkpoints
+    import html
+    phone = p7.get("/team/").data.decode()
+    assert "Checkpoints are found by GPS" not in phone
+    data = json.loads(html.unescape(phone.split('data-data="')[1].split('"')[0]))
+    assert data["sections"][0]["controls"][0]["radius_m"] is None and data["sections"][0]["controls"][0]["dir"] is None
+
+
+def test_results_buttons_for_other_types(app, client, make_club):
+    from test_route_management import make_route
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    from examples import MARKERS
+    rid = make_route(bob, "Markers", MARKERS, kind="markers")
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "M", "event_date": "2030-10-17"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    set_stage(bob, eid, "open")
+    assert f'href="/events/{eid}/results"' in bob.get(f"/events/{eid}").data.decode()

@@ -56,6 +56,10 @@ def points(e):
 
 def _points(e):
     import run
+    if run.route_of(e)["kind"] == "tsd":              # a TSD rally: its out points and checkpoints
+        import measuring
+        v = db.one("SELECT text FROM route_versions WHERE id = ?", e["route_version_id"])
+        return [(c["n"], c["where"][0], c["where"][1]) for c in measuring.checkpoints(v["text"]) if c["where"]]
     pos, over = positions.for_version(e["route_version_id"]), positions.overrides(e["id"])
     out = []
     for s in run.event_stops(e):
@@ -127,7 +131,7 @@ def context(e, can_edit):
             "width": units.fmt_distance(sh["width_m"], u) if sh else "", "height": units.fmt_distance(sh["height_m"], u) if sh else "",
             "editable": can_edit and stages.status(e) not in ("closed", "cancelled"),
             "stop_word": {"photo": "photo spot", "hunt": "question", "poker": "card stop", "markers": "marker",
-                          "trail": "place"}.get(live.event_and_route(e["id"])[1]["kind"], "stop")}
+                          "trail": "place", "tsd": "checkpoint"}.get(live.event_and_route(e["id"])[1]["kind"], "stop")}
 
 
 @bp.route("/events/<int:eid>/area", methods=["POST"])

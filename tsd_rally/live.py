@@ -175,7 +175,8 @@ def event_context(e, route):
             "markers": __import__("markers").rules_context(e) if route["kind"] == "markers" else None,
             "trail": __import__("trail").rules_context(e) if route["kind"] == "trail" else None,
             "area": __import__("area").context(e, perms.can_edit_event(e, g.user)),
-            "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt", "poker"), "qa_pending": qa_pending,
+            "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt", "poker", "markers", "trail")
+                                                                     or __import__("tsd_live").app_timed(e, route["kind"]), "qa_pending": qa_pending,
             "can_edit_route": perms.can_edit_route(route, g.user),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.phase_help(route["kind"]),
             "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,

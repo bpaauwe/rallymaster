@@ -56,7 +56,12 @@ class Row:
     out_time: float | None = None   # clock seconds: the TOD, the arrival to assume, or a fixed time
     out_rel: float | None = None    # legacy '+N': seconds after the start of the preceding section
     where: tuple | None = None      # (lat, lon) where the instruction happens: a group drive's for drive mode,
-                                    # a TSD checkpoint's or out point's from a measuring drive (never printed)
+                                    # a TSD checkpoint's or out point's from a measuring drive (never printed);
+                                    # for TSD, the pin when one is set (what the phones time against)
+    captured: tuple | None = None   # TSD: the position as captured or typed, when a pin replaces it
+    pin: tuple | None = None        # TSD: a pin set by hand (pin=lat,lon), used instead of the captured position
+    radius_ft: int | None = None    # TSD: how close counts (r=150ft); None: the phones' default
+    direction: float | None = None  # TSD: counts only for a car heading this way, give or take 60 (dir=45)
 
 
 @dataclass
@@ -238,6 +243,64 @@ def _where(text, n, errors):
     return p
 
 
+RADIUS_FT = (30, 600)                  # a TSD checkpoint's radius, when set
+POS_RE = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)(?=\s|$)")
+
+
+def parse_position(text):
+    """A TSD line's position field: `38.9412,-121.0360 r=150ft dir=45 pin=38.9413,-121.0362`, every part
+    optional. -> ({where, pin, radius_ft, direction}, problems)."""
+    out, problems = {"where": None, "pin": None, "radius_ft": None, "direction": None}, []
+    rest = text or ""
+    m = POS_RE.match(rest)
+    if m:
+        out["where"] = parse_where(f"{m.group(1)},{m.group(2)}")
+        if out["where"] is None:
+            problems.append(f"'{m.group(0).strip()}' isn't a position")
+        rest = rest[m.end():]
+    elif rest.strip() and "=" not in rest.split()[0]:
+        return out, [f"'{rest.strip()}' isn't a position (latitude,longitude, like 38.9412,-121.0360)"]
+    for tok in rest.split():
+        k, _, v = tok.partition("=")
+        k = k.lower()
+        if k == "pin" and parse_where(v):
+            out["pin"] = parse_where(v)
+        elif k == "r" and re.fullmatch(r"\d+(\.\d+)?(ft)?", v.lower()):
+            ft = int(round(float(v.lower().removesuffix("ft"))))
+            if RADIUS_FT[0] <= ft <= RADIUS_FT[1]:
+                out["radius_ft"] = ft
+            else:
+                problems.append(f"the radius must be {RADIUS_FT[0]} to {RADIUS_FT[1]} ft")
+        elif k == "dir" and re.fullmatch(r"\d+(\.\d+)?", v) and float(v) <= 360:
+            out["direction"] = round(float(v) % 360, 1)
+        else:
+            problems.append(f"'{tok}' isn't understood (a position, r=150ft, dir=45 or pin=lat,lon)")
+    return out, problems
+
+
+def fmt_position(where=None, pin=None, radius_ft=None, direction=None):
+    """The position field for parse_position()'s parts ('' if none)."""
+    parts = [f"{where[0]:.6f},{where[1]:.6f}"] if where else []
+    if radius_ft:
+        parts.append(f"r={int(radius_ft)}ft")
+    if direction is not None:
+        parts.append(f"dir={direction:g}")
+    if pin:
+        parts.append(f"pin={pin[0]:.6f},{pin[1]:.6f}")
+    return " ".join(parts)
+
+
+def _position(row, text, n, errors):
+    """Fill a TSD row's position fields from its position field."""
+    if not text:
+        return
+    p, problems = parse_position(text)
+    for x in problems:
+        errors.append(f"Line {n}: in the position field, {x}, so it's ignored")
+    row.captured, row.pin, row.radius_ft, row.direction = p["where"], p["pin"], p["radius_ft"], p["direction"]
+    row.where = p["pin"] or p["where"]
+
+
 def parse_input(text: str):
     """Returns (segments, errors).
 
@@ -314,8 +377,8 @@ def parse_input(text: str):
                 kind, t, rel = parse_out_time(parts[3])
                 out = _finish(Row(n, mile, parts[2], speed=speed, suffix=parts[5], general=parts[6],
                                   is_out=True, out_kind=kind, out_time=t, out_rel=rel,
-                                  hide_mileage=hide, mileage_raw=mtext, where=_where(parts[7], n, errors),
-                                  message=parts[8]))
+                                  hide_mileage=hide, mileage_raw=mtext, message=parts[8]))
+                _position(out, parts[7], n, errors)
                 if cur is not None and cur.kind in UNTIMED:
                     cur.has_out = True
                 cur = Segment("rally", rows=[out], line_no=n, label=pending)   # an out point always starts a timed leg
@@ -327,7 +390,8 @@ def parse_input(text: str):
                 begin("rally", n)
             mile, hide, mtext = _mile(parts[0])
             row = Row(n, mile, parts[1], suffix=parts[4], general=parts[5], hide_mileage=hide,
-                      mileage_raw=mtext, where=_where(parts[6], n, errors), message=parts[7])
+                      mileage_raw=mtext, message=parts[7])
+            _position(row, parts[6], n, errors)
             if cur.kind in UNTIMED:
                 if parts[2] or parts[3]:
                     errors.append(f"Line {n}: speed/pause ignored in {cur.title.lower()}")

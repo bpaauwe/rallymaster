@@ -414,6 +414,12 @@ def _results_summary(e, route):
         return [{"rank": r["place_label"], "tied": False, "team": r["team"], "total_text": r["name"],
                  "missing": " ".join(__import__("poker_hands").short(c) for c in r["five"])}
                 for r in poker_results.standings(e)["rows"][:10]]
+    import tsd_live
+    if route["kind"] == "tsd" and tsd_live.app_timed(e, "tsd"):
+        import tsd_results
+        return [{"rank": r["place"], "tied": False, "team": r["team"],
+                 "total_text": f"{r['total']} point{'s' if r['total'] != 1 else ''}", "missing": r["zeros"]}
+                for r in tsd_results.standings(e)["all"][:10]]
     if route["kind"] != "photo":
         return None
     import photo

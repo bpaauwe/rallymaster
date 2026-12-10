@@ -9,7 +9,8 @@
   if (!el) return;
   const D = JSON.parse(el.dataset.data), SC = D.scoring;
   const KEY = 'tsd:' + el.dataset.team;
-  const R_M = 60;            // a checkpoint is passed within this of its position
+  const R_M = 60;            // a checkpoint is passed within this of its position, unless it has its own radius
+  const DIR_TOL = 60;        // a checkpoint with a direction counts only for a car heading within this of it
   const LEAVE_M = 25;        // ...and timed once the car is this much further from it than its closest
   const NEAR_OUT_M = 400;    // an out point's card shows within this
   const MAX_ACC = 30, MAX_GAP_MS = 60000;
@@ -104,6 +105,8 @@
   const M_LAT = 111320;
   function local(a, ref) { return [(a[1] - ref[1]) * M_LAT * Math.cos(ref[0] * Math.PI / 180), (a[0] - ref[0]) * M_LAT]; }
   function dist(a, b) { const p = local(a, b); return Math.hypot(p[0], p[1]); }
+  function bearing(a, b) { const p = local(b, a); return (Math.atan2(p[0], p[1]) * 180 / Math.PI + 360) % 360; }
+  const turn = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
   // closest approach to point p on the line from fix a to fix b: {d (m), f (0..1 along it)}
   function closest(a, b, p) {
     const A = local([a.lat, a.lon], p), B = local([b.lat, b.lon], p);
@@ -115,8 +118,8 @@
   let prev = null;
   function targets() {
     const cur = section(), out = [];
-    controls.forEach(c => { if (c.where && c.sec <= cur && !st.times[c.line]) out.push({ line: c.line, where: c.where, c, dwell: !!secs[c.sec].untimed }); });
-    secs.forEach((s, i) => { if (s.out && s.out.where && i <= cur + 1 && !st.times[s.out.line]) out.push({ line: s.out.line, where: s.out.where, out: s.out, sec: i, dwell: true, dwellMs: OUT_DWELL_MS }); });
+    controls.forEach(c => { if (c.where && c.sec <= cur && !st.times[c.line]) out.push({ line: c.line, where: c.where, c, dwell: !!secs[c.sec].untimed, r: c.radius_m || R_M, dir: c.dir }); });
+    secs.forEach((s, i) => { if (s.out && s.out.where && i <= cur + 1 && !st.times[s.out.line]) out.push({ line: s.out.line, where: s.out.where, out: s.out, sec: i, dwell: true, dwellMs: OUT_DWELL_MS, r: s.out.radius_m || R_M }); });
     return out;
   }
   let gps = null;                  // the last reading's accuracy, for the GPS line
@@ -126,6 +129,9 @@
     const f = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, ms: t + st.offset };
     gps = f.acc;
     if (f.acc > MAX_ACC) { paint(); return; }
+    // the direction of travel since the last reading, once the car has moved far enough to tell
+    const moved = prev && f.ms - prev.ms <= MAX_GAP_MS ? dist([f.lat, f.lon], [prev.lat, prev.lon]) : 0;
+    const heading = moved >= 4 ? bearing([prev.lat, prev.lon], [f.lat, f.lon]) : null;
     targets().forEach(t => {
       const here = dist([f.lat, f.lon], t.where);
       let c = null;
@@ -134,12 +140,15 @@
         c = { d: a.d, ms: prev.ms + a.f * (f.ms - prev.ms), ev: [[prev.lat, prev.lon, Math.round(prev.ms)], [f.lat, f.lon, Math.round(f.ms)]] };
       } else c = { d: here, ms: f.ms, ev: [[f.lat, f.lon, Math.round(f.ms)]] };
       // a new closest (by a metre or more: a parked car's readings wander), or the first time in range
-      if (c.d <= R_M && (!best[t.line] || c.d < best[t.line].d - 1)) best[t.line] = Object.assign(c, { since: f.ms });
+      // with a direction, only while heading that way (give or take DIR_TOL): a car on the road the other
+      // way, or turning round, doesn't count
+      const wrongWay = t.dir != null && (heading === null || turn(heading, t.dir) > DIR_TOL);
+      if (c.d <= t.r && !wrongWay && (!best[t.line] || c.d < best[t.line].d - 1)) best[t.line] = Object.assign(c, { since: f.ms });
       const b = best[t.line];
       if (!b) return;
       // passed: out of range, or well past its closest; an untimed time check also once the car has
       // waited near it (at the start, before leaving)
-      if (here > R_M || here > b.d + LEAVE_M || (t.dwell && here <= R_M && f.ms - b.since >= (t.dwellMs || DWELL_MS))) {
+      if (here > t.r || here > b.d + LEAVE_M || (t.dwell && here <= t.r && f.ms - b.since >= (t.dwellMs || DWELL_MS))) {
         delete best[t.line]; passed(t, b);
       }
     });

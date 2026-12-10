@@ -238,6 +238,18 @@ CREATE TABLE IF NOT EXISTS tsd_outs (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_tsd_outs_given ON tsd_outs(event_id, line, out) WHERE source = 'server';
 
+-- A change to a TSD route's checkpoint or out point (the Checkpoints page), kept until Save version makes one
+-- new version from them all. base_version_id: the version it was made on; lines may move in another one.
+CREATE TABLE IF NOT EXISTS tsd_cp_drafts (
+    route_id INTEGER NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    line INTEGER NOT NULL,
+    base_version_id INTEGER NOT NULL,
+    values_json TEXT NOT NULL,
+    updated_by INTEGER,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (route_id, line)
+);
+
 -- A team reaching a stop. 'mark': the team stopped and pressed Mark, and the phone sent the median
 -- of a few seconds of GPS readings (as photo-rally does). Every mark is kept; each event type decides
 -- which one counts. client_uuid makes a resend from the phone's offline queue harmless.
