@@ -1903,6 +1903,26 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
 - A participant sheet printed from an event shows a CZT out point's actual time ("Out time 09:50 + car number"); the rally master sheet adds "CZT +20".
 - Start when ready has no least lead: the next whole minute, however close.
 
+### As built: car zero time and CZT out points (step 2)
+
+- **Parsing and timing:**
+  - `tsd.parse_out_time("CZT +20")` returns `("czt", None, 1200)`. `CZT` alone is +0, and fractional minutes work.
+  - `tsd.compute(..., start)` treats `start` as the car zero time: a CZT out point's `out_time` is start + offset, and car N leaves at it + N minutes.
+  - `tsd_timing.timed_route(body, czt)` takes the event's car zero time (`tsd_live.car_zero(e)`), so the phones, due times and results use it.
+- **Sheets:**
+  - Participants see "Out time 9:50 + car number". The rally master sheet's banner adds "CZT +20: 9:50 + car number 7".
+  - The formula spreadsheet has an out type `CZT` (M = minutes), and its B4 is labeled "Car zero time". Checked in LibreOffice: the same times as the app.
+- **The Checkpoints CSV:**
+  - Its Out time column reads "CZT +20". From an event it adds that event's time: "CZT +20 (9:50 + car)".
+  - Richta's type is CZT.
+- **Labels:** "First car out" and "Start time" are now **Car zero time** on the new event page, the event page, the editor, the route page's print form and the shared event page.
+  - A `Car zero time:` header line is read as the start time. Saved files still write `Start time:`.
+  - The event page shows "Car 1 leaves at 09:31:00, car 12 at 09:42:00", from the teams' car numbers.
+- **The Timing table's Out times column:**
+  - It shows each out point's times.
+  - A `TOD` clock time is flagged, with **Make it CZT +N** (`POST /events/<eid>/tsd/czt`). It works for the route's editors while the event is a draft or open and uses the route's current version. It saves a new version, which the event then uses.
+- **Tutorials:** the TSD rally guide documents CZT, and the Gold Country Loop example uses `CZT +20` with a car zero time of 09:30.
+
 **Build order.**
 1. This design and mock-ups 71–73.
 2. Car zero time and CZT out points:
