@@ -1766,6 +1766,13 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
   - Timed checkpoints still wait for the car to move away, so a car stopped near one is timed at its closest.
   - The phone shows the GPS accuracy, and warns when it's too rough to time (worse than 30 m).
   - At the start it shows how far the time check is ("TC 1: 150 m away: come within 60 m"), which gives nothing away, since it isn't scored.
+- **Out points** (fixed after review): a car waiting at a NEXTMIN out point wasn't recorded as arrived until it drove off, so it had no out time while it waited, and the first section's out point wasn't watched at all. Now:
+  - Every out point is watched. A car **arrives** once it has been within 60 m for 5 s, or when it passes through, at the moment it was closest.
+  - A NEXTMIN out time is also at least 10 s after the phone saw the arrival (`nextmin_out(..., not_before=now)`), so a short minimum wait can't give a minute that's already gone.
+  - **The out card:**
+    - On the way in it shows the distance ("Out point · Fire Station · 300 m"; out points are on the sheets) and "Stop at the out point".
+    - For NEXTMIN it adds that the out time is given on arrival, at least the minimum wait after it.
+    - At the out point it shows "You're at the out point: arrived 10:25:19", the out time and the countdown, until 30 s after the out time.
 - **Checked in Chrome**, with a fake clock and simulated GPS:
   - the TOD out card at 09:57:00 (car 7);
   - CP 1 at 10:01:04, due 10:01:00: 4 s late, 4 points, with its message;

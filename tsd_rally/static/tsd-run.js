@@ -14,6 +14,8 @@
   const NEAR_OUT_M = 400;    // an out point's card shows within this
   const MAX_ACC = 30, MAX_GAP_MS = 60000;
   const DWELL_MS = 8000;     // an untimed time check (at the start) counts after this long near it: teams wait there
+  const OUT_DWELL_MS = 5000; // ...and an out point after this long: the car has arrived and is waiting for its minute
+  const OUT_LEAD_S = 10;     // a NEXTMIN out time is at least this far ahead of when the phone sees the arrival
   const $ = id => document.getElementById(id);
 
   // ---------- what's kept on the phone ----------
@@ -114,7 +116,7 @@
   function targets() {
     const cur = section(), out = [];
     controls.forEach(c => { if (c.where && c.sec <= cur && !st.times[c.line]) out.push({ line: c.line, where: c.where, c, dwell: !!secs[c.sec].untimed }); });
-    secs.forEach((s, i) => { if (i && s.out && s.out.where && i <= cur + 1 && !st.times[s.out.line]) out.push({ line: s.out.line, where: s.out.where, out: s.out, sec: i }); });
+    secs.forEach((s, i) => { if (s.out && s.out.where && i <= cur + 1 && !st.times[s.out.line]) out.push({ line: s.out.line, where: s.out.where, out: s.out, sec: i, dwell: true, dwellMs: OUT_DWELL_MS }); });
     return out;
   }
   let gps = null;                  // the last reading's accuracy, for the GPS line
@@ -137,7 +139,7 @@
       if (!b) return;
       // passed: out of range, or well past its closest; an untimed time check also once the car has
       // waited near it (at the start, before leaving)
-      if (here > R_M || here > b.d + LEAVE_M || (t.dwell && here <= R_M && f.ms - b.since >= DWELL_MS)) {
+      if (here > R_M || here > b.d + LEAVE_M || (t.dwell && here <= R_M && f.ms - b.since >= (t.dwellMs || DWELL_MS))) {
         delete best[t.line]; passed(t, b);
       }
     });
@@ -161,13 +163,13 @@
     try {
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
       const r = await fetch(el.dataset.outUrl, { method: 'POST', credentials: 'same-origin', signal: ctl.signal,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: o.line, arrived: at }) });
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: o.line, arrived: at, now: clockOf(nowMs()) }) });
       clearTimeout(timer);
       const j = await r.json();
       if (j.ok) { out = j.out; st.outs[o.line] = { out, src: 'server', sent: true }; st.times[o.line].sent = true; }
     } catch (e) { /* no signal */ }
     if (out == null && !st.outs[o.line]) {
-      out = Math.ceil((at + SC.min_wait) / 60) * 60;
+      out = Math.ceil(Math.max(at + SC.min_wait, clockOf(nowMs()) + OUT_LEAD_S) / 60) * 60;
       st.outs[o.line] = { out, src: 'phone', sent: false };
     }
     keep(); send(); paint();
@@ -252,34 +254,35 @@
     paintRest(now, cur);
   }
   function paintRest(now, cur) {
-    // the out card: an out point close by that the car hasn't left yet
+    // the out card: an out point close by, or one the car is at and hasn't left yet. Out points are on the
+    // sheets, so how far one is gives nothing away.
     let card = null;
-    if (prev) {
-      secs.forEach((x, i) => {
-        if (!x.out || !x.out.where || card) return;
-        const o = x.out, oc = outClock(i, null);
-        const close = dist([prev.lat, prev.lon], o.where) <= NEAR_OUT_M;
-        if ((close || (st.times[o.line] && (oc == null || now < oc + 30))) && (oc == null || now < oc + 30)) card = { o, oc, i };
-      });
-    }
+    secs.forEach((x, i) => {
+      if (!x.out || card) return;
+      const o = x.out, oc = outClock(i, null), arr = st.times[o.line];
+      const d = prev && o.where ? dist([prev.lat, prev.lon], o.where) : null;
+      const gone = oc != null && now >= oc + 30;
+      if (!gone && (arr || (d != null && d <= NEAR_OUT_M))) card = { o, oc, i, d, arr };
+    });
     const oc = $('tsd-out');
     if (card) {
       oc.hidden = false;
-      $('tsd-out-h').textContent = 'Out point · ' + card.o.name;
+      const o = card.o;
+      $('tsd-out-h').textContent = 'Out point \u00b7 ' + o.name + (card.arr ? '' : card.d != null ? ' \u00b7 ' + Math.round(card.d) + ' m' : '');
       const body = $('tsd-out-body'); body.replaceChildren();
       const line = t => { const d = document.createElement('div'); d.style.fontSize = '15px'; d.textContent = t; body.append(d); return d; };
-      const arr = st.times[card.o.line];
-      if (card.oc == null) line(card.o.kind === 'nextmin' ? 'Your out time is given as you arrive.' : 'Your out time follows from the last section.');
-      else {
-        if (arr && card.o.kind === 'nextmin') line('You arrived at ' + hms(arr.at) + '. Your out time:');
-        else if (card.o.kind === 'tod') line('Your out time (car ' + D.car + '):');
-        else line('Your out time:');
+      if (card.arr) line("You're at the out point: arrived " + hms(card.arr.at) + '.').style.fontWeight = '700';
+      else line(o.kind === 'nextmin' ? 'Stop at the out point. Your out time is given when you arrive: the next minute at least '
+                                       + SC.min_wait + ' s after.' : 'Stop at the out point.');
+      if (card.oc != null) {
+        line(o.kind === 'tod' ? 'Your out time (car ' + D.car + '):' : 'Your out time:');
         const big = document.createElement('div'); big.className = 'tsd-big'; big.textContent = hms(card.oc); body.append(big);
         const left = card.oc - now;
         line(left > 0 ? 'Leave in ' + Math.floor(left / 60) + ':' + pad(Math.floor(left % 60)) : 'Go!').style.fontWeight = '700';
-        if (card.o.kind === 'nextmin' && st.outs[card.o.line] && st.outs[card.o.line].src === 'phone') line('Worked out on this phone (no signal).').className = 'small muted';
-      }
-      if (card.o.message) line(card.o.message);
+        if (o.kind === 'nextmin' && st.outs[o.line] && st.outs[o.line].src === 'phone') line('Worked out on this phone (no signal).').className = 'small muted';
+      } else if (card.arr && o.kind === 'nextmin') line('Getting your out time\u2026');
+      else if (o.kind !== 'nextmin') line('Your out time follows from the last section.');
+      if (o.message) line(o.message);
     } else oc.hidden = true;
     // the log
     const rows = controls.filter(c => st.times[c.line]).sort((a, b) => st.times[b.line].at - st.times[a.line].at);

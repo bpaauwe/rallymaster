@@ -269,15 +269,16 @@ def phone_time():
 
 @bp.route("/team/tsd/out", methods=["POST"])
 def phone_out():
-    """{line, arrived (clock seconds)} at a NEXTMIN out point: the car's out time, the first whole minute at
-    least the event's minimum wait after arriving that no other car has here. Asked again, the same answer."""
+    """{line, arrived, now (clock seconds)} at a NEXTMIN out point: the car's out time, the first whole minute at
+    least the event's minimum wait after arriving, still to come (10 s or more after `now`, when the phone saw
+    the arrival), that no other car has here. Asked again, the same answer."""
     from flask import jsonify
     import sqlite3
     import tsd_timing
     team, e, data = _phone_request()
     if team is None:
         return data
-    line, arrived = data.get("line"), _clock(data.get("arrived"))
+    line, arrived, now = data.get("line"), _clock(data.get("arrived")), _clock(data.get("now"))
     if _lines(e).get(line) != "nextmin" or arrived is None:
         return jsonify(ok=False, error="Not a NEXTMIN out point."), 400
     have = db.one("SELECT out FROM tsd_outs WHERE team_id = ? AND line = ?", team["id"], line)
@@ -287,7 +288,7 @@ def phone_out():
     for _ in range(5):                   # another car may take the same minute at the same moment
         taken = [r["out"] for r in db.all("SELECT out FROM tsd_outs WHERE event_id = ? AND line = ? AND source = 'server'",
                                           e["id"], line)]
-        out = tsd_timing.nextmin_out(arrived, wait, taken)
+        out = tsd_timing.nextmin_out(arrived, wait, taken, not_before=now)
         try:
             db.insert("tsd_outs", event_id=e["id"], team_id=team["id"], line=line, arrived=arrived, out=out,
                       source="server", created_at=db.now())
