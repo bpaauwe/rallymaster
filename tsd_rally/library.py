@@ -27,6 +27,7 @@ bp = Blueprint("library", __name__)
 DIFFICULTIES = ("novice", "intermediate", "expert")
 VISIBILITIES = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
 PAGE_SIZE = 20
+VISITOR_KINDS = ("drive",)  # the route types the library shows to visitors (not signed in)
 LANDING_ROWS = 6          # routes listed on the start page before "Browse all routes"
 FEATURED = 12             # featured routes in the start page's carousel
 SHEET_MODES = {"participant": "Participant", "master": "Rally master", "measure": "Measure"}
@@ -126,6 +127,8 @@ def index():
                      "OR r.start_address LIKE ? OR r.end_address LIKE ?)")
         args += [f"%{a['area'].strip()}%"] * 5
     type_keys = [k for k in a.getlist("type") if k in routeinfo.KIND_LABELS]
+    if not g.user:           # visitors see group drives only (VISITOR_KINDS)
+        type_keys = list(VISITOR_KINDS)
     if type_keys:
         where.append("r.kind IN (%s)" % ",".join("?" * len(type_keys)))
         args += type_keys
@@ -210,8 +213,12 @@ def short_date(stamp):
 def featured_routes():
     """PLACEHOLDER for the start page's Featured routes until routes can be marked featured and carry a
     photo and a map: the public routes that have been in the library longest. Always public routes, even
-    for a signed-in member, because the section is a showcase for first-time visitors."""
+    for a signed-in member, because the section is a showcase for first-time visitors. Visitors get group
+    drives only (VISITOR_KINDS)."""
     vis_sql, vis_args = perms.visible_sql(None)
+    if not g.user:           # visitors see group drives only
+        vis_sql = f"({vis_sql}) AND r.kind IN ({','.join('?' * len(VISITOR_KINDS))})"
+        vis_args = [*vis_args, *VISITOR_KINDS]
     rows = db.all(f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, {routeinfo.TIME_SQL} AS eff_time, "
                   "v.n_instructions, v.n_checkpoints, v.n_transit, NULL AS club_name "
                   "FROM routes r JOIN route_versions v ON v.id = r.current_version_id "

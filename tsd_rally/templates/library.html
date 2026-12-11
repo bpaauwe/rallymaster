@@ -12,6 +12,14 @@
   <a href="{{ url_for('events.dashboard') }}">{{ icon('people', 'hb-ic') }}<span><b>My Routes</b><small>Manage your routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
  </nav>
 </div></section>
+{% else %}
+{# The route library's list (Explore): a short hero, 35% of the home page's #}
+<section class="hero hero-sm" aria-labelledby="hero-title"><div class="hero-in">
+ {% if a.featured %}<h1 id="hero-title">Featured Routes</h1>
+ <p>Hand-picked rally routes from<br> our community.</p>
+ {% else %}<h1 id="hero-title">Explore Routes</h1>
+ <p>Find great rally routes created by<br> our community.</p>{% endif %}
+</div></section>
 {% endif %}{% endblock %}
 {% block main %}
 {% set all_url = url_for('library.index', q='') %}
@@ -50,20 +58,20 @@
 </section>
 {% endif %}
 
-<section class="lp-sec" id="library" aria-labelledby="library-title">
+<section class="lp-sec" id="library"{% if landing %} aria-labelledby="library-title"{% else %} aria-label="Search routes"{% endif %}>
 <form method="get" action="{{ url_for('library.index') }}" role="search">
- <div class="lp-head lib-head">
-  <h1 class="lp-title" id="library-title">{% if a.featured %}Featured routes{% else %}Route library{% endif %}</h1>
-  {% if a.featured %}<a class="lp-more" href="{{ url_for('library.index', q='') }}">All routes {{ icon('arrow') }}</a>{% endif %}
+ {% if landing %}<div class="lp-head lib-head">
+  <h1 class="lp-title" id="library-title">Route library</h1>
  </div>
+ {% elif a.featured %}<p class="lib-back"><a class="lp-more" href="{{ url_for('library.index', q='') }}">All routes {{ icon('arrow') }}</a></p>{% endif %}
  {% if a.featured %}<input type="hidden" name="featured" value="1">{% endif %}
  <div class="lib-search">
   <label class="lib-q"><span class="vh">Search routes</span>{{ icon('search') }}
    <input id="q" type="search" name="q" value="{{ a.q }}" placeholder="Search routes, towns, roads or clubs"></label>
-  <label><span class="vh">Route type</span><select name="type">
+  {% if g.user %}<label><span class="vh">Route type</span><select name="type">
    <option value="">All types</option>
    {% for k, label in all_kinds.items() %}<option value="{{ k }}"{% if kinds == [k] %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select></label>
+  </select></label>{% endif %}{# visitors see group drives only #}
   {# PLACEHOLDER: routes have no region yet; the Area filter under More filters searches towns and counties #}
   <label><span class="vh">Region (coming later)</span><select disabled title="Regions are coming later. Use More filters, Area, for now.">
    <option>All regions</option></select></label>
@@ -101,7 +109,7 @@
 </form>
 
  {% if not landing %}<div class="row between muted small lib-count"><span><strong class="t-ink">{{ total }} route{{ '' if total == 1 else 's' }}</strong>
-  {% if not g.user %} · public routes only. <a href="{{ url_for('auth.login') }}">Sign in</a> to see your club's routes and your own.{% endif %}</span>
+  {% if not g.user %} · public group drives. <a href="{{ url_for('auth.login') }}">Sign in</a> to see TSD rallies and other events, your club's routes and your own.{% endif %}</span>
   {% if pages > 1 %}<span>Page {{ page }} of {{ pages }}</span>{% endif %}</div>{% endif %}
  <ul class="lib-list">
   {% for r in routes %}

@@ -414,6 +414,11 @@ details.fold>summary .summary-action{margin-left:auto}
  .hero-btns{flex-direction:column;gap:8px;margin-top:18px}
  .site .hero-btns a{flex:none;padding:9px 12px} .hero-btns .hb-ic{width:30px;height:30px} .hero-btns b{font-size:17px}
 }
+/* The short hero over the route library's list: 35% of the home page's height */
+.hero-sm{min-height:clamp(105px,11.9vw,165px)} .hero-sm .hero-in{padding:20px 24px}
+.site .hero-sm h1{font-size:clamp(30px,3.6vw,48px)} .hero-sm p{margin-top:6px;font-size:clamp(15px,1.4vw,18px)}
+@media (max-width:760px){.hero-sm{min-height:0;align-items:center} .hero-sm .hero-in{padding:22px 16px} .hero-sm p br{display:none}}
+.lib-back{margin:0 0 12px}
 /* Section titles */
 .lp-sec{margin:0 0 40px}
 .lp-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;margin:0 0 18px}

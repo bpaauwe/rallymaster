@@ -77,7 +77,7 @@ def test_public_route_hides_stops_from_everyone_but_its_editors(app, client):
 def test_search_does_not_find_hidden_stop_text(app, client):
     bob = client().signup("Bob", "bob@example.com")
     make_live_route(app, bob)
-    anon = client()
+    anon = client().signup("Cy", "cy@example.com")     # signed in: visitors see group drives only
     assert b"Foothills Photo Rally" in anon.get("/?q=Larsen").data
     assert b"Foothills Photo Rally" not in anon.get("/?q=SECRET-CAPTION").data
     assert b"Foothills Photo Rally" not in anon.get("/?q=38.74213").data

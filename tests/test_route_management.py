@@ -122,27 +122,29 @@ def test_visibility_and_search(app, client):
     later = make_route(bob, "Future Rally", SIMPLE, visibility="public_after", public_after="2999-01-01")
     past = make_route(bob, "Last Year", SIMPLE, visibility="public_after", public_after="2000-01-01")
     anon = client()
-    page = anon.get("/").data
+    cy = client().signup("Cy", "cy@example.com")     # signed in, no club: sees what anyone may see
+    page = cy.get("/").data
     assert b"Public Loop" in page and b"Last Year" in page
     assert b"Secret Night" not in page and b"Future Rally" not in page
+    assert b"Public Loop" not in anon.get("/?q=").data   # visitors' library: group drives only
     assert anon.get(f"/routes/{pub}").status_code == 200
     assert anon.get(f"/routes/{priv}").status_code == 302
     assert anon.get(f"/routes/{later}").status_code == 302
     sue = client().signup("Sue", "sue@example.com")
     assert sue.get(f"/routes/{priv}").status_code == 404
-    assert b"Public Loop" in anon.get("/?area=dorado").data
-    assert b"Public Loop" not in anon.get("/?area=placer").data
-    assert b"Public Loop" in anon.get("/?q=County+Rd").data          # words in the route text
+    assert b"Public Loop" in cy.get("/?area=dorado").data
+    assert b"Public Loop" not in cy.get("/?area=placer").data
+    assert b"Public Loop" in cy.get("/?q=County+Rd").data          # words in the route text
     # the route type filter, sent with the rest of the filter form, stays on the library
     form = "q=&sort=&area=&min_mi=&max_mi=&tag="
-    r = anon.get("/?" + form + "&type=drive")
+    r = cy.get("/?" + form + "&type=drive")
     assert r.status_code == 200 and b"Route library" in r.data and b"Public Loop" not in r.data
-    r = anon.get("/?" + form + "&type=tsd")
+    r = cy.get("/?" + form + "&type=tsd")
     assert r.status_code == 200 and b"Public Loop" in r.data
-    assert anon.get("/?type=drive").status_code == 200
+    assert cy.get("/?type=drive").status_code == 200
     # older links into the editor still work
-    assert anon.get("/?kind=drive").headers["Location"].endswith("/editor?kind=drive")
-    assert anon.get("/?example=simple").headers["Location"].endswith("/editor?example=simple")
+    assert cy.get("/?kind=drive").headers["Location"].endswith("/editor?kind=drive")
+    assert cy.get("/?example=simple").headers["Location"].endswith("/editor?example=simple")
     assert b"Secret Night" in bob.get("/?scope=mine").data
 
 

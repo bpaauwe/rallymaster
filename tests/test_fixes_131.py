@@ -19,7 +19,7 @@ def test_library_list_has_no_author(app, client):
     with app.app_context():
         import db
         db.run("UPDATE routes SET author_name = 'Ann Author' WHERE id = ?", rid)
-    page = client().get("/").data.decode()
+    page = client().signup("Cy", "cy@example.com").get("/").data.decode()     # visitors see group drives only
     assert "Loop" in page and "Ann Author" not in page and ">By " not in page
 
 
