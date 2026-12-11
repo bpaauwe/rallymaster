@@ -292,6 +292,21 @@ table.list tr.lt-more{display:none}
 .sn-verify form{margin:0} .sn-verify button{padding:6px 12px;border-radius:var(--radius);border:1px solid var(--attn-line);background:var(--white);color:var(--orange-800);
  font:inherit;font-size:14px;cursor:pointer}
 @media print{.sn-bar,.sn-verify{display:none}}
+/* The member's account button: their picture, or initials in a circle, with a menu (static/nav.js) */
+.sn-acct{position:relative}
+.site .sn-avatar,.sn-avatar{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:50%;overflow:hidden;
+ border:2px solid var(--on-fill);background:var(--orange-600);color:var(--on-fill);font:700 15px/1 var(--font);letter-spacing:.02em;cursor:pointer}
+.sn-avatar:hover,.sn-acct-open .sn-avatar{box-shadow:0 0 0 3px var(--glass-line)}
+.sn-avatar img{width:100%;height:100%;object-fit:cover}
+.sn-acct-menu{display:none;position:absolute;right:0;top:calc(100% + 10px);z-index:80;min-width:230px;padding:6px;background:var(--card);color:var(--ink);
+ border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-3)}
+.sn-acct-open .sn-acct-menu{display:block}
+.sn-acct-who{display:flex;flex-direction:column;padding:8px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--line);font-size:14px}
+.sn-acct-who span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.site .sn-acct-menu a,.sn-acct-menu a,.site .sn-acct-menu button,.sn-acct-menu button{display:block;width:100%;box-sizing:border-box;text-align:left;padding:9px 10px;
+ border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:400;text-decoration:none;cursor:pointer}
+.site .sn-acct-menu a:hover,.sn-acct-menu a:hover,.site .sn-acct-menu button:hover,.sn-acct-menu button:hover{background:var(--bg);border:0}
+.sn-acct-menu form{margin:0;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 /* The menu: across the bar, or behind a menu button (static/nav.js) where it doesn't fit */
 .sn-menu{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;flex:1 1 auto}
 .site .sn-toggle,.sn-toggle{display:none;margin-left:auto;width:44px;height:44px;padding:9px;border-radius:var(--radius);border:1px solid var(--glass-line);
@@ -309,6 +324,13 @@ table.list tr.lt-more{display:none}
  .sn-links a{padding:13px 12px;font-size:17px;border-bottom:1px solid var(--glass-2);border-radius:0}
  .sn-links a[aria-current]{box-shadow:inset 4px 0 0 var(--highlight);border-radius:0}
  .sn-user{padding:14px 12px 0;flex-wrap:wrap;font-size:15px} .sn-user a.sn-btn,.sn-user button{padding:10px 16px;font-size:15px}
+ /* in the drop-down menu, the account menu is shown in full, under the member's initials and name */
+ .sn-acct{width:100%} .site .sn-avatar,.sn-avatar{display:none}
+ .sn-acct-menu{display:block;position:static;min-width:0;padding:0;background:none;border:0;box-shadow:none;color:var(--on-fill)}
+ .sn-acct-who{border-color:var(--glass-2);padding:0 0 10px} .sn-acct-who span{color:var(--on-dark-muted)}
+ .site .sn-acct-menu a,.sn-acct-menu a,.site .sn-acct-menu button,.sn-acct-menu button{color:var(--on-fill);padding:12px 0;font-size:16px}
+ .site .sn-acct-menu a:hover,.sn-acct-menu a:hover,.site .sn-acct-menu button:hover,.sn-acct-menu button:hover{background:none;text-decoration:underline}
+ .sn-acct-menu form{border-color:var(--glass-2)}
 }
 
 /* ============================================================== 5. Page families */

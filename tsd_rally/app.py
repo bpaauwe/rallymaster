@@ -341,6 +341,11 @@ def register_sheet_routes(app):
         return render_template(f"tutorial/{guide}.html", guide=guide, ex={k: v["text"] for k, v in EXAMPLES.items()},
                                previews=previews, facts=facts, **tutorial_menus(guide))
 
+    @app.route("/about")
+    def about():
+        """About Car Rallys. PLACEHOLDER text until the page is written."""
+        return render_template("about.html")
+
     @app.route("/favicon.ico")
     def favicon():
         """Browsers ask for /favicon.ico at the site root even when no <link> points there."""

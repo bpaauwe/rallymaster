@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% set nav = 'about' %}
+{% block title %}About - Car Rallys{% endblock %}
+{% block main %}
+{# PLACEHOLDER: the About page is still to be written #}
+<div class="stack" style="max-width:46rem">
+ <h1 class="lp-title">About Car Rallys</h1>
+ <div class="card prose">
+  <p>Car Rallys helps car clubs put on rallies. Type or paste a route, and it makes the participant, rally master and measure sheets, as printable pages or PDFs. Change a line and everything else follows.</p>
+  <p>It also runs events from the teams' phones: photo rallies, Q&amp;A rallies, poker runs, course marker rallies, clue trails and TSD rallies it times and scores itself. Clubs keep their routes in a shared library, with every version, ready to run again.</p>
+  <p>Anyone can search the public routes and make sheets without an account. A free account lets you save routes and share them with your club.</p>
+ </div>
+ <p class="row"><a class="btn primary" href="{{ url_for('library.index') }}">Explore routes</a><a class="btn" href="{{ url_for('tutorial') }}">How it works</a></p>
+</div>
+{% endblock %}

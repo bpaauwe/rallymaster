@@ -11,7 +11,7 @@ def test_new_event_page(app, client, make_club):
     assert '>New route</a>' not in dash.split('<nav class="sn-links"')[1].split("</nav>")[0]     # not in the top menu
     home = bob.get("/").get_data(as_text=True)          # the home page: no intro line and no New route button
     anon = client().get("/").get_data(as_text=True)
-    assert "run it again" not in home and "Search our public list" not in anon and 'href="/routes/new"' not in home
+    assert "run it again" not in home and "Search our public list" not in anon and '+ New route</a>' not in home
     assert '<a class="btn primary" href="/events/new">+ New event</a>' in dash and 'id="new-event"' not in dash
     page = bob.get("/events/new").get_data(as_text=True)
     assert "<h1" in page and "New event" in page and f'<option value="{rid}" data-live="0">Autumn Classic (v1, TSD rally)' in page
@@ -33,10 +33,10 @@ def test_only_organizers_get_the_page(app, client, make_club):
 
 def test_tutorials_have_the_top_menu(app, client):
     page = client().get("/tutorial/markers").get_data(as_text=True)
-    assert '<header class="sn-bar">' in page and 'aria-current="page">Tutorial</a>' in page and "Back to the app" not in page
+    assert '<header class="sn-bar">' in page and 'aria-current="page">How it Works</a>' in page and "Back to the app" not in page
     assert '<a href="/tutorial">&larr; All tutorials</a>' in page
     bob = client().signup("Bob", "bob@example.com")
-    assert '>My routes &amp; events</a>' in bob.get("/tutorial").get_data(as_text=True)
+    assert '>My Dashboard</a>' in bob.get("/tutorial").get_data(as_text=True)
 
 
 def test_the_site_version_shows_only_on_site_admin(app, client, master):

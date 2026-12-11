@@ -27,7 +27,7 @@ def test_editor_types_menu_and_tutorial_link(client, make_club):
     anon = client()
     page = anon.get("/editor").data.decode()
     assert 'value="tsd"' in page and 'value="drive"' in page and 'value="photo"' not in page and 'value="markers"' not in page
-    assert ">Make routes</a>" in page and ">Make sheets<" not in page
+    assert ">Create</a>" in page and ">Make sheets<" not in page and ">Make routes<" not in page
     assert 'class="tut"' not in page
     assert 'value="photo"' in anon.get("/editor?example=photo").data.decode()       # the example's own type stays
     bob = client().signup("Bob", "bob@example.com")

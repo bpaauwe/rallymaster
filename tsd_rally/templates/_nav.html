@@ -4,18 +4,31 @@
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="sn-open-ic" d="M4 7h16M4 12h16M4 17h16"/><path class="sn-close-ic" d="M6 6l12 12M18 6 6 18"/></svg></button>
  <div class="sn-menu" id="sn-menu">
  <nav class="sn-links" aria-label="Main">
-  <a href="{{ url_for('library.index') }}"{% if nav == 'library' %} aria-current="page"{% endif %}>Route library</a>
-  {# Signed in, a new route starts from My routes & events (+ New route), so the route editor sits under it #}
-  {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'editor') %} aria-current="page"{% endif %}>My routes &amp; events</a>
-  {% else %}<a href="{{ url_for('editor') }}"{% if nav == 'editor' %} aria-current="page"{% endif %}>Make routes</a>{% endif %}
-  <a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>Tutorial</a>
-  {% if g.user and g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
+  <a href="{{ url_for('library.index') }}"{% if nav == 'library' %} aria-current="page"{% endif %}>Explore</a>
+  {# Signed in, Create starts a saved route in the library; signed out, it opens the editor #}
+  <a href="{{ url_for('library.new_route') if g.user else url_for('editor') }}"{% if nav in ('editor', 'create') %} aria-current="page"{% endif %}>Create</a>
+  {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'events') %} aria-current="page"{% endif %}>My Dashboard</a>
+  {% else %}<a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>How it Works</a>{% endif %}
+  <a href="{{ url_for('about') }}"{% if nav == 'about' %} aria-current="page"{% endif %}>About</a>
  </nav>
  <div class="sn-user">
-  {% if g.user %}<span>{{ g.user.name }}</span>
-  <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>
+  {% if g.user %}
+  {% set words = g.user.name.split() %}
+  {% set initials = ((words[0][0] ~ (words[-1][0] if words|length > 1 else '')) if words else g.user.email[0])|upper %}
+  <div class="sn-acct">
+   <button type="button" class="sn-avatar" aria-expanded="false" aria-controls="sn-acct-menu" aria-label="Your account: {{ g.user.name }}" title="{{ g.user.name }}">
+    {# PLACEHOLDER: accounts have no profile picture yet; when they do, show it here instead of the initials #}
+    {% if g.user.photo is defined and g.user.photo %}<img src="{{ g.user.photo }}" alt="">{% else %}<span aria-hidden="true">{{ initials }}</span>{% endif %}
+   </button>
+   <div class="sn-acct-menu" id="sn-acct-menu">
+    <div class="sn-acct-who"><b>{{ g.user.name }}</b><span>{{ g.user.email }}</span></div>
+    <a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>How it Works</a>
+    {% if g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
+    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>
+   </div>
+  </div>
   {% else %}<a class="sn-btn" href="{{ url_for('auth.login', next=request.full_path if request.method == 'GET' else None) }}">Sign in</a>
-  <a class="sn-btn sn-primary" href="{{ url_for('auth.login', tab='signup') }}">Create account</a>{% endif %}
+  <a class="sn-btn sn-primary" href="{{ url_for('auth.login', tab='signup') }}">Join Free</a>{% endif %}
  </div>
  </div>
 </header>
