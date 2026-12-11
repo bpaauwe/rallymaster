@@ -115,21 +115,29 @@
   {% if pages > 1 %}<span>Page {{ page }} of {{ pages }}</span>{% endif %}</div>{% endif %}
  <ul class="lib-list">
   {% for r in routes %}
-  <li><a class="lib-row" href="{{ url_for('library.route_page', rid=r.id) }}">
+  {% set view = url_for('library.route_page', rid=r.id) %}
+  {# The whole row opens the route (the name's link stretches over it); Print and Copy sit above it #}
+  <li class="lib-row">
    {# PLACEHOLDER map thumbnail until routes carry a map #}
    <img class="lib-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
-   <span class="lib-name"><b>{{ r.name }}</b>
-    {% if r.visibility != 'public' %}<span class="badge plain">{{ r.vis_label }}</span>{% endif %}
-    {% if r.description %}<span class="lib-desc">{{ r.description|plain_text }}</span>{% endif %}</span>
-   <span class="lib-info">
-    <span class="lib-cell lib-area">{% if r.area %}{{ icon('pin') }}<span>{{ r.area }}</span>{% endif %}</span>
-    <span class="lib-cell lib-mi">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.1f'|format(r.eff_distance) }} mi</span>{% endif %}</span>
-    <span class="lib-cell lib-time">{% if r.time %}{{ icon('clock') }}<span>{{ r.time }}</span>{% endif %}</span>
-    <span class="lib-cell lib-type">{{ icon('flag') }}<span>{{ r.kind_label }}</span></span>
-    <span class="lib-cell lib-date">{% if r.updated %}{{ icon('calendar') }}<span>{{ r.updated }}</span>{% endif %}</span>
-   </span>
-   <span class="go"><span>View</span> {{ icon('arrow') }}</span>
-  </a></li>
+   <div class="lib-main">
+    <span class="lib-title"><a class="lib-link" href="{{ view }}">{{ r.name }}</a>
+     {% if r.visibility != 'public' %}<span class="badge plain">{{ r.vis_label }}</span>{% endif %}</span>
+    <span class="lib-meta">
+     {% if r.area %}<span class="lib-area">{{ icon('pin') }}<span>{{ r.area }}</span></span>{% endif %}
+     {% if r.eff_distance is not none %}<span>{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span></span>{% endif %}
+     <span>{{ icon('trophy') }}<span>{{ r.kind_label }}</span></span>
+    </span>
+   </div>
+   <p class="lib-desc">{{ r.description|plain_text if r.description }}</p>
+   <div class="lib-acts">
+    <span class="lib-act lib-details" aria-hidden="true">View Details {{ icon('arrow') }}</span>
+    <a class="lib-act" href="{{ view }}#print" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a>
+    {% if g.user %}<form method="post" action="{{ url_for('library.copy_route', rid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <button class="lib-act" aria-label="Copy {{ r.name }} to my routes" title="Copy to my routes">{{ icon('copy') }}<span>Copy</span></button></form>{% endif %}
+   </div>
+   <span class="lib-chev" aria-hidden="true">{{ icon('chevron') }}</span>
+  </li>
   {% else %}
   <li class="card"><p style="margin:0">No routes match.{% if not g.user %} Only public routes are shown until you sign in.{% endif %}</p></li>
   {% endfor %}

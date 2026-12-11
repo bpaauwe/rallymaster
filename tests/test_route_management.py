@@ -548,7 +548,8 @@ def test_distance_and_driving_time_in_route_details(app, client):
     page = bob.get(f"/routes/{rid}/edit").data
     assert b'inputmode="decimal" value="23.4"' in page and b'value="1:15"' in page
     lib = client().get("/").data
-    assert b"23.4" in lib and b"1 h 15 min" in lib
+    assert b"23 mi" in lib                                          # the list rounds to whole miles
+    assert b"1 h 15 min" in client().get(f"/routes/{rid}").data     # the time is on the route page
     assert b"Loop" in client().get("/?min_mi=20&max_mi=25").data and b"Loop" not in client().get("/?max_mi=10").data
     assert b"Loop" in client().get("/?time=1to2").data
     # bad input is reported and left blank

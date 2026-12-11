@@ -483,32 +483,49 @@ details.fold>summary .summary-action{margin-left:auto}
 .lib-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px 24px;margin-top:12px;padding:16px 18px;
  background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg)}
 .lib-count{margin:18px 0 10px} .t-ink{color:var(--ink)}
-/* Route list: each row is one link */
-.lib-list{list-style:none;margin:18px 0 0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-xl);overflow:hidden;box-shadow:var(--shadow-1)}
-.lib-list>li{border-bottom:1px solid var(--line)} .lib-list>li:last-child{border-bottom:0}
-.lib-list>li.card{border:0;box-shadow:none;border-radius:0}
-.site a.lib-row{display:grid;grid-template-columns:120px minmax(0,2.2fr) minmax(0,5fr) auto;align-items:center;gap:6px 18px;
- padding:0 18px 0 0;font-size:15px;color:var(--ink-2);text-decoration:none}
-.site a.lib-row:hover{background:var(--accent-bg);color:var(--ink-2)} .site a.lib-row:hover .lib-name b{text-decoration:underline}
-.lib-map{display:block;width:120px;height:100%;min-height:68px;object-fit:cover}
-.lib-name{min-width:0;padding:10px 0} .lib-name b{font-size:17px;color:var(--heading)} .lib-name .badge{margin-left:6px;vertical-align:2px}
-.lib-desc{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.lib-info{display:grid;grid-template-columns:minmax(0,1.6fr) 90px 110px 120px 120px;gap:6px 18px;align-items:center}
-.lib-cell{display:flex;align-items:center;gap:7px;min-width:0}
-.lib-cell span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .lib-cell .ic{color:var(--navy)}
+/* Route list. Each row: map, name with place, miles and type, description, then View Details, Print and
+   (members) Copy. The name's link covers the row; Print and Copy sit above it. */
+.lib-list{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lib-list>li.card{border-radius:var(--radius-xl)}
+.lib-row{position:relative;display:grid;grid-template-columns:120px minmax(220px,1.3fr) minmax(0,1.4fr) auto;align-items:center;gap:6px 22px;
+ padding:8px 8px 8px 8px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-xl);box-shadow:var(--shadow-1);
+ transition:box-shadow .15s,background .15s}
+.lib-row:hover{box-shadow:var(--shadow-2);background:var(--accent-bg)}
+.lib-row:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.lib-map{display:block;width:120px;height:72px;object-fit:cover;border-radius:var(--radius);border:1px solid var(--line)}
+.lib-main{min-width:0;display:flex;flex-direction:column;gap:4px}
+.site a.lib-link{font-size:19px;font-weight:800;color:var(--heading);text-decoration:none;line-height:1.2}
+.site a.lib-link:focus-visible{outline:0}
+.lib-link::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit}
+.lib-row:hover .lib-link{text-decoration:underline}
+.lib-title{display:flex;align-items:center;gap:8px;min-width:0} .lib-title .badge{flex:none;font-size:12px;padding:2px 8px}
+.lib-meta{display:flex;align-items:center;gap:4px 18px;font-size:14px;color:var(--ink);min-width:0}
+.lib-meta>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.lib-meta .lib-area{flex:0 1 auto;min-width:0} .lib-meta .lib-area>span{overflow:hidden;text-overflow:ellipsis}
+.lib-meta .ic{color:var(--navy);font-size:15px}
+.lib-desc{margin:0;font-size:15px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lib-acts{display:flex;align-items:stretch}
+.lib-acts form{display:flex;margin:0}
+.site .lib-act{position:relative;z-index:2;display:inline-flex;align-items:center;gap:7px;padding:10px 18px;margin:0;border:0;border-left:1px solid var(--line2);
+ border-radius:0;background:none;color:var(--link);font:inherit;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.site .lib-act .ic{font-size:18px;color:var(--heading)}
+.site a.lib-act:hover,.site button.lib-act:hover{color:var(--link-hover);background:var(--card);text-decoration:underline}
+.site .lib-details{z-index:0}
+.site .lib-details .ic{color:var(--link);font-size:16px}
+.lib-chev{display:none}
 @media (max-width:1100px){
- .site a.lib-row{grid-template-columns:96px minmax(0,1fr) auto;gap:2px 14px;padding:0 14px 0 0}
- .lib-map{grid-row:1/3;width:96px} .lib-name{grid-column:2;grid-row:1;padding:10px 0 0} .lib-row .go{grid-column:3;grid-row:1}
- .lib-info{grid-column:2/4;grid-row:2;display:flex;flex-wrap:wrap;gap:2px 16px;padding:0 0 10px;font-size:14px}
- .lib-info .lib-cell:empty{display:none}
+ .lib-row{grid-template-columns:96px minmax(0,1fr) auto}
+ .lib-map{width:96px;height:64px}
+ .lib-desc{display:none}
+ .site .lib-act{padding:10px 12px}
+ .lib-details{display:none!important}
 }
-@media (max-width:640px){   /* phones: name, then place, miles and type on one line */
- .site a.lib-row{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px 10px 14px;gap:2px 10px}
- .lib-map,.lib-desc,.lib-time,.lib-date,.lib-row .go span,.lib-name .badge{display:none}
- .lib-name{grid-column:1;padding:0} .lib-name b{font-size:16px}
- .lib-info{grid-column:1;grid-row:2;flex-wrap:nowrap;gap:12px;padding:0;font-size:13px;min-width:0}
- .lib-area{flex:1 1 auto;min-width:0} .lib-mi,.lib-type{flex:none}
- .lib-row .go{grid-column:2;grid-row:1/3;align-self:center;font-size:18px;color:var(--faint)}
+@media (max-width:640px){   /* phones: name, then place, miles and type; the row opens the route */
+ .lib-row{grid-template-columns:minmax(0,1fr) auto;padding:10px 10px 10px 14px;gap:2px 8px}
+ .lib-map,.lib-acts,.lib-title .badge{display:none}
+ .site a.lib-link{font-size:17px}
+ .lib-meta{gap:12px;font-size:13px}
+ .lib-chev{display:block;color:var(--faint);font-size:20px}
 }
 .lib-all{text-align:center;margin:22px 0 0}
 .btn.outline{border:2px solid var(--highlight);color:var(--heading);font-weight:700;border-radius:999px;padding:9px 26px;display:inline-flex;align-items:center;gap:8px}
