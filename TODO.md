@@ -4,22 +4,24 @@ Notes on things to consider doing
 - Fancy start page.
 - Name
 
-- When copying a route as to change it's type:
-  - The page that comes up has a "Copy as <type>" button. but the wording on
-    the page makes it ambigous if the copy has been made or not. For example
-    it says:
-       "What changed" not "What will change"
-       "3 stops were dropped" not "3 stops will be dropped"
-       "The copied route" instead of  "?? "
-
+- New website look/feel based on branding.
 - New event type: monte carlo rally
 
 - Event registration. On-line registration for events. This needs a lot
   more thought. Teams don't need an account to register.
   - Event schedule. Probably a public and private club calendars
 
-- Create plugins for TSD events. This would have similar functionallity to
-  Richta.
+- Need to do optimizations for mobile browsers. An example is to use a
+  hamberger menu when the screen width is narrow.
+
+- Account management. User profile, profile picture. That sort of thing.
+
+- Create subscription plans with specific capabilities for each plan:
+  1. No plan (view public routes, maybe view-in-editor, print?)
+  2. Free plan (individual member, create routes, save routes, make routes
+     public, copy public routes, print routes, can join clubs?)
+  3. Low cost organizer plan (create events, run events, can join clubs?)
+  4. club plan (maintain club specific routes and events)
 
 - Can we have voice recognision? When testing an initial route, is it 
   possible to have the GPS odo running and when at a control point, tell
@@ -46,6 +48,43 @@ to look into moving, probably to a VPS server to host this.
 - Subscriptions / how to monitize this
 
 -----------------------------------------------------------------------------
+
+1.3.1
+- When opening a route to edit, should the route details be collapsed?
+
+- Remove the by <name> in the route library listings.
+
+- Free route editor changes:
+  1. Should only have options for TSD and group drive. The other types of
+     routes only really work when part of an event. 
+  2. Menu name change to Make Routes
+  3. don't need tutorial link on page, it's in the menu
+
+- Bug in stops. When GPS coordinates are pasted into to the position, the
+  next thing you press opens the map and shows the position. If that next
+  thing is the save button, you may think it was saved, but it's not. You
+  have to press the save button again to actually save it.
+
+1.3.0
+- Create plugins for TSD events. This would have similar functionallity to
+  Richta.
+- Entering coordinates by paste in checkpoints doesn't behave the same as
+  other stops, it isn't detecting and auto filling the longitude.
+- Should outpoints be listed as checkpoints? They do have coordinates.
+- Remove wording "CHeckpoints are found by GPS... from phone display.
+- edit checkpoints button in Live board / results area (like other types)
+- Event area not working.
+-- Event detail First car out time vs. outpoint CZT times need coordination
+   Also, need a way to test at different times.
+
+1.2.2
+- When copying a route as to change it's type:
+  - The page that comes up has a "Copy as <type>" button. but the wording on
+    the page makes it ambigous if the copy has been made or not. For example
+    it says:
+       "What changed" not "What will change"
+       "3 stops were dropped" not "3 stops will be dropped"
+       "The copied route" instead of  "?? "
 
 - measure mode for group drive is applicable for all route types. At least
   to get the mileage entered.
