@@ -38,23 +38,26 @@
     rad.dispatchEvent(new Event('input'));
   }));
 
-  // ---------- place one that has no position yet: click the map ----------
-  const wrap = $('place-wrap'), pm = $('place-map');
-  if (wrap && pm && !wrap.hidden && window.L) {
-    const map = L.map(pm);
+  // ---------- place one that has no position yet: click the map in the map's place ----------
+  const wait = $('map-wait');
+  if (wait && !wait.hidden && window.L && !(parseFloat($('lat').value) || parseFloat($('adj_lat') && $('adj_lat').value))) {
+    wait.replaceChildren();
+    wait.style.padding = '0';
+    const map = L.map(wait);
+    wait._place = map;                                  // photo-spot.js removes it when the position's map shows
     tiles(map);
-    const others = JSON.parse(pm.dataset.others);
-    others.forEach(o => {
-      L.marker(o.aim, { icon: pinIcon(o.tag, o.kind, false), interactive: false, keyboard: false }).addTo(map);
-    });
+    const others = JSON.parse(form.dataset.others);
+    others.forEach(o => L.marker(o.aim, { icon: pinIcon(o.tag, o.kind, false), interactive: false, keyboard: false }).addTo(map));
     if (others.length) map.fitBounds(others.map(o => o.aim), { padding: [30, 30], maxZoom: 16 }); else map.setView([39.5, -98.35], 4);
+    const tip = L.control({ position: 'bottomleft' });
+    tip.onAdd = () => { const d = L.DomUtil.create('div'); d.style.cssText = 'background:#fffd;padding:4px 8px;border-radius:6px;font:600 12px Inter,Arial';
+      d.textContent = 'No position yet: tap where it is'; return d; };
+    tip.addTo(map);
     map.on('click', e => {
       const lat = $('lat'), lon = $('lon');
       lat.value = e.latlng.lat.toFixed(6);
       lon.value = e.latlng.lng.toFixed(6);
-      lat.dispatchEvent(new Event('input'));            // photo-spot.js: "Typed by hand"
-      lat.dispatchEvent(new Event('change'));           // ...and shows it on its map, with the pin and ring
-      wrap.hidden = true;
+      lat.dispatchEvent(new Event('input'));            // photo-spot.js: "Typed by hand", and its map with the pins
     });
   }
 

@@ -12,7 +12,6 @@
  .cp-pin{background:#ea580c;color:#fff;border:2px solid #fff;border-radius:12px;box-shadow:0 1px 3px #0004;font:700 10px/18px Inter,Arial;text-align:center;white-space:nowrap;padding:0 4px}
  .cp-pin.outpoint{background:#0f172a} .cp-pin.off{background:#b91c1c} .cp-pin.check{background:#64748b} .cp-pin.sel{outline:3px solid #2563eb}
  #cp-map{height:420px;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}
- #place-map{height:260px;border-radius:10px;border:1px solid var(--line);margin-top:8px}
  .se-list .num.cp{width:auto;min-width:34px;padding:0 6px;font-size:13px}
  .se-list .num.outpoint{background:#0f172a;color:#fff} .se-list .num.off{background:#fee2e2;color:#991b1b} .se-list .num.check{background:#f1f5f9;color:#475569}
  .se-list li.none .meta{color:#b45309}
@@ -46,7 +45,7 @@
 </section>
 
 {% if sel %}<section class="se-formwrap" aria-label="{{ sel.n }}">
- <form id="cp-form" class="se-form" method="post" action="{{ url_for('tsd_checkpoints.control', rid=route.id, line=sel.line) }}">
+ <form id="cp-form" class="se-form" data-others="{{ others|tojson|forceescape }}" method="post" action="{{ url_for('tsd_checkpoints.control', rid=route.id, line=sel.line) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="se-formhead"><a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">&larr; Checkpoints</a><span class="keyc">line {{ sel.line }}</span></div>
   <div class="eyebrow">{{ 'Out point' if sel.kind == 'outpoint' else sel.n }} · {{ sel.idx }} of {{ sel.total }}</div>
@@ -73,11 +72,6 @@
    <span class="hint" id="dir-hint"></span></fieldset>{% endif %}
 
   {% with no_note=true, stand_hint='Stand where the car passes it, at the side of the road, and hold still.', pin_use='timing' %}{% include '_stop_position.html' %}{% endwith %}
-  <div id="place-wrap"{% if p and (p.lat is not none or p.adj_lat is not none) %} hidden{% endif %}>
-   <b class="small">Or place it on the map</b>
-   <div id="place-map" data-others="{{ others|tojson|forceescape }}"></div>
-   <span class="hint">Click (or tap) where it is. Drag the pin above afterwards to fine-tune it.</span></div>
-
   <div class="foot"><button class="primary" name="then" value="list">Save</button>
    {% if next_line %}<button name="then" value="next">Save &amp; next</button>{% endif %}</div>
   {% if sel.draft %}<p class="center"><button name="action" value="revert" class="linkish" formnovalidate>Undo the changes to {{ sel.n }}</button></p>{% endif %}
