@@ -11,6 +11,9 @@ measuring a group drive on a phone, with each instruction's position. 1.2.1 brin
 phone to every route type but clue trails: each measures its mileages and collects the positions it
 needs (TSD checkpoints and out points, with a Checkpoints CSV for Richta; photo spots, with a held
 capture and photo; card stops; questions; markers with their direction). 1.2.2 fixes the Copy as and
-Change route type pages, which now say what will change before the copy is made.
+Change route type pages, which now say what will change before the copy is made. 1.3.0 adds TSD
+rallies timed and scored by Car Rallys instead of Richta: checkpoint kinds and messages, the Checkpoints
+editor, each team's phone timing its car by GPS, the live board, results by class with ties, throw-outs
+and times set by hand, car zero time with CZT out points, and test runs for pre-run teams.
 """
-VERSION = "1.2.2"
+VERSION = "1.3.0"
