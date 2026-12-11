@@ -15,7 +15,7 @@
   <td><b>{{ r.points if d.points else r.found }}</b></td></tr>{% endfor %}</tbody>
 </table></div>
 {% set ps = tv.order[1:-1] %}{% if tv.found %}<h2 class="list-head">Your places</h2>
-{% for s in ps %}{% set a = tv.found.get(s.key|upper) %}<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)">
+{% for s in ps %}{% set a = tv.found.get(s.key|upper) %}<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)">
  <span><b>{{ s.text if a else 'Not found' }}</b>{% set h = tv.help.get(s.key|upper, ()) %}{% if h %} <span class="small muted">· {{ h|sort|join(', ') }}</span>{% endif %}</span>
  <span class="small">{% if a and d.points %}+{{ a.points|int }}{% endif %}</span></div>{% endfor %}{% endif %}
 {% endblock %}

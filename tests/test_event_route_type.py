@@ -1,5 +1,7 @@
 """Change route type from the event page: change the route itself, or copy it as the new type for
 the event (events.route_type)."""
+import os
+
 from conftest import set_stage
 from examples import DRIVE
 from test_bulk import bulk, ids
@@ -99,4 +101,6 @@ def test_messages_stay_in_view(app, client, make_club):
     bob, rid, eid = setup(client, make_club)
     r = bulk(bob, ids(app, "Gold Country Drive"), "kind", kind="tsd")
     page = r.data.decode()
-    assert '<div class="flashes">' in page and "position:sticky" in page and 'aria-label="Close this message"' in page
+    assert '<div class="flashes">' in page and 'aria-label="Close this message"' in page
+    css = open(os.path.join(app.static_folder, "site.css")).read()
+    assert ".flashes{position:sticky" in css     # the pinning rule lives in site.css

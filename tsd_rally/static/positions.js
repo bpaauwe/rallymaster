@@ -16,7 +16,7 @@
   if (!window.L) { box.textContent = "The map couldn't load. Positions can still be typed in the route text."; return; }
   const map = L.map(box, { scrollWheelZoom: true });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
-  if (track.length > 1) L.polyline(track, { color: '#1d4ed8', weight: 5, opacity: 0.55, interactive: false }).addTo(map);
+  if (track.length > 1) L.polyline(track, { color: '#1f5f93', weight: 5, opacity: 0.55, interactive: false }).addTo(map);
   const pins = new Map();
 
   function icon(r, on) {

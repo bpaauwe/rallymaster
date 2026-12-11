@@ -399,7 +399,8 @@ def offline_manifest():
     if stages.results_public(e) and (route_of(e)["kind"] in ("photo", "hunt", "poker", "markers", "trail")
                                      or tsd_live.app_timed(e, route_of(e)["kind"])):
         pages.append(url_for("photo.team_results"))
-    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js", "marker-found.js", "tsd-run.js",
+    import styleurl
+    assets = [styleurl.css_url("site.css")] + [url_for("static", filename=f) for f in ("gps.js", "run.js", "track.js", "poker-hand.js", "marker-found.js", "tsd-run.js",
                                                                  "apple-touch-icon.png")]
     resp = jsonify(ok=True, pages=pages, media=media, assets=assets)
     resp.headers["Cache-Control"] = "no-store"

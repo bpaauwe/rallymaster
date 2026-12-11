@@ -58,7 +58,7 @@
   {% if cur.found == 'auto' %}<div class="tr-box"><b>Found as you get near it.</b> <span class="small muted">Keep this page open on the way: your phone notices when you're there.</span></div>
   {% else %}<button type="button" class="primary big tr-wide" id="trail-found">We've found it</button>
    <p class="small muted" id="trail-gps" style="margin:6px 0 0">Waiting for GPS...</p>{% endif %}
-  <div id="trail-question" class="tr-box tr-warn" hidden><div class="ok" style="color:#92400e">You're at the place</div>
+  <div id="trail-question" class="tr-box tr-warn" hidden><div class="ok" style="color:var(--warn)">You're at the place</div>
    <form id="trail-answer"><label><b data-q></b><input name="answer" autocomplete="off" class="tr-input"></label>
     <button class="primary big tr-wide" style="margin-top:10px">Check</button></form>
    <p class="small muted" style="margin:8px 0 0">The answer is at the place itself. Try as often as you like.</p></div>

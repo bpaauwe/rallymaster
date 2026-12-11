@@ -2,8 +2,8 @@
 {% block title %}Results - {{ e.title }} - Car Rallys{% endblock %}
 {% block main %}
 <style>
- .tr-dots{display:inline-flex;gap:3px;flex-wrap:wrap} .tr-dots i{width:13px;height:13px;border-radius:50%;background:#e2e8f0;display:inline-block}
- .tr-dots i.found{background:#16a34a} .tr-dots i.help{background:#f59e0b}
+ .tr-dots{display:inline-flex;gap:3px;flex-wrap:wrap} .tr-dots i{width:13px;height:13px;border-radius:50%;background:var(--line);display:inline-block}
+ .tr-dots i.found{background:var(--ok-strong)} .tr-dots i.help{background:var(--warn-strong)}
  .num{font-variant-numeric:tabular-nums}
 </style>
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>

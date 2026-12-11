@@ -1,48 +1,49 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{% block title %}Tutorial{% endblock %} - Car Rallys</title>
+<html lang="en" class="scheme-auto"><head><meta charset="utf-8"><title>{% block title %}Tutorial{% endblock %} - Car Rallys</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
 <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 <link rel="manifest" href="{{ url_for('webmanifest') }}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">{# the top menu only: no body.site here #}
+<link rel="stylesheet" href="{{ css_url('site.css') }}">{# the top menu only: no body.site here #}
 <style>
  :root{color-scheme:light dark}
  body{margin:0;font-family:system-ui,sans-serif;line-height:1.5}
  .tut{max-width:920px;margin:1.6rem auto 2rem;padding:0 1rem}
- h1{font-size:1.6rem;margin:.4rem 0} h2{font-size:1.25rem;margin:2.2rem 0 .4rem;border-bottom:2px solid #8886;padding-bottom:.2rem}
+ h1,h2{color:var(--heading)} a{color:var(--link)}
+ h1{font-size:1.6rem;margin:.4rem 0} h2{font-size:1.25rem;margin:2.2rem 0 .4rem;border-bottom:2px solid var(--highlight);padding-bottom:.2rem}
  h3{font-size:1.05rem;margin:1.2rem 0 .3rem}
- code{font-family:ui-monospace,monospace;background:#8882;padding:0 .25em;border-radius:3px}
- pre.code{background:#8881;border:1px solid #8886;border-radius:6px;padding:.7rem .9rem;overflow-x:auto;font-size:13.5px;line-height:1.4}
+ code{font-family:ui-monospace,monospace;background:var(--mix-fill);padding:0 .25em;border-radius:3px}
+ pre.code{background:var(--mix-fill-2);border:1px solid var(--mix-line);border-radius:6px;padding:.7rem .9rem;overflow-x:auto;font-size:13.5px;line-height:1.4}
  table.ref{border-collapse:collapse;width:100%;margin:.6rem 0;font-size:14px}
- table.ref th,table.ref td{border:1px solid #8886;padding:4px 8px;text-align:left;vertical-align:top}
- .btn{display:inline-block;padding:.35rem .8rem;border:1px solid #8886;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px}
- .toc{background:#8881;border:1px solid #8886;border-radius:6px;padding:.4rem 1.2rem;margin:1rem 0} .toc ol{margin:.3rem 0;padding-left:1.2rem}
- .richta{border-left:5px solid #c2410c;background:#c2410c1a;padding:.6rem .9rem;margin:1rem 0;border-radius:0 6px 6px 0}
- .richta .tag{display:inline-block;background:#c2410c;color:#fff;font-weight:700;font-size:12px;letter-spacing:.04em;padding:0 .5em;border-radius:3px;margin-right:.4rem}
+ table.ref th,table.ref td{border:1px solid var(--mix-line);padding:4px 8px;text-align:left;vertical-align:top}
+ .btn{display:inline-block;padding:.35rem .8rem;border:1px solid var(--mix-line);border-radius:6px;text-decoration:none;font-weight:600;font-size:14px}
+ .toc{background:var(--mix-fill-2);border:1px solid var(--mix-line);border-radius:6px;padding:.4rem 1.2rem;margin:1rem 0} .toc ol{margin:.3rem 0;padding-left:1.2rem}
+ .richta{border-left:5px solid var(--orange-600);background:var(--tint-highlight);padding:.6rem .9rem;margin:1rem 0;border-radius:0 6px 6px 0}
+ .richta .tag{display:inline-block;background:var(--orange-600);color:var(--on-fill);font-weight:700;font-size:12px;letter-spacing:.04em;padding:0 .5em;border-radius:3px;margin-right:.4rem}
  .richta p{margin:.4rem 0} .richta ul{margin:.3rem 0;padding-left:1.3rem}
  figure.preview{margin:1rem 0} figure.preview figcaption{font-size:13px;opacity:.75;margin-bottom:.2rem}
- figure.preview iframe{width:100%;border:1px solid #8886;border-radius:6px;background:#fff}
+ figure.preview iframe{width:100%;border:1px solid var(--mix-line);border-radius:6px;background:var(--card)}
  .tip{opacity:.8;font-size:14px}
  .grp{margin:1.8rem 0 .3rem} .grp-sub{margin:0 0 .8rem} .allx{margin:1rem 0 0}
  .guides{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 1.4rem}
- .guides a{padding:.3rem .75rem;border:1px solid #8886;border-radius:999px;text-decoration:none;font-size:14px}
- .guides a[aria-current]{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:600}
- figure.shot{margin:1rem 0} figure.shot img{display:block;max-width:100%;border:1px solid #8886;border-radius:8px}
+ .guides a{padding:.3rem .75rem;border:1px solid var(--mix-line);border-radius:999px;text-decoration:none;font-size:14px}
+ .guides a[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--on-fill);font-weight:600}
+ figure.shot{margin:1rem 0} figure.shot img{display:block;max-width:100%;border:1px solid var(--mix-line);border-radius:8px}
  figure.shot figcaption{font-size:13px;opacity:.75;margin-top:.3rem}
  .phones{display:flex;flex-wrap:wrap;gap:1rem;margin:1rem 0}
- .phones figure{margin:0;flex:0 1 220px} .phones img{width:100%;border:1px solid #8886;border-radius:14px}
+ .phones figure{margin:0;flex:0 1 220px} .phones img{width:100%;border:1px solid var(--mix-line);border-radius:14px}
  .phones figcaption{font-size:13px;opacity:.75;margin-top:.3rem}
- .note{border-left:5px solid #1d4ed8;background:#1d4ed81a;padding:.6rem .9rem;margin:1rem 0;border-radius:0 6px 6px 0}
+ .note{border-left:5px solid var(--accent);background:var(--tint-accent);padding:.6rem .9rem;margin:1rem 0;border-radius:0 6px 6px 0}
  .note p{margin:.3rem 0}
  .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1.2rem 0}
  @media (max-width:640px){.cards{grid-template-columns:1fr}}
- .cards a{display:block;border:1px solid #8886;border-radius:10px;padding:1rem 1.1rem;text-decoration:none;color:inherit}
- .cards a:hover{border-color:#1d4ed8}
- .cards b{display:block;font-size:1.1rem;color:#1d4ed8;margin-bottom:.3rem} .cards span{font-size:14px;opacity:.85}
- .cards img{width:100%;height:150px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid #8884;margin-bottom:.6rem}
- .stage{display:inline-block;font-size:12px;font-weight:700;padding:0 .5em;border-radius:4px;background:#8883;margin-right:.3rem}
+ .cards a{display:block;border:1px solid var(--mix-line);border-radius:10px;padding:1rem 1.1rem;text-decoration:none;color:inherit}
+ .cards a:hover{border-color:var(--accent)}
+ .cards b{display:block;font-size:1.1rem;color:var(--link);margin-bottom:.3rem} .cards span{font-size:14px;opacity:.85}
+ .cards img{width:100%;height:150px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--mix-line-2);margin-bottom:.6rem}
+ .stage{display:inline-block;font-size:12px;font-weight:700;padding:0 .5em;border-radius:4px;background:var(--mix-fill-3);margin-right:.3rem}
 </style></head><body>
 {% set nav = 'tutorial' %}{% include '_nav.html' %}
 <div class="tut">

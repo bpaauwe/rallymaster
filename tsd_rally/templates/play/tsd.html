@@ -22,19 +22,19 @@
 {% else %}
 <style>
  .tsd-clock{font:800 52px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:-.02em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
- .tsd-clock small{font:600 14px Inter,system-ui,sans-serif;color:#64748b;margin-left:6px;letter-spacing:0}
- .tsd-card{border:1px solid #e2e8f0;border-radius:14px;background:#fff;padding:12px 14px;margin-top:12px}
- .tsd-card .h{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
- .tsd-card.out{background:#fff7ed;border:2px solid #fb923c} .tsd-card.out .h{color:#c2410c}
+ .tsd-clock small{font:600 14px Inter,system-ui,sans-serif;color:var(--subtle);margin-left:6px;letter-spacing:0}
+ .tsd-card{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px 14px;margin-top:12px}
+ .tsd-card .h{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--subtle)}
+ .tsd-card.out{background:var(--attn-bg);border:2px solid var(--attn-strong)} .tsd-card.out .h{color:var(--attn)}
  .tsd-big{font:800 40px/1.05 ui-monospace,Menlo,Consolas,monospace;margin:6px 0 2px}
- .tsd-log{width:100%;border-collapse:collapse;margin-top:6px} .tsd-log td{padding:9px 4px;border-bottom:1px solid #e2e8f0;font-size:15px;vertical-align:top}
+ .tsd-log{width:100%;border-collapse:collapse;margin-top:6px} .tsd-log td{padding:9px 4px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}
  .tsd-log td.n{font-weight:800;width:3.6em} .tsd-log td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
- .tsd-early{color:#1d4ed8;font-weight:700} .tsd-late{color:#b91c1c;font-weight:700} .tsd-ontime{color:#15803d;font-weight:700} .tsd-off{color:#c2410c;font-weight:700}
+ .tsd-early{color:var(--link);font-weight:700} .tsd-late{color:var(--danger);font-weight:700} .tsd-ontime{color:var(--ok);font-weight:700} .tsd-off{color:var(--attn);font-weight:700}
  dialog.tsd-hit{border:0;padding:0;width:100%;max-width:100%;height:100%;max-height:100%;margin:0;background:transparent}
  dialog.tsd-hit .in{box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:28px;gap:10px}
  dialog.tsd-hit .tag{font:800 64px/1 Inter,Arial} dialog.tsd-hit .res{font-size:40px;font-weight:800}
- dialog.tsd-hit .msg{background:#fff;border:2px solid #fb923c;border-radius:14px;padding:14px;font-size:19px;font-weight:600;line-height:1.35}
- dialog.tsd-hit button{margin-top:18px;width:100%;min-height:54px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;font-weight:700;font-size:17px}
+ dialog.tsd-hit .msg{background:var(--card);border:2px solid var(--attn-strong);border-radius:14px;padding:14px;font-size:19px;font-weight:600;line-height:1.35}
+ dialog.tsd-hit button{margin-top:18px;width:100%;min-height:54px;border-radius:12px;border:1px solid var(--line2);background:var(--card);font-weight:700;font-size:17px}
 </style>
 <div class="tsd-clock" id="tsd-clock">--:--:--<small>rally time</small></div>
 <p class="small muted" style="margin:0" id="tsd-sync">Checking the time…</p>

@@ -8,7 +8,7 @@
   {% if club_rows %}<div class="scroll"><table class="list" style="min-width:600px">
    <thead><tr><th>Club</th><th>Admins</th><th>Members</th><th>Routes</th><th>Events</th><th></th></tr></thead><tbody>
    {% for c in club_rows %}<tr><td><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a>{% if c.region %}<br><span class="tiny muted">{{ c.region }}</span>{% endif %}
-     {% if not c.admins %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:#fee2e2;color:#991b1b">No admin</span>{% endif %}</td>
+     {% if not c.admins %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:var(--danger-bg-2);color:var(--danger-ink)">No admin</span>{% endif %}</td>
     <td class="small">{{ c.admins or '—' }}</td><td>{{ c.n_members }}</td><td>{{ c.n_routes }}</td><td>{{ c.n_events }}</td>
     <td class="small"><a href="{{ url_for('clubs.club', slug=c.slug) }}">Manage</a></td></tr>{% endfor %}
   </tbody></table></div>
@@ -39,7 +39,7 @@
     <div><button>Make admin</button></div>
    </form>
   </section>{% endif %}
-  <section class="card small" style="background:#f1f5f9;border:0;color:#334155">
+  <section class="card small" style="background:var(--surface-2);border:0;color:var(--ink-2)">
    <h2 style="font-size:16px">How the master account is set up</h2>
    <p style="margin:0 0 8px">When the app starts, <code>RALLY_ADMIN_EMAIL</code> names the master account. If no account has that email yet, one is made with the password in <code>RALLY_ADMIN_PASSWORD</code>, already confirmed and a site admin.</p>
    <p style="margin:0">After the first start, remove <code>RALLY_ADMIN_PASSWORD</code>; it is not used again. If the email names an account that already exists, it is simply made the master.</p>

@@ -176,7 +176,7 @@
     if (!at || ft === null || ft <= 0) { if (ring) { map.removeLayer(ring); ring = null; } return; }
     const m = ft * 0.3048;
     if (ring) { ring.setLatLng(at); ring.setRadius(m); }
-    else ring = L.circle(at, { radius: m, color: '#1d4ed8', weight: 2, dashArray: '6 6', fill: false }).addTo(map);
+    else ring = L.circle(at, { radius: m, color: '#1f5f93', weight: 2, dashArray: '6 6', fill: false }).addTo(map);
   }
   if (radiusIn) radiusIn.addEventListener('input', drawRing);
 
@@ -197,7 +197,7 @@
     const lat = num(F.lat.value), lon = num(F.lon.value);
     if (lat === null || lon === null || !ensureMap(lat, lon)) return;
     if (origMk) origMk.setLatLng([lat, lon]);
-    else origMk = L.circleMarker([lat, lon], { radius: 8, color: '#0b4a9e', fillOpacity: 0.7 })
+    else origMk = L.circleMarker([lat, lon], { radius: 8, color: '#0e3a5f', fillOpacity: 0.7 })
                    .bindTooltip('Captured position').addTo(map);
     map.setView([lat, lon], map.getZoom());
     drawRing();

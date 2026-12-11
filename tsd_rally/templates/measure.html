@@ -2,73 +2,73 @@
 <html lang="en"><head><meta charset="utf-8"><title>Measure - {{ route.name }} - Car Rallys</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f172a">
-<link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+<meta name="theme-color" content="#071f35">
+<link rel="stylesheet" href="{{ css_url('site.css') }}">
 <style>
  /* One screen, made for a phone in a mount: nothing scrolls, so a tap on Here is never taken for a scroll. */
  html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
- body.ms{background:#0f172a;color:#f8fafc;font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+ body.ms{background:var(--dark-bg);color:var(--on-dark);font-family:Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
  .ms-screen{box-sizing:border-box;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:10px;
    padding:max(10px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom));max-width:34rem;margin:0 auto}
  #ms-run{display:contents} #ms-run[hidden],.ms-intro[hidden]{display:none}
- .ms-top{display:flex;align-items:center;gap:10px;font-size:14px;color:#cbd5e1;min-height:36px}
- .ms-top a.x{color:#cbd5e1;text-decoration:none;font-size:22px;line-height:1;padding:4px 8px;margin-left:-8px}
- .ms-top .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:#f8fafc}
- .ms-top .gps{flex:none} .ms-top .gps.bad{color:#fbbf24;font-weight:700}
+ .ms-top{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--on-dark-muted);min-height:36px}
+ .ms-top a.x{color:var(--on-dark-muted);text-decoration:none;font-size:22px;line-height:1;padding:4px 8px;margin-left:-8px}
+ .ms-top .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--on-dark)}
+ .ms-top .gps{flex:none} .ms-top .gps.bad{color:var(--warn-strong);font-weight:700}
  .ms-odo{display:flex;align-items:baseline;justify-content:space-between}
- .ms-odo .v{font:800 56px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.01em;color:#fff}
- .ms-odo .u{font-size:14px;color:#94a3b8;text-align:right}
- .ms-next{background:#1e293b;border-radius:14px;padding:12px 14px}
- .ms-next .h{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;margin-bottom:4px}
+ .ms-odo .v{font:800 56px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.01em;color:var(--on-fill)}
+ .ms-odo .u{font-size:14px;color:var(--on-dark-muted);text-align:right}
+ .ms-next{background:var(--dark-panel);border-radius:14px;padding:12px 14px}
+ .ms-next .h{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--on-dark-muted);margin-bottom:4px}
  .ms-next .t{display:block;font-size:20px;font-weight:700;line-height:1.25;max-height:3.75em;overflow:hidden}
- .ms-next .d{display:block;font-size:14px;color:#cbd5e1;margin-top:4px;max-height:2.8em;overflow:hidden}
+ .ms-next .d{display:block;font-size:14px;color:var(--on-dark-muted);margin-top:4px;max-height:2.8em;overflow:hidden}
  .ms-next .d:empty{display:none}
- .ms-next.stop{background:#2e1065;box-shadow:inset 0 0 0 2px #a78bfa} .ms-next.stop .h{color:#c4b5fd}
- .ms-next.cp{background:#431407;box-shadow:inset 0 0 0 2px #fb923c} .ms-next.cp .h{color:#fdba74}
- .ms-tag{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;margin-right:6px;background:#a78bfa;color:#1e1b4b;letter-spacing:0}
- .ms-next.cp .ms-tag{background:#fb923c;color:#431407}
- .ms-here{flex:1;min-height:120px;border:0;border-radius:20px;background:#16a34a;color:#fff;font:800 44px/1 Inter,system-ui,sans-serif;
-   touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-shadow:0 4px 0 #14532d}
- .ms-here:active,.ms-here.hit{background:#15803d;transform:translateY(2px);box-shadow:0 2px 0 #14532d}
- .ms-here.stop{background:#7c3aed;box-shadow:0 4px 0 #4c1d95;font-size:34px} .ms-here.stop:active,.ms-here.stop.hit{background:#6d28d9}
- .ms-here.cp{background:#ea580c;box-shadow:0 4px 0 #7c2d12;font-size:38px} .ms-here.cp:active,.ms-here.cp.hit{background:#c2410c}
- .ms-here:disabled{background:#334155;color:#94a3b8;box-shadow:none}
- .ms-row{display:flex;gap:8px} .ms-row button{flex:1;min-height:52px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:16px;font-weight:600;touch-action:manipulation}
+ .ms-next.stop{background:var(--stop-dark);box-shadow:inset 0 0 0 2px var(--stop-line)} .ms-next.stop .h{color:var(--stop-soft)}
+ .ms-next.cp{background:var(--orange-800);box-shadow:inset 0 0 0 2px var(--attn-strong)} .ms-next.cp .h{color:var(--attn-line)}
+ .ms-tag{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;margin-right:6px;background:var(--stop-line);color:var(--stop-ink);letter-spacing:0}
+ .ms-next.cp .ms-tag{background:var(--attn-strong);color:var(--orange-800)}
+ .ms-here{flex:1;min-height:120px;border:0;border-radius:20px;background:var(--ok-strong);color:var(--on-fill);font:800 44px/1 Inter,system-ui,sans-serif;
+   touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-shadow:0 4px 0 var(--ok-deep)}
+ .ms-here:active,.ms-here.hit{background:var(--ok);transform:translateY(2px);box-shadow:0 2px 0 var(--ok-deep)}
+ .ms-here.stop{background:var(--stop);box-shadow:0 4px 0 var(--stop-deep);font-size:34px} .ms-here.stop:active,.ms-here.stop.hit{background:var(--stop-press)}
+ .ms-here.cp{background:var(--attn-strong);box-shadow:0 4px 0 var(--orange-800);font-size:38px} .ms-here.cp:active,.ms-here.cp.hit{background:var(--orange-600)}
+ .ms-here:disabled{background:var(--dark-line);color:var(--on-dark-muted);box-shadow:none}
+ .ms-row{display:flex;gap:8px} .ms-row button{flex:1;min-height:52px;border-radius:12px;border:1px solid var(--dark-line);background:var(--dark-panel);color:var(--on-dark);font-size:16px;font-weight:600;touch-action:manipulation}
  .ms-row button:disabled{opacity:.45}
- .ms-row button.save{background:#2563eb;border-color:#2563eb}
- .ms-status{min-height:1.2em;font-size:14px;color:#fbbf24;text-align:center}
- .ms-intro{flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;font-size:16px;line-height:1.5;color:#e2e8f0}
- .ms-intro h1{font-size:26px;margin:0;color:#fff} .ms-intro p{margin:0} .ms-intro .small{font-size:14px;color:#94a3b8}
- .ms-from{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#94a3b8}
- .ms-from select{font-size:17px;padding:12px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;max-width:100%}
- .ms-start{min-height:72px;border:0;border-radius:16px;background:#2563eb;color:#fff;font:800 24px/1 Inter,system-ui,sans-serif;touch-action:manipulation}
- .ms-qr{display:none} @media (min-width:900px) and (pointer:fine){.ms-qr{display:flex;gap:14px;align-items:center;background:#fff;color:#0f172a;border-radius:12px;padding:10px;font-size:14px} .ms-qr svg{width:110px;height:110px;flex:none}}
- dialog.ms-list{box-sizing:border-box;width:100%;max-width:34rem;height:85dvh;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:0;background:#fff;color:#0f172a}
- dialog.ms-list::backdrop{background:#0008}
+ .ms-row button.save{background:var(--cta);border-color:var(--cta)}
+ .ms-status{min-height:1.2em;font-size:14px;color:var(--warn-strong);text-align:center}
+ .ms-intro{flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;font-size:16px;line-height:1.5;color:var(--on-dark)}
+ .ms-intro h1{font-size:26px;margin:0;color:var(--on-fill)} .ms-intro p{margin:0} .ms-intro .small{font-size:14px;color:var(--on-dark-muted)}
+ .ms-from{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--on-dark-muted)}
+ .ms-from select{font-size:17px;padding:12px;border-radius:12px;border:1px solid var(--dark-line);background:var(--dark-panel);color:var(--on-dark);max-width:100%}
+ .ms-start{min-height:72px;border:0;border-radius:16px;background:var(--cta);color:var(--on-fill);font:800 24px/1 Inter,system-ui,sans-serif;touch-action:manipulation}
+ .ms-qr{display:none} @media (min-width:900px) and (pointer:fine){.ms-qr{display:flex;gap:14px;align-items:center;background:var(--card);color:var(--ink);border-radius:12px;padding:10px;font-size:14px} .ms-qr svg{width:110px;height:110px;flex:none}}
+ dialog.ms-list{box-sizing:border-box;width:100%;max-width:34rem;height:85dvh;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:0;background:var(--card);color:var(--ink)}
+ dialog.ms-list::backdrop{background:var(--scrim-strong)}
  .ms-list .in{box-sizing:border-box;display:flex;flex-direction:column;height:100%;padding:14px 16px max(14px,env(safe-area-inset-bottom))}
  .ms-list .rows{flex:1;overflow:auto;-webkit-user-select:text;user-select:text}
- .ms-list .done{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #e2e8f0;font-size:15px}
- .ms-list .ok{color:#15803d;font-weight:700} .ms-list .skip{color:#94a3b8} .ms-list .done b{width:1.6rem} .ms-list .done .t{flex:1}
+ .ms-list .done{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+ .ms-list .ok{color:var(--ok);font-weight:700} .ms-list .skip{color:var(--faint)} .ms-list .done b{width:1.6rem} .ms-list .done .t{flex:1}
  .ms-list .acts{display:flex;flex-direction:column;gap:8px;padding-top:12px}
- .ms-list .acts button,.ms-list .close{min-height:50px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid #cbd5e1;background:#fff;color:#0f172a}
- .ms-list .acts button.primary{background:#2563eb;border-color:#2563eb;color:#fff} .ms-list .acts button:disabled{opacity:.5}
+ .ms-list .acts button,.ms-list .close{min-height:50px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+ .ms-list .acts button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-fill)} .ms-list .acts button:disabled{opacity:.5}
  .ms-list .close{min-height:40px;padding:0 14px}
- .ms-list .stop{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #e2e8f0;font-size:15px}
- .ms-list .stop .t{flex:1;min-width:0} .ms-list .stop .t small{display:block;color:#64748b;font-size:13px}
- .ms-list .stop button{flex:none;min-height:44px;min-width:76px;border-radius:10px;border:0;background:#7c3aed;color:#fff;font-weight:700;font-size:15px}
- .ms-list .stop button:disabled{background:#cbd5e1}
- dialog.ms-cap{box-sizing:border-box;width:100%;max-width:34rem;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:#fff;color:#0f172a}
- dialog.ms-cap::backdrop{background:#0006}
- .ms-cap h2{margin:0 0 6px;font-size:19px} .ms-cap p{margin:0 0 10px;font-size:14px;color:#475569;line-height:1.4}
- .ms-cap .bar{height:10px;border-radius:5px;background:#e2e8f0;overflow:hidden;margin:4px 0 6px} .ms-cap .bar i{display:block;height:100%;width:0;background:#16a34a;transition:width .3s}
- .ms-cap .nums{display:flex;justify-content:space-between;font-size:15px;margin-bottom:12px} .ms-cap .nums span{color:#64748b}
- .ms-cap .photo{display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1px dashed #a78bfa;border-radius:12px;padding:10px;background:#faf5ff;color:#0f172a;font:inherit;font-size:14px;text-align:left;margin-bottom:12px}
- .ms-cap .photo img,.ms-cap .photo .ph{width:64px;height:48px;border-radius:8px;object-fit:cover;flex:none;background:linear-gradient(135deg,#cbd5e1,#e2e8f0)}
- .ms-cap .photo small{display:block;color:#64748b}
+ .ms-list .stop{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+ .ms-list .stop .t{flex:1;min-width:0} .ms-list .stop .t small{display:block;color:var(--subtle);font-size:13px}
+ .ms-list .stop button{flex:none;min-height:44px;min-width:76px;border-radius:10px;border:0;background:var(--stop);color:var(--on-fill);font-weight:700;font-size:15px}
+ .ms-list .stop button:disabled{background:var(--line2)}
+ dialog.ms-cap{box-sizing:border-box;width:100%;max-width:34rem;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:var(--card);color:var(--ink)}
+ dialog.ms-cap::backdrop{background:var(--scrim)}
+ .ms-cap h2{margin:0 0 6px;font-size:19px} .ms-cap p{margin:0 0 10px;font-size:14px;color:var(--muted);line-height:1.4}
+ .ms-cap .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:4px 0 6px} .ms-cap .bar i{display:block;height:100%;width:0;background:var(--ok-strong);transition:width .3s}
+ .ms-cap .nums{display:flex;justify-content:space-between;font-size:15px;margin-bottom:12px} .ms-cap .nums span{color:var(--subtle)}
+ .ms-cap .photo{display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1px dashed var(--stop-line);border-radius:12px;padding:10px;background:var(--stop-bg-soft);color:var(--ink);font:inherit;font-size:14px;text-align:left;margin-bottom:12px}
+ .ms-cap .photo img,.ms-cap .photo .ph{width:64px;height:48px;border-radius:8px;object-fit:cover;flex:none;background:linear-gradient(135deg,var(--line2),var(--line))}
+ .ms-cap .photo small{display:block;color:var(--subtle)}
  .ms-cap .acts{display:flex;flex-direction:column;gap:8px}
- .ms-cap .acts button{min-height:52px;border-radius:12px;font-size:17px;font-weight:700;border:1px solid #cbd5e1;background:#fff;color:#0f172a}
- .ms-cap .acts button.go{background:#16a34a;border-color:#16a34a;color:#fff} .ms-cap .acts button:disabled{opacity:.5}
- .ms-list .stop .k{flex:none;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:#ede9fe;color:#4c1d95}
+ .ms-cap .acts button{min-height:52px;border-radius:12px;font-size:17px;font-weight:700;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+ .ms-cap .acts button.go{background:var(--ok-strong);border-color:var(--ok-strong);color:var(--on-fill)} .ms-cap .acts button:disabled{opacity:.5}
+ .ms-list .stop .k{flex:none;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:var(--stop-bg);color:var(--stop-deep)}
 </style>
 </head>
 <body class="ms">
@@ -106,9 +106,9 @@
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Measured</b>
   <button type="button" id="ms-close" class="close">Close</button></div>
  <div class="rows"><div id="ms-done"></div>
-  <p style="font-size:13px;color:#64748b;margin:12px 0 0">Measurements stay on this phone until you save, even if the page is closed. Saving makes a new version of the route; nothing changes before that.</p></div>
+  <p style="font-size:13px;color:var(--subtle);margin:12px 0 0">Measurements stay on this phone until you save, even if the page is closed. Saving makes a new version of the route; nothing changes before that.</p></div>
  <div class="acts">
-  <span id="ms-list-status" style="color:#b45309;font-size:14px" role="status"></span>
+  <span id="ms-list-status" style="color:var(--warn);font-size:14px" role="status"></span>
   <button type="button" class="primary" id="ms-save">Save version</button>
   <button type="button" id="ms-reset">Start again</button>
  </div>
@@ -116,7 +116,7 @@
 {% if stops %}<dialog class="ms-list" id="ms-stop-list"><div class="in">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Stops</b>
   <button type="button" id="ms-stops-close" class="close">Close</button></div>
- <p style="font-size:13px;color:#64748b;margin:0 0 6px">Tap Here at any stop as you reach it, even one out of order or not placed on the route.</p>
+ <p style="font-size:13px;color:var(--subtle);margin:0 0 6px">Tap Here at any stop as you reach it, even one out of order or not placed on the route.</p>
  <div class="rows" id="ms-stop-rows"></div>
 </div></dialog>{% endif %}
 {% if route.kind == 'photo' %}<dialog class="ms-cap" id="ms-cap">
@@ -125,7 +125,7 @@
  <div class="bar"><i id="ms-cap-bar"></i></div>
  <div class="nums"><b id="ms-cap-acc">Waiting for GPS…</b><span id="ms-cap-n"></span></div>
  <button type="button" class="photo" id="ms-cap-photo"><span class="ph" id="ms-cap-ph"></span><img id="ms-cap-img" alt="" hidden>
-  <span><b id="ms-cap-photo-t">Take the photo</b> <span style="color:#64748b">(optional)</span><small>The photo teams will see. Or take it later on the Photo spots page.</small></span></button>
+  <span><b id="ms-cap-photo-t">Take the photo</b> <span style="color:var(--subtle)">(optional)</span><small>The photo teams will see. Or take it later on the Photo spots page.</small></span></button>
  <input type="file" accept="image/*" capture="environment" id="ms-cap-file" hidden>
  <div class="acts"><button type="button" class="go" id="ms-cap-save" disabled>Save the spot</button><button type="button" id="ms-cap-cancel">Cancel</button></div>
  <p style="margin:10px 0 0;font-size:13px">The trip meter keeps running: a parked car adds nothing to it. The photo stays on this phone until Save version.</p>

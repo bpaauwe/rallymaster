@@ -19,7 +19,7 @@
 </table></div>
 {% if cls %}<p class="small muted"><a href="#all">All cars</a></p>{% endif %}
 <h2 class="list-head">Your checkpoints</h2>
-{% for x in card.rows %}<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)">
+{% for x in card.rows %}<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)">
  <span><b>{{ x.c.tag }}</b> <span class="small muted">{{ x.c.name }}</span>
   {% if x.thrown %}<div class="small muted">Thrown out: {{ d.thrown[x.c.line] }}</div>{% endif %}</span>
  <span class="small" style="text-align:right">{% if x.thrown %}not counted

@@ -121,6 +121,8 @@ def create_app(config=None):
     import measuring
     import stop_editor as _se
     app.jinja_env.globals.update(near_picker=_se.near_picker)
+    import styleurl
+    app.jinja_env.globals.update(css_url=styleurl.css_url)
     app.jinja_env.globals.update(measure_kinds=measuring.KINDS, measure_collects={
         "drive": ", and where each one is", "tsd": ", and where the checkpoints and out points are",
         "photo": ", and where the photo spots are", "poker": ", and where the card stops are",
@@ -349,7 +351,7 @@ def register_sheet_routes(app):
         icon = lambda size: {"src": url_for("static", filename=f"android-chrome-{size}x{size}.png"),
                              "sizes": f"{size}x{size}", "type": "image/png"}
         return jsonify({"name": "Car Rallys", "short_name": "Car Rallys",
-                        "icons": [icon(192), icon(512)], "theme_color": "#ffffff",
+                        "icons": [icon(192), icon(512)], "theme_color": "#0e3a5f",
                         "background_color": "#ffffff", "display": "browser"})
 
     @app.route("/pdf", methods=["POST"])

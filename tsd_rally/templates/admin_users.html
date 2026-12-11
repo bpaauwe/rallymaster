@@ -34,8 +34,8 @@
    {% for u in people %}<tr{% if sel and sel.id == u.id %} style="background:var(--accent-bg)"{% endif %}>
     <td><a href="{{ url_for('admin.users', u=u.id, q=q or None, filter=f if f != 'all' else None) }}"><strong>{{ u.name }}</strong></a><br><span class="tiny muted">{{ u.email }}</span>
      {% if not u.email_verified_at %}<br><span class="badge warn" style="font-size:12px;margin-top:4px">Email not confirmed</span>{% endif %}
-     {% if u.disabled_at %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:#fee2e2;color:#991b1b">Disabled</span>{% endif %}</td>
-    <td>{% if u.master %}<span class="badge" style="background:#1e3a8a;color:#fff">Master</span>{% elif u.is_site_admin %}<span class="badge tsd">Site admin</span>{% else %}<span class="muted small">User</span>{% endif %}</td>
+     {% if u.disabled_at %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:var(--danger-bg-2);color:var(--danger-ink)">Disabled</span>{% endif %}</td>
+    <td>{% if u.master %}<span class="badge" style="background:var(--accent-ink);color:var(--on-fill)">Master</span>{% elif u.is_site_admin %}<span class="badge tsd">Site admin</span>{% else %}<span class="muted small">User</span>{% endif %}</td>
     <td class="small">{{ u.clubs }}</td><td>{{ u.n_routes }}</td>
     <td class="small muted">{{ u.last_login_at[:10] if u.last_login_at else 'Never' }}</td></tr>
    {% else %}<tr><td colspan="5" class="muted">No users match.</td></tr>{% endfor %}
@@ -89,13 +89,13 @@
   </form>
 
   {% if not sel.master and sel.id != g.user.id %}
-  <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:8px;padding-top:12px;border-top:1px solid #f1f5f9"
+  <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:8px;padding-top:12px;border-top:1px solid var(--line-soft)"
         onsubmit="return confirm('Delete the account {{ sel.email }}? This can\'t be undone.')">{{ hidden() }}
-   <strong style="color:#991b1b">Delete account</strong>
+   <strong style="color:var(--danger-ink)">Delete account</strong>
    <span class="small muted">{{ sel.n_routes }} route{{ '' if sel.n_routes == 1 else 's' }} owned. For a real person, give their routes to someone; for spam or a bot, delete everything they made.</span>
    <div class="row" style="gap:6px"><label class="vh" for="routes-to">Their routes</label>
     <select id="routes-to" name="routes" style="flex:1 1 200px"><option value="me">Move their routes to me</option><option value="club">Move their routes to their club's admin</option><option value="delete">Delete their routes and uploads too (spam)</option></select>
-    <button class="small" name="action" value="delete" style="background:#991b1b;border-color:#991b1b;color:#fff">Delete</button></div>
+    <button class="small" name="action" value="delete" style="background:var(--danger-ink);border-color:var(--danger-ink);color:var(--on-fill)">Delete</button></div>
    <span class="tiny muted">Routes that an event uses are never deleted; they move to you.</span>
   </form>{% endif %}
   {% endif %}

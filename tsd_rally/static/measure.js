@@ -184,7 +184,7 @@
     done.replaceChildren();
     const list = st.taps.filter(t => !t.auto).map(t => ({ t, x: walk.find(y => y.key === t.key) }))
       .concat(Object.keys(st.extra).map(k => ({ t: st.extra[k], x: allStops.find(y => y.key === k) })));
-    if (!list.length) { const p = document.createElement('p'); p.style.color = '#64748b'; p.textContent = 'Nothing measured yet.'; done.append(p); }
+    if (!list.length) { const p = document.createElement('p'); p.style.color = 'var(--subtle)'; p.textContent = 'Nothing measured yet.'; done.append(p); }
     list.reverse().forEach(({ t, x }) => {
       if (!x) return;
       const d = document.createElement('div');

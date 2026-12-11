@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% set nav = 'events' %}
 {% block title %}Stop QR codes - {{ e.title }}{% endblock %}
 {% block main %}
-<style>.codes{display:grid;grid-template-columns:repeat(2,1fr);gap:18px} .code-card{border:2px dashed #94a3b8;border-radius:14px;padding:18px;text-align:center;break-inside:avoid}
+<style>.codes{display:grid;grid-template-columns:repeat(2,1fr);gap:18px} .code-card{border:2px dashed var(--faint);border-radius:14px;padding:18px;text-align:center;break-inside:avoid}
  .code-card svg{width:220px;height:220px} .code-card h2{margin:6px 0 4px} @media print{.noprint,nav.site-nav,header{display:none!important} .codes{gap:10px}}</style>
 <div class="noprint">
 <nav class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / stop QR codes</nav>

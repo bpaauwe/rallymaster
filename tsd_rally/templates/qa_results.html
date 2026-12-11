@@ -41,7 +41,7 @@
   <tbody>{% for s in d.questions %}{% set c = d.cells[r.team_id][s.key] %}<tr>
    <td><strong>{{ s.key }}</strong></td>
    <td>{% if c.photo and can_see_photos %}<a href="{{ url_for('qa.proof', name=c.photo) }}" target="_blank" rel="noopener">a photo</a>{% elif c.text %}{{ c.text }}{% else %}<span class="muted">no answer</span>{% endif %}
-    {% if c.verdict == 'right' %} <span class="verdict" style="color:#166534">✓</span>{% elif c.verdict == 'wrong' %} <span style="color:#991b1b">✗</span>{% elif c.verdict == 'pending' %} <span class="badge warn">to grade</span>{% endif %}</td>
+    {% if c.verdict == 'right' %} <span class="verdict" style="color:var(--ok)">✓</span>{% elif c.verdict == 'wrong' %} <span style="color:var(--danger-ink)">✗</span>{% elif c.verdict == 'pending' %} <span class="badge warn">to grade</span>{% endif %}</td>
    <td style="text-align:right">{{ c.points }}</td></tr>{% endfor %}</tbody></table></div>
 </dialog>
 {% endfor %}

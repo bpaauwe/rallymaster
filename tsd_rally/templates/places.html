@@ -14,7 +14,7 @@
  </div>
 {% endmacro %}
 {% block main %}
-<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+<link rel="stylesheet" href="{{ css_url('stop-editor.css') }}">
 {% if sel %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
 <div class="se{% if sel %} se-has-sel{% endif %}">
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}

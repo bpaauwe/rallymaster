@@ -2,7 +2,7 @@
 {% block title %}{% if sel %}{{ sel.key }} - {% endif %}Questions - {{ route.name }} - Car Rallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
-<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+<link rel="stylesheet" href="{{ css_url('stop-editor.css') }}">
 <div class="se{% if sel %} se-has-sel{% endif %}">
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 {{ route_crumbs(route, 'questions', 'se-crumbs') }}

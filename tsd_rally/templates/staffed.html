@@ -3,11 +3,11 @@
 {% block title %}{% if sel %}{{ sel.text or sel.key }} - {% endif %}Staffed stops - {{ e.title }}{% endblock %}
 {% block main %}
 <style>.st{max-width:32rem;margin:0 auto} .st .row-t{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);
- border-radius:10px;background:#fff;margin-top:8px} .st .row-t.done{background:#f8fafc} .st .row-t button{min-width:84px;height:44px}
- .st .pc{display:inline-block;position:relative;width:34px;height:48px;border-radius:5px;background:#fff;border:1px solid #cbd5e1;font:700 12px/1 Georgia,serif;color:#111;vertical-align:middle}
- .st .pc.red{color:#c0262d} .st .pc .tl{position:absolute;left:3px;top:3px;text-align:center;line-height:1.05} .st .pc .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px}
- .st .pc.back{background:repeating-linear-gradient(45deg,#1d4ed8 0 6px,#1e40af 6px 12px);border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1}
- .st .stoplink{display:flex;justify-content:space-between;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:8px;text-decoration:none;color:var(--ink)}</style>
+ border-radius:10px;background:var(--card);margin-top:8px} .st .row-t.done{background:var(--bg)} .st .row-t button{min-width:84px;height:44px}
+ .st .pc{display:inline-block;position:relative;width:34px;height:48px;border-radius:5px;background:var(--card);border:1px solid var(--line2);font:700 12px/1 Georgia,serif;color:var(--card-ink);vertical-align:middle}
+ .st .pc.red{color:var(--suit-red)} .st .pc .tl{position:absolute;left:3px;top:3px;text-align:center;line-height:1.05} .st .pc .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px}
+ .st .pc.back{background:repeating-linear-gradient(45deg,var(--accent) 0 6px,var(--accent-ink) 6px 12px);border:2px solid var(--white);box-shadow:0 0 0 1px var(--line2)}
+ .st .stoplink{display:flex;justify-content:space-between;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:8px;text-decoration:none;color:var(--ink)}</style>
 <div class="st">
 <nav class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / staffed stops</nav>
 {% if not sel %}

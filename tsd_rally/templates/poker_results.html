@@ -15,7 +15,7 @@
 
 <section class="card" style="padding:0"><div class="scroll"><table class="list">
  <thead><tr><th>Place</th><th>Car</th><th>Team</th><th>Best five</th><th>Hand</th><th>Other cards</th><th></th></tr></thead>
- <tbody>{% for r in d.rows %}<tr{% if r.tie is not none and d.ties[r.tie].open %} style="background:#fffbeb"{% endif %}>
+ <tbody>{% for r in d.rows %}<tr{% if r.tie is not none and d.ties[r.tie].open %} style="background:var(--warn-bg-soft)"{% endif %}>
   <td><strong>{{ r.place_label }}</strong></td><td>{{ r.team.car_no or '' }}</td>
   <td>{{ r.team.name }}{% if r.team.prerun %} <span class="badge warn">Test</span>{% endif %}</td>
   <td><span class="cards-row">{% for c in r.five %}{{ pc(c, 'sm') }}{% endfor %}</span></td>
@@ -26,7 +26,7 @@
 
 {% if d.ties %}<h2 style="margin:22px 0 8px" id="{{ 'ties' if not d.open_ties else 'tie-list' }}">Exact ties</h2>{% endif %}
 {% for t in d.ties %}{% set ti = loop.index0 %}
-<section class="card stack" style="gap:10px;margin-bottom:12px{% if t.open %};border-color:#fcd34d;background:#fffbeb{% endif %}">
+<section class="card stack" style="gap:10px;margin-bottom:12px{% if t.open %};border-color:var(--warn-line);background:var(--warn-bg-soft){% endif %}">
  <div class="row between"><b>Tie for {{ t.label }}: {% for r in t.teams %}{% if r.team.car_no %}Car {{ r.team.car_no }}{% else %}{{ r.team.name }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %} ({{ t.teams[0].name }})</b>
   <span class="small muted">{% if t.manual %}Order set by hand{% elif t.shared %}They share the place{% elif t.open %}Draw-off: round {{ t.next_round }} next{% else %}Settled by the draw-off{% endif %}</span></div>
  {% if t.rounds %}<table class="list"><thead><tr><th>Team</th>{% for k in t.rounds %}<th>Round {{ loop.index }}</th>{% endfor %}<th>Place</th></tr></thead><tbody>

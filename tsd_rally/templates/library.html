@@ -57,7 +57,7 @@
      <span class="badge {{ r.kind }}">{{ r.kind_label }}</span><span class="badge plain">{{ r.vis_label }}</span>
      {% if r.difficulty %}<span class="badge plain">{{ r.difficulty|capitalize }}</span>{% endif %}
     </div>
-    <div class="row small" style="gap:4px 18px;color:#334155">
+    <div class="row small" style="gap:4px 18px;color:var(--ink-2)">
      {% if r.area %}<span>{{ r.area }}</span>{% endif %}
      {% if r.eff_distance is not none %}<span><strong>{{ '%.1f'|format(r.eff_distance) }}</strong> mi</span>{% endif %}
      {% if r.time %}<span><strong>{{ r.time }}</strong></span>{% endif %}

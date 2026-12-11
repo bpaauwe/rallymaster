@@ -6,15 +6,15 @@
 {% block title %}{% if sel %}{{ sel.n }} - {% endif %}Checkpoints - {{ route.name }} - Car Rallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
-<link rel="stylesheet" href="{{ url_for('static', filename='stop-editor.css') }}">
+<link rel="stylesheet" href="{{ css_url('stop-editor.css') }}">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
- .cp-pin{background:#ea580c;color:#fff;border:2px solid #fff;border-radius:12px;box-shadow:0 1px 3px #0004;font:700 10px/18px Inter,Arial;text-align:center;white-space:nowrap;padding:0 4px}
- .cp-pin.outpoint{background:#0f172a} .cp-pin.off{background:#b91c1c} .cp-pin.check{background:#64748b} .cp-pin.sel{outline:3px solid #2563eb}
+ .cp-pin{background:var(--attn-strong);color:var(--on-fill);border:2px solid var(--white);border-radius:12px;box-shadow:var(--shadow-pin);font:700 10px/18px Inter,Arial;text-align:center;white-space:nowrap;padding:0 4px}
+ .cp-pin.outpoint{background:var(--navy-950)} .cp-pin.off{background:var(--danger)} .cp-pin.check{background:var(--subtle)} .cp-pin.sel{outline:3px solid var(--accent)}
  #cp-map{height:420px;border-radius:12px;border:1px solid var(--line);margin:0 0 14px}
  .se-list .num.cp{width:auto;min-width:34px;padding:0 6px;font-size:13px}
- .se-list .num.outpoint{background:#0f172a;color:#fff} .se-list .num.off{background:#fee2e2;color:#991b1b} .se-list .num.check{background:#f1f5f9;color:#475569}
- .se-list li.none .meta{color:#b45309}
+ .se-list .num.outpoint{background:var(--navy-950);color:var(--on-fill)} .se-list .num.off{background:var(--danger-bg-2);color:var(--danger-ink)} .se-list .num.check{background:var(--surface-2);color:var(--muted)}
+ .se-list li.none .meta{color:var(--warn)}
 </style>
 <div class="se{% if sel %} se-has-sel{% endif %}">
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}

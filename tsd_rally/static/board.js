@@ -72,8 +72,8 @@
     const acts = el('span', { class: 'acts' });
     let what;
     if (f.type === 'answer') {
-      const mark = { right: el('span', { style: 'color:#166534;font-weight:600', text: ' \u2713' }),
-                     wrong: el('span', { style: 'color:#991b1b;font-weight:600', text: ' \u2717' }),
+      const mark = { right: el('span', { style: 'color:var(--ok);font-weight:600', text: ' \u2713' }),
+                     wrong: el('span', { style: 'color:var(--danger-ink);font-weight:600', text: ' \u2717' }),
                      pending: el('span', { class: 'badge warn', style: 'margin-left:6px', text: 'To grade' }),
                      replaced: el('span', { class: 'muted', text: ' (replaced by a later answer)' }) }[f.verdict] || '';
       what = el('span', {}, el('strong', { text: f.team }), f.test ? el('span', { class: 'badge warn', style: 'margin-left:6px', text: 'Test' }) : '',
@@ -414,7 +414,7 @@
     const pts = [];
     if (data.area) {
       const [s, w, n, e] = data.area;
-      L.rectangle([[s, w], [n, e]], { color: '#1d4ed8', weight: 3, dashArray: '8 6', fillOpacity: 0.04, interactive: false }).addTo(layer);
+      L.rectangle([[s, w], [n, e]], { color: '#1f5f93', weight: 3, dashArray: '8 6', fillOpacity: 0.04, interactive: false }).addTo(layer);
       pts.push([s, w], [n, e]);
     }
     // stops: a dark label on the point; teams: a pin standing above the point, so both stay visible

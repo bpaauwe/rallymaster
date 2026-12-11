@@ -9,70 +9,60 @@
  .tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
  .tile span{display:block;font-size:13px;color:var(--muted)} .tile strong{font-size:28px;line-height:1.2}
  .tile small{font-size:14px;color:var(--muted);font-weight:400}
- .tile.warn{background:#fff7ed;border-color:#fdba74} .tile.warn span,.tile.warn strong{color:#9a3412}
+ .tile.warn{background:var(--attn-bg);border-color:var(--attn-line)} .tile.warn span,.tile.warn strong{color:var(--attn)}
  .board-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;align-items:start}
  @media (max-width:900px){.board-grid{grid-template-columns:1fr}}
- #map{height:560px;border-radius:10px;border:1px solid var(--line);background:#e8ece6}
+ #map{height:560px;border-radius:10px;border:1px solid var(--line);background:var(--map-bg)}
  .map-note{font-size:13px;color:var(--muted);margin:6px 2px 0}
  .feed{padding:0;overflow:hidden} .feed h2{margin:0;padding:14px 16px;font-size:18px;border-bottom:1px solid var(--line)}
  .feed ol{list-style:none;margin:0;padding:0;max-height:520px;overflow:auto}
- .feed li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:4px 10px;padding:10px 16px;border-bottom:1px solid #f1f5f9;font-size:14px}
+ .feed li{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:4px 10px;padding:10px 16px;border-bottom:1px solid var(--line-soft);font-size:14px}
  .feed li .t{color:var(--muted);white-space:nowrap} .feed li .acts{display:flex;gap:10px;align-items:start;white-space:nowrap}
  .feed li .acts button{font-size:13px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer}
- .feed li.signup{background:#f8fafc}
- .feed li.to-grade{background:#fff7ed;box-shadow:inset 4px 0 0 #f97316}
+ .feed li.signup{background:var(--bg)}
+ .feed li.to-grade{background:var(--attn-bg);box-shadow:inset 4px 0 0 var(--attn-strong)}
  .feed li.replaced{opacity:.55}
- .feed .acts button.grade{font-size:13px;padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
+ .feed .acts button.grade{font-size:13px;padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:var(--on-fill);text-decoration:none}
  .feed ol.teams-list{max-height:none}
  .teams-list li.team-row{display:block;padding:0;border-bottom:1px solid var(--line)}
- .teams-list li.team-row.to-grade{background:#fff7ed;box-shadow:inset 4px 0 0 #f97316}
+ .teams-list li.team-row.to-grade{background:var(--attn-bg);box-shadow:inset 4px 0 0 var(--attn-strong)}
  .team-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:10px 16px;font-size:15px}
  .team-head .who{cursor:pointer;width:17rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  @media (max-width:700px){.team-head .who{width:auto}}
- .team-head .count{font-variant-numeric:tabular-nums;font-weight:600;background:#eef0f2;border-radius:6px;padding:1px 8px;font-size:14px}
+ .team-head .count{font-variant-numeric:tabular-nums;font-weight:600;background:var(--surface-2);border-radius:6px;padding:1px 8px;font-size:14px}
  .team-head .pts{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
- .team-head .stale{color:#9a3412;font-size:13px}
+ .team-head .stale{color:var(--attn);font-size:13px}
  .team-head .card-chips{display:inline-flex;gap:3px;min-width:12rem} .team-head .hand{min-width:11rem;font-size:14px}
  .team-head .acts{margin-left:auto}
- .team-head .count.off{background:#fee2e2;color:#991b1b} .team-head .mk-total{font-weight:700;font-variant-numeric:tabular-nums;min-width:4.5rem}
+ .team-head .count.off{background:var(--danger-bg-2);color:var(--danger-ink)} .team-head .mk-total{font-weight:700;font-variant-numeric:tabular-nums;min-width:4.5rem}
  .mk-chips{display:flex;flex-wrap:wrap;gap:4px;padding:0 16px 12px}
- .mk-chip{font:700 12px/1 Inter,system-ui,sans-serif;border:1.5px solid #111;border-radius:4px;padding:3px 5px;background:#fde047;color:#111}
- .mk-chip.off{box-shadow:inset 0 -3px 0 #dc2626} .mk-chip.msg{background:#fef9c3;border-color:#a3a3a3;color:#525252} .mk-chip.hand{border-style:dashed}
+ .mk-chip{font:700 12px/1 Inter,system-ui,sans-serif;border:1.5px solid var(--card-ink);border-radius:4px;padding:3px 5px;background:var(--marker-sign);color:var(--card-ink)}
+ .mk-chip.off{box-shadow:inset 0 -3px 0 var(--danger-strong)} .mk-chip.msg{background:var(--warn-bg);border-color:var(--faint);color:var(--muted)} .mk-chip.hand{border-style:dashed}
  .flags{display:inline-flex;flex-wrap:wrap;gap:4px 12px}
- .tr-dots{display:inline-flex;gap:3px;align-items:center} .tr-dots i{width:13px;height:13px;border-radius:50%;background:#e2e8f0;display:inline-block}
- .tr-dots i.found{background:#16a34a} .tr-dots i.help{background:#f59e0b} .tr-dots i.current{background:#1d4ed8;box-shadow:0 0 0 3px #1d4ed833}
- .tr-dots i.lost{background:#1e293b} .tr-look{min-width:9rem;color:#334155}
- .stop-pin.on{background:#15803d} .stop-pin.off{background:#dc2626} .stop-pin.msg{background:#737373}
- .card-chip{font:700 13px Georgia,serif;border:1px solid #cbd5e1;border-radius:4px;padding:2px 4px;background:#fff;color:#111;min-width:24px;text-align:center}
- .card-chip.red{color:#c0262d}
- .team-answers .ev{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:4px 10px;padding:6px 0;border-top:1px solid #f1f5f9;font-size:14px}
- .team-answers .ev .what{color:#9a3412} .team-answers .ev .what.none{color:var(--muted)}
- .expander{width:28px;height:28px;padding:0;border:1px solid var(--line2);border-radius:6px;background:#fff;position:relative;flex:none}
+ .tr-dots{display:inline-flex;gap:3px;align-items:center} .tr-dots i{width:13px;height:13px;border-radius:50%;background:var(--line);display:inline-block}
+ .tr-dots i.found{background:var(--ok-strong)} .tr-dots i.help{background:var(--warn-strong)} .tr-dots i.current{background:var(--accent);box-shadow:0 0 0 3px var(--ring-accent)}
+ .tr-dots i.lost{background:var(--navy-900)} .tr-look{min-width:9rem;color:var(--ink-2)}
+ .card-chip{font:700 13px Georgia,serif;border:1px solid var(--line2);border-radius:4px;padding:2px 4px;background:var(--card);color:var(--card-ink);min-width:24px;text-align:center}
+ .card-chip.red{color:var(--suit-red)}
+ .team-answers .ev{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:4px 10px;padding:6px 0;border-top:1px solid var(--line-soft);font-size:14px}
+ .team-answers .ev .what{color:var(--attn)} .team-answers .ev .what.none{color:var(--muted)}
+ .expander{width:28px;height:28px;padding:0;border:1px solid var(--line2);border-radius:6px;background:var(--card);position:relative;flex:none}
  .expander::before{content:"";position:absolute;left:10px;top:8px;border-left:8px solid var(--muted);border-top:6px solid transparent;border-bottom:6px solid transparent;transition:transform .15s}
  .expander[aria-expanded=true]::before{transform:rotate(90deg)}
- .team-answers{padding:0 16px 12px 54px;background:#fff}
- .team-answers .ans{display:grid;grid-template-columns:36px minmax(0,1fr) 70px auto;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid #f1f5f9;font-size:14px}
- .team-answers .ans.to-grade{background:#fff7ed;margin:0 -8px;padding:8px}
+ .team-answers{padding:0 16px 12px 54px;background:var(--card)}
+ .team-answers .ans{display:grid;grid-template-columns:36px minmax(0,1fr) 70px auto;gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--line-soft);font-size:14px}
+ .team-answers .ans.to-grade{background:var(--attn-bg);margin:0 -8px;padding:8px}
  .team-answers .k{font-weight:700} .team-answers .t{color:var(--muted);font-size:13px;white-space:nowrap}
- .team-answers .v.right{color:#166534;font-weight:700} .team-answers .v.wrong{color:#991b1b;font-weight:700}
+ .team-answers .v.right{color:var(--ok);font-weight:700} .team-answers .v.wrong{color:var(--danger-ink);font-weight:700}
  .team-answers .acts{display:flex;gap:10px}
  .team-answers .acts button{font-size:13px;padding:0;border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer}
- .team-answers .acts button.grade,.feed .acts button.grade{padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:#fff;text-decoration:none}
- .to-grade-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #fed7aa;background:#fff7ed;font-size:14px}
- .to-grade-row button{font-size:13px;padding:4px 10px;border:1px solid #f97316;border-radius:999px;background:#fff;color:#9a3412;font-weight:600}
+ .team-answers .acts button.grade,.feed .acts button.grade{padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:var(--on-fill);text-decoration:none}
+ .to-grade-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--attn-line);background:var(--attn-bg);font-size:14px}
+ .to-grade-row button{font-size:13px;padding:4px 10px;border:1px solid var(--attn-strong);border-radius:999px;background:var(--card);color:var(--attn);font-weight:600}
  dialog.grade-popup{width:min(46rem,calc(100vw - 32px))} .feed .empty{display:block;padding:16px;color:var(--muted)}
- .alert{background:#fff7ed;border-bottom:1px solid #fed7aa;padding:12px 16px;font-size:14px}
+ .alert{background:var(--attn-bg);border-bottom:1px solid var(--attn-line);padding:12px 16px;font-size:14px}
  .alert .row{margin-top:8px}
- .car-pin{position:relative;width:28px;height:36px}
- .car-pin b{position:absolute;top:0;left:0;display:flex;align-items:center;justify-content:center;width:28px;height:28px;box-sizing:border-box;
-  border-radius:50%;background:#1d4ed8;color:#fff;font:700 12px system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006}
- .car-pin::after{content:"";position:absolute;left:10px;top:25px;border:4px solid transparent;border-top:9px solid #1d4ed8}
- .car-pin.stale b{background:#c2410c} .car-pin.stale::after{border-top-color:#c2410c}
- .car-pin.out b{background:#b91c1c} .car-pin.out::after{border-top-color:#b91c1c} .team-head .stale.out{color:#b91c1c;font-weight:600}
- .stop-pin{transform:translate(-50%,-50%);display:inline-block;padding:2px 6px;border-radius:6px;background:#111827;color:#fff;
-  font:700 11px system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 3px #0005;white-space:nowrap}
- .legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin:0 2px 8px}
- .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+ .team-head .stale.out{color:var(--danger);font-weight:600}
  dialog.popup form.stack label.f span{font-weight:600}
 </style>
 
@@ -90,7 +80,7 @@
 
 <div class="board-grid">
  {% if data.map %}<div>
-  <div class="legend"><span><i style="background:#1d4ed8"></i>Team</span><span><i style="background:#c2410c"></i>Not seen {{ data.stale_min }}+ min</span>{% if data.area %}<span><i style="background:#b91c1c"></i>Outside the area</span>{% endif %}{% if data.kind == 'markers' %}<span><i style="background:#15803d"></i>On course</span><span><i style="background:#dc2626"></i>Off course</span><span><i style="background:#737373"></i>Message only</span>{% else %}<span><i style="background:#111827"></i>{{ data.stop_word|capitalize }}</span>{% endif %}</div>
+  <div class="legend"><span><i class="car"></i>Team</span><span><i class="stale"></i>Not seen {{ data.stale_min }}+ min</span>{% if data.area %}<span><i class="out"></i>Outside the area</span>{% endif %}{% if data.kind == 'markers' %}<span><i class="on"></i>On course</span><span><i class="off"></i>Off course</span><span><i class="msg"></i>Message only</span>{% else %}<span><i class="stop"></i>{{ data.stop_word|capitalize }}</span>{% endif %}</div>
   <div id="map" role="img" aria-label="Map of the {{ data.stop_word }}s and where each team last checked in"></div>
   <p class="map-note">{% if data.kind == 'trail' %}Places: green found · amber found with help · blue looking now · dark the team asked the way to the finish. {% endif %}{% if data.area %}The dashed rectangle is the event area; a red pin is a team outside it. {% endif %}{% if data.kind == 'tsd' %}Checkpoints are shown to organizers and helpers only, never on the teams' phones. A car more than 30 s off at its last checkpoint is flagged, as is one that passed an off-course checkpoint or shares a NEXTMIN out time. {% endif %}{% if data.kind in ('poker', 'markers', 'trail', 'tsd') or data.area %}Teams are shown where their phones last sent a position (or their last check-in). Phones send positions only while the event runs.{% else %}Teams are shown where they last checked in. Their phones send nothing between {{ data.stop_word }}s.{% endif %}</p>
  </div>{% endif %}

@@ -4,9 +4,9 @@
 {# A car's TSD times (tsd_results.team_times): every checkpoint, how it's timed, when the car was due and passed,
    and the points; Set by hand… with the car's track near the checkpoint as evidence. #}
 <style>
- .tsd-res td,.tsd-res th{white-space:nowrap;font-variant-numeric:tabular-nums} .tsd-res td.hand{background:#fef3c7}
- .tsd-res td.z{color:#15803d;font-weight:700} .tsd-res tr.thrown td{color:#94a3b8} .tsd-res tr.thrown td.tag{text-decoration:line-through}
- .tsd-res tr:target td{background:#eff6ff}
+ .tsd-res td,.tsd-res th{white-space:nowrap;font-variant-numeric:tabular-nums} .tsd-res td.hand{background:var(--warn-bg)}
+ .tsd-res td.z{color:var(--ok);font-weight:700} .tsd-res tr.thrown td{color:var(--faint)} .tsd-res tr.thrown td.tag{text-decoration:line-through}
+ .tsd-res tr:target td{background:var(--accent-bg)}
  .tsd-set{display:grid;grid-template-columns:7rem 1fr;gap:10px 12px;align-items:center}
 </style>
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> /

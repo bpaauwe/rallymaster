@@ -3,9 +3,9 @@
 {% block title %}Places - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
 {% block main %}
 <style>
- tr.tr-cur td:first-child{box-shadow:inset 4px 0 0 #1d4ed8} tr.tr-not td{color:var(--muted)} tr.tr-not td b{color:var(--ink,#111)}
+ tr.tr-cur td:first-child{box-shadow:inset 4px 0 0 var(--accent)} tr.tr-not td{color:var(--muted)} tr.tr-not td b{color:var(--ink)}
  .rm summary{cursor:pointer;color:var(--accent);font-size:13px} .rm form,.mk form{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
- .tr-n{display:inline-block;min-width:1.8rem;text-align:center;font-weight:700;color:#475569}
+ .tr-n{display:inline-block;min-width:1.8rem;text-align:center;font-weight:700;color:var(--muted)}
 </style>
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> /
  <a href="{{ back[0] }}">{{ back[1] }}</a> / places</nav>
