@@ -65,6 +65,7 @@
  </div>
  {% elif a.featured %}<p class="lib-back"><a class="lp-more" href="{{ url_for('library.index', q='') }}">All routes {{ icon('arrow') }}</a></p>{% endif %}
  {% if a.featured %}<input type="hidden" name="featured" value="1">{% endif %}
+ <div class="lib-panel">
  <div class="lib-search">
   <label class="lib-q"><span class="vh">Search routes</span>{{ icon('search') }}
    <input id="q" type="search" name="q" value="{{ a.q }}" placeholder="Search routes, towns, roads or clubs"></label>
@@ -106,10 +107,11 @@
    <div class="row"><button class="primary">Apply filters</button><a class="small" href="{{ url_for('library.index') }}">Clear all</a></div>
   </div>
  </details>
+ </div>
 </form>
 
  {% if not landing %}<div class="row between muted small lib-count"><span><strong class="t-ink">{{ total }} route{{ '' if total == 1 else 's' }}</strong>
-  {% if not g.user %} · public group drives. <a href="{{ url_for('auth.login') }}">Sign in</a> to see TSD rallies and other events, your club's routes and your own.{% endif %}</span>
+</span>
   {% if pages > 1 %}<span>Page {{ page }} of {{ pages }}</span>{% endif %}</div>{% endif %}
  <ul class="lib-list">
   {% for r in routes %}

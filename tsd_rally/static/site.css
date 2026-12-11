@@ -44,7 +44,7 @@
  /* Surfaces and lines */
  --bg:#f3f6f9; --card:var(--white); --surface-2:var(--gray-100);
  --line:var(--brand-gray); --line2:var(--gray-300); --line-soft:var(--gray-100);
- --map-bg:#e9ece4;
+ --map-bg:#e9ece4; --band:#e4eaf1;   /* a slightly darker panel on --bg */
 
  /* Interaction */
  --accent:var(--navy);           /* primary buttons, selected states */
@@ -393,8 +393,7 @@ details.fold>summary .summary-action{margin-left:auto}
    column so the white text stays readable on wide screens too. */
 .hero{position:relative;display:flex;align-items:center;min-height:clamp(300px,34vw,470px);color:var(--on-fill);
  background:linear-gradient(90deg,var(--hero-shade-1) calc(max(0px,50% - 620px) + 120px),var(--hero-shade-2) calc(max(0px,50% - 620px) + 520px),
-  transparent calc(max(0px,50% - 620px) + 820px)),url(hero.jpg) 70% center/cover;
- border-bottom:4px solid var(--highlight)}
+  transparent calc(max(0px,50% - 620px) + 820px)),url(hero.jpg) 70% center/cover}
 .hero-in{max-width:1240px;width:100%;margin:0 auto;padding:40px 24px;box-sizing:border-box}
 .site .hero h1{margin:0;font:800 italic clamp(38px,5vw,68px)/1.05 var(--font);letter-spacing:-.01em;color:var(--on-fill);text-shadow:0 2px 6px var(--hero-shade-1)}
 .hero h1 em{color:var(--brand-orange)}
@@ -469,7 +468,10 @@ details.fold>summary .summary-action{margin-left:auto}
  font-weight:700;font-size:15px;color:var(--heading);text-decoration:none}
 .site a.feat-print:hover{background:var(--accent-bg);color:var(--link)} .feat-print .ic{font-size:19px}
 @media (max-width:560px){.feat-photo{aspect-ratio:5/2}}   /* one card on a phone: keep it short */
-/* Route search */
+/* Route search: the search bar and More filters sit on a slightly darker panel */
+.lib-panel{padding:16px 18px;background:var(--band);border:1px solid var(--line);border-radius:var(--radius-xl)}
+.lib-more>summary{margin-top:2px}
+@media (max-width:640px){.lib-panel{padding:12px}}
 .lib-search{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
 .lib-q{flex:1 1 320px;position:relative;display:flex}
 .lib-q .ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--subtle);font-size:18px}
