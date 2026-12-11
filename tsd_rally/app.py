@@ -265,7 +265,13 @@ def editor_context(name="", kind=None):
                if k in kinds.KINDS}
     samples[kind] = {"text": ex["text"], "title": ex["title"], "subtitle": ex["subtitle"]}
     import routeinfo
-    type_options = [{"key": k, "label": l, "layout": kinds.layout(k)} for k, l in routeinfo.KIND_LABELS.items()]
+    import perms
+    from flask import g
+    # a visitor who isn't in a club makes TSD rallies and group drives: they work on paper, while the live types
+    # need an event, which only clubs run (a route of a live type keeps its own type, as the template adds it)
+    member = perms.is_member(g.get("user"))
+    type_options = [{"key": k, "label": l, "layout": kinds.layout(k)} for k, l in routeinfo.KIND_LABELS.items()
+                    if member or k in ("tsd", "drive")]
     return dict(sample=ex["text"], today=date.today().isoformat(), form=ex, kind=kind, samples=samples,
                 type_options=type_options, layout=kinds.layout(kind), kind_label=kinds.label(kind))
 

@@ -25,7 +25,7 @@
  <form method="post" action="{{ back.switch_url }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="primary" name="action" value="latest">Use version {{ back.latest }} for the event</button></form></div>{% endif %}
 
-<details class="acc" id="route-details" open>
+<details class="acc" id="route-details"{% if not route %} open{% endif %}>
  <summary>Route details <span style="font-weight:400;opacity:.75;font-size:14px">· about the route itself, whatever event runs it</span></summary>
  <div class="rd">
   <label class="f"><span>Route name</span><input id="title" name="title" form="route-form" value="{{ r.name }}" required placeholder="Autumn Classic - Route 2"></label>
@@ -74,3 +74,5 @@
   {% endif %}
  </div>
 </details>
+{# Closed when editing a route (its details seldom change): a detail Save can't send yet opens it. #}
+<script>document.getElementById('route-details').addEventListener('invalid', e => { e.currentTarget.open = true; }, true);</script>

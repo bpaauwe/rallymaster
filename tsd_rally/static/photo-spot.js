@@ -184,6 +184,8 @@
     if (typeof L === 'undefined') return false;
     if (!map) {
       $('map').hidden = false;
+      const wait = $('map-wait');
+      if (wait) { if (wait._place) wait._place.remove(); wait.hidden = true; }
       map = L.map('map').setView([lat, lon], 18);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
@@ -242,7 +244,15 @@
   [F.lat, F.lon].forEach(el => el.addEventListener('change', showOriginal));
   [F.lat, F.lon, A.lat].forEach(el => el.addEventListener('input', e => {
     split(el, e);
-    if (el === A.lat) return;
+    // pasted (or set by a script), the pins show at once: not only when the field is left, which on a tap
+    // on Save would move the page under the tap, and Save would need a second one
+    const typed = e.inputType && e.inputType.startsWith('insertText') || e.inputType && e.inputType.startsWith('delete');
+    if (el === A.lat) {
+      const la = num(A.lat.value), lo = num(A.lon.value);
+      if (!typed && la !== null && lo !== null) placeAdjusted(la, lo);
+      return;
+    }
+    if (!typed) showOriginal();
     F.acc.value = F.spread.value = F.n.value = '';
     const sum = $('gps-summary');
     if (sum) {

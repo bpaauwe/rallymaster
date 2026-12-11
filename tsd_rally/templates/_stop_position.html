@@ -16,6 +16,8 @@
     </div>
     <span class="hint">Paste both into Latitude as copied from a map ("38.7421, -120.7987") and they're split for you.</span></div>
    <div id="map" class="spot-map" hidden></div>
+   {# holds the map's place until there's a position, so the page doesn't move under a tap (on Save) when it shows #}
+   <div id="map-wait" class="spot-map spot-wait"><span>The map shows here once there's a position: capture it, or type or paste it above.</span></div>
    <div class="coords"><b class="small">Pin <span class="muted" style="font-weight:400">(optional)</span></b>
     <div class="two">
      <label class="f"><span>Pin latitude</span><input id="adj_lat" name="adj_lat" inputmode="decimal" value="{{ val('adj_lat') }}"></label>

@@ -1,0 +1,45 @@
+"""1.3.1: route details closed when editing, no author in the library list, only TSD rallies and group drives
+in the editor for people outside a club, Make routes, no second Tutorial link, and the stop editors' map."""
+from test_route_management import make_route, row
+
+ROUTE = "[RALLY]\nOUTPOINT | 0.00 | Out | TOD 09:50 | 30\n2.00 | Left at the Y | | | | CP 1\n"
+
+
+def test_route_details_closed_when_editing(client, make_club):
+    bob = client().signup("Bob", "bob@example.com")
+    assert '<details class="acc" id="route-details" open>' in bob.get("/routes/new").data.decode()
+    rid = make_route(bob, "Loop", ROUTE, kind="tsd")
+    page = bob.get(f"/routes/{rid}/edit").data.decode()
+    assert '<details class="acc" id="route-details">' in page and "addEventListener('invalid'" in page
+
+
+def test_library_list_has_no_author(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Loop", ROUTE, kind="tsd", visibility="public")
+    with app.app_context():
+        import db
+        db.run("UPDATE routes SET author_name = 'Ann Author' WHERE id = ?", rid)
+    page = client().get("/").data.decode()
+    assert "Loop" in page and "Ann Author" not in page and ">By " not in page
+
+
+def test_editor_types_menu_and_tutorial_link(client, make_club):
+    anon = client()
+    page = anon.get("/editor").data.decode()
+    assert 'value="tsd"' in page and 'value="drive"' in page and 'value="photo"' not in page and 'value="markers"' not in page
+    assert ">Make routes</a>" in page and ">Make sheets<" not in page
+    assert 'class="tut"' not in page
+    assert 'value="photo"' in anon.get("/editor?example=photo").data.decode()       # the example's own type stays
+    bob = client().signup("Bob", "bob@example.com")
+    assert 'value="photo"' not in bob.get("/routes/new").data.decode()
+    make_club("Example SCC", "bob@example.com")
+    page = bob.get("/routes/new").data.decode()
+    assert 'value="photo"' in page and 'value="trail"' in page
+
+
+def test_stop_editors_hold_the_maps_place(client):
+    from examples import MARKERS
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Markers", MARKERS, kind="markers")
+    page = bob.get(f"/routes/{rid}/markers/M1").data.decode()
+    assert 'id="map-wait"' in page

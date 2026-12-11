@@ -33,6 +33,16 @@ def club_role(user, club_id):
     return m["role"] if m else None
 
 
+def is_member(user):
+    """Is the user an active member of any club (or a site admin)? Only members get the live route types in
+    the editor: the others need an event, which only clubs run."""
+    if user is None:
+        return False
+    if is_site_admin(user):
+        return True
+    return db.one("SELECT 1 FROM club_members WHERE user_id = ? AND status = 'active' LIMIT 1", user["id"]) is not None
+
+
 def is_club_admin(user, club_id):
     return bool(user) and (user["is_site_admin"] or club_role(user, club_id) == "admin")
 
