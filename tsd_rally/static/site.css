@@ -292,6 +292,24 @@ table.list tr.lt-more{display:none}
 .sn-verify form{margin:0} .sn-verify button{padding:6px 12px;border-radius:var(--radius);border:1px solid var(--attn-line);background:var(--white);color:var(--orange-800);
  font:inherit;font-size:14px;cursor:pointer}
 @media print{.sn-bar,.sn-verify{display:none}}
+/* The menu: across the bar, or behind a menu button (static/nav.js) where it doesn't fit */
+.sn-menu{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;flex:1 1 auto}
+.site .sn-toggle,.sn-toggle{display:none;margin-left:auto;width:44px;height:44px;padding:9px;border-radius:var(--radius);border:1px solid var(--glass-line);
+ background:transparent;color:var(--on-fill);cursor:pointer}
+.sn-toggle svg{display:block;width:100%;height:100%} .sn-toggle .sn-close-ic{display:none}
+.sn-is-open .sn-toggle .sn-open-ic{display:none} .sn-is-open .sn-toggle .sn-close-ic{display:inline}
+@media (max-width:860px){
+ .sn-bar{position:relative;flex-wrap:nowrap;padding:8px 16px}
+ .site .sn-toggle,.sn-toggle{display:block}
+ .sn-brand img{height:38px}
+ .sn-menu{display:none;position:absolute;left:0;right:0;top:100%;z-index:70;flex-direction:column;align-items:stretch;gap:0;
+  margin-top:4px;padding:8px 12px 14px;background:var(--navy);border-bottom:4px solid var(--highlight);box-shadow:var(--shadow-3)}
+ .sn-is-open .sn-menu{display:flex}
+ .sn-links{flex-direction:column;gap:0}
+ .sn-links a{padding:13px 12px;font-size:17px;border-bottom:1px solid var(--glass-2);border-radius:0}
+ .sn-links a[aria-current]{box-shadow:inset 4px 0 0 var(--highlight);border-radius:0}
+ .sn-user{padding:14px 12px 0;flex-wrap:wrap;font-size:15px} .sn-user a.sn-btn,.sn-user button{padding:10px 16px;font-size:15px}
+}
 
 /* ============================================================== 5. Page families */
 /* Admin pages (_admin_head.html) */
@@ -345,52 +363,69 @@ details.fold>summary .summary-action{margin-left:auto}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .legend i.car{background:var(--navy-600)} .legend i.stale{background:var(--orange-600)} .legend i.out{background:var(--danger)}
 .legend i.on{background:var(--ok)} .legend i.off{background:var(--danger-strong)} .legend i.msg{background:var(--subtle)} .legend i.stop{background:var(--navy-950)}
-/* The start page's hero (library.html, shown until a search). The photo is static/hero.jpg (2048 x 768),
-   with hero-1024.jpg for phones. The navy fade follows the text column (1240 px wide, centered) so the white
-   text stays readable on wide screens too. */
-.hero{position:relative;display:flex;align-items:center;min-height:clamp(300px,34vw,460px);color:var(--on-fill);
+/* ============================================================== The home page (library.html)
+   The hero, featured routes, the route search and list, four "what you can do" tiles and a footer. A
+   search keeps the search and list and drops the rest. */
+.ic{width:1em;height:1em;flex:none;vertical-align:-.125em}
+/* Hero: static/hero.jpg (2048 x 768), hero-1024.jpg on phones. The navy fade follows the 1240 px text
+   column so the white text stays readable on wide screens too. */
+.hero{position:relative;display:flex;align-items:center;min-height:clamp(300px,34vw,470px);color:var(--on-fill);
  background:linear-gradient(90deg,var(--hero-shade-1) calc(max(0px,50% - 620px) + 120px),var(--hero-shade-2) calc(max(0px,50% - 620px) + 520px),
   transparent calc(max(0px,50% - 620px) + 820px)),url(hero.jpg) 70% center/cover;
  border-bottom:4px solid var(--highlight)}
 .hero-in{max-width:1240px;width:100%;margin:0 auto;padding:40px 24px;box-sizing:border-box}
-.site .hero h1{margin:0;font:800 italic clamp(40px,5vw,68px)/1.05 var(--font);letter-spacing:-.01em;color:var(--on-fill);text-shadow:0 2px 6px var(--hero-shade-1)}
+.site .hero h1{margin:0;font:800 italic clamp(38px,5vw,68px)/1.05 var(--font);letter-spacing:-.01em;color:var(--on-fill);text-shadow:0 2px 6px var(--hero-shade-1)}
 .hero h1 em{color:var(--brand-orange)}
-.hero p{margin:18px 0 0;max-width:34rem;font:600 clamp(17px,1.7vw,22px)/1.45 var(--font);text-shadow:0 1px 2px var(--hero-shade-1)}
+.hero p{margin:16px 0 0;max-width:34rem;font:600 clamp(16px,1.7vw,21px)/1.45 var(--font);text-shadow:0 1px 2px var(--hero-shade-1)}
+.hero-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px;max-width:800px}
+.site .hero-btns a{flex:1 1 200px;display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card);color:var(--heading);
+ border-radius:var(--radius-xl);text-decoration:none;box-shadow:var(--shadow-3);transition:transform .15s,box-shadow .15s}
+.site .hero-btns a:hover{transform:translateY(-2px);box-shadow:var(--shadow-4)}
+.hero-btns .hb-ic{width:38px;height:38px;color:var(--navy);stroke-width:1.7}
+.hero-btns a:nth-child(2) .hb-ic{color:var(--orange-600)}
+.hero-btns span{flex:1;display:flex;flex-direction:column;line-height:1.2} .hero-btns b{font-size:19px} .hero-btns small{font-size:14px;color:var(--muted)}
+.hero-btns .hb-go{width:20px;height:20px;color:var(--orange-600);stroke-width:2.6}
 @media (max-width:760px){
- .hero{align-items:flex-end;min-height:440px;
-  background:linear-gradient(0deg,var(--hero-shade-1) 0%,var(--hero-shade-2) 50%,transparent 80%),url(hero-1024.jpg) 72% center/cover}
+ .hero{align-items:flex-end;min-height:0;
+  background:linear-gradient(0deg,var(--hero-shade-1) 0%,var(--hero-shade-2) 55%,transparent 85%),url(hero-1024.jpg) 72% center/cover}
+ .hero-in{padding:120px 16px 20px}
+ .hero-btns{flex-direction:column;gap:8px;margin-top:18px}
+ .site .hero-btns a{flex:none;padding:9px 12px} .hero-btns .hb-ic{width:30px;height:30px} .hero-btns b{font-size:17px}
 }
-
-/* The start page (library.html). Sections with an orange-ruled title, featured route cards, the route
-   search and list, the four "what you can do" tiles and a footer. The search and list are also the
-   page for search results; the hero, featured routes, tiles and footer show only before a search. */
-.ic{width:1em;height:1em;flex:none;vertical-align:-.125em}
+/* Section titles */
 .lp-sec{margin:0 0 40px}
-.lp-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;margin:0 0 18px}
-.site .lp-title{margin:0;font-size:clamp(26px,3vw,32px);font-weight:800;font-style:italic;color:var(--heading)}
+.lp-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;margin:0 0 18px}
+.site .lp-title{margin:0;font-size:clamp(25px,3vw,32px);font-weight:800;font-style:italic;color:var(--heading)}
 .lp-title::after{content:"";display:block;width:64px;height:4px;margin-top:6px;border-radius:2px;background:var(--highlight)}
-.lp-more,.go{display:inline-flex;align-items:center;gap:6px;font-weight:700;text-decoration:none}
-.lp-more:hover,.go:hover{text-decoration:underline}
-/* Featured route cards */
-.feat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
-.feat-card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-xl);overflow:hidden;box-shadow:var(--shadow-1);transition:box-shadow .15s,transform .15s}
-.feat-card:hover{box-shadow:var(--shadow-3);transform:translateY(-2px)}
-.feat-pics{display:block;line-height:0}
+.lp-more,.go{display:inline-flex;align-items:center;gap:6px;font-weight:700;text-decoration:none;color:var(--link)}
+.lp-more:hover{text-decoration:underline}
+/* Featured routes carousel (static/carousel.js): 4 cards in view, 3, 2, then 1 on a phone */
+.car-wrap{position:relative}
+.car-track{--per:4;display:flex;gap:18px;margin:0;padding:4px 2px 10px;list-style:none;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.car-track::-webkit-scrollbar{display:none}
+.car-track>li{flex:0 0 calc((100% - (var(--per) - 1) * 18px) / var(--per));min-width:0;scroll-snap-align:start;display:flex}
+@media (max-width:1100px){.car-track{--per:3}} @media (max-width:820px){.car-track{--per:2}} @media (max-width:560px){.car-track{--per:1}}
+.site .car-btn{position:absolute;top:calc(50% - 24px);z-index:2;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;
+ border-radius:50%;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-2);color:var(--heading);font-size:22px}
+.site .car-btn:hover:not(:disabled){color:var(--orange-600)}
+.site .car-btn:disabled{opacity:0;pointer-events:none}
+.car-btn.prev{left:-18px} .car-btn.next{right:-18px}
+.car-fits .car-btn{display:none!important}
+@media (max-width:1300px){.car-btn.prev{left:-8px} .car-btn.next{right:-8px}}
+.site a.feat-card{display:flex;flex-direction:column;width:100%;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-xl);overflow:hidden;
+ box-shadow:var(--shadow-1);color:var(--ink-2);text-decoration:none;transition:box-shadow .15s,transform .15s}
+.site a.feat-card:hover{box-shadow:var(--shadow-3);transform:translateY(-2px);color:var(--ink-2)}
+.site a.feat-card:hover .feat-name{text-decoration:underline}
 .feat-photo{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
 .feat-map{display:block;width:100%;aspect-ratio:8/3;object-fit:cover;border-top:1px solid var(--line)}
 .feat-body{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px;flex:1}
-.site .feat-body h3{margin:0;font-size:17px} .feat-body h3 a{color:var(--heading);text-decoration:none} .feat-body h3 a:hover{color:var(--link);text-decoration:underline}
-.feat-body .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0;font-size:14px;color:var(--ink-2)}
-.feat-body .meta .ic{color:var(--navy)} .feat-body .meta span{margin-right:8px}
-.feat-body .meta.area{flex-wrap:nowrap} .feat-body .meta.area span{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.feat-desc{margin:2px 0 0;font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.feat-body .go{margin-top:auto;padding-top:6px;font-size:15px}
-@media (max-width:640px){   /* phones: the cards scroll sideways instead of stacking */
- .feat-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;margin:0 -24px;padding:2px 24px 10px;scroll-padding:0 24px}
- .feat-card{flex:0 0 78%;scroll-snap-align:start}
-}
+.feat-name{font-size:17px;color:var(--heading)}
+.feat-body .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px}
+.feat-body .meta .ic{color:var(--navy)} .feat-body .meta>span{margin-right:8px}
+.feat-body .meta.area{flex-wrap:nowrap} .feat-body .meta.area>span{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:560px){.feat-photo{aspect-ratio:5/2} .feat-map{aspect-ratio:5/1}}   /* one card on a phone: keep it short */
+.feat-desc{font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Route search */
-.lib-head{margin-bottom:14px} .lib-sub{margin:10px 0 0}
 .lib-search{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
 .lib-q{flex:1 1 320px;position:relative;display:flex}
 .lib-q .ic{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--subtle);font-size:18px}
@@ -402,32 +437,37 @@ details.fold>summary .summary-action{margin-left:auto}
 .lib-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px 24px;margin-top:12px;padding:16px 18px;
  background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg)}
 .lib-count{margin:18px 0 10px} .t-ink{color:var(--ink)}
-/* Route list */
+/* Route list: each row is one link */
 .lib-list{list-style:none;margin:18px 0 0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-xl);overflow:hidden;box-shadow:var(--shadow-1)}
+.lib-list>li{border-bottom:1px solid var(--line)} .lib-list>li:last-child{border-bottom:0}
 .lib-list>li.card{border:0;box-shadow:none;border-radius:0}
-.lib-row{display:grid;grid-template-columns:120px minmax(0,2.2fr) minmax(0,1.6fr) 90px 110px 120px 120px auto;align-items:center;gap:6px 18px;
- padding:0 18px 0 0;border-bottom:1px solid var(--line);font-size:15px}
-.lib-row:last-child{border-bottom:0}
-.lib-row:hover{background:var(--accent-bg)}
-.lib-map{display:block;width:120px;height:68px;object-fit:cover;align-self:stretch;height:100%;min-height:68px}
-.lib-name{min-width:0;padding:10px 0} .lib-name>a{font-size:17px;font-weight:700;color:var(--heading);text-decoration:none}
-.lib-name>a:hover{text-decoration:underline;color:var(--link)} .lib-name .badge{margin-left:6px;vertical-align:2px}
+.site a.lib-row{display:grid;grid-template-columns:120px minmax(0,2.2fr) minmax(0,5fr) auto;align-items:center;gap:6px 18px;
+ padding:0 18px 0 0;font-size:15px;color:var(--ink-2);text-decoration:none}
+.site a.lib-row:hover{background:var(--accent-bg);color:var(--ink-2)} .site a.lib-row:hover .lib-name b{text-decoration:underline}
+.lib-map{display:block;width:120px;height:100%;min-height:68px;object-fit:cover}
+.lib-name{min-width:0;padding:10px 0} .lib-name b{font-size:17px;color:var(--heading)} .lib-name .badge{margin-left:6px;vertical-align:2px}
 .lib-desc{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.lib-cell{display:flex;align-items:center;gap:7px;min-width:0;color:var(--ink-2)}
+.lib-info{display:grid;grid-template-columns:minmax(0,1.6fr) 90px 110px 120px 120px;gap:6px 18px;align-items:center}
+.lib-cell{display:flex;align-items:center;gap:7px;min-width:0}
 .lib-cell span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .lib-cell .ic{color:var(--navy)}
-.lib-row .go{justify-self:end}
+@media (max-width:1100px){
+ .site a.lib-row{grid-template-columns:96px minmax(0,1fr) auto;gap:2px 14px;padding:0 14px 0 0}
+ .lib-map{grid-row:1/3;width:96px} .lib-name{grid-column:2;grid-row:1;padding:10px 0 0} .lib-row .go{grid-column:3;grid-row:1}
+ .lib-info{grid-column:2/4;grid-row:2;display:flex;flex-wrap:wrap;gap:2px 16px;padding:0 0 10px;font-size:14px}
+ .lib-info .lib-cell:empty{display:none}
+}
+@media (max-width:640px){   /* phones: name, then place, miles and type on one line */
+ .site a.lib-row{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px 10px 14px;gap:2px 10px}
+ .lib-map,.lib-desc,.lib-time,.lib-date,.lib-row .go span,.lib-name .badge{display:none}
+ .lib-name{grid-column:1;padding:0} .lib-name b{font-size:16px}
+ .lib-info{grid-column:1;grid-row:2;flex-wrap:nowrap;gap:12px;padding:0;font-size:13px;min-width:0}
+ .lib-area{flex:1 1 auto;min-width:0} .lib-mi,.lib-type{flex:none}
+ .lib-row .go{grid-column:2;grid-row:1/3;align-self:center;font-size:18px;color:var(--faint)}
+}
 .lib-all{text-align:center;margin:22px 0 0}
 .btn.outline{border:2px solid var(--highlight);color:var(--heading);font-weight:700;border-radius:999px;padding:9px 26px;display:inline-flex;align-items:center;gap:8px}
 .btn.outline:hover{background:var(--attn-bg);border-color:var(--highlight)}
 .lib-pages{margin-top:16px}
-.lib-info{display:contents}
-@media (max-width:1000px){
- .lib-row{grid-template-columns:96px minmax(0,1fr) auto;gap:2px 14px;padding:0 14px 0 0}
- .lib-map{grid-row:1/3;width:96px}
- .lib-name{grid-column:2;grid-row:1;padding:10px 0 0} .lib-row .go{grid-column:3;grid-row:1;align-self:start;margin-top:12px}
- .lib-info{display:flex;flex-wrap:wrap;gap:2px 14px;grid-column:2/4;grid-row:2;padding:0 0 10px;font-size:13px}
- .lib-info .lib-cell:empty{display:none}
-}
 /* What you can do */
 .lp-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 0;background:var(--accent-bg);border:1px solid var(--line);border-radius:var(--radius-xl);padding:26px 10px}
 .lp-tiles a{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:6px 20px;color:var(--ink-2);text-decoration:none;border-left:1px solid var(--line2)}
@@ -437,10 +477,12 @@ details.fold>summary .summary-action{margin-left:auto}
 .lp-tiles b{font-size:19px;color:var(--heading)} .lp-tiles span{font-size:14px;line-height:1.45}
 .lp-tiles a:hover b{text-decoration:underline}
 @media (max-width:860px){.lp-tiles{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}.lp-tiles a:nth-child(3){border-left:0}}
-@media (max-width:480px){.lp-tiles{grid-template-columns:1fr}.lp-tiles a{border-left:0}}
+@media (max-width:480px){.lp-tiles{grid-template-columns:1fr;padding:18px 6px}.lp-tiles a{border-left:0;flex-direction:row;text-align:left;align-items:flex-start;flex-wrap:wrap;column-gap:12px}
+ .lp-tiles .tile-ic{width:32px;height:32px} .lp-tiles b{font-size:17px;flex:1;align-self:center} .lp-tiles span{flex-basis:100%}}
 /* Footer */
 .lp-foot{background:var(--navy);color:var(--on-fill);border-top:4px solid var(--highlight)}
 .lp-foot-in{max-width:1240px;margin:0 auto;padding:26px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;box-sizing:border-box}
 .lp-foot img{display:block;height:44px;width:auto}
 .lp-tag{flex:1 1 auto;font-size:13px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;opacity:.85}
 .lp-foot nav{display:flex;gap:18px} .site .lp-foot a{color:var(--on-fill);font-weight:600;text-decoration:none;opacity:.9} .site .lp-foot a:hover{opacity:1;text-decoration:underline}
+@media (max-width:640px){.site main{padding:20px 16px 40px} .lp-foot-in{padding:22px 16px}}

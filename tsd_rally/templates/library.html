@@ -5,43 +5,50 @@
 <section class="hero" aria-labelledby="hero-title"><div class="hero-in">
  <h1 id="hero-title">Plan. Drive. <em>Explore.</em></h1>
  <p>Everything a club needs to put on a rally: printable route sheets, timing and scoring on your teams' phones, and a library of routes to start from.</p>
+ {# PLACEHOLDER links: where these go is still to be decided (mostly information for visitors) #}
+ <nav class="hero-btns" aria-label="Get started">
+  <a href="#featured-title">{{ icon('compass', 'hb-ic') }}<span><b>Explore</b><small>Find public routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
+  <a href="{{ url_for('editor') }}">{{ icon('pencil', 'hb-ic') }}<span><b>Create</b><small>Build a new route</small></span>{{ icon('chevron', 'hb-go') }}</a>
+  <a href="{{ url_for('events.dashboard') }}">{{ icon('people', 'hb-ic') }}<span><b>My Routes</b><small>Manage your routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
+ </nav>
 </div></section>
 {% endif %}{% endblock %}
 {% block main %}
 {% set all_url = url_for('library.index', q='') %}
 {% if landing and featured %}
-{# PLACEHOLDER: featured routes are the longest-standing public routes (library.featured_routes), and the
-   photo and map are stand-in pictures, until routes can be marked featured and carry their own. #}
-<section class="lp-sec" aria-labelledby="featured-title">
+{# PLACEHOLDER: which routes are featured is to be decided; for now the longest-standing public routes
+   (library.featured_routes), with stand-in photo and map pictures. #}
+<section class="lp-sec carousel" aria-labelledby="featured-title" aria-roledescription="carousel">
  <div class="lp-head"><h2 class="lp-title" id="featured-title">Featured routes</h2>
-  <a class="lp-more" href="{{ all_url }}">View all routes {{ icon('arrow') }}</a></div>
- <div class="feat-grid">
-  {% for r in featured %}
-  <article class="feat-card">
-   <a class="feat-pics" href="{{ url_for('library.route_page', rid=r.id) }}" tabindex="-1" aria-hidden="true">
+  <a class="lp-more" href="{{ url_for('library.index', featured=1) }}">View all featured routes {{ icon('arrow') }}</a></div>
+ <div class="car-wrap">
+  <button type="button" class="car-btn prev" data-car="-1" aria-label="Previous featured routes" disabled>{{ icon('chevron-left') }}</button>
+  <ul class="car-track" tabindex="0" aria-label="Featured routes, scroll sideways">
+   {% for r in featured %}
+   <li><a class="feat-card" href="{{ url_for('library.route_page', rid=r.id) }}">
     <img class="feat-photo" src="{{ url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
-    <img class="feat-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt=""></a>
-   <div class="feat-body">
-    <h3><a href="{{ url_for('library.route_page', rid=r.id) }}">{{ r.name }}</a></h3>
-    {% if r.area %}<p class="meta area" title="{{ r.area }}">{{ icon('pin') }}<span>{{ r.area }}</span></p>{% endif %}
-    <p class="meta">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span>{% endif %}
-     {{ icon('flag') }}<span>{{ r.kind_label }}</span></p>
-    {% if r.description %}<p class="feat-desc">{{ r.description|plain_text }}</p>{% endif %}
-    <a class="go" href="{{ url_for('library.route_page', rid=r.id) }}">View route {{ icon('arrow') }}</a>
-   </div>
-  </article>
-  {% endfor %}
+    <img class="feat-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
+    <span class="feat-body">
+     <b class="feat-name">{{ r.name }}</b>
+     {% if r.area %}<span class="meta area">{{ icon('pin') }}<span>{{ r.area }}</span></span>{% endif %}
+     <span class="meta">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span>{% endif %}
+      {{ icon('flag') }}<span>{{ r.kind_label }}</span></span>
+     {% if r.description %}<span class="feat-desc">{{ r.description|plain_text }}</span>{% endif %}
+    </span></a></li>
+   {% endfor %}
+  </ul>
+  <button type="button" class="car-btn next" data-car="1" aria-label="More featured routes">{{ icon('chevron') }}</button>
  </div>
 </section>
 {% endif %}
 
-<section class="lp-sec" aria-labelledby="library-title">
+<section class="lp-sec" id="library" aria-labelledby="library-title">
 <form method="get" action="{{ url_for('library.index') }}" role="search">
  <div class="lp-head lib-head">
-  <div><h1 class="lp-title" id="library-title">Route library</h1>
-   <p class="muted lib-sub">{% if g.user %}Find a route, run it again or copy it and adapt to your own event.{% else %}Search our public list of rally routes for free.{% endif %}</p></div>
-  {% if g.user %}<a class="btn primary" href="{{ url_for('library.new_route') }}">+ New route</a>{% endif %}
+  <h1 class="lp-title" id="library-title">{% if a.featured %}Featured routes{% else %}Route library{% endif %}</h1>
+  {% if a.featured %}<a class="lp-more" href="{{ url_for('library.index', q='') }}">All routes {{ icon('arrow') }}</a>{% endif %}
  </div>
+ {% if a.featured %}<input type="hidden" name="featured" value="1">{% endif %}
  <div class="lib-search">
   <label class="lib-q"><span class="vh">Search routes</span>{{ icon('search') }}
    <input id="q" type="search" name="q" value="{{ a.q }}" placeholder="Search routes, towns, roads or clubs"></label>
@@ -90,21 +97,21 @@
   {% if pages > 1 %}<span>Page {{ page }} of {{ pages }}</span>{% endif %}</div>{% endif %}
  <ul class="lib-list">
   {% for r in routes %}
-  <li class="lib-row">
+  <li><a class="lib-row" href="{{ url_for('library.route_page', rid=r.id) }}">
    {# PLACEHOLDER map thumbnail until routes carry a map #}
    <img class="lib-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
-   <div class="lib-name"><a href="{{ url_for('library.route_page', rid=r.id) }}">{{ r.name }}</a>
+   <span class="lib-name"><b>{{ r.name }}</b>
     {% if r.visibility != 'public' %}<span class="badge plain">{{ r.vis_label }}</span>{% endif %}
-    {% if r.description %}<span class="lib-desc">{{ r.description|plain_text }}</span>{% endif %}</div>
-   <div class="lib-info">
-   <span class="lib-cell lib-area">{% if r.area %}{{ icon('pin') }}<span>{{ r.area }}</span>{% endif %}</span>
-   <span class="lib-cell">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.1f'|format(r.eff_distance) }} mi</span>{% endif %}</span>
-   <span class="lib-cell">{% if r.time %}{{ icon('clock') }}<span>{{ r.time }}</span>{% endif %}</span>
-   <span class="lib-cell">{{ icon('flag') }}<span>{{ r.kind_label }}</span></span>
-   <span class="lib-cell lib-date">{% if r.updated %}{{ icon('calendar') }}<span>{{ r.updated }}</span>{% endif %}</span>
-   </div>
-   <a class="go" href="{{ url_for('library.route_page', rid=r.id) }}" aria-label="View {{ r.name }}">View {{ icon('arrow') }}</a>
-  </li>
+    {% if r.description %}<span class="lib-desc">{{ r.description|plain_text }}</span>{% endif %}</span>
+   <span class="lib-info">
+    <span class="lib-cell lib-area">{% if r.area %}{{ icon('pin') }}<span>{{ r.area }}</span>{% endif %}</span>
+    <span class="lib-cell lib-mi">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.1f'|format(r.eff_distance) }} mi</span>{% endif %}</span>
+    <span class="lib-cell lib-time">{% if r.time %}{{ icon('clock') }}<span>{{ r.time }}</span>{% endif %}</span>
+    <span class="lib-cell lib-type">{{ icon('flag') }}<span>{{ r.kind_label }}</span></span>
+    <span class="lib-cell lib-date">{% if r.updated %}{{ icon('calendar') }}<span>{{ r.updated }}</span>{% endif %}</span>
+   </span>
+   <span class="go"><span>View</span> {{ icon('arrow') }}</span>
+  </a></li>
   {% else %}
   <li class="card"><p style="margin:0">No routes match.{% if not g.user %} Only public routes are shown until you sign in.{% endif %}</p></li>
   {% endfor %}
@@ -123,6 +130,7 @@
  <a href="{{ url_for('auth.login', tab='signup') if not g.user else url_for('events.dashboard') }}">{{ icon('people', 'tile-ic') }}<b>Share with your club</b><span>Save your routes, keep every version and share them with your club.</span></a>
 </section>
 {% endif %}
+{% if landing and featured %}<script src="{{ url_for('static', filename='carousel.js') }}"></script>{% endif %}
 {% endblock %}
 {% block footer %}{% if landing %}
 <footer class="lp-foot"><div class="lp-foot-in">

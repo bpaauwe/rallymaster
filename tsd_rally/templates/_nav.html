@@ -1,5 +1,8 @@
 <header class="sn-bar">
  <a class="sn-brand" href="{{ url_for('library.index') }}"><img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="Car Rallys" width="149" height="44"></a>
+ <button type="button" class="sn-toggle" aria-expanded="false" aria-controls="sn-menu" aria-label="Menu">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="sn-open-ic" d="M4 7h16M4 12h16M4 17h16"/><path class="sn-close-ic" d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <div class="sn-menu" id="sn-menu">
  <nav class="sn-links" aria-label="Main">
   <a href="{{ url_for('library.index') }}"{% if nav == 'library' %} aria-current="page"{% endif %}>Route library</a>
   {# Signed in, a new route starts from My routes & events (+ New route), so the route editor sits under it #}
@@ -14,7 +17,9 @@
   {% else %}<a class="sn-btn" href="{{ url_for('auth.login', next=request.full_path if request.method == 'GET' else None) }}">Sign in</a>
   <a class="sn-btn sn-primary" href="{{ url_for('auth.login', tab='signup') }}">Create account</a>{% endif %}
  </div>
+ </div>
 </header>
+<script src="{{ url_for('static', filename='nav.js') }}" defer></script>
 {% if g.user and not g.user.email_verified_at %}<div class="sn-verify" role="note">
  <span>Confirm your email address ({{ g.user.email }}) to make routes public. Use the link in the email we sent you.</span>
  <form method="post" action="{{ url_for('auth.resend_verification') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -59,7 +59,8 @@ def test_colors_only_in_the_tokens():
 def test_every_token_used_is_defined():
     root, _ = token_blocks(site_css())
     defined = set(re.findall(r"--([\w-]+)\s*:", root))
-    defined |= {"tap"}   # stop-editor.css's own size token
+    for f in styled_files():     # local sizes such as stop-editor.css's --tap and the carousel's --per
+        defined |= set(re.findall(r"--([\w-]+)\s*:", f.read_text()))   # (a color there fails the test above)
     missing = []
     for f in styled_files():
         text = re.sub(r"/\*.*?\*/", "", f.read_text(), flags=re.S)

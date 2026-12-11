@@ -28,7 +28,7 @@ DIFFICULTIES = ("novice", "intermediate", "expert")
 VISIBILITIES = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
 PAGE_SIZE = 20
 LANDING_ROWS = 6          # routes listed on the start page before "Browse all routes"
-FEATURED = 4              # featured route cards on the start page
+FEATURED = 12             # featured routes in the start page's carousel
 SHEET_MODES = {"participant": "Participant", "master": "Rally master", "measure": "Measure"}
 
 
@@ -148,6 +148,10 @@ def index():
     if a.get("tag", "").strip():
         where.append("(',' || REPLACE(r.tags, ', ', ',') || ',') LIKE ?")
         args.append(f"%,{a['tag'].strip().lower()},%")
+    if a.get("featured"):    # View all featured routes: the list view with only those
+        ids = [r["id"] for r in featured_routes()] or [0]
+        where.append("r.id IN (%s)" % ",".join("?" * len(ids)))
+        args += ids
     scope = a.getlist("scope")
     if g.user and scope:
         cond = []
