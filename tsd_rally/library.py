@@ -271,19 +271,36 @@ def route_page(rid):
             copied_from = src
     pending = g.user and db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' "
                                 "AND target_id = ? AND status = 'pending'", g.user["id"], rid)
+    body = routeinfo.body(visible_text(route, version["text"], version["id"]))
     return render_template(
         "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
+        map_points=route_map_points(route, body),
         copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
         kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
         copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"]},
-        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(visible_text(route, version["text"], version["id"])),
+        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=body,
         distance=route["distance"] if route["distance"] is not None else version["distance_mi"],
         driving_time=routeinfo.fmt_duration(route["driving_time_s"]),
         modes=dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
                    **({"info": "Additional information"} if version["extra_info"].strip() else {})))
+
+
+def route_map_points(route, body):
+    """The route's line for the View Map window: its last measuring drive's track, or else the positions
+    of its instructions (group drive layouts), as [[lat, lon], ...]; [] when it has neither."""
+    import drive_positions
+    pts = drive_positions.track_of(route["id"])
+    if pts:
+        return pts
+    if not kinds.is_drive_layout(route["kind"]):
+        return []
+    try:
+        return [list(r["where"]) for r in drive_positions.rows(route["kind"], body) if r["where"]]
+    except Exception:       # a route that doesn't parse simply has no map
+        return []
 
 
 @bp.route("/routes/<int:rid>/v/<int:number>")

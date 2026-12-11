@@ -549,3 +549,35 @@ details.fold>summary .summary-action{margin-left:auto}
 .lp-tag{flex:1 1 auto;font-size:13px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;opacity:.85}
 .lp-foot nav{display:flex;gap:18px} .site .lp-foot a{color:var(--on-fill);font-weight:600;text-decoration:none;opacity:.9} .site .lp-foot a:hover{opacity:1;text-decoration:underline}
 @media (max-width:640px){.site main{padding:20px 16px 40px} .lp-foot-in{padding:22px 16px}}
+
+/* ============================================================== The route page (route.html)
+   The route's photo across the page, then a card with the route at a glance: name, type and place,
+   distance, time and visibility, the description, View Map, then Print and Copy Route. */
+.rt-photo{height:clamp(200px,30vw,400px);background:var(--sky) center/cover no-repeat}
+.rt-show{margin:12px 0 18px;padding:24px 26px}
+.site .rt-show h1{font-size:clamp(26px,3vw,34px);font-weight:800}
+.rt-where{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 0;font-size:15px;color:var(--muted)}
+.rt-where>span:not(.badge){display:inline-flex;align-items:center;gap:6px} .rt-where .ic{color:var(--navy)}
+.rt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 20px;margin:22px 0 0}
+.rt-stats dd{margin:0;font-size:22px;font-weight:700;color:var(--heading);order:-1} .rt-stats div{display:flex;flex-direction:column;gap:2px}
+.rt-stats dt{font-size:14px;color:var(--muted)}
+.rt-desc{margin:18px 0 0;font-size:17px;line-height:1.55;color:var(--ink)}
+.rt-by{margin:12px 0 0;font-size:13px;color:var(--subtle)}
+.rt-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.rt-free{padding:4px 12px;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-size:14px;font-weight:700}
+.site .rt-mapbtn{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--heading)}
+.site .rt-mapbtn .ic{color:var(--orange-600)}
+.rt-acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 0}
+.rt-acts form{display:flex;margin:0}
+.site .rt-act{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 12px;border:1px solid var(--line);border-radius:var(--radius-lg);
+ background:var(--bg);color:var(--heading);text-decoration:none;font:inherit;cursor:pointer}
+.site .rt-act:hover{background:var(--accent-bg);border-color:var(--accent-line);color:var(--heading)}
+.site .rt-act .ic{font-size:24px;color:var(--navy)} .rt-act b{font-size:17px}
+.rt-tools{margin:0 0 4px;gap:8px}
+dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
+.rt-map-box{display:block;width:100%;height:min(70vh,560px);border-radius:var(--radius);border:1px solid var(--line);object-fit:cover;background:var(--map-bg)}
+.site .rt-close{width:40px;height:40px;padding:8px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:20px}
+@media (max-width:640px){
+ .rt-show{padding:18px 16px} .rt-stats dd{font-size:18px} .rt-desc{font-size:16px}
+ .rt-photo{height:200px}
+}
