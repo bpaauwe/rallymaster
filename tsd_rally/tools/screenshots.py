@@ -1381,6 +1381,12 @@ def route_guides(app, bob, cam, tsd_eid):
         with app.app_context():
             db.run("UPDATE routes SET area_towns = ?, area_counties = ?, difficulty = ?, description = ? WHERE id = ?",
                    towns, counties, diff, desc, rid)
+    # The full run has moved the Autumn Classic TSD event to Open, and an open event holds its route back
+    # from visitors and accounts that aren't its editors. Back to Draft for these pictures, then Open again.
+    with app.app_context():
+        was_open = db.one("SELECT status FROM events WHERE id = ?", tsd_eid)["status"] == "open"
+    if was_open:
+        bob.post(f"/events/{tsd_eid}/stage", {"action": "back"})
     visitor = Client(app)
     cam.shoot(visitor, "/", [T / "find-library.png"], height=900, full=False)
     cam.shoot(visitor, "/", [T / "card-find.png"], width=760, height=440, full=False)
@@ -1391,7 +1397,6 @@ def route_guides(app, bob, cam, tsd_eid):
               before=lambda pg: pg.evaluate("document.getElementById('export-menu').open = true"))
     cam.shoot(Client(app), "/editor?example=sample", [T / "card-tsd.png"], width=760, height=440, full=False)
     cam.shoot(Client(app), "/editor?example=drive", [T / "card-drive.png"], width=760, height=440, full=False)
-    cam.shoot(bob, f"/events/{tsd_eid}", [T / "card-events.png"], width=760, height=440, full=False)
 
     pat = Client(app).signup("Pat Ruiz", "pat@example.com")
     cam.shoot(pat, f"/routes/{tsd_rid}", [T / "routes-copy.png"], height=520, full=False)
@@ -1417,6 +1422,9 @@ def route_guides(app, bob, cam, tsd_eid):
             other = db.one("SELECT id FROM routes WHERE name = ?", name)["id"]
         pat.post(f"/routes/{other}/copy")
     cam.shoot(pat, "/dashboard", [T / "routes-dashboard.png"], clip="#my-routes")
+    if was_open:       # the event as the rest of the run left it
+        bob.post(f"/events/{tsd_eid}/stage", {"action": "forward"})
+    cam.shoot(bob, f"/events/{tsd_eid}", [T / "card-events.png"], width=760, height=440, full=False)
 
 
 if __name__ == "__main__":
