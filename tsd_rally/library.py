@@ -27,6 +27,8 @@ bp = Blueprint("library", __name__)
 DIFFICULTIES = ("novice", "intermediate", "expert")
 VISIBILITIES = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
 PAGE_SIZE = 20
+LANDING_ROWS = 6          # routes listed on the start page before "Browse all routes"
+FEATURED = 4              # featured route cards on the start page
 SHEET_MODES = {"participant": "Participant", "master": "Rally master", "measure": "Measure"}
 
 
@@ -166,6 +168,7 @@ def index():
              "longest": f"{dist} DESC"}.get(a.get("sort"), "r.updated_at DESC")
     base = ("FROM routes r JOIN route_versions v ON v.id = r.current_version_id JOIN users u ON u.id = r.owner_user_id "
             "LEFT JOIN clubs c ON c.id = r.owner_club_id WHERE " + " AND ".join(where))
+    landing = not a          # the start page as a first-time visitor sees it: no search yet
     total = db.one("SELECT COUNT(*) AS n " + base, *args)["n"]
     try:
         page = max(int(a.get("page", 1)), 1)
@@ -174,15 +177,42 @@ def index():
     rows = db.all(f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, {routeinfo.TIME_SQL} AS eff_time, "
                   "v.n_instructions, v.n_checkpoints, v.n_transit, "
                   "c.name AS club_name, u.name AS owner_name " + base + f" ORDER BY {order} LIMIT ? OFFSET ?",
-                  *args, PAGE_SIZE, (page - 1) * PAGE_SIZE)
-    routes = [dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
-                   counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]))
-              for r in rows]
+                  *args, LANDING_ROWS if landing else PAGE_SIZE, (page - 1) * PAGE_SIZE)
+    routes = [list_row(r) for r in rows]
     pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
     args_wo_page = [(k, v) for k, v in a.items(multi=True) if k != "page"]
-    return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a,
+    if landing:
+        pages = 1
+    return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a, landing=landing,
+                           featured=featured_routes() if landing else [], all_kinds=routeinfo.KIND_LABELS,
                            kinds=type_keys, diffs=diffs, times=a.getlist("time"), scope=scope,
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
+
+
+def list_row(r):
+    return dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
+                counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]), updated=short_date(r["updated_at"]))
+
+
+def short_date(stamp):
+    """'2026-11-30T...' as 'Nov 30, 2026'."""
+    try:
+        d = date.fromisoformat((stamp or "")[:10])
+    except ValueError:
+        return ""
+    return f"{d:%b} {d.day}, {d.year}"
+
+
+def featured_routes():
+    """PLACEHOLDER for the start page's Featured routes until routes can be marked featured and carry a
+    photo and a map: the public routes that have been in the library longest. Always public routes, even
+    for a signed-in member, because the section is a showcase for first-time visitors."""
+    vis_sql, vis_args = perms.visible_sql(None)
+    rows = db.all(f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, {routeinfo.TIME_SQL} AS eff_time, "
+                  "v.n_instructions, v.n_checkpoints, v.n_transit, NULL AS club_name "
+                  "FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
+                  f"WHERE {vis_sql} ORDER BY r.created_at, r.id LIMIT ?", *vis_args, FEATURED)
+    return [list_row(r) for r in rows]
 
 
 # ---------------------------------------------------------------- route page
