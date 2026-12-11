@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{{ css_url('site.css') }}">
 </head><body class="site">
 {% include '_nav.html' %}
+{% block hero %}{% endblock %}
 <main>
 {% include '_flashes.html' %}
 {% block main %}{% endblock %}
