@@ -25,16 +25,24 @@
   <button type="button" class="car-btn prev" data-car="-1" aria-label="Previous featured routes" disabled>{{ icon('chevron-left') }}</button>
   <ul class="car-track" tabindex="0" aria-label="Featured routes, scroll sideways">
    {% for r in featured %}
-   <li><a class="feat-card" href="{{ url_for('library.route_page', rid=r.id) }}">
-    <img class="feat-photo" src="{{ url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
-    <img class="feat-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
-    <span class="feat-body">
-     <b class="feat-name">{{ r.name }}</b>
-     {% if r.area %}<span class="meta area">{{ icon('pin') }}<span>{{ r.area }}</span></span>{% endif %}
-     <span class="meta">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span>{% endif %}
-      {{ icon('flag') }}<span>{{ r.kind_label }}</span></span>
-     {% if r.description %}<span class="feat-desc">{{ r.description|plain_text }}</span>{% endif %}
-    </span></a></li>
+   {% set view = url_for('library.route_page', rid=r.id) %}
+   {# The whole card opens the route (the name's link stretches over it); Print goes to its print section #}
+   <li><article class="feat-card">
+    <div class="feat-top"><img class="feat-photo" src="{{ url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
+     {# PLACEHOLDER: every public route is free for now #}<span class="feat-free">Free</span></div>
+    <div class="feat-body">
+     <div class="feat-text">
+      <h3 class="feat-name"><a class="feat-link" href="{{ view }}">{{ r.name }}</a></h3>
+      {% if r.area %}<span class="meta area">{{ icon('pin') }}<span>{{ r.area }}</span></span>{% endif %}
+      <span class="meta">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span>{% endif %}
+       {{ icon('trophy') }}<span>{{ r.kind_label }}</span></span>
+      {% if r.description %}<span class="feat-desc">{{ r.description|plain_text }}</span>{% endif %}
+     </div>
+     <img class="feat-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
+    </div>
+    <div class="feat-foot"><span class="go" aria-hidden="true">View Route {{ icon('arrow') }}</span>
+     <a class="feat-print" href="{{ view }}#print" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a></div>
+   </article></li>
    {% endfor %}
   </ul>
   <button type="button" class="car-btn next" data-car="1" aria-label="More featured routes">{{ icon('chevron') }}</button>

@@ -434,19 +434,36 @@ details.fold>summary .summary-action{margin-left:auto}
 .car-btn.prev{left:-18px} .car-btn.next{right:-18px}
 .car-fits .car-btn{display:none!important}
 @media (max-width:1300px){.car-btn.prev{left:-8px} .car-btn.next{right:-8px}}
-.site a.feat-card{display:flex;flex-direction:column;width:100%;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-xl);overflow:hidden;
- box-shadow:var(--shadow-1);color:var(--ink-2);text-decoration:none;transition:box-shadow .15s,transform .15s}
-.site a.feat-card:hover{box-shadow:var(--shadow-3);transform:translateY(-2px);color:var(--ink-2)}
-.site a.feat-card:hover .feat-name{text-decoration:underline}
+/* A featured route card: photo with a Free badge; name, place, miles, type and description beside a
+   map; View Route and Print. The name's link covers the card; Print sits above it. */
+.feat-card{position:relative;display:flex;flex-direction:column;width:100%;background:var(--card);border:1px solid var(--line);
+ border-radius:var(--radius-xl);overflow:hidden;box-shadow:var(--shadow-1);color:var(--ink-2);transition:box-shadow .15s,transform .15s}
+.feat-card:hover{box-shadow:var(--shadow-3);transform:translateY(-2px)}
+.feat-card:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.feat-top{position:relative}
 .feat-photo{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
-.feat-map{display:block;width:100%;aspect-ratio:8/3;object-fit:cover;border-top:1px solid var(--line)}
-.feat-body{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px;flex:1}
-.feat-name{font-size:17px;color:var(--heading)}
-.feat-body .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px}
-.feat-body .meta .ic{color:var(--navy)} .feat-body .meta>span{margin-right:8px}
+.feat-free{position:absolute;right:10px;bottom:-14px;padding:5px 14px;border-radius:999px;background:var(--ok-strong);color:var(--on-fill);
+ font-size:14px;font-weight:700;box-shadow:var(--shadow-2)}
+.feat-body{display:flex;gap:8px;padding:16px 12px 4px 14px;flex:1}
+@media (min-width:561px){.feat-map{width:clamp(64px,7vw,84px);height:clamp(64px,7vw,84px)}}
+.feat-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.site .feat-name{margin:0;font-size:18px;line-height:1.25}
+.site a.feat-link{color:var(--heading);text-decoration:none} .site a.feat-link:focus-visible{outline:0}
+.feat-link::after{content:"";position:absolute;inset:0;z-index:1}
+.feat-card:hover .feat-link{text-decoration:underline}
+.feat-body .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px;color:var(--ink)}
+.feat-body .meta .ic{color:var(--navy);font-size:16px} .feat-body .meta>span{margin-right:6px}
+.feat-body .meta:not(.area){flex-wrap:nowrap;white-space:nowrap;overflow:hidden;min-width:0}
+.feat-body .meta:not(.area)>span:last-child{overflow:hidden;text-overflow:ellipsis;margin-right:0}
 .feat-body .meta.area{flex-wrap:nowrap} .feat-body .meta.area>span{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:560px){.feat-photo{aspect-ratio:5/2} .feat-map{aspect-ratio:5/1}}   /* one card on a phone: keep it short */
-.feat-desc{font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.feat-desc{font-size:14px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.feat-map{flex:none;align-self:flex-start;width:84px;height:84px;margin-top:4px;object-fit:cover;border-radius:var(--radius);border:1px solid var(--line)}
+.feat-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px 14px}
+.feat-foot .go{font-size:15px}
+.site a.feat-print{position:relative;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:4px 6px;margin-right:-6px;border-radius:6px;
+ font-weight:700;font-size:15px;color:var(--heading);text-decoration:none}
+.site a.feat-print:hover{background:var(--accent-bg);color:var(--link)} .feat-print .ic{font-size:19px}
+@media (max-width:560px){.feat-photo{aspect-ratio:5/2}}   /* one card on a phone: keep it short */
 /* Route search */
 .lib-search{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
 .lib-q{flex:1 1 320px;position:relative;display:flex}
