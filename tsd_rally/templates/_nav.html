@@ -4,7 +4,8 @@
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="sn-open-ic" d="M4 7h16M4 12h16M4 17h16"/><path class="sn-close-ic" d="M6 6l12 12M18 6 6 18"/></svg></button>
  <div class="sn-menu" id="sn-menu">
  <nav class="sn-links" aria-label="Main">
-  <a href="{{ url_for('library.index') }}"{% if nav == 'library' %} aria-current="page"{% endif %}>Explore</a>
+  {# Explore is the route library's list, the same as Browse all routes; the logo goes to the home page #}
+  <a href="{{ url_for('library.index', q='') }}"{% if nav == 'library' and request.args %} aria-current="page"{% endif %}>Explore</a>
   {# Signed in, Create starts a saved route in the library; signed out, it opens the editor #}
   <a href="{{ url_for('library.new_route') if g.user else url_for('editor') }}"{% if nav in ('editor', 'create') %} aria-current="page"{% endif %}>Create</a>
   {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'events') %} aria-current="page"{% endif %}>My Dashboard</a>

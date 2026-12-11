@@ -7,7 +7,7 @@
  <p>Everything a club needs to put on a rally: printable route sheets, timing and scoring on your teams' phones, and a library of routes to start from.</p>
  {# PLACEHOLDER links: where these go is still to be decided (mostly information for visitors) #}
  <nav class="hero-btns" aria-label="Get started">
-  <a href="#featured-title">{{ icon('compass', 'hb-ic') }}<span><b>Explore</b><small>Find public routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
+  <a href="{{ url_for('library.index', q='') }}">{{ icon('compass', 'hb-ic') }}<span><b>Explore</b><small>Find public routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
   <a href="{{ url_for('editor') }}">{{ icon('pencil', 'hb-ic') }}<span><b>Create</b><small>Build a new route</small></span>{{ icon('chevron', 'hb-go') }}</a>
   <a href="{{ url_for('events.dashboard') }}">{{ icon('people', 'hb-ic') }}<span><b>My Routes</b><small>Manage your routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
  </nav>
