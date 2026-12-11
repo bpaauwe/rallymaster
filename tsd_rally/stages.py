@@ -142,6 +142,7 @@ def clear_results(team_ids):
     n += db.one(f"SELECT COUNT(*) AS n FROM tsd_times WHERE team_id IN ({marks})", *team_ids)["n"]
     db.run(f"DELETE FROM tsd_times WHERE team_id IN ({marks})", *team_ids)        # a TSD car's times
     db.run(f"DELETE FROM tsd_outs WHERE team_id IN ({marks})", *team_ids)         # and its out times
+    db.run(f"UPDATE teams SET tsd_shift = NULL WHERE id IN ({marks})", *team_ids)  # and its test run's start
     import poker_deal
     poker_deal.clear(team_ids)                                                    # and their test cards
     import trail_play

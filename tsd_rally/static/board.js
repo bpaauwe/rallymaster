@@ -305,6 +305,7 @@
           t.tsd_far ? el('span', { class: 'stale', text: t.tsd_last + ': ' + Math.abs(t.tsd_last_diff) + ' s ' + (t.tsd_last_diff < 0 ? 'early' : 'late') }) : '',
           ...t.tsd_off.map(tag => el('span', { class: 'stale', text: 'passed ' + tag + ' (off course)' })),
           t.tsd_shared ? el('span', { class: 'stale', text: 'shares an out time' }) : '',
+          t.tsd_test ? el('span', { class: 'muted small', text: 'test run, started when ready' }) : '',
           t.stale ? el('span', { class: 'stale', text: (t.last_fix ? 'no position for ' : 'no positions yet \u00b7 ') + t.idle_min + ' min' }) : ''),
         el('span', { class: 'acts' }, el('a', { class: 'small', href: t.times_url, text: 'Times\u2026' })));
       return el('li', { class: 'team-row' }, head);

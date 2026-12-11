@@ -1923,6 +1923,23 @@ Built Dec 9, 2026 (`static/tsd-run.js`, `templates/play/tsd.html`, the phone's h
   - A `TOD` clock time is flagged, with **Make it CZT +N** (`POST /events/<eid>/tsd/czt`). It works for the route's editors while the event is a draft or open and uses the route's current version. It saves a new version, which the event then uses.
 - **Tutorials:** the TSD rally guide documents CZT, and the Gold Country Loop example uses `CZT +20` with a car zero time of 09:30.
 
+### As built: test runs (step 3)
+
+- **Server:**
+  - `teams.tsd_shift` holds a test run's shift in seconds; empty means not started.
+  - `POST /team/tsd/start {out}` (a whole minute) sets it to out − the event's out time for the car at the first out point. The first start counts.
+  - It's only for a pre-run team while the event is open, and only when the first timed section starts at a TOD, CZT or fixed out point (`tsd_timing.first_out`).
+  - `tsd_timing.due_times(..., shift)` moves every TOD, CZT and fixed out time by it, and the results use it.
+  - `POST /team/tsd/restart`, and the organizer's **Start again** on the team's times page (`/events/<eid>/tsd/team/<tid>/restart`), clear the team's times, out times and shift. Clearing a pre-run team's results clears the shift too.
+- **Phone** (`tsd-run.js`):
+  - Until started, the first out point's card is **Start when ready** and shows the event's own time for the car.
+  - Pressed, the next whole minute is the out time, with no minimum lead.
+  - The shift is kept on the phone and sent when there's signal. The server's wins.
+  - A line under the out card gives the shift, with **Start again** (which needs signal).
+- **Board and times page:** they say "test run". The times page says how far the run moved the times.
+- **Checked in Chrome:** a pre-run car 99 with car zero time 09:30 (its own time 11:29:00) started at 13:41:00. CP 1 was then due at 13:45:00 and timed against that. Start again cleared the run on the phone and the server.
+- **Tutorial:** the TSD-timed-by-Car-Rallys guide covers test runs, with the as-built 72b and 73b.
+
 **Build order.**
 1. This design and mock-ups 71–73.
 2. Car zero time and CZT out points:

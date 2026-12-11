@@ -149,6 +149,61 @@ def _number(f, name, lo, hi, default):
     return v if lo <= v <= hi else default
 
 
+def _test_team(team, e):
+    """The first out point of a pre-run team's test run, or None if it can't have one."""
+    import routeinfo
+    import tsd_timing
+    if not team["prerun"] or stages.status(e) != "open":
+        return None
+    v = db.one("SELECT text FROM route_versions WHERE id = ?", e["route_version_id"])
+    segments, _ = tsd_timing.timed_route(routeinfo.split_header(v["text"])[1], car_zero(e))
+    return tsd_timing.first_out(segments)
+
+
+@bp.route("/team/tsd/start", methods=["POST"])
+def phone_start():
+    """{out (clock seconds, a whole minute)}: a pre-run team's Start when ready. Its out time at the first out
+    point is `out`, and its shift, out minus the event's own out time there for its car, moves every TOD, CZT
+    and fixed out time and every due time for it. The first start counts; Start again clears it."""
+    from flask import jsonify
+    team, e, data = _phone_request()
+    if team is None:
+        return data
+    start = _test_team(team, e)
+    if start is None:
+        return jsonify(ok=False, error="Only a pre-run team starts when it's ready, while the event is open."), 403
+    if team["tsd_shift"] is not None:
+        return jsonify(ok=True, shift=team["tsd_shift"])
+    out = _clock(data.get("out"))
+    if out is None or abs(out - round(out / 60) * 60) > 0.001:
+        return jsonify(ok=False, error="The out time must be a whole minute."), 400
+    planned = start.out_time + ((team["car_no"] or 0) * 60 if start.out_kind in ("tod", "czt") else 0)
+    shift = float(out - planned)
+    db.run("UPDATE teams SET tsd_shift = ? WHERE id = ? AND tsd_shift IS NULL", shift, team["id"])
+    got = db.one("SELECT tsd_shift FROM teams WHERE id = ?", team["id"])["tsd_shift"]
+    return jsonify(ok=True, shift=got)
+
+
+def restart(team):
+    """Clear a pre-run team's test run: its times, out times and start."""
+    db.run("DELETE FROM tsd_times WHERE team_id = ?", team["id"])
+    db.run("DELETE FROM tsd_outs WHERE team_id = ?", team["id"])
+    db.run("UPDATE teams SET tsd_shift = NULL WHERE id = ?", team["id"])
+
+
+@bp.route("/team/tsd/restart", methods=["POST"])
+def phone_restart():
+    """Start again: a pre-run team clears its test run, to drive it again."""
+    from flask import jsonify
+    team, e, data = _phone_request()
+    if team is None:
+        return data
+    if _test_team(team, e) is None:
+        return jsonify(ok=False, error="Only a pre-run team's test run can be started again, while the event is open."), 403
+    restart(team)
+    return jsonify(ok=True)
+
+
 @bp.route("/events/<int:eid>/tsd/czt", methods=["POST"])
 @auth.login_required
 def make_czt(eid):
@@ -296,7 +351,13 @@ def phone_data(e, team):
         sections.append({"label": label, "out": out, "end": None if hide else seg.rows[-1].depart, "controls": controls})
     times = {r["line"]: r["at"] for r in db.all("SELECT line, at FROM tsd_times WHERE team_id = ?", team["id"])}
     outs = {r["line"]: r["out"] for r in db.all("SELECT line, out FROM tsd_outs WHERE team_id = ?", team["id"])}
-    return {"car": car, "sections": sections, "times": times, "outs": outs,
+    start = tsd_timing.first_out(segments)
+    test = None
+    if team["prerun"] and stages.status(e) == "open" and start is not None:
+        # a pre-run team's test run: it starts when it's ready, and every out time moves with it
+        test = {"line": start.line_no, "shift": team["tsd_shift"], "start_url": url_for("tsd_live.phone_start"),
+                "restart_url": url_for("tsd_live.phone_restart")}
+    return {"car": car, "sections": sections, "times": times, "outs": outs, "test": test,
             "scoring": {"unit_s": UNITS[sc["unit"]][1], "points": sc["points"], "cap": sc["cap"],
                         "off_course": sc["off_course"], "show": sc["show"], "min_wait": sc["min_wait"]},
             "event_date": e["event_date"] or ""}

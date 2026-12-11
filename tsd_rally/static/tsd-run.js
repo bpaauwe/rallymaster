@@ -26,6 +26,13 @@
   st.offset = st.offset || 0;      // server ms - phone ms
   Object.keys(D.times).forEach(l => { if (!st.times[l]) st.times[l] = { at: D.times[l], sent: true }; else st.times[l].sent = true; });
   Object.keys(D.outs).forEach(l => { st.outs[l] = { out: D.outs[l], src: 'server', sent: true }; });
+  // a pre-run team's test run (D.test): it starts when it's ready, and every TOD/CZT out time moves by its
+  // shift. The server's shift wins; one set here without signal waits in st.shift until it's sent.
+  const T = D.test;
+  if (T && T.shift != null) st.shift = { v: T.shift, sent: true };
+  if (!T || (T.shift == null && st.shift && st.shift.sent)) delete st.shift;   // cleared (Start again elsewhere)
+  const shift = () => (st.shift ? st.shift.v : 0);
+  const waiting = () => !!T && !st.shift;           // a test run not started yet
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full */ } };
   keep();
 
@@ -55,7 +62,8 @@
     if (!o) return prevEnd;
     if (o.kind === 'nextmin') return st.outs[o.line] ? st.outs[o.line].out : null;
     if (o.kind === 'rel') return prevEnd == null ? null : prevEnd + o.rel;
-    return o.clock;
+    if (waiting()) return null;                     // a test run: no out time until it starts
+    return o.clock == null ? null : o.clock + shift();
   }
   // {line: due clock seconds}, as tsd_timing.due_times: from the last checkpoint, chained from this car's own times
   function dues() {
@@ -81,7 +89,7 @@
     let cur = 0;
     secs.forEach((s, i) => {
       if (!i || !s.out) return;
-      if (st.times[s.out.line] || ((s.out.kind === 'tod' || s.out.kind === 'czt') && clockOf(nowMs()) >= s.out.clock)) cur = i;
+      if (st.times[s.out.line] || ((s.out.kind === 'tod' || s.out.kind === 'czt') && !waiting() && clockOf(nowMs()) >= s.out.clock + shift())) cur = i;
     });
     return cur;
   }
@@ -187,7 +195,34 @@
 
   // ---------- sending ----------
   let sending = false;
+  async function sendStart() {
+    if (!T || !st.shift || st.shift.sent) return;
+    try {
+      const r = await fetch(T.start_url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ out: st.shift.out }) });
+      const j = await r.json();
+      if (j.ok && j.shift != null) { st.shift = { v: j.shift, sent: true }; keep(); }
+    } catch (e) { /* later */ }
+  }
+  function startNow() {
+    // the next whole minute is this car's out time at the first out point
+    const now = clockOf(nowMs()), out = (Math.floor(now / 60) + 1) * 60;
+    const o = secs.map(x => x.out).find(x => x && x.line === T.line);
+    st.shift = { v: out - o.clock, out, sent: false };
+    keep(); paint(); sendStart();
+  }
+  async function startAgain() {
+    if (!window.confirm('Start again? This clears this test run: its checkpoint times and out times.')) return;
+    try {
+      const r = await fetch(T.restart_url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error);
+      st = { times: {}, outs: {}, offset: st.offset, synced: st.synced }; keep();
+      location.reload();
+    } catch (e) { window.alert("Start again needs signal: try again when the phone has it."); }
+  }
   async function send() {
+    await sendStart();
     if (sending) return;
     const list = Object.keys(st.times).filter(l => !st.times[l].sent).map(l => {
       const t = { line: +l, at: st.times[l].at, evidence: st.times[l].ev || [] };
@@ -266,6 +301,11 @@
     // the out card: an out point close by, or one the car is at and hasn't left yet. Out points are on the
     // sheets, so how far one is gives nothing away.
     let card = null;
+    if (waiting()) {                                // a test run: the start card until it starts
+      const i = secs.findIndex(x => x.out && x.out.line === T.line);
+      const o = secs[i].out;
+      card = { o, oc: null, i, d: prev && o.where ? dist([prev.lat, prev.lon], o.where) : null, arr: st.times[o.line], test: true };
+    }
     secs.forEach((x, i) => {
       if (!x.out || card) return;
       const o = x.out, oc = outClock(i, null), arr = st.times[o.line];
@@ -277,9 +317,18 @@
     if (card) {
       oc.hidden = false;
       const o = card.o;
-      $('tsd-out-h').textContent = 'Out point \u00b7 ' + o.name + (card.arr ? '' : card.d != null ? ' \u00b7 ' + Math.round(card.d) + ' m' : '');
+      const isTest = T && o.line === T.line;
+      $('tsd-out-h').textContent = (isTest ? 'Test run \u00b7 ' : 'Out point \u00b7 ') + o.name + (card.arr ? '' : card.d != null ? ' \u00b7 ' + Math.round(card.d) + ' m' : '');
       const body = $('tsd-out-body'); body.replaceChildren();
       const line = t => { const d = document.createElement('div'); d.style.fontSize = '15px'; d.textContent = t; body.append(d); return d; };
+      if (card.test) {
+        line("You're a pre-run team, so you start when you're ready: your out time is the next whole minute after you press Start. Every out time and checkpoint after it moves with it.");
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary tall'; b.textContent = 'Start when ready';
+        b.style.cssText = 'width:100%;margin-top:12px'; b.addEventListener('click', startNow); body.append(b);
+        line("The event's own time for car " + D.car + ' is ' + hms(o.clock) + '.').className = 'small muted';
+        paintLog();
+        return;
+      }
       if (card.arr) line("You're at the out point: arrived " + hms(card.arr.at) + '.').style.fontWeight = '700';
       else line(o.kind === 'nextmin' ? 'Stop at the out point. Your out time is given when you arrive: the next minute at least '
                                        + SC.min_wait + ' s after.' : 'Stop at the out point.');
@@ -289,10 +338,29 @@
         const left = card.oc - now;
         line(left > 0 ? 'Leave in ' + Math.floor(left / 60) + ':' + pad(Math.floor(left % 60)) : 'Go!').style.fontWeight = '700';
         if (o.kind === 'nextmin' && st.outs[o.line] && st.outs[o.line].src === 'phone') line('Worked out on this phone (no signal).').className = 'small muted';
+        if (isTest) testLine(body);
       } else if (card.arr && o.kind === 'nextmin') line('Getting your out time\u2026');
       else if (o.kind !== 'nextmin') line('Your out time follows from the last section.');
       if (o.message) line(o.message);
     } else oc.hidden = true;
+    paintLog();
+  }
+  // a started test run: how far it's moved, and Start again
+  function testLine(where) {
+    const p = document.createElement('div'); p.className = 'small muted'; p.style.marginTop = '8px';
+    const m = Math.round(Math.abs(shift()) / 60);
+    p.textContent = 'Test run: ' + (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min') + ' ' +
+      (shift() >= 0 ? 'after' : 'before') + " the event's time for car " + D.car + ': every out time and checkpoint is moved by that much. ';
+    const a = document.createElement('button'); a.type = 'button'; a.textContent = 'Start again';
+    a.style.cssText = 'background:none;border:0;padding:0;color:#2563eb;text-decoration:underline;font:inherit;cursor:pointer';
+    a.addEventListener('click', startAgain); p.append(a);
+    where.append(p);
+  }
+  function paintLog() {
+    const oc = $('tsd-out');
+    if (T && st.shift && oc.hidden) {             // started, the out card gone: Start again stays at hand
+      const box = $('tsd-test'); box.hidden = false; box.replaceChildren(); testLine(box);
+    } else if ($('tsd-test')) $('tsd-test').hidden = true;
     // the log
     const rows = controls.filter(c => st.times[c.line]).sort((a, b) => st.times[b.line].at - st.times[a.line].at);
     const scored = controls.filter(c => c.kind !== 'check' && c.kind !== 'off');
@@ -327,5 +395,5 @@
   async function awake() { try { if (navigator.wakeLock && !wake && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) { /* not offered */ } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); sync(); } });
   awake(); paint(); send();
-  window.TsdRun = { closest, pointsFor, dues: () => dues(), state: () => st };     // for tests
+  window.TsdRun = { closest, pointsFor, dues: () => dues(), state: () => st, startNow };     // for tests
 })();
