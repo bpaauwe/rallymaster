@@ -2,40 +2,33 @@
 from test_route_management import make_route, row
 
 
+ALL = ["start", "drive", "tsd", "photo", "qa", "poker", "trail", "markers", "find", "routes", "events", "tsdlive"]
+
+
 def guides_on(page):
     import re
-    return re.findall(r'href="/tutorial/([a-z]+)"', page.split('<div class="note">')[0])
+    return re.findall(r'href="/tutorial/([a-z]+)"', page.split("<script>")[0].split('class="hero')[-1])
 
 
-def test_hub_for_a_visitor(client):
-    page = client().get("/tutorial").data.decode()
-    assert guides_on(page) == ["find", "tsd", "drive"]
-    assert "Sign up free" in page and "Show all tutorials" in page
-    page = client().get("/tutorial?all=1").data.decode()
-    assert guides_on(page) == ["find", "routes", "tsd", "drive", "events", "tsdlive", "photo", "qa", "poker", "markers",
-                               "trail"]
-    assert "Show only the route tutorials" in page
-
-
-def test_hub_for_an_account_and_an_organizer(app, client, make_club):
-    ann = client().signup("Ann", "ann@example.com")
-    page = ann.get("/tutorial").data.decode()
-    assert guides_on(page) == ["find", "routes", "tsd", "drive"] and "is for club organizers" in page
-    bob = client().signup("Bob", "bob@example.com")
-    make_club("Example SCC", "bob@example.com")
-    page = bob.get("/tutorial").data.decode()
-    assert guides_on(page)[:5] == ["find", "routes", "tsd", "drive", "events"] and len(guides_on(page)) == 11
-    assert "Show all tutorials" not in page and '<h2 class="grp">Events</h2>' in page
+def test_how_it_works_shows_every_guide(app, client):
+    """How it Works: Getting started, the activities, then managing routes and events, for everyone; the plan
+    badges say who can do what."""
+    for c in (client(), client().signup("Ann", "ann@example.com", plan="free")):
+        page = c.get("/tutorial").data.decode()
+        assert guides_on(page) == ALL
+        assert ">How It Works</h1>" in page and "Getting Started with Car Rallys" in page
+        assert "Rally &amp; Driving Activities" in page and "Managing Routes &amp; Events" in page
+        assert page.count('class="hw-plan premium"') == 4
 
 
 def test_every_guide_opens_and_its_menu(client):
     c = client()
-    for g in ("find", "routes", "tsd", "drive", "events", "tsdlive", "photo", "qa", "poker", "markers", "trail"):
-        assert c.get(f"/tutorial/{g}").status_code == 200
-    page = c.get("/tutorial/trail").data.decode()
-    menu = page.split('<nav class="guides"')[1].split("</nav>")[0]
-    assert "/tutorial/find" in menu and "/tutorial/trail" in menu and "/tutorial/photo" not in menu
-    assert "/tutorial/routes" not in c.get("/tutorial/find").data.decode().split('<nav class="guides"')[1].split("</nav>")[0]
+    for g in ALL:
+        assert c.get(f"/tutorial/{g}").status_code == 200, g
+    menu = c.get("/tutorial/trail").data.decode().split('<nav class="guides"')[1].split("</nav>")[0]
+    assert all(f"/tutorial/{g}" in menu for g in ALL)
+    start = c.get("/tutorial/start").data.decode()
+    assert "Getting Started with Car Rallys" in start and 'href="/about#membership"' in start
 
 
 def test_open_in_the_editor(app, client):

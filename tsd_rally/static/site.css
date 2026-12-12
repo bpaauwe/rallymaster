@@ -395,7 +395,7 @@ details.fold>summary .summary-action{margin-left:auto}
  background:linear-gradient(90deg,var(--hero-shade-1) calc(max(0px,50% - 620px) + 120px),var(--hero-shade-2) calc(max(0px,50% - 620px) + 520px),
   transparent calc(max(0px,50% - 620px) + 820px)),url(hero.jpg) 70% center/cover}
 .hero-in{max-width:1240px;width:100%;margin:0 auto;padding:40px 24px;box-sizing:border-box}
-.site .hero h1{margin:0;font:800 italic clamp(38px,5vw,68px)/1.05 var(--font);letter-spacing:-.01em;color:var(--on-fill);text-shadow:0 2px 6px var(--hero-shade-1)}
+.hero h1{margin:0;font:800 italic clamp(38px,5vw,68px)/1.05 var(--font);letter-spacing:-.01em;color:var(--on-fill);text-shadow:0 2px 6px var(--hero-shade-1)}
 .hero h1 em{color:var(--brand-orange)}
 .hero p{margin:16px 0 0;max-width:34rem;font:600 clamp(16px,1.7vw,21px)/1.45 var(--font);text-shadow:0 1px 2px var(--hero-shade-1)}
 .hero-btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px;max-width:800px}
@@ -415,7 +415,7 @@ details.fold>summary .summary-action{margin-left:auto}
 }
 /* The short hero over the route library's list: 35% of the home page's height */
 .hero-sm{min-height:clamp(105px,11.9vw,165px)} .hero-sm .hero-in{padding:20px 24px}
-.site .hero-sm h1{font-size:clamp(30px,3.6vw,48px)} .hero-sm p{margin-top:6px;font-size:clamp(15px,1.4vw,18px)}
+.hero-sm h1{font-size:clamp(30px,3.6vw,48px)} .hero-sm p{margin-top:6px;font-size:clamp(15px,1.4vw,18px)}
 @media (max-width:760px){.hero-sm{min-height:0;align-items:center} .hero-sm .hero-in{padding:22px 16px} .hero-sm p br{display:none}}
 .lib-back{margin:0 0 12px}
 /* Section titles */
@@ -608,3 +608,28 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .plans-grid>div{padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--bg)}
 .plans-grid h3{margin:0;color:var(--heading)} .plans-grid p{margin:2px 0 8px} .plans-grid ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:4px}
+
+/* ============================================================== How it Works (tutorial/index.html)
+   Getting started, then small cards: an icon, the name, its plan and a line, like the Create page's. */
+.hw-start{display:flex;align-items:center;gap:16px;margin:4px 0 8px;padding:18px 20px;border:1px solid var(--accent-line);border-radius:var(--radius-xl);
+ background:var(--accent-bg);color:var(--ink);text-decoration:none}
+.hw-start:hover{border-color:var(--highlight)} .hw-start:hover b{text-decoration:underline}
+.hw-start-ic{width:42px;height:42px;flex:none;color:var(--orange-600);stroke-width:1.7}
+.hw-start>span:first-of-type{flex:1;display:flex;flex-direction:column;gap:2px} .hw-start b{font-size:20px;color:var(--heading)}
+.hw-start>span:first-of-type span{font-size:15px;color:var(--muted)}
+h2.hw-h{border:0;margin:2.2rem 0 .2rem;font-size:1.35rem} .hw-sub{margin:0 0 14px;color:var(--muted);font-size:15px}
+.hw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hw-grid>.hw-card:last-child:nth-child(odd){grid-column:1/-1}
+a.hw-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--radius-lg);
+ background:var(--card);color:var(--ink);text-decoration:none}
+a.hw-card:hover{border-color:var(--accent-line);box-shadow:var(--shadow-2)} .hw-card:hover .hw-go{text-decoration:underline}
+.hw-ic{width:26px;height:26px;color:var(--navy-600);stroke-width:1.8}
+.hw-card b{font-size:18px;color:var(--heading)}
+.hw-plan{padding:2px 10px;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-size:13px;font-weight:700}
+.hw-plan.premium{background:var(--orange-100);color:var(--orange-800)}
+.hw-what{font-size:15px;color:var(--muted)}
+.hw-go{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:600;color:var(--link)}
+.hw-start .hw-go{flex:none;font-size:15px}
+.hw-note{margin:10px 0 0;font-size:13px;color:var(--muted)}
+@media (prefers-color-scheme:dark){.scheme-auto .hw-ic{color:var(--brand-sky)}}
+@media (max-width:640px){.hw-grid{grid-template-columns:1fr} .hw-start{flex-wrap:wrap} .hw-start .hw-go{margin-left:58px}}

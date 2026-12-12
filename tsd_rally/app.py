@@ -305,32 +305,21 @@ def register_sheet_routes(app):
         }
         return previews, facts
 
-    # The tutorials, in two groups. Who's looking decides which the hub and the guides menu show:
-    # signed out, the route guides anyone can follow; signed in, also Your routes; a club organizer
-    # (or site admin), everything. ?all=1 shows everything to anyone, and every guide opens by address.
-    ROUTE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("tsd", "TSD rally"), ("drive", "Group drive"))
-    EVENT_GUIDES = (("events", "Events"), ("tsdlive", "TSD, timed live"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
-                    ("poker", "Poker run"), ("markers", "Course markers"), ("trail", "Clue trail"))
-    TUTORIALS = tuple(k for k, _ in ROUTE_GUIDES + EVENT_GUIDES)
-
-    def tutorial_audience():
-        import perms
-        if g.user is None:
-            return "visitor"
-        return "organizer" if perms.is_site_admin(g.user) or perms.organizer_clubs(g.user) else "account"
+    # The tutorials (How it Works): Getting started, then a guide per activity (route type), then
+    # managing routes and events. Everyone sees every guide; the plan badges say who can do what.
+    START_GUIDE = (("start", "Getting started"),)
+    ACTIVITY_GUIDES = (("drive", "Group drive"), ("tsd", "TSD rally"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
+                       ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"))
+    MANAGE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("events", "Events"),
+                     ("tsdlive", "TSD, timed live"))
+    TUTORIALS = tuple(k for k, _ in START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES)
 
     def tutorial_menus(guide=None):
-        aud = tutorial_audience()
-        show_all = aud == "organizer" or request.args.get("all") == "1"
-        routes = [x for x in ROUTE_GUIDES if show_all or aud == "account" or x[0] != "routes"]
-        events = list(EVENT_GUIDES) if show_all else [x for x in EVENT_GUIDES if x[0] == guide]
-        return {"audience": aud, "show_all": show_all, "route_guides": routes, "event_guides": events,
-                "guides": routes + events}
+        return {"guides": START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES}
 
     @app.route("/tutorial")
     def tutorial():
-        """The tutorials (templates/tutorial/): routes (find a route, your routes, TSD rally, group drive)
-        and events (events, and each kind of live event), shown by who's looking."""
+        """How it Works: the tutorials (templates/tutorial/)."""
         return render_template("tutorial/index.html", guide=None, previews={}, **tutorial_menus())
 
     @app.route("/tutorial/<guide>")

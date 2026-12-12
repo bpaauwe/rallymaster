@@ -46,6 +46,7 @@
  .stage{display:inline-block;font-size:12px;font-weight:700;padding:0 .5em;border-radius:4px;background:var(--mix-fill-3);margin-right:.3rem}
 </style></head><body>
 {% set nav = 'tutorial' %}{% include '_nav.html' %}
+{% block hero %}{% endblock %}
 <div class="tut">
 {% macro preview(key, caption, h=330) %}
 <figure class="preview"><figcaption>{{ caption }}</figcaption>

@@ -270,7 +270,7 @@ def test_old_statuses_are_migrated(app):
 
 def test_tutorials(app, client):
     c = client()
-    hub = c.get("/tutorial?all=1").data.decode()
+    hub = c.get("/tutorial").data.decode()
     for guide in ("find", "routes", "tsd", "drive", "photo", "qa", "poker", "markers", "trail", "events", "tsdlive"):
         assert f'href="/tutorial/{guide}"' in hub
         page = c.get(f"/tutorial/{guide}")

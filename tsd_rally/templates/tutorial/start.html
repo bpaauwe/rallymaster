@@ -1,0 +1,72 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Getting Started with Car Rallys{% endblock %}
+{% block body %}
+{# A first look at the site, at a high level: the route library, the editor, membership, clubs and events.
+   Each step points to the guide that goes further. No screenshots yet: add them with tools/screenshots.py
+   once the redesign settles. #}
+<h1>Getting Started with Car Rallys</h1>
+<p>Car Rallys is for people who put on rallies and drives, and for the people who come along. It keeps a library of routes, turns a route into the sheets your participants need, and can run an event live on the teams' phones. This short tour shows the main parts of the site and where to learn more about each.</p>
+
+<nav class="toc"><b>In this guide</b><ol>
+ <li><a href="#g1">What Car Rallys does</a></li>
+ <li><a href="#g2">The route library</a></li>
+ <li><a href="#g3">A route's page</a></li>
+ <li><a href="#g4">The route editor</a></li>
+ <li><a href="#g5">Membership</a></li>
+ <li><a href="#g6">Clubs and events</a></li>
+ <li><a href="#g7">Where to go next</a></li>
+</ol></nav>
+
+<h2 id="g1">1. What Car Rallys does</h2>
+<p>Every activity starts with a <b>route</b>: a list of instructions, one line per turn or landmark, usually with the mileage at each. From a route, Car Rallys makes printable sheets: the participant (or driver) sheet, and for a TSD rally the rally master sheet with its perfect times. Change a line and everything that follows is worked out again, so the paperwork never falls out of step with the route.</p>
+<p>A route can be one of several kinds of activity:</p>
+<ul>
+ <li><b>Group drives</b>: turn-by-turn instructions for a drive together, with no timing.</li>
+ <li><b>TSD rallies</b>: time-speed-distance rallies, where teams try to arrive at each checkpoint at exactly the right time.</li>
+ <li><b>Photo rallies</b>, <b>Q&amp;A rallies</b> and <b>poker runs</b>: a route with stops where teams find a place from a photo, answer a question or collect a playing card.</li>
+ <li><b>Clue trails</b> and <b>course marker rallies</b>: run live on the teams' phones, finding places from clues or hidden markers along the course.</li>
+</ul>
+<p>Each has its own tutorial on the <a href="{{ url_for('tutorial') }}">How it Works</a> page.</p>
+
+<h2 id="g2">2. The route library</h2>
+<p>Choose <b>Explore</b> at the top to see the route library. You can search by a route's name, a town or a road, and narrow the list by type and with <b>More filters</b> (area, distance, driving time, difficulty and tags). The home page also shows a few <b>featured routes</b> to start from.</p>
+<p>Without an account you'll see the public group drives. With a free account you'll see every public route, of every type, plus your own routes and your clubs' routes.</p>
+
+<h2 id="g3">3. A route's page</h2>
+<p>Click a route to see it at a glance: where it runs, how far it is and how long it takes, and what it's about. <b>View Map</b> shows the route on a map when it has been measured.</p>
+<ul>
+ <li><b>Print</b> opens the print page, where you choose a sheet, add your own title, date and logo, and print it or download a PDF.</li>
+ <li><b>Copy Route</b> puts a copy in your own routes, where you can change anything to suit your event. (Without an account, it invites you to join first.)</li>
+</ul>
+<p>More: <a href="{{ url_for('tutorial_guide', guide='find') }}">Find a route</a>.</p>
+
+<h2 id="g4">4. The route editor</h2>
+<p>Choose <b>Create</b> at the top and pick the kind of route you want to build. The editor has the route's text on one side and its details on the other: name, description, where it runs and who can see it. Type or paste the instructions, one per line, and preview or print the sheets at any time. <b>Save</b> keeps a new version each time, so you can always go back.</p>
+<p>Routes with stops (photo spots, questions, card stops, markers, places) have a stop editor made for a phone, so you can set them up while you drive the route. You can also <b>measure</b> a route on a phone: it records each instruction's mileage and position as you drive.</p>
+<p>More: <a href="{{ url_for('tutorial_guide', guide='routes') }}">Your routes</a>, and the tutorial for each kind of route.</p>
+
+<h2 id="g5">5. Membership</h2>
+<table class="ref">
+ <thead><tr><th></th><th>What you can do</th></tr></thead>
+ <tbody>
+  <tr><td><b>Visitor</b><br><span class="tip">no account</span></td><td>Browse the public group drives and print their participant sheets.</td></tr>
+  <tr><td><b>Free</b></td><td>See every public route. Build and print group drives, TSD rallies, photo rallies, Q&amp;A rallies and poker runs for paper events (TSD rallies timed with Richta). Copy public routes, keep your routes private or make them public, measure on a phone, and join clubs.</td></tr>
+  <tr><td><b>Premium</b></td><td>Everything in Free, plus events: create and run them, your own or your club's, live on the teams' phones. Clue trails and course marker rallies.</td></tr>
+  <tr><td><b>Club account</b></td><td>For a club: its admins manage members and roles, and the club keeps its own routes and runs its events.</td></tr>
+ </tbody>
+</table>
+<p><a href="{{ url_for('auth.login', tab='signup') }}">Join free</a> to get started. The <a href="{{ url_for('about') }}#membership">About page</a> has the details.</p>
+
+<h2 id="g6">6. Clubs and events</h2>
+<p>A <b>club</b> shares its routes with its members, even private ones. Club admins add members and give them roles: <b>organizers</b> create the club's events, and <b>helpers</b> lend a hand on the day.</p>
+<p>An <b>event</b> is one running of a route on a date. It has its own title and logo, a print list of the documents participants need, and teams. For a live event, each team joins on a phone; the phones check in at the stops or checkpoints, and you follow it all on the live board, then publish the results.</p>
+<p>More: <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a>.</p>
+
+<h2 id="g7">7. Where to go next</h2>
+<ul>
+ <li>Planning a drive with friends? <a href="{{ url_for('tutorial_guide', guide='drive') }}">Group drive</a>.</li>
+ <li>Putting on a classic rally? <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a>.</li>
+ <li>Something for a club day? <a href="{{ url_for('tutorial_guide', guide='photo') }}">Photo rally</a>, <a href="{{ url_for('tutorial_guide', guide='qa') }}">Q&amp;A rally</a> or <a href="{{ url_for('tutorial_guide', guide='poker') }}">poker run</a>.</li>
+ <li>Or see them all on <a href="{{ url_for('tutorial') }}">How it Works</a>.</li>
+</ul>
+{% endblock %}
