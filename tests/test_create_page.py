@@ -19,7 +19,8 @@ def test_members_choose_a_route_type(client, make_club):
     assert "What would you like to create?" in page and 'aria-current="page">Create</a>' in page
     links = re.findall(r'<a class="cr-card" href="/routes/new\?kind=(\w+)"', page)
     assert links == ["drive", "tsd", "photo", "hunt", "poker", "trail", "markers"]
-    assert ">Premium<" in page and ">Free*<" in page
+    plans = re.findall(r'<span class="cr-plan[^"]*">([^<]+)</span>', page)
+    assert plans == ["Free", "Free*", "Free*", "Free*", "Free*", "Premium", "Premium"]
     make_club("Example SCC", "bob@example.com")
     page = bob.get("/routes/new?kind=photo").get_data(as_text=True)               # the editor starts as that type
     assert re.search(r'value="photo"[^>]*checked', page) and not re.search(r'value="tsd"[^>]*checked', page)

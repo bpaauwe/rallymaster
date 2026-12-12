@@ -8,14 +8,15 @@
 </div></section>
 {% endblock %}
 {% block main %}
-{# One card per route type, each starting a new route of that type. PLACEHOLDER: Free, Free* and Premium
-   stand for membership plans that don't exist yet. #}
+{# One card per route type, each starting a new route of that type. The plan badges follow the plans as
+   decided so far (Free: build and print; Premium: run live, plus clue trails and course markers); the
+   plans themselves aren't enforced yet. #}
 {% set types = [
  ('drive', 'nodes', 'Group Drive', 'Plan a driving route for a group.', 'Free'),
  ('tsd', 'timer', 'TSD Rally', 'Time-speed-distance rally.', 'Free*'),
- ('photo', 'camera', 'Photo Rally', 'Find objects along a route.', 'Free'),
- ('hunt', 'clipboard', 'Q&A Rally', 'Answer questions along the route.', 'Free'),
- ('poker', 'cards', 'Poker Run', 'Collect cards at designated stops.', 'Free'),
+ ('photo', 'camera', 'Photo Rally', 'Find objects along a route.', 'Free*'),
+ ('hunt', 'clipboard', 'Q&A Rally', 'Answer questions along the route.', 'Free*'),
+ ('poker', 'cards', 'Poker Run', 'Collect cards at designated stops.', 'Free*'),
  ('trail', 'steps', 'Clue Trail', 'Follow clues to discover locations.', 'Premium'),
  ('markers', 'flag', 'Course Marker Rally', 'Build a course with designated course markers.', 'Premium'),
 ] %}
@@ -29,5 +30,5 @@
  </a>
  {% endfor %}
 </div>
-<p class="cr-note">*Free membership includes paper TSD rally sheets. Live, phone-based events are a premium feature, as described in your plan.</p>
+<p class="cr-note">*Free membership includes the paper version: build the route and its stops, checkpoints and positions, then print the sheets to hand out to participants. Running an event live on the teams' phones is a Premium feature, as are clue trails and course marker rallies.</p>
 {% endblock %}
