@@ -6,8 +6,7 @@
 {% from '_icons.html' import icon %}
 {% block hero %}
 {# PLACEHOLDER: routes have no photo yet; this stand-in shows until they do #}
-<div class="rt-photo" role="img" aria-label="Route photo (coming later)"
-     style="background-image:url({{ url_for('static', filename='route-photo-placeholder.svg') }})"></div>
+<img class="rt-photo" src="{{ url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
 {% endblock %}
 {% block main %}
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}

@@ -19,18 +19,18 @@
 
 {% set activities = [
  ('drive', 'nodes', 'Group Drives', 'Free', 'Turn-by-turn instructions for a drive together.'),
- ('tsd', 'timer', 'TSD Rallies', 'Free*', 'Timing, instructions and scoring.'),
+ ('tsd', 'timer', 'TSD Rallies', 'Free', 'Timing, instructions and scoring, on paper with Richta.'),
  ('photo', 'camera', 'Photo Rallies', 'Free*', 'Find objects along a route.'),
  ('qa', 'clipboard', 'Q&A Rallies', 'Free*', 'Questions and answers along the way.'),
  ('poker', 'cards', 'Poker Runs', 'Free*', 'Collect cards at designated stops.'),
  ('trail', 'steps', 'Clue Trails', 'Premium', 'Follow clues to discover locations.'),
  ('markers', 'flag', 'Course Marker Rallies', 'Premium', 'Navigate a course using markers.'),
+ ('tsdlive', 'phone', 'TSD Rallies, Timed Live', 'Premium', 'Phones time each car at the checkpoints; results by class.'),
 ] %}
 {% set managing = [
  ('find', 'search', 'Find a Route', '', 'Search the route library and print a route.'),
  ('routes', 'pencil', 'Your Routes', 'Free', 'Save, change, copy and share your own routes.'),
  ('events', 'calendar', 'Events', 'Premium', 'Put a route on a date: teams, helpers, sharing and stages.'),
- ('tsdlive', 'phone', 'TSD Rallies, Timed Live', 'Premium', 'Phones time each car at the checkpoints; publish results by class.'),
 ] %}
 {% macro deck(items) %}<div class="hw-grid">{% for key, ic, title, plan, what in items %}
  <a class="hw-card" href="{{ url_for('tutorial_guide', guide=key) }}">
@@ -44,7 +44,7 @@
 <h2 class="hw-h">Rally &amp; Driving Activities</h2>
 <p class="hw-sub">Learn about the different types of activities Car Rallys supports.</p>
 {{ deck(activities) }}
-<p class="hw-note">*Free covers the paper version: build the route and print the sheets for participants. Running it live on the teams' phones is Premium.</p>
+<p class="hw-note">*Free covers the paper version: build the route and its stops, and print the sheets for participants. Running it live on the teams' phones, as these tutorials show, is Premium.</p>
 
 <h2 class="hw-h">Managing Routes &amp; Events</h2>
 <p class="hw-sub">Find and keep routes, and put them on a date with teams on their phones.</p>

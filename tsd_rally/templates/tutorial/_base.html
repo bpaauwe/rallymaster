@@ -48,6 +48,12 @@
 {% set nav = 'tutorial' %}{% include '_nav.html' %}
 {% block hero %}{% endblock %}
 <div class="tut">
+{# "Open this in the app": members get the editor with the example; visitors view and print only, so
+   they're invited to join first (and come back to the example). #}
+{% macro try_it(example, label='Open this route in the app') %}{% set to = '/editor?example=' ~ example %}
+<p>{% if g.user %}<a class="btn" href="{{ to }}" target="_blank">{{ label }}</a>
+{% else %}<a class="btn" href="{{ url_for('auth.login', tab='signup', next=to) }}">Join free to try this in the app</a>{% endif %}</p>{% endmacro %}
+{% macro visitor_note() %}{% if not g.user %}<div class="note"><p>Building a route needs a free account. You can follow along here without one, and print routes from the <a href="{{ url_for('library.index', q='') }}">route library</a>. <a href="{{ url_for('auth.login', tab='signup', next=request.path) }}">Join free</a> to try it in the app.</p></div>{% endif %}{% endmacro %}
 {% macro preview(key, caption, h=330) %}
 <figure class="preview"><figcaption>{{ caption }}</figcaption>
  <iframe srcdoc="{{ previews[key] }}" style="height:{{ h }}px" title="{{ caption }}"></iframe></figure>

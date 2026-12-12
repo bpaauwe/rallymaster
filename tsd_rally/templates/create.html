@@ -13,7 +13,7 @@
    card of a type the member's plan doesn't create is shown, not linked (plans.kinds_for). #}
 {% set types = [
  ('drive', 'nodes', 'Group Drive', 'Plan a driving route for a group.', 'Free'),
- ('tsd', 'timer', 'TSD Rally', 'Time-speed-distance rally.', 'Free*'),
+ ('tsd', 'timer', 'TSD Rally', 'Time-speed-distance rally.', 'Free'),
  ('photo', 'camera', 'Photo Rally', 'Find objects along a route.', 'Free*'),
  ('hunt', 'clipboard', 'Q&A Rally', 'Answer questions along the route.', 'Free*'),
  ('poker', 'cards', 'Poker Run', 'Collect cards at designated stops.', 'Free*'),
@@ -32,5 +32,5 @@
  {% if key in my_kinds %}</a>{% else %}</div>{% endif %}
  {% endfor %}
 </div>
-<p class="cr-note">*Free membership includes the paper version: build the route and its stops, checkpoints and positions, then print the sheets to hand out to participants. Running an event live on the teams' phones is a Premium feature, as are clue trails and course marker rallies.</p>
+<p class="cr-note">*Free membership includes the paper version: build the route and its stops and positions, then print the sheets to hand out to participants. Running an event live on the teams' phones is a Premium feature (and so is timing a TSD rally live), as are clue trails and course marker rallies.</p>
 {% endblock %}

@@ -552,7 +552,7 @@ details.fold>summary .summary-action{margin-left:auto}
 /* ============================================================== The route page (route.html)
    The route's photo across the page, then a card with the route at a glance: name, type and place,
    distance, time and visibility, the description, View Map, then Print and Copy Route. */
-.rt-photo{height:clamp(200px,30vw,400px);background:var(--sky) center/cover no-repeat}
+.rt-photo{display:block;width:100%;height:clamp(200px,30vw,400px);object-fit:cover;background:var(--sky)}
 .rt-show{margin:12px 0 18px;padding:24px 26px}
 .site .rt-show h1{font-size:clamp(26px,3vw,34px);font-weight:800}
 .rt-where{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:10px 0 0;font-size:15px;color:var(--muted)}

@@ -1367,8 +1367,8 @@ LIBRARY = (("Fall Colors Drive", "drive", "Nevada City; Grass Valley", "Nevada",
 
 
 def route_guides(app, bob, cam, tsd_eid):
-    """Find a route and make it yours (signed out), Your routes (an account in no club), and the hub's
-    cards for the TSD rally, group drive and events tutorials."""
+    """Find a route (signed out, and Copy Route for a Free member), Your routes (a Free member in no club),
+    and the cards for the TSD rally, group drive and events tutorials."""
     import db
     from examples import EXAMPLES
     T = TUTORIAL
@@ -1392,18 +1392,18 @@ def route_guides(app, bob, cam, tsd_eid):
         was_open = db.one("SELECT status FROM events WHERE id = ?", tsd_eid)["status"] == "open"
     if was_open:
         bob.post(f"/events/{tsd_eid}/stage", {"action": "back"})
-    visitor = Client(app)
-    cam.shoot(visitor, "/", [T / "find-library.png"], height=900, full=False)
+    visitor = Client(app)                 # visitors see the public group drives, and view and print them
+    with app.app_context():
+        drive_rid = db.one("SELECT id FROM routes WHERE name = 'Fall Colors Drive'")["id"]
+    cam.shoot(visitor, "/?q=", [T / "find-library.png"], height=900, full=False)
     cam.shoot(visitor, "/", [T / "card-find.png"], width=760, height=440, full=False)
-    cam.shoot(visitor, f"/routes/{tsd_rid}", [T / "find-route.png"], height=760, full=False)
-    cam.shoot(visitor, f"/routes/{tsd_rid}/print", [T / "find-print.png"], clip="#print")
-    cam.shoot(visitor, f"/routes/{tsd_rid}/open", [T / "find-editor.png"], height=820, full=False)
-    cam.shoot(visitor, f"/routes/{tsd_rid}/open", [T / "find-export.png"], height=520, full=False,
-              before=lambda pg: pg.evaluate("document.getElementById('export-menu').open = true"))
+    cam.shoot(visitor, f"/routes/{drive_rid}", [T / "find-route.png"], height=820, full=False)
+    cam.shoot(visitor, f"/routes/{drive_rid}/print", [T / "find-print.png"], clip="#print")
     cam.shoot(Client(app), "/editor?example=sample", [T / "card-tsd.png"], width=760, height=440, full=False)
     cam.shoot(Client(app), "/editor?example=drive", [T / "card-drive.png"], width=760, height=440, full=False)
 
     pat = Client(app).signup("Pat Ruiz", "pat@example.com", plan="free")      # a Free member
+    cam.shoot(pat, f"/routes/{drive_rid}", [T / "find-copy.png"], clip=".rt-show")
     cam.shoot(pat, f"/routes/{tsd_rid}", [T / "routes-copy.png"], height=520, full=False)
     r = pat.post(f"/routes/{tsd_rid}/copy")
     mine = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))

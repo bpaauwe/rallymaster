@@ -2,7 +2,7 @@
 from test_route_management import make_route, row
 
 
-ALL = ["start", "drive", "tsd", "photo", "qa", "poker", "trail", "markers", "find", "routes", "events", "tsdlive"]
+ALL = ["start", "drive", "tsd", "photo", "qa", "poker", "trail", "markers", "tsdlive", "find", "routes", "events"]
 
 
 def guides_on(page):
@@ -27,8 +27,19 @@ def test_every_guide_opens_and_its_menu(client):
         assert c.get(f"/tutorial/{g}").status_code == 200, g
     menu = c.get("/tutorial/trail").data.decode().split('<nav class="guides"')[1].split("</nav>")[0]
     assert all(f"/tutorial/{g}" in menu for g in ALL)
+    for g in ("tsd", "drive"):           # visitors view and print: no editor, an invitation to join
+        page = c.get(f"/tutorial/{g}").data.decode()
+        assert "/editor?" not in page.replace("next=/editor?", "") and "Join free to try this in the app" in page
+        assert "Building a route needs a free account." in page
+    page = c.get("/tutorial/find").data.decode()
+    assert "Open in the editor" not in page and "Copy Route" in page and "find-copy.png" in page
     start = c.get("/tutorial/start").data.decode()
     assert "Getting Started with Car Rallys" in start and 'href="/about#membership"' in start
+
+
+def test_members_get_the_editor_in_tutorials(client):
+    page = client().signup("Ann", "ann@example.com", plan="free").get("/tutorial/tsd").data.decode()
+    assert 'href="/editor?example=simple"' in page and "Building a route needs a free account." not in page
 
 
 def test_open_in_the_editor(app, client):

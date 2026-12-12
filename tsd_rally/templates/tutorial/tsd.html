@@ -5,6 +5,7 @@
 <h1>TSD rally: from a route to participant and rally master instructions</h1>
 <p>This walks you through taking a simple route &mdash; a start, turn-by-turn instructions and a finish &mdash; typing it into the app, and producing a printable set of participant instructions and rally master instructions. It then adds speeds, pauses, checkpoints, out points and transit zones using the sample route. The sheets shown on this page are produced by the app itself from the routes printed here. Wherever you see an orange <span class="richta" style="padding:0 .4em;border-left-width:3px"><span class="tag" style="margin:0">Richta</span></span> box, it explains what to take from the rally master sheet for a Richta event.</p>
 
+{{ visitor_note() }}
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#s1">What you need</a></li>
  <li><a href="#s2">Enter a simple route</a></li>
@@ -37,7 +38,7 @@
  <li><b>1.20 | Left at stop sign onto Oak Rd</b> &mdash; just a mileage and an instruction. The speed stays at 30 until a line gives a new one.</li>
  <li><b>12.00 | FINISH</b> &mdash; the finish is an ordinary line.</li>
 </ul>
-<p><a class="btn" href="/editor?example=simple" target="_blank">Open this route in the app</a></p>
+{{ try_it('simple') }}
 
 <h2 id="s3">3. Fill in the title area</h2>
 <p>Under the text box, enter a <b>Title</b>, an optional <b>Subtitle</b> and the <b>Date</b>. They are printed at the top of every sheet; the title, sheet type and date are also printed in the page footer. You can also put them in the file itself with header lines (<code>Title: ...</code>, <code>Subtitle: ...</code>, <code>Date: 2026-11-21</code>, <code>Start time: 09:30:00</code>); they fill in these fields when a file is loaded.</p>
@@ -86,7 +87,7 @@
 </table>
 {{ preview('extras_participant','Participant sheet for the route with extras', 400) }}
 <p class="tip">The Help section on the main page has the full reference for every field and marker.</p>
-<p><a class="btn" href="/editor?example=extras" target="_blank">Open this route in the app</a></p>
+{{ try_it('extras') }}
 
 <h2 id="s7">7. Checkpoints</h2>
 <p>A checkpoint is a line with <code>CP</code> in the <b>general</b> field (the last field). Give it its own line, with the instruction text you want the rally master to see and no speed, pause or suffix (participants never see checkpoint lines, so those would not be printed for them):</p>
@@ -106,7 +107,7 @@
   <li><b>Perfect time</b> &mdash; this is the <b>CP time</b> column on the rally master sheet. The <b>Perfect time</b> and <b>Out time</b> columns on each line are not needed.</li>
  </ul>
  <p>A checkpoint timed since the previous checkpoint, the start or an out point &mdash; like the one above &mdash; is the Richta <b>Since last CP</b> checkpoint type. Out points map to other Richta checkpoint types; see <a href="#s8">step 8</a>.</p></div>
-<p><a class="btn" href="/editor?example=checkpoint" target="_blank">Open this route in the app</a></p>
+{{ try_it('checkpoint') }}
 
 <h2 id="s8">8. Odometer check, out points and transit zones</h2>
 <p>The sample route that opens when you start the app uses the rest of the features. Here it is:</p>
@@ -145,7 +146,7 @@
   <tr><td>Checkpoint (<code>CP</code> in the general field), timed since the previous checkpoint, the start or an out point. Its perfect time is the <b>CP time</b>.</td><td><b>Since last CP</b></td></tr>
  </table>
  <p>The location of each checkpoint (latitude and longitude) comes from Google Earth or the Richta app, as in <a href="#s7">step 7</a>.</p></div>
-<p><a class="btn" href="/editor?example=sample" target="_blank">Open the sample route in the app</a></p>
+{{ try_it('sample', 'Open the sample route in the app') }}
 
 <h2 id="s9">9. Measuring: the measure sheet</h2>
 <p>If the mileages aren't known yet, leave them blank and use the <b>Measure</b> output. It shows every line &mdash; checkpoints, notes and master-only mileages included &mdash; in the participant layout, with an empty mileage cell to write in. It does no calculations, and blank mileages are not an error here.</p>
@@ -153,7 +154,7 @@
 {{ preview('measure_sheet','Measure sheet: blank mileage cells to fill in', 380) }}
 <p>When you have the measured mileages, type them in and generate the participant and rally master sheets (both need the mileages).</p>
 <div class="richta"><span class="tag">Richta</span> A checkpoint's location can be marked during measurement using the Richta app, found using Google Earth, or saved with <b>Measure on a phone</b> (below).</div>
-<p><a class="btn" href="/editor?example=measure" target="_blank">Open this route in the app</a></p>
+{{ try_it('measure') }}
 
 <h3 id="s9-phone">Or measure it on a phone</h3>
 <p>The app can measure the route for you. On the route's page press <b>Measure on a phone</b>, put the phone in a mount and drive the route; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. The odometer check, out points, transit zones and hidden (<code>@</code>) mileages are all measured, and the meter starts again from 0.000 where the mileages do, at the out point after the odometer check.</p>
@@ -182,6 +183,6 @@
 
 
 <h2 id="next">Next</h2>
-<p>With an account you can save the route to the library and put it on a date as an event, with its own title, logo, print list and helpers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events tutorial</a>.</p>
-<p>Club organizers can also have Car Rallys time the event instead of Richta: each team's phone times its car at the checkpoints by GPS, and the results come out by class. See <a href="{{ url_for('tutorial_guide', guide='tsdlive') }}">TSD rally, timed by Car Rallys</a>.</p>
+<p>With a free account you can save the route to the library, with every version kept. With Premium you can put it on a date as an event, with its own title, logo, print list and helpers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events tutorial</a>.</p>
+<p>Premium members can also have Car Rallys time the event instead of Richta: each team's phone times its car at the checkpoints by GPS, and the results come out by class. See <a href="{{ url_for('tutorial_guide', guide='tsdlive') }}">TSD rally, timed by Car Rallys</a>.</p>
 {% endblock %}

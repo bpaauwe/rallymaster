@@ -309,9 +309,9 @@ def register_sheet_routes(app):
     # managing routes and events. Everyone sees every guide; the plan badges say who can do what.
     START_GUIDE = (("start", "Getting started"),)
     ACTIVITY_GUIDES = (("drive", "Group drive"), ("tsd", "TSD rally"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
-                       ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"))
-    MANAGE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("events", "Events"),
-                     ("tsdlive", "TSD, timed live"))
+                       ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"),
+                       ("tsdlive", "TSD, timed live"))
+    MANAGE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("events", "Events"))
     TUTORIALS = tuple(k for k, _ in START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES)
 
     def tutorial_menus(guide=None):

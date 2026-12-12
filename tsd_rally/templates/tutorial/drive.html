@@ -5,6 +5,7 @@
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Group drive: turn-by-turn instructions for a drive</h1>
 
+{{ visitor_note() }}
 <p>A group drive needs turn-by-turn instructions too, but no odometer check, transit zones, checkpoints, speeds or pauses. Choose <b>Group drive</b> at the top of the page. The route then has up to three sections:</p>
 <ul>
  <li><code>[BEFORE]</code> (optional): free text printed in a box above the route, such as the start location, meeting time, a description of the drive and contacts.</li>
@@ -16,7 +17,7 @@
 {{ preview('drive_sheet','Driver sheet for the group drive', 620) }}
 <p>The <b>Measure</b> output prints the route only, with wide mileage cells to fill in on a test drive:</p>
 {{ preview('drive_measure','Measure sheet for the group drive', 420) }}
-<p><a class="btn" href="/editor?example=drive" target="_blank">Open this group drive in the app</a></p>
+{{ try_it('drive', 'Open this group drive in the app') }}
 
 
 <h2 id="measure">Measure the route on a phone</h2>
