@@ -22,3 +22,11 @@
 {%- elif name == 'print' %}<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/>
 {%- endif %}</svg>
 {%- endmacro %}
+
+{# A route's small map: its line (library.mini_map) on a plain map color, or the stand-in picture #}
+{% macro mini_map(r, cls) -%}
+{% if r.mini %}<svg class="{{ cls }} mini-map" viewBox="0 0 120 72" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+ <rect width="120" height="72"/><path d="{{ r.mini.d }}"/>
+ <circle class="mm-start" cx="{{ r.mini.start[0] }}" cy="{{ r.mini.start[1] }}" r="3.2"/><circle class="mm-end" cx="{{ r.mini.end[0] }}" cy="{{ r.mini.end[1] }}" r="3.2"/></svg>
+{%- else %}<img class="{{ cls }}" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">{% endif %}
+{%- endmacro %}

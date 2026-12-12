@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'library' %}
-{% from '_icons.html' import icon %}
+{% from '_icons.html' import icon, mini_map %}
 {% block title %}Route library - Car Rallys{% endblock %}
 {% block hero %}{% if landing %}
 <section class="hero" aria-labelledby="hero-title"><div class="hero-in">
@@ -46,7 +46,7 @@
        {{ icon('trophy') }}<span>{{ r.kind_label }}</span></span>
       {% if r.description %}<span class="feat-desc">{{ r.description|plain_text }}</span>{% endif %}
      </div>
-     <img class="feat-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
+     {{ mini_map(r, 'feat-map') }}
     </div>
     <div class="feat-foot"><span class="go" aria-hidden="true">View Route {{ icon('arrow') }}</span>
      <a class="feat-print" href="{{ url_for('library.print_page', rid=r.id) }}" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a></div>
@@ -118,8 +118,8 @@
   {% set view = url_for('library.route_page', rid=r.id) %}
   {# The whole row opens the route (the name's link stretches over it); Print and Copy sit above it #}
   <li class="lib-row">
-   {# PLACEHOLDER map thumbnail until routes carry a map #}
-   <img class="lib-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
+   {# the route's line where it has positions, else the stand-in map #}
+   {{ mini_map(r, 'lib-map') }}
    <div class="lib-main">
     <span class="lib-title"><a class="lib-link" href="{{ view }}">{{ r.name }}</a>
      {% if r.visibility != 'public' %}<span class="badge plain">{{ r.vis_label }}</span>{% endif %}</span>

@@ -581,3 +581,7 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
  .rt-show{padding:18px 16px} .rt-stats dd{font-size:18px} .rt-desc{font-size:16px}
  .rt-photo{height:200px}
 }
+/* A route's small map (_icons.html mini_map): its line on the map color, start white, finish orange */
+.mini-map{background:var(--map-bg)} .mini-map rect{fill:var(--map-bg)}
+.mini-map path{fill:none;stroke:var(--navy);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.mini-map .mm-start{fill:var(--white);stroke:var(--navy);stroke-width:1.6} .mini-map .mm-end{fill:var(--brand-orange);stroke:var(--white);stroke-width:1.2}

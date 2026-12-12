@@ -198,7 +198,36 @@ def index():
 
 def list_row(r):
     return dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
-                counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]), updated=short_date(r["updated_at"]))
+                counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]), updated=short_date(r["updated_at"]),
+                mini=mini_map(r))
+
+
+def mini_map(route):
+    """The route's line for the small maps in the route list and on featured cards: {"d": SVG path,
+    "start": [x, y], "end": [x, y]} in a 120 x 72 box, or None when it has no positions (the list then
+    shows the stand-in map). The same line as View Map (route_map_points), without map tiles."""
+    v = db.one("SELECT text FROM route_versions WHERE id = ?", route["current_version_id"])
+    if v is None:
+        return None
+    pts = route_map_points(route, routeinfo.body(visible_text(route, v["text"])))
+    return mini_path(pts) if len(pts) >= 2 else None
+
+
+def mini_path(pts, w=120, h=72, pad=8, most=200):
+    """[[lat, lon], ...] fitted into a w x h box as an SVG path, north up, keeping the route's shape."""
+    import math
+    if len(pts) > most:                              # a measuring drive's track: thin it out
+        step = len(pts) / most
+        pts = [pts[int(i * step)] for i in range(most)] + [pts[-1]]
+    lat0 = sum(p[0] for p in pts) / len(pts)
+    xs = [p[1] * math.cos(math.radians(lat0)) for p in pts]
+    ys = [-p[0] for p in pts]
+    span = max(max(xs) - min(xs), max(ys) - min(ys)) or 1e-9
+    k = min((w - 2 * pad) / (max(xs) - min(xs) or span), (h - 2 * pad) / (max(ys) - min(ys) or span))
+    ox = (w - (max(xs) - min(xs)) * k) / 2 - min(xs) * k
+    oy = (h - (max(ys) - min(ys)) * k) / 2 - min(ys) * k
+    xy = [(round(x * k + ox, 1), round(y * k + oy, 1)) for x, y in zip(xs, ys)]
+    return {"d": "M" + " L".join(f"{x} {y}" for x, y in xy), "start": xy[0], "end": xy[-1]}
 
 
 def short_date(stamp):
