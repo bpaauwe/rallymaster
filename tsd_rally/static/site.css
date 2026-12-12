@@ -585,3 +585,18 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .mini-map{background:var(--map-bg)} .mini-map rect{fill:var(--map-bg)}
 .mini-map path{fill:none;stroke:var(--navy);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mini-map .mm-start{fill:var(--white);stroke:var(--navy);stroke-width:1.6} .mini-map .mm-end{fill:var(--brand-orange);stroke:var(--white);stroke-width:1.2}
+
+/* ============================================================== The Create page (create.html)
+   A card per route type: icon, name, a line about it and its plan (Free, Premium). */
+.cr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cr-grid>.cr-card:last-child:nth-child(odd){grid-column:1/-1}
+.site a.cr-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:22px 24px;background:var(--card);border:1px solid var(--line);
+ border-radius:var(--radius-xl);box-shadow:var(--shadow-1);color:var(--ink-2);text-decoration:none;transition:box-shadow .15s,transform .15s,border-color .15s}
+.site a.cr-card:hover{box-shadow:var(--shadow-3);transform:translateY(-2px);border-color:var(--accent-line);color:var(--ink-2)}
+.cr-card .cr-ic{width:34px;height:34px;color:var(--navy-600);stroke-width:1.8;margin-bottom:4px}
+.cr-card b{font-size:20px;color:var(--heading)} .site a.cr-card:hover b{text-decoration:underline}
+.cr-what{font-size:16px;color:var(--muted)}
+.cr-plan{margin-top:6px;padding:3px 12px;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-size:14px;font-weight:700}
+.cr-plan.premium{background:var(--orange-100);color:var(--orange-800)}
+.cr-note{margin:18px 0 0;font-size:14px;color:var(--muted)}
+@media (max-width:640px){.cr-grid{grid-template-columns:1fr;gap:10px} .site a.cr-card{padding:16px 18px} .cr-card b{font-size:18px}}

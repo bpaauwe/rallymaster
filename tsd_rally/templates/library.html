@@ -8,7 +8,7 @@
  {# PLACEHOLDER links: where these go is still to be decided (mostly information for visitors) #}
  <nav class="hero-btns" aria-label="Get started">
   <a href="{{ url_for('library.index', q='') }}">{{ icon('compass', 'hb-ic') }}<span><b>Explore</b><small>Find public routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
-  <a href="{{ url_for('editor') }}">{{ icon('pencil', 'hb-ic') }}<span><b>Create</b><small>Build a new route</small></span>{{ icon('chevron', 'hb-go') }}</a>
+  <a href="{{ url_for('create') if g.user else url_for('auth.login', tab='signup') }}">{{ icon('pencil', 'hb-ic') }}<span><b>Create</b><small>Build a new route</small></span>{{ icon('chevron', 'hb-go') }}</a>
   <a href="{{ url_for('events.dashboard') }}">{{ icon('people', 'hb-ic') }}<span><b>My Routes</b><small>Manage your routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
  </nav>
 </div></section>

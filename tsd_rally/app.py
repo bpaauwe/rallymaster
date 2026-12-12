@@ -341,6 +341,16 @@ def register_sheet_routes(app):
         return render_template(f"tutorial/{guide}.html", guide=guide, ex={k: v["text"] for k, v in EXAMPLES.items()},
                                previews=previews, facts=facts, **tutorial_menus(guide))
 
+    @app.route("/create")
+    def create():
+        """What would you like to create? A card per route type, each starting a new route of that type.
+        Visitors are invited to join first (the menu's and home page's Create links go straight there)."""
+        from flask import g, redirect, url_for
+        if not g.get("user"):
+            return redirect(url_for("auth.login", tab="signup", next="/create"))
+        import routeinfo
+        return render_template("create.html", kind_keys=list(routeinfo.KIND_LABELS))
+
     @app.route("/about")
     def about():
         """About Car Rallys. PLACEHOLDER text until the page is written."""

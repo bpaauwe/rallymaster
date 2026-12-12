@@ -1,0 +1,33 @@
+{% extends 'base.html' %}{% set nav = 'create' %}
+{% from '_icons.html' import icon %}
+{% block title %}Create - Car Rallys{% endblock %}
+{% block hero %}
+<section class="hero hero-sm" aria-labelledby="hero-title"><div class="hero-in">
+ <h1 id="hero-title">What would you like to create?</h1>
+ <p>Choose the type of route or activity you want to build.</p>
+</div></section>
+{% endblock %}
+{% block main %}
+{# One card per route type, each starting a new route of that type. PLACEHOLDER: Free, Free* and Premium
+   stand for membership plans that don't exist yet. #}
+{% set types = [
+ ('drive', 'nodes', 'Group Drive', 'Plan a driving route for a group.', 'Free'),
+ ('tsd', 'timer', 'TSD Rally', 'Time-speed-distance rally.', 'Free*'),
+ ('photo', 'camera', 'Photo Rally', 'Find objects along a route.', 'Free'),
+ ('hunt', 'clipboard', 'Q&A Rally', 'Answer questions along the route.', 'Free'),
+ ('poker', 'cards', 'Poker Run', 'Collect cards at designated stops.', 'Free'),
+ ('trail', 'steps', 'Clue Trail', 'Follow clues to discover locations.', 'Premium'),
+ ('markers', 'flag', 'Course Marker Rally', 'Build a course with designated course markers.', 'Premium'),
+] %}
+<div class="cr-grid">
+ {% for key, ic, title, what, plan in types if key in kind_keys %}
+ <a class="cr-card" href="{{ url_for('library.new_route', kind=key) }}">
+  {{ icon(ic, 'cr-ic') }}
+  <b>{{ title }}</b>
+  <span class="cr-what">{{ what }}</span>
+  <span class="cr-plan{{ ' premium' if plan == 'Premium' }}">{{ plan }}</span>
+ </a>
+ {% endfor %}
+</div>
+<p class="cr-note">*Free membership includes paper TSD rally sheets. Live, phone-based events are a premium feature, as described in your plan.</p>
+{% endblock %}
