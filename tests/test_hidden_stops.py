@@ -45,17 +45,23 @@ def entrant_paths(rid):
 
 
 def check_everything(cl, rid, where):
+    """What someone who can't edit the route reaches: its pages (downloads other than the participant sheet
+    and additional information are its editors' only, plans.py) never show the hidden stops."""
     for path in entrant_paths(rid):
         r = cl.get(path)
+        if "/download/" in path:
+            assert r.status_code == 403, (where, path, r.status_code)
+            continue
         assert r.status_code == 200, (where, path, r.status_code)
         assert_hidden(r.data, f"{where} {path}")
     page = cl.get(f"/routes/{rid}/print").data                     # the print page carries the route's text
     assert_hidden(page, f"{where} print page")
     assert b"Larsen" in page and b"Lunch at the Grange" in page      # the rest of the route is there
-    for fmt in ("participant", "measure", "info"):
+    for fmt in ("participant", "info"):
         text = pdf_text(cl.get(f"/routes/{rid}/download/{fmt}.pdf").data)
         assert_hidden(text, f"{where} {fmt}.pdf")
-    assert cl.get(f"/routes/{rid}/download/master.pdf").status_code == 404
+    assert cl.get(f"/routes/{rid}/download/measure.pdf").status_code == 403
+    assert cl.get(f"/routes/{rid}/download/master.pdf").status_code == 403
 
 
 def test_public_route_hides_stops_from_everyone_but_its_editors(app, client):

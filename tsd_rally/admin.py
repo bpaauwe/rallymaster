@@ -14,6 +14,7 @@ import clubs
 import db
 import kinds
 import perms
+import plans
 import routeinfo
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -70,7 +71,8 @@ def users():
                        n_routes=db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_user_id = ?", s["id"])["n"])
     total = db.one("SELECT COUNT(*) AS n FROM users")["n"]
     return render_template("admin_users.html", people=people, sel=sel, q=q, f=f, FILTERS=FILTERS, total=total,
-                           all_clubs=db.all("SELECT id, name FROM clubs ORDER BY name"), ROLES=clubs.ROLES,
+                           all_clubs=db.all("SELECT id, name FROM clubs WHERE personal_user_id IS NULL ORDER BY name"), ROLES=clubs.ROLES,
+                           PLANS=plans.PLANS,
                            i_am_master=auth.is_master(g.user), adding=bool(request.args.get("add")))
 
 
@@ -115,6 +117,11 @@ def user_action(uid):
     myself = u["id"] == g.user["id"]
     if action in ("disable", "delete", "site_role") and master:
         flash("The master account can't be changed here.")
+        return back
+    if action == "plan":                      # Free or Premium (plans.py); payments come later
+        if f.get("plan") in plans.PLANS:
+            db.update("users", "id = ?", [uid], plan=f["plan"])
+            flash(f"{u['name']} is now on {plans.PLANS[f['plan']]}.")
         return back
     if action in ("disable", "delete") and myself:
         flash("You can't disable or delete your own account.")
@@ -241,8 +248,20 @@ def club_list():
         "(SELECT COUNT(*) FROM events e WHERE e.club_id = c.id) AS n_events, "
         "(SELECT group_concat(u.name, ', ') FROM club_members m JOIN users u ON u.id = m.user_id "
         " WHERE m.club_id = c.id AND m.role = 'admin' AND m.status = 'active') AS admins "
-        "FROM clubs c ORDER BY c.name")
-    return render_template("admin_clubs.html", club_rows=rows)
+        "FROM clubs c WHERE c.personal_user_id IS NULL ORDER BY c.name")
+    return render_template("admin_clubs.html", club_rows=rows, CLUB_PLANS=plans.CLUB_PLANS)
+
+
+@bp.route("/clubs/plan", methods=["POST"])
+@site_admin_required
+def club_plan():
+    """A club's plan: a Club account runs events; without one it has routes and members only."""
+    club = db.one("SELECT * FROM clubs WHERE id = ? AND personal_user_id IS NULL", request.form.get("club_id", type=int))
+    if club is None or request.form.get("plan") not in plans.CLUB_PLANS:
+        abort(404)
+    db.update("clubs", "id = ?", [club["id"]], plan=request.form["plan"])
+    flash(f"{club['name']}: {plans.CLUB_PLANS[request.form['plan']]}.")
+    return redirect(url_for("admin.club_list"))
 
 
 @bp.route("/clubs/new", methods=["POST"])

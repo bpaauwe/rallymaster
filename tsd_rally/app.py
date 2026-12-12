@@ -267,13 +267,13 @@ def editor_context(name="", kind=None):
                if k in kinds.KINDS}
     samples[kind] = {"text": ex["text"], "title": ex["title"], "subtitle": ex["subtitle"]}
     import routeinfo
-    import perms
     from flask import g
-    # a visitor who isn't in a club makes TSD rallies and group drives: they work on paper, while the live types
-    # need an event, which only clubs run (a route of a live type keeps its own type, as the template adds it)
-    member = perms.is_member(g.get("user"))
+    # the types this person's plan creates (plans.kinds_for); a route of another type keeps its own type,
+    # as the template adds it
+    import plans
+    allowed = plans.kinds_for(g.get("user"))
     type_options = [{"key": k, "label": l, "layout": kinds.layout(k)} for k, l in routeinfo.KIND_LABELS.items()
-                    if member or k in ("tsd", "drive")]
+                    if k in allowed]
     return dict(sample=ex["text"], today=date.today().isoformat(), form=ex, kind=kind, samples=samples,
                 type_options=type_options, layout=kinds.layout(kind), kind_label=kinds.label(kind))
 
@@ -349,7 +349,8 @@ def register_sheet_routes(app):
         if not g.get("user"):
             return redirect(url_for("auth.login", tab="signup", next="/create"))
         import routeinfo
-        return render_template("create.html", kind_keys=list(routeinfo.KIND_LABELS))
+        import plans
+        return render_template("create.html", kind_keys=list(routeinfo.KIND_LABELS), my_kinds=plans.kinds_for(g.user))
 
     @app.route("/about")
     def about():

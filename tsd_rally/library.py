@@ -14,6 +14,7 @@ import convert
 import db
 import kinds
 import perms
+import plans
 import positions
 import routeinfo
 import sheet
@@ -304,12 +305,14 @@ def route_page(rid):
     return render_template(
         "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
         map_points=route_map_points(route, body),
+        can_print=plans.can_print_route(route, g.user, perms.can_edit_route(route, g.user)),
+        can_copy=plans.can_copy_route(route, g.user), is_premium_kind=route["kind"] in plans.PREMIUM_KINDS,
         copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
         kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
-        copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"]},
+        copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"] and plans.can_create_kind(g.user, k)},
         time=routeinfo.fmt_clock(version["perfect_time_s"]), body=body,
         distance=route["distance"] if route["distance"] is not None else version["distance_mi"],
         driving_time=routeinfo.fmt_duration(route["driving_time_s"]),
@@ -330,9 +333,14 @@ def print_page(rid):
     if resp:
         return resp
     version = version_of(route)
+    can_edit = perms.can_edit_route(route, g.user)
+    full = can_edit or perms.runs_route(route, g.user)
+    if not plans.can_print_route(route, g.user, full):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
     return render_template("route_print.html", route=route, version=version, kind_label=kinds.label(route["kind"]),
                            body=routeinfo.body(visible_text(route, version["text"], version["id"])),
-                           modes=sheet_modes(route, version), can_edit=perms.can_edit_route(route, g.user))
+                           modes=plans.sheets_for(route, g.user, full, sheet_modes(route, version)), can_edit=can_edit)
 
 
 def route_map_points(route, body):
@@ -366,6 +374,11 @@ def download(rid, fmt):
     route, resp = viewable_route(rid)
     if resp:
         return resp
+    # downloads are for the route's editors and the organizers of events that use it; everyone else prints
+    # (plans.py): the participant sheet and additional information, where their plan prints this type
+    full = perms.can_edit_route(route, g.user) or perms.runs_route(route, g.user)
+    if not full and (fmt not in ("participant.pdf", "info.pdf") or not plans.can_print_route(route, g.user, False)):
+        abort(403)
     v = version_of(route, request.args.get("v", type=int))
     v = dict(v, text=visible_text(route, v["text"], v["id"]))
     name = routeinfo.file_name(route["name"])
@@ -417,6 +430,11 @@ def open_in_editor(rid):
     route, resp = viewable_route(rid)
     if resp:
         return resp
+    if g.user is None:                       # visitors don't edit: join first (plans.py)
+        return redirect(url_for("auth.login", tab="signup", next=request.path))
+    if not plans.can_copy_route(route, g.user):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
     v = version_of(route)
     ctx = editor_context(kind=route["kind"])
     text = routeinfo.body(visible_text(route, v["text"]))
@@ -452,7 +470,7 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
         "SELECT r.id, r.name, r.kind FROM routes r WHERE " + vis_sql + (" AND r.id != ?" if route else "") +
         " ORDER BY r.name COLLATE NOCASE LIMIT 500", *vis_args, *([route["id"]] if route else []))]
     clubs = db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id "
-                   "WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.name", g.user["id"])
+                   "WHERE m.user_id = ? AND m.status = 'active' AND c.personal_user_id IS NULL ORDER BY c.name", g.user["id"])
     editors = db.all("SELECT u.id, u.name, u.email FROM route_editors e JOIN users u ON u.id = e.user_id "
                      "WHERE e.route_id = ? ORDER BY u.name", route["id"]) if route else []
     used = route and db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", version["id"])["n"]
@@ -470,6 +488,9 @@ def new_route():
     if request.method == "POST":
         return save(None)
     kind = request.args.get("kind") if request.args.get("kind") in routeinfo.KIND_LABELS else "tsd"
+    if not plans.can_create_kind(g.user, kind):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("create"))
     example = EXAMPLES.get(request.args.get("example", ""))
     values = {"data": example["text"], "name": example["title"], "kind": example.get("kind", "tsd")} if example else None
     return editor_page(values=values, kind=values["kind"] if values else kind)
@@ -509,6 +530,8 @@ def save(route):
     kind = route["kind"] if route else f.get("kind", "tsd")
     if kind not in routeinfo.KIND_LABELS:
         kind = "tsd"
+    if route is None and not plans.can_create_kind(g.user, kind):    # a new route: its type is up to the plan
+        abort(403)
     meta, body = routeinfo.split_header(f.get("data", "").replace("\r\n", "\n"))
     name = (f.get("name") or f.get("title") or "").strip() or meta.get("title", "").strip()
     values = {k: f.get(k, "").strip() for k in ("description", "author_name", "attribution_note", "start_address",
@@ -628,6 +651,9 @@ def copy_route(rid):
     route, resp = viewable_route(rid)
     if resp:
         return resp
+    if not plans.can_copy_route(route, g.user):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
     v = version_of(route)
     name = f"{route['name']} (copy)"
     new = save_copy(route, v, route["kind"], name, routeinfo.body(visible_text(route, v["text"])),
@@ -661,6 +687,9 @@ def copy_as(rid, kind):
         return resp
     if kind not in routeinfo.KIND_LABELS or kind == route["kind"]:
         abort(404)
+    if not plans.can_create_kind(g.user, kind):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
     v = version_of(route)
     body, changes, problems = converted(route, v, kind)
     label = kinds.in_sentence(kind)

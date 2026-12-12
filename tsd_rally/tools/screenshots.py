@@ -52,10 +52,15 @@ class Client:
         data.setdefault("csrf_token", self.token())
         return self.c.post(url, data=data, **kw)
 
-    def signup(self, name, email):
+    def signup(self, name, email, plan="premium"):
+        """An account (Premium unless asked: the organizers in the pictures run events, plans.py)."""
         self.post("/signup", {"name": name, "email": email, "password": "password123", "terms": "1"})
         body = self.app.extensions["outbox"][-1]["body"]          # confirm the address, as the email asks
         self.get(re.search(r"http://localhost(/verify/\S+)", body).group(1))
+        if plan != "free":
+            with self.app.app_context():
+                import db
+                db.run("UPDATE users SET plan = ? WHERE email = ?", plan, email)
         return self
 
 
@@ -1398,7 +1403,7 @@ def route_guides(app, bob, cam, tsd_eid):
     cam.shoot(Client(app), "/editor?example=sample", [T / "card-tsd.png"], width=760, height=440, full=False)
     cam.shoot(Client(app), "/editor?example=drive", [T / "card-drive.png"], width=760, height=440, full=False)
 
-    pat = Client(app).signup("Pat Ruiz", "pat@example.com")
+    pat = Client(app).signup("Pat Ruiz", "pat@example.com", plan="free")      # a Free member
     cam.shoot(pat, f"/routes/{tsd_rid}", [T / "routes-copy.png"], height=520, full=False)
     r = pat.post(f"/routes/{tsd_rid}/copy")
     mine = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))

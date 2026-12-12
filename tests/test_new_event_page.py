@@ -26,7 +26,7 @@ def test_new_event_page(app, client, make_club):
 
 
 def test_only_organizers_get_the_page(app, client, make_club):
-    amy = client().signup("Amy", "amy@example.com")
+    amy = client().signup("Amy", "amy@example.com", plan="free")       # Free, in no club: no events
     r = amy.get("/events/new")
     assert r.status_code == 302 and "+ New event" not in amy.get("/dashboard").get_data(as_text=True)
 

@@ -30,10 +30,11 @@ def test_editor_types_menu_and_tutorial_link(client, make_club):
     assert ">Create</a>" in page and ">Make sheets<" not in page and ">Make routes<" not in page
     assert 'class="tut"' not in page
     assert 'value="photo"' in anon.get("/editor?example=photo").data.decode()       # the example's own type stays
-    bob = client().signup("Bob", "bob@example.com")
-    assert 'value="photo"' not in bob.get("/routes/new").data.decode()
-    make_club("Example SCC", "bob@example.com")
+    bob = client().signup("Bob", "bob@example.com", plan="free")      # Free: the paper types (plans.py)
     page = bob.get("/routes/new").data.decode()
+    assert 'value="photo"' in page and 'value="poker"' in page and 'value="trail"' not in page and 'value="markers"' not in page
+    ann = client().signup("Ann", "ann@example.com")                    # Premium: every type
+    page = ann.get("/routes/new").data.decode()
     assert 'value="photo"' in page and 'value="trail"' in page
 
 

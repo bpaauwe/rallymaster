@@ -14,7 +14,8 @@
 <div class="stack">
 
  {% set fe = filters.events %}
- <section class="card" id="my-events" data-list="events" data-box="{{ box.events }}" data-phone="6"{% if fe.all_rows %} data-all-rows{% endif %}>
+ {# Free members get no events (plans.py) unless they help at one #}
+ {% if events or org_clubs %}<section class="card" id="my-events" data-list="events" data-box="{{ box.events }}" data-phone="6"{% if fe.all_rows %} data-all-rows{% endif %}>
   <h2>My events{% if events %} <span class="lt-count" data-count>{{ events|length }}</span>{% endif %}</h2>
   {% if events|length > box.events %}<div class="lt-tools" role="search" aria-label="Find an event">
    <input type="search" data-search placeholder="Search events, clubs, routes" aria-label="Search events, clubs and routes">
@@ -32,7 +33,7 @@
   <p class="lt-none muted" data-none hidden>No events match. <button type="button" class="link" data-clear>Show all events</button></p>
   <div class="lt-foot small muted" data-foot></div>
   {% else %}<p class="muted" style="margin:0">No events yet.{% if org_clubs %} Use <b>New event</b> above.{% else %} Club organizers and admins create events.{% endif %}</p>{% endif %}
- </section>
+ </section>{% endif %}
 
  {% set fr = filters.routes %}
  <section class="card" id="my-routes" data-list="routes" data-box="{{ box.routes }}" data-phone="8"{% if fr.all_rows %} data-all-rows{% endif %}>

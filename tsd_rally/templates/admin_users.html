@@ -58,6 +58,13 @@
    {% if i_am_master %}<div><button class="small" name="action" value="site_role">Save site role</button></div>
    {% else %}<span class="tiny muted">Only the master account can make or remove site admins.</span>{% endif %}
   </form>
+  <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px 14px">{{ hidden() }}
+   <strong>Plan</strong>
+   {% for k, l in PLANS.items() %}<label><input type="radio" name="plan" value="{{ k }}"{% if (sel.plan or 'free') == k %} checked{% endif %}> {{ l }}
+    <span class="muted small">· {{ 'routes and paper events' if k == 'free' else 'events, live phone events, clue trails and course markers' }}</span></label>{% endfor %}
+   {% if sel.is_site_admin %}<span class="tiny muted">A site admin can do everything Premium can, whatever this says.</span>{% endif %}
+   <div><button class="small" name="action" value="plan">Save plan</button></div>
+  </form>
   {% endif %}
 
   <div class="stack" style="gap:8px">

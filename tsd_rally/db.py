@@ -604,8 +604,10 @@ def init(app):
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
         for sql in ADDED_INDEXES:
             con.execute(sql)
+        import plans
         import stages
         import stopstore
+        plans.migrate(con)
         stages.migrate(con)
         stopstore.migrate(con)
         con.commit()

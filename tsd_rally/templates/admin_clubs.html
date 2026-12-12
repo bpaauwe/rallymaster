@@ -6,9 +6,13 @@
  <section class="card main">
   <h2>Clubs</h2>
   {% if club_rows %}<div class="scroll"><table class="list" style="min-width:600px">
-   <thead><tr><th>Club</th><th>Admins</th><th>Members</th><th>Routes</th><th>Events</th><th></th></tr></thead><tbody>
+   <thead><tr><th>Club</th><th>Plan</th><th>Admins</th><th>Members</th><th>Routes</th><th>Events</th><th></th></tr></thead><tbody>
    {% for c in club_rows %}<tr><td><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a>{% if c.region %}<br><span class="tiny muted">{{ c.region }}</span>{% endif %}
      {% if not c.admins %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:var(--danger-bg-2);color:var(--danger-ink)">No admin</span>{% endif %}</td>
+    <td><form method="post" action="{{ url_for('admin.club_plan') }}" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <input type="hidden" name="club_id" value="{{ c.id }}"><select name="plan" aria-label="Plan for {{ c.name }}" style="padding:5px 8px;font-size:14px">
+     {% for k, l in CLUB_PLANS.items() %}<option value="{{ k }}"{% if c.plan == k %} selected{% endif %}>{{ 'Club account' if k == 'club' else 'No account' }}</option>{% endfor %}</select>
+     <button class="small">Save</button></form></td>
     <td class="small">{{ c.admins or '—' }}</td><td>{{ c.n_members }}</td><td>{{ c.n_routes }}</td><td>{{ c.n_events }}</td>
     <td class="small"><a href="{{ url_for('clubs.club', slug=c.slug) }}">Manage</a></td></tr>{% endfor %}
   </tbody></table></div>

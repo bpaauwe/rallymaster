@@ -157,7 +157,11 @@ def test_unverified_cannot_publish(app, client):
 def test_downloads(app, client):
     c = client().signup("Bob", "bob@example.com")
     rid = make_route(c, visibility="public")
-    anon = client()
+    anon = client()                                     # visitors: the participant sheet only (plans.py)
+    assert anon.get(f"/routes/{rid}/download/participant.pdf").data.startswith(PDF)
+    for fmt in ("txt", "csv", "sheet", "master.pdf", "measure.pdf", "checkpoints"):
+        assert anon.get(f"/routes/{rid}/download/{fmt}").status_code == 403, fmt
+    anon = c                                            # the route's owner gets everything
     txt = anon.get(f"/routes/{rid}/download/txt")
     assert txt.data.decode().startswith("Type: TSD rally\nTitle: Autumn Classic")
     csv_text = anon.get(f"/routes/{rid}/download/csv").data.decode("utf-8-sig")
@@ -176,7 +180,7 @@ def test_csv_download_reloads_to_same_route(app, client):
     import routeinfo
     c = client().signup("Bob", "bob@example.com")
     rid = make_route(c, visibility="public")
-    rows = list(csv.reader(io.StringIO(client().get(f"/routes/{rid}/download/csv").data.decode("utf-8-sig"))))
+    rows = list(csv.reader(io.StringIO(c.get(f"/routes/{rid}/download/csv").data.decode("utf-8-sig"))))
     lines = []
     for cells in rows[3:]:
         while cells and cells[-1] == "":

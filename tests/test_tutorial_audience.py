@@ -48,9 +48,12 @@ def test_open_in_the_editor(app, client):
         db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
     page = visitor.get(f"/routes/{rid}").data.decode()
     assert f'href="/routes/{rid}/open"' not in page          # the route page offers visitors Print and Copy only
-    page = visitor.get(f"/routes/{rid}/open").data.decode()
+    r = visitor.get(f"/routes/{rid}/open")                      # visitors don't edit: they're asked to join
+    assert r.status_code == 302 and "tab=signup" in r.headers["Location"]
+    cy = client().signup("Cy", "cy@example.com", plan="free")
+    page = cy.get(f"/routes/{rid}/open").data.decode()
     assert 'id="copied-note"' in page and "A copy of" in page and 'value="Autumn Classic"' in page
-    assert "Start of odometer check" in page and "sign up to keep your routes online" in page
+    assert "Start of odometer check" in page
     assert f'href="/routes/{rid}/open"' not in bob.get(f"/routes/{rid}").data.decode()       # its editors edit it
     ann = client().signup("Ann", "ann@example.com")
     assert "Save to the library</b> to keep it online" in ann.get(f"/routes/{rid}/open").data.decode()
@@ -66,4 +69,4 @@ def test_open_in_the_editor_from_a_share_link(app, client):
     visitor = client()
     visitor.get(f"/s/{token}")
     assert f'href="/routes/{rid}/open"' not in visitor.get(f"/routes/{rid}").data.decode()
-    assert "A copy of" in visitor.get(f"/routes/{rid}/open").data.decode()
+    assert visitor.get(f"/routes/{rid}/open").status_code == 302           # visitors join first

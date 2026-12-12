@@ -42,13 +42,19 @@ class Client:
             data.setdefault("csrf_token", self.token())
         return self.c.post(url, data=data, **kw)
 
-    def signup(self, name, email, verify=True, password="password123"):
+    def signup(self, name, email, verify=True, password="password123", plan="premium"):
+        """A new account. Premium by default, so tests of features aren't tests of plans; the plan tests
+        (test_plans.py) ask for plan="free"."""
         r = self.post("/signup", {"name": name, "email": email, "password": password, "terms": "1"})
         assert r.status_code == 302, r.data
         if verify:
             body = self.app.extensions["outbox"][-1]["body"]
             link = re.search(r"http://localhost(/verify/\S+)", body).group(1)
             assert self.get(link).status_code == 302
+        if plan != "free":
+            with self.app.app_context():
+                import db
+                db.run("UPDATE users SET plan = ? WHERE email = ?", plan, email)
         return self
 
     def login(self, email, password="password123"):

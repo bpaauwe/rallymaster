@@ -2,13 +2,31 @@
 {% block title %}About - Car Rallys{% endblock %}
 {% block main %}
 {# PLACEHOLDER: the About page is still to be written #}
-<div class="stack" style="max-width:46rem">
+<div class="stack" style="max-width:62rem">
  <h1 class="lp-title">About Car Rallys</h1>
  <div class="card prose">
   <p>Car Rallys helps car clubs put on rallies. Type or paste a route, and it makes the participant, rally master and measure sheets, as printable pages or PDFs. Change a line and everything else follows.</p>
   <p>It also runs events from the teams' phones: photo rallies, Q&amp;A rallies, poker runs, course marker rallies, clue trails and TSD rallies it times and scores itself. Clubs keep their routes in a shared library, with every version, ready to run again.</p>
-  <p>Anyone can search the public routes and make sheets without an account. A free account lets you save routes and share them with your club.</p>
+  <p>Anyone can browse the public group drives and print their sheets. Join free to build and print your own routes, and go Premium to run events live.</p>
  </div>
+ <section class="card" id="membership" aria-labelledby="mem-h">
+  <h2 id="mem-h">Membership</h2>
+  {# PLACEHOLDER prices. What each plan does: plans.py and the "Plan levels" project doc #}
+  <div class="plans-grid">
+   <div><h3>Visitors</h3><p class="small muted">No account</p><ul class="small">
+    <li>Browse the public group drives</li><li>Print a route's participant sheets</li></ul></div>
+   <div><h3>Free</h3><p class="small muted">Join free</p><ul class="small">
+    <li>Every public route, of any type</li><li>Build group drives, TSD rallies, photo rallies, Q&amp;A rallies and poker runs, with their stops and checkpoints</li>
+    <li>Print them for a paper event; time TSD rallies with Richta</li><li>Copy public routes and make your own public</li>
+    <li>Measure routes on your phone</li><li>Join clubs: club routes, sharing, helping at events</li></ul></div>
+   <div><h3>Premium</h3><p class="small muted">$x.xx a month</p><ul class="small">
+    <li>Everything in Free</li><li>Create and run events, your own or your club's</li>
+    <li>Live events on the teams' phones</li><li>Clue trails and course marker rallies</li></ul></div>
+   <div><h3>Club account</h3><p class="small muted">$xxx.xx a year</p><ul class="small">
+    <li>Club admins manage members and their roles</li><li>Club routes and club events</li>
+    <li>Coming later: event registration and payments, schedules, club branding</li></ul></div>
+  </div>
+ </section>
  <p class="row"><a class="btn primary" href="{{ url_for('library.index') }}">Explore routes</a><a class="btn" href="{{ url_for('tutorial') }}">How it works</a></p>
 </div>
 {% endblock %}

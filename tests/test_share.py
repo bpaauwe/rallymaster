@@ -36,7 +36,7 @@ def test_share_private_route_by_email(app, client):
     page = stranger.get(f"/routes/{rid}").data
     assert b"Secret Loop" in page and b"Bob shared this route with you" in page
     assert stranger.get(f"/routes/{rid}/download/participant.pdf").data.startswith(PDF)
-    assert stranger.get(f"/routes/{rid}/download/txt").status_code == 200
+    assert stranger.get(f"/routes/{rid}/download/txt").status_code == 403      # they print; downloads are its editors'
     assert b"Secret Loop" not in stranger.get("/?q=Secret").data           # not added to search results
     assert row(app, "SELECT open_count FROM share_links WHERE email = 'lee@example.com'")["open_count"] == 1
 

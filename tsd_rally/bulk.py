@@ -19,6 +19,7 @@ import convert
 import db
 import kinds
 import perms
+import plans
 import positions
 import routeinfo
 import stopstore
@@ -144,6 +145,9 @@ def bulk():
                 continue
             if used_by_event(rid):
                 skipped.append((name, "an event uses it: use Change route type on the event's page"))
+                continue
+            if not plans.can_create_kind(g.user, kind):
+                skipped.append((name, f"a {routeinfo.KIND_LABELS[kind]} needs Premium"))
                 continue
             if change_kind(r, kind):
                 to_check += 1

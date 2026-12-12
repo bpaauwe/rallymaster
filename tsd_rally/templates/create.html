@@ -10,7 +10,7 @@
 {% block main %}
 {# One card per route type, each starting a new route of that type. The plan badges follow the plans as
    decided so far (Free: build and print; Premium: run live, plus clue trails and course markers); the
-   plans themselves aren't enforced yet. #}
+   card of a type the member's plan doesn't create is shown, not linked (plans.kinds_for). #}
 {% set types = [
  ('drive', 'nodes', 'Group Drive', 'Plan a driving route for a group.', 'Free'),
  ('tsd', 'timer', 'TSD Rally', 'Time-speed-distance rally.', 'Free*'),
@@ -22,12 +22,14 @@
 ] %}
 <div class="cr-grid">
  {% for key, ic, title, what, plan in types if key in kind_keys %}
- <a class="cr-card" href="{{ url_for('library.new_route', kind=key) }}">
+ {% if key in my_kinds %}<a class="cr-card" href="{{ url_for('library.new_route', kind=key) }}">
+ {% else %}<div class="cr-card locked" aria-disabled="true">{% endif %}
   {{ icon(ic, 'cr-ic') }}
   <b>{{ title }}</b>
   <span class="cr-what">{{ what }}</span>
   <span class="cr-plan{{ ' premium' if plan == 'Premium' }}">{{ plan }}</span>
- </a>
+  {% if key not in my_kinds %}<span class="cr-lock">Available with Premium</span>{% endif %}
+ {% if key in my_kinds %}</a>{% else %}</div>{% endif %}
  {% endfor %}
 </div>
 <p class="cr-note">*Free membership includes the paper version: build the route and its stops, checkpoints and positions, then print the sheets to hand out to participants. Running an event live on the teams' phones is a Premium feature, as are clue trails and course marker rallies.</p>

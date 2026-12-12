@@ -38,10 +38,13 @@
   <button type="button" class="rt-mapbtn" data-open-map>{{ icon('pin') }} View Map</button>
  </div>
  {% if not from_event %}<div class="rt-acts">
-  <a class="rt-act" href="{{ url_for('library.print_page', rid=route.id) }}">{{ icon('print') }}<b>Print</b></a>
-  {% if g.user %}<form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {# what each plan may do with it: plans.py #}
+  {% if can_print %}<a class="rt-act" href="{{ url_for('library.print_page', rid=route.id) }}">{{ icon('print') }}<b>Print</b></a>
+  {% else %}<span class="rt-act locked">{{ icon('print') }}<b>Print</b><small>Premium: this type runs live on phones</small></span>{% endif %}
+  {% if not g.user %}<a class="rt-act" href="{{ url_for('auth.login', tab='signup', next=request.path) }}" title="Join free to copy this route">{{ icon('copy') }}<b>Copy Route</b></a>
+  {% elif can_copy %}<form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    <button class="rt-act" title="Copy to my routes">{{ icon('copy') }}<b>Copy Route</b></button></form>
-  {% else %}<a class="rt-act" href="{{ url_for('auth.login', tab='signup', next=request.path) }}" title="Join free to copy this route">{{ icon('copy') }}<b>Copy Route</b></a>{% endif %}
+  {% else %}<span class="rt-act locked">{{ icon('copy') }}<b>Copy Route</b><small>Premium</small></span>{% endif %}
  </div>{% endif %}
 </section>
 

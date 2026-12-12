@@ -600,3 +600,12 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .cr-plan.premium{background:var(--orange-100);color:var(--orange-800)}
 .cr-note{margin:18px 0 0;font-size:14px;color:var(--muted)}
 @media (max-width:640px){.cr-grid{grid-template-columns:1fr;gap:10px} .site a.cr-card{padding:16px 18px} .cr-card b{font-size:18px}}
+.cr-card.locked,.rt-act.locked{opacity:.6;cursor:default}
+.cr-card.locked{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:22px 24px;background:var(--card);border:1px dashed var(--line2);border-radius:var(--radius-xl)}
+.cr-card.locked b{font-size:20px;color:var(--heading)} .cr-lock{font-size:13px;color:var(--muted)}
+.site .rt-act.locked{border-style:dashed;background:var(--card)} .rt-act.locked small{font-size:13px;color:var(--muted)}
+@media (max-width:640px){.cr-card.locked{padding:16px 18px}}
+/* Membership plans on the About page */
+.plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.plans-grid>div{padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--bg)}
+.plans-grid h3{margin:0;color:var(--heading)} .plans-grid p{margin:2px 0 8px} .plans-grid ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:4px}

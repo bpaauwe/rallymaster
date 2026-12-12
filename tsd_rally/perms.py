@@ -34,8 +34,8 @@ def club_role(user, club_id):
 
 
 def is_member(user):
-    """Is the user an active member of any club (or a site admin)? Only members get the live route types in
-    the editor: the others need an event, which only clubs run."""
+    """Is the user an active member of any club (or a site admin)? (Which route types someone creates is up to
+    their plan now: plans.py.)"""
     if user is None:
         return False
     if is_site_admin(user):
@@ -52,12 +52,9 @@ def is_organizer(user, club_id):
 
 
 def organizer_clubs(user):
-    """Clubs the user can create events for."""
-    if user is None:
-        return []
-    return db.all("SELECT c.* FROM clubs c JOIN club_members m ON m.club_id = c.id "
-                  "WHERE m.user_id = ? AND m.status = 'active' AND m.role IN ('admin', 'organizer') "
-                  "ORDER BY c.name", user["id"])
+    """Clubs the user can create events for (plans.event_clubs: by plan)."""
+    import plans
+    return plans.event_clubs(user)
 
 
 # ---------------------------------------------------------------- routes
@@ -112,6 +109,15 @@ def held_back(route, user):
     events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id "
                     "WHERE v.route_id = ? AND e.status IN ('open', 'active')", route["id"])
     return any(not can_edit_event(e, user) for e in events)
+
+
+def runs_route(route, user):
+    """Does the user organize an event that uses this route? (Its sheets and downloads are theirs too.)"""
+    if user is None:
+        return False
+    events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?",
+                    route["id"])
+    return any(can_edit_event(e, user) for e in events)
 
 
 def can_view_route(route, user):

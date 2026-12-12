@@ -17,6 +17,7 @@ import drive
 import kinds as route_kinds
 import live
 import perms
+import plans
 import routeinfo
 import sheet
 import stages
@@ -148,13 +149,14 @@ def save_list_filters():
 def dashboard():
     uid = g.user["id"]
     events = db.all(
-        "SELECT e.*, c.name AS club_name, r.id AS route_id, r.name AS route_name, v.number AS version_number "
+        "SELECT e.*, CASE WHEN c.personal_user_id IS NULL THEN c.name ELSE 'My own' END AS club_name, "
+        "c.personal_user_id, r.id AS route_id, r.name AS route_name, v.number AS version_number "
         "FROM events e JOIN clubs c ON c.id = e.club_id JOIN route_versions v ON v.id = e.route_version_id "
         "JOIN routes r ON r.id = v.route_id "
         "WHERE e.id IN (SELECT event_id FROM event_organizers WHERE user_id = ?) "
         "OR e.club_id IN (SELECT club_id FROM club_members WHERE user_id = ? AND role = 'admin' AND status = 'active') "
         "ORDER BY e.event_date IS NULL, e.event_date DESC", uid, uid)
-    events = [dict(e, role=perms.event_role(e, g.user), stage_label=stages.label(e), stage_badge=stages.BADGES[stages.status(e)],
+    events = [dict(e, role="organizer" if e["personal_user_id"] else perms.event_role(e, g.user), stage_label=stages.label(e), stage_badge=stages.BADGES[stages.status(e)],
                    upcoming=stages.status(e) in ("draft", "open", "active"))
               for e in events if perms.can_view_event(e, g.user)]
     routes = db.all(
@@ -171,7 +173,8 @@ def dashboard():
         r["is_public"] = perms.is_public(r)
     my_clubs = db.all(
         "SELECT c.*, m.role, m.status, (SELECT COUNT(*) FROM club_members x WHERE x.club_id = c.id AND x.status = 'active') AS n_members "
-        "FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? ORDER BY c.name", uid)
+        "FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? AND c.personal_user_id IS NULL "
+        "ORDER BY c.name", uid)
     # Requests waiting for this user: edit access to their routes, and people asking to join their clubs
     route_requests = [q for q in db.all(
         "SELECT q.*, u.name AS user_name, u.email AS user_email, r.name AS route_name, r.owner_user_id, r.owner_club_id "
@@ -182,8 +185,8 @@ def dashboard():
         "SELECT c.name AS club_name, c.slug, COUNT(*) AS n FROM club_members m JOIN clubs c ON c.id = m.club_id "
         "WHERE m.status = 'pending' AND m.club_id IN (SELECT club_id FROM club_members WHERE user_id = ? "
         "AND role = 'admin' AND status = 'active') GROUP BY c.id ORDER BY c.name", uid)
-    org_clubs = perms.organizer_clubs(g.user)
-    all_clubs = db.all("SELECT name FROM clubs ORDER BY name")
+    org_clubs = plans.can_create_events(g.user)
+    all_clubs = db.all("SELECT name FROM clubs WHERE personal_user_id IS NULL ORDER BY name")
     try:
         prefs = json.loads(g.user["prefs"] or "{}")
     except ValueError:
@@ -202,9 +205,10 @@ def dashboard():
                                                  key=lambda kv: list(VIS_FILTER).index(kv[0]) if kv[0] in VIS_FILTER else 9),
                            route_roles_here=sorted({r["my_role"] for r in routes}),
                            event_headers=sort_headers("events", EVENT_SORTS, ek, ed),
-                           bulk_clubs=db.all("SELECT id, name FROM clubs ORDER BY name") if perms.is_site_admin(g.user) else
+                           bulk_clubs=db.all("SELECT id, name FROM clubs WHERE personal_user_id IS NULL ORDER BY name")
+                           if perms.is_site_admin(g.user) else
                            db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? "
-                                  "AND m.status = 'active' ORDER BY c.name", uid),
+                                  "AND m.status = 'active' AND c.personal_user_id IS NULL ORDER BY c.name", uid),
                            bulk_back=url_for("events.dashboard") + "#my-routes",
                            route_headers=sort_headers("routes", ROUTE_SORTS, rk, rd),
                            route_requests=route_requests, join_requests=join_requests, org_clubs=org_clubs,
@@ -284,10 +288,19 @@ def _clean_time(s):
         return "09:00:00"
 
 
+def event_owner_choices(user):
+    """[(value, label)] for the New event page's "Run it for": the clubs this person creates events for,
+    and, for a Premium member, their own events ("personal", made on first use: plans.personal_club)."""
+    out = [(str(c["id"]), "My own events" if c["personal_user_id"] else c["name"]) for c in plans.event_clubs(user)]
+    if plans.is_premium(user) and not plans.personal_club(user):
+        out.append(("personal", "My own events"))
+    return out
+
+
 def _new_event_page(form, error=None, status=200):
     """The New event page: like New route, a page of its own (from My routes & events, or a route's
     Create an event with ?route=)."""
-    org_clubs = perms.organizer_clubs(g.user)
+    org_clubs = event_owner_choices(g.user)
     vis_sql, vis_args = perms.visible_sql(g.user)
     routes = db.all("SELECT r.id, r.name, r.kind, v.number FROM routes r JOIN route_versions v ON "
                     "v.id = r.current_version_id WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500", *vis_args)
@@ -298,15 +311,17 @@ def _new_event_page(form, error=None, status=200):
 @bp.route("/events/new", methods=["GET", "POST"])
 @auth.login_required
 def new_event():
-    if not perms.organizer_clubs(g.user):
-        flash("Only a club's organizers and admins create events.")
+    if not plans.can_create_events(g.user):
+        flash("Events need Premium, or a club account where you're an admin or organizer.")
         return redirect(url_for("events.dashboard"))
     if request.method == "GET":
         return _new_event_page({"route_id": request.args.get("route", type=int)})
     f = request.form
-    club_id = f.get("club_id", type=int)
-    if not perms.is_organizer(g.user, club_id):
-        return _new_event_page(f, "Only a club's organizers and admins can create its events.", 403)
+    allowed = dict(event_owner_choices(g.user))
+    if f.get("club_id") not in allowed:
+        return _new_event_page(f, "Choose who the event is for.", 403)
+    club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
+               else int(f.get("club_id")))
     route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
     if route is None or not perms.can_view_route(route, g.user):
         return _new_event_page(f, "Choose a route for the event.", 400)
