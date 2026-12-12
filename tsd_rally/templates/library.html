@@ -149,11 +149,12 @@
 </section>
 
 {% if landing %}
-<section class="lp-tiles" aria-label="What you can do">
- <a href="{{ all_url }}">{{ icon('compass', 'tile-ic') }}<b>Find a route</b><span>Search public rally routes by area, distance and time, and print the sheets for free.</span></a>
- <a href="{{ url_for('editor') }}">{{ icon('print', 'tile-ic') }}<b>Make your sheets</b><span>Type or paste a route and get participant, rally master and measure sheets. No account needed.</span></a>
- <a href="{{ url_for('tutorial') }}">{{ icon('phone', 'tile-ic') }}<b>Run it live</b><span>Photo rallies, poker runs, Q&amp;A rallies and timed TSD rallies, run from your teams' phones.</span></a>
- <a href="{{ url_for('auth.login', tab='signup') if not g.user else url_for('events.dashboard') }}">{{ icon('people', 'tile-ic') }}<b>Share with your club</b><span>Save your routes, keep every version and share them with your club.</span></a>
+{# What makes the site useful: information only, not links (the menu does the navigating) #}
+<section class="lp-tiles" aria-label="What you can do here">
+ <div>{{ icon('compass', 'tile-ic') }}<b>Explore</b><span>Find and drive routes shared by other enthusiasts.</span></div>
+ <div>{{ icon('pencil', 'tile-ic') }}<b>Create</b><span>Build routes using the online route editor.</span></div>
+ <div>{{ icon('download', 'tile-ic') }}<b>Export</b><span>Download, print and share your routes.</span></div>
+ <div>{{ icon('people', 'tile-ic') }}<b>Share</b><span>Contribute routes to the community library.</span></div>
 </section>
 {% endif %}
 {% if landing and featured %}<script src="{{ url_for('static', filename='carousel.js') }}"></script>{% endif %}

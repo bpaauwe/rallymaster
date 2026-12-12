@@ -533,14 +533,13 @@ details.fold>summary .summary-action{margin-left:auto}
 .lib-pages{margin-top:16px}
 /* What you can do */
 .lp-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 0;background:var(--accent-bg);border:1px solid var(--line);border-radius:var(--radius-xl);padding:26px 10px}
-.lp-tiles a{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:6px 20px;color:var(--ink-2);text-decoration:none;border-left:1px solid var(--line2)}
-.lp-tiles a:first-child{border-left:0}
+.lp-tiles>div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:6px 20px;color:var(--ink-2);border-left:1px solid var(--line2)}
+.lp-tiles>div:first-child{border-left:0}
 .lp-tiles .tile-ic{width:44px;height:44px;color:var(--navy);stroke-width:1.6}
-.lp-tiles a:nth-child(odd) .tile-ic{color:var(--orange-600)}
+.lp-tiles>div:nth-child(odd) .tile-ic{color:var(--orange-600)}
 .lp-tiles b{font-size:19px;color:var(--heading)} .lp-tiles span{font-size:14px;line-height:1.45}
-.lp-tiles a:hover b{text-decoration:underline}
-@media (max-width:860px){.lp-tiles{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}.lp-tiles a:nth-child(3){border-left:0}}
-@media (max-width:480px){.lp-tiles{grid-template-columns:1fr;padding:18px 6px}.lp-tiles a{border-left:0;flex-direction:row;text-align:left;align-items:flex-start;flex-wrap:wrap;column-gap:12px}
+@media (max-width:860px){.lp-tiles{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}.lp-tiles>div:nth-child(3){border-left:0}}
+@media (max-width:480px){.lp-tiles{grid-template-columns:1fr;padding:18px 6px}.lp-tiles>div{border-left:0;flex-direction:row;text-align:left;align-items:flex-start;flex-wrap:wrap;column-gap:12px}
  .lp-tiles .tile-ic{width:32px;height:32px} .lp-tiles b{font-size:17px;flex:1;align-self:center} .lp-tiles span{flex-basis:100%}}
 /* Footer */
 .lp-foot{background:var(--navy);color:var(--on-fill);border-top:4px solid var(--highlight)}
