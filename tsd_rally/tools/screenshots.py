@@ -1391,7 +1391,7 @@ def route_guides(app, bob, cam, tsd_eid):
     cam.shoot(visitor, "/", [T / "find-library.png"], height=900, full=False)
     cam.shoot(visitor, "/", [T / "card-find.png"], width=760, height=440, full=False)
     cam.shoot(visitor, f"/routes/{tsd_rid}", [T / "find-route.png"], height=760, full=False)
-    cam.shoot(visitor, f"/routes/{tsd_rid}", [T / "find-print.png"], clip="#print")
+    cam.shoot(visitor, f"/routes/{tsd_rid}/print", [T / "find-print.png"], clip="#print")
     cam.shoot(visitor, f"/routes/{tsd_rid}/open", [T / "find-editor.png"], height=820, full=False)
     cam.shoot(visitor, f"/routes/{tsd_rid}/open", [T / "find-export.png"], height=520, full=False,
               before=lambda pg: pg.evaluate("document.getElementById('export-menu').open = true"))

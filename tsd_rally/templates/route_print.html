@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% block title %}Print {{ route.name }} - Car Rallys{% endblock %}
+{% from '_route_crumbs.html' import route_crumbs %}
+{% block main %}
+{# Printing a route, for anyone who can see it. PLACEHOLDER: the existing print form for now; this is
+   the page to grow into the public print page (and perhaps a route preview). #}
+{{ route_crumbs(route, 'Print') }}
+<div class="stack" style="margin-top:12px">
+ <div><h1 class="lp-title">Print {{ route.name }}</h1>
+  <p class="muted" style="margin:14px 0 0"><span class="badge {{ route.kind }}">{{ kind_label }}</span>
+   Choose a sheet, add your own title, date and logo if you like, then print it or download a PDF.</p></div>
+ {% include '_route_print.html' %}
+</div>
+{% endblock %}

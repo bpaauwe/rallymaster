@@ -222,7 +222,8 @@ def test_copy_keeps_author_and_link(app, client):
     new = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
     c = row(app, "SELECT * FROM routes WHERE id = ?", new)
     assert c["author_name"] == "J. Founder" and c["copied_from_id"] == rid and c["visibility"] == "private"
-    assert b"J. Founder" in client().get(f"/routes/{rid}").data and b"Added to the library by Bob" in client().get(f"/routes/{rid}").data
+    page = bob.get(f"/routes/{rid}").data                           # the author shows in its editors' Details
+    assert b"J. Founder" in page and b"J. Founder" not in client().get(f"/routes/{rid}").data
 
 
 def test_edit_requests_and_editors(app, client):
@@ -498,7 +499,9 @@ def test_description_markup_and_additional_information(app, client):
     assert v["extra_info"] == INFO
     page = client().get(f"/routes/{rid}").data
     assert b"<strong>scenic</strong>" in page and b"<li>Lunch stop</li>" in page     # description formatted
-    assert b"Additional information" in page and b"<em>Seven</em> cows" in page
+    assert b"<em>Seven</em> cows" not in page                       # visitors: the description only
+    assert b"Additional information" in bob.get(f"/routes/{rid}").data and b"<em>Seven</em> cows" in bob.get(f"/routes/{rid}").data
+    assert b'value="info"' in client().get(f"/routes/{rid}/print").data      # it prints as its own sheet
     assert "A scenic drive. · Lunch stop · Two regroups" in client().get("/").data.decode()   # library: plain summary
     # the sheet: on the route page, from the editor's form, and as a PDF
     r = client().post("/generate", {"mode": "info", "title": "Quiz Drive", "extra_info": INFO}, csrf=False)

@@ -32,17 +32,13 @@
   <div><dt>Visibility</dt><dd>{{ vis_label }}</dd></div>
  </dl>
  {% if route.description %}<div class="prose rt-desc">{{ route.description|formatted }}</div>{% endif %}
- <p class="rt-by">By {{ route.author_name or route.owner_name }}{% if route.club_name %} · <a href="{{ url_for('clubs.club', slug=route.club_slug) }}">{{ route.club_name }}</a>{% endif %}
-  · version {{ version.number }}{% if route.measured_on %} · last measured {{ route.measured_on }}{% endif %}
-  {% if route.attribution_note or route.author_name != route.owner_name %}<br><span>{{ route.attribution_note }}{% if route.attribution_note and route.author_name != route.owner_name %} {% endif %}{% if route.author_name != route.owner_name %}Added to the library by {{ route.owner_name }}.{% endif %}</span>{% endif %}</p>
  <div class="rt-bar">
   {# Free access is for visitors; members see the visibility above. PLACEHOLDER: every public route is free #}
   {% if not g.user %}<span class="rt-free">Free access</span>{% else %}<span></span>{% endif %}
   <button type="button" class="rt-mapbtn" data-open-map>{{ icon('pin') }} View Map</button>
  </div>
  {% if not from_event %}<div class="rt-acts">
-  {# PLACEHOLDER: Print goes to the print section below until there is a page for public printing #}
-  <a class="rt-act" href="#print">{{ icon('print') }}<b>Print</b></a>
+  <a class="rt-act" href="{{ url_for('library.print_page', rid=route.id) }}">{{ icon('print') }}<b>Print</b></a>
   {% if g.user %}<form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    <button class="rt-act" title="Copy to my routes">{{ icon('copy') }}<b>Copy Route</b></button></form>
   {% else %}<a class="rt-act" href="{{ url_for('auth.login', tab='signup', next=request.path) }}" title="Join free to copy this route">{{ icon('copy') }}<b>Copy Route</b></a>{% endif %}
@@ -57,7 +53,9 @@
  <p class="small muted" style="margin:8px 0 0">This route has no map yet. A map appears once the route has been measured on a phone or its instructions have positions.</p>{% endif %}
 </dialog>
 
-{# Tools for members (and Open in the editor and downloads for everyone) #}
+{# Below the card: only for people who can edit the route, or an event's organizers looking it over
+   from their event. Visitors and other members print it or copy it to their own routes. #}
+{% if can_edit or from_event %}
 <div class="row rt-tools">
   {% if can_edit %}<a class="btn primary" href="{{ url_for('library.edit_route', rid=route.id) }}">Open in editor</a>{% endif %}
   {% if not can_edit and not from_event %}<a class="btn" href="{{ url_for('library.open_in_editor', rid=route.id) }}" title="A copy of this route in the editor, to change and print. The route here stays as it is.">Open in the editor</a>{% endif %}
@@ -101,35 +99,7 @@
    {% if preview.more %}<p class="small muted" style="margin:8px 0 0">{% if from_event %}Print the whole route from the event's print list.{% else %}Print or download a sheet for the whole route.{% endif %}</p>{% endif %}
   </section>{% endif %}
 
-  {% if not from_event %}<section class="card" id="print">
-   <form method="post" action="{{ url_for('generate') }}" target="_blank" class="stack" style="gap:14px">
-    <div class="row between base"><h2 style="margin:0">Print-ready sheets</h2><span class="small muted">From version {{ version.number }}</span></div>
-    <textarea name="data" hidden>{{ body }}</textarea><input type="hidden" name="kind" value="{{ route.kind }}">
-    <textarea name="extra_info" hidden>{{ version.extra_info }}</textarea>
-    <div class="row" style="gap:8px 16px"><strong>Sheet</strong>
-     {% for k, label in modes.items() %}<label><input type="radio" name="mode" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>{% endfor %}</div>
-    <div class="row" style="align-items:flex-end">
-     <label class="f"><span>Title</span><input name="title" value="{{ route.name }}" style="width:260px"></label>
-     <label class="f"><span>Subtitle</span><input name="subtitle" placeholder="(optional)" style="width:200px"></label>
-     <label class="f"><span>Date</span><input type="date" name="event_date"></label>
-     <span class="f" data-logo-picker style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Logo</span>
-      <span class="row" style="gap:8px"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Logo image"><span data-name class="small muted"></span></span>
-      <input type="hidden" name="logo"></span>
-    </div>
-    <span class="small muted">For your own run of this route. Nothing here is saved{% if g.user %}; create an event to keep it{% endif %}.</span>
-    {% if route.kind == 'tsd' %}<div class="row">
-     <label>Car zero time <input type="time" step="1" name="start_time" value="09:00:00"></label>
-     <label>Car number <input type="number" name="car" value="1" min="0" style="width:5em"></label>
-     <label>Time resolution <select name="resolution"><option value="second">Seconds</option><option value="decimal">Decimal minutes</option></select></label>
-    </div>{% endif %}
-    <div class="row"><label><input type="checkbox" name="show_leg"> Show leg distance</label>
-     <label><input type="checkbox" name="hide_headings"> Hide section headings</label>
-     {% if route.kind != 'tsd' %}<label><input type="checkbox" name="hide_miles"> Hide mileage column</label>{% endif %}
-     {% if can_edit and stop_editor(route.kind) %}<label><input type="checkbox" name="editor_qr" value="{{ route.id }}"> QR code to edit the {{ stop_editor(route.kind).noun }} on a phone</label>{% endif %}</div>
-    <div class="row"><button class="dark">Generate printable output</button>
-     <button formaction="{{ url_for('pdf') }}" formtarget="_self">Download PDF</button></div>
-   </form>
-  </section>{% endif %}
+  {% if not from_event %}{% include '_route_print.html' %}{% endif %}
 
   <section class="card" id="versions">
    <h2>Version history</h2>
@@ -184,5 +154,6 @@
   </section>{% endif %}
  </aside>
 </div>
+{% endif %}
 <script src="{{ url_for('static', filename='route-map.js') }}"></script>
 {% endblock %}

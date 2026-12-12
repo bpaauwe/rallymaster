@@ -47,7 +47,7 @@ def test_open_in_the_editor(app, client):
     with app.app_context():
         db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
     page = visitor.get(f"/routes/{rid}").data.decode()
-    assert f'href="/routes/{rid}/open"' in page
+    assert f'href="/routes/{rid}/open"' not in page          # the route page offers visitors Print and Copy only
     page = visitor.get(f"/routes/{rid}/open").data.decode()
     assert 'id="copied-note"' in page and "A copy of" in page and 'value="Autumn Classic"' in page
     assert "Start of odometer check" in page and "sign up to keep your routes online" in page
@@ -65,5 +65,5 @@ def test_open_in_the_editor_from_a_share_link(app, client):
     token = row(app, "SELECT token FROM share_links")["token"]
     visitor = client()
     visitor.get(f"/s/{token}")
-    assert f'href="/routes/{rid}/open"' in visitor.get(f"/routes/{rid}").data.decode()
+    assert f'href="/routes/{rid}/open"' not in visitor.get(f"/routes/{rid}").data.decode()
     assert "A copy of" in visitor.get(f"/routes/{rid}/open").data.decode()

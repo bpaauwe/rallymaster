@@ -49,7 +49,8 @@ def check_everything(cl, rid, where):
         r = cl.get(path)
         assert r.status_code == 200, (where, path, r.status_code)
         assert_hidden(r.data, f"{where} {path}")
-    page = cl.get(f"/routes/{rid}").data
+    page = cl.get(f"/routes/{rid}/print").data                     # the print page carries the route's text
+    assert_hidden(page, f"{where} print page")
     assert b"Larsen" in page and b"Lunch at the Grange" in page      # the rest of the route is there
     for fmt in ("participant", "measure", "info"):
         text = pdf_text(cl.get(f"/routes/{rid}/download/{fmt}.pdf").data)

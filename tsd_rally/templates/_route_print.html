@@ -1,0 +1,30 @@
+{# The print-ready sheets form: on the print page (route_print.html), and on the route page for its editors #}
+<section class="card" id="print">
+   <form method="post" action="{{ url_for('generate') }}" target="_blank" class="stack" style="gap:14px">
+    <div class="row between base"><h2 style="margin:0">Print-ready sheets</h2><span class="small muted">From version {{ version.number }}</span></div>
+    <textarea name="data" hidden>{{ body }}</textarea><input type="hidden" name="kind" value="{{ route.kind }}">
+    <textarea name="extra_info" hidden>{{ version.extra_info }}</textarea>
+    <div class="row" style="gap:8px 16px"><strong>Sheet</strong>
+     {% for k, label in modes.items() %}<label><input type="radio" name="mode" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>{% endfor %}</div>
+    <div class="row" style="align-items:flex-end">
+     <label class="f"><span>Title</span><input name="title" value="{{ route.name }}" style="width:260px"></label>
+     <label class="f"><span>Subtitle</span><input name="subtitle" placeholder="(optional)" style="width:200px"></label>
+     <label class="f"><span>Date</span><input type="date" name="event_date"></label>
+     <span class="f" data-logo-picker style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Logo</span>
+      <span class="row" style="gap:8px"><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Logo image"><span data-name class="small muted"></span></span>
+      <input type="hidden" name="logo"></span>
+    </div>
+    <span class="small muted">For your own run of this route. Nothing here is saved{% if g.user %}; create an event to keep it{% endif %}.</span>
+    {% if route.kind == 'tsd' %}<div class="row">
+     <label>Car zero time <input type="time" step="1" name="start_time" value="09:00:00"></label>
+     <label>Car number <input type="number" name="car" value="1" min="0" style="width:5em"></label>
+     <label>Time resolution <select name="resolution"><option value="second">Seconds</option><option value="decimal">Decimal minutes</option></select></label>
+    </div>{% endif %}
+    <div class="row"><label><input type="checkbox" name="show_leg"> Show leg distance</label>
+     <label><input type="checkbox" name="hide_headings"> Hide section headings</label>
+     {% if route.kind != 'tsd' %}<label><input type="checkbox" name="hide_miles"> Hide mileage column</label>{% endif %}
+     {% if can_edit and stop_editor(route.kind) %}<label><input type="checkbox" name="editor_qr" value="{{ route.id }}"> QR code to edit the {{ stop_editor(route.kind).noun }} on a phone</label>{% endif %}</div>
+    <div class="row"><button class="dark">Generate printable output</button>
+     <button formaction="{{ url_for('pdf') }}" formtarget="_self">Download PDF</button></div>
+   </form>
+  </section>

@@ -284,8 +284,26 @@ def route_page(rid):
         time=routeinfo.fmt_clock(version["perfect_time_s"]), body=body,
         distance=route["distance"] if route["distance"] is not None else version["distance_mi"],
         driving_time=routeinfo.fmt_duration(route["driving_time_s"]),
-        modes=dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
-                   **({"info": "Additional information"} if version["extra_info"].strip() else {})))
+        modes=sheet_modes(route, version))
+
+
+def sheet_modes(route, version):
+    """The sheets the print form offers for a route, the participant (driver) sheet first."""
+    return dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
+                **({"info": "Additional information"} if version["extra_info"].strip() else {}))
+
+
+@bp.route("/routes/<int:rid>/print")
+def print_page(rid):
+    """Print a route's sheets: for anyone who can see the route, visitors included. The Print buttons on
+    the home page, the route list and the route page come here."""
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    version = version_of(route)
+    return render_template("route_print.html", route=route, version=version, kind_label=kinds.label(route["kind"]),
+                           body=routeinfo.body(visible_text(route, version["text"], version["id"])),
+                           modes=sheet_modes(route, version), can_edit=perms.can_edit_route(route, g.user))
 
 
 def route_map_points(route, body):

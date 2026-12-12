@@ -49,7 +49,7 @@
      <img class="feat-map" src="{{ url_for('static', filename='route-map-placeholder.svg') }}" alt="">
     </div>
     <div class="feat-foot"><span class="go" aria-hidden="true">View Route {{ icon('arrow') }}</span>
-     <a class="feat-print" href="{{ view }}#print" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a></div>
+     <a class="feat-print" href="{{ url_for('library.print_page', rid=r.id) }}" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a></div>
    </article></li>
    {% endfor %}
   </ul>
@@ -132,7 +132,7 @@
    <p class="lib-desc">{{ r.description|plain_text if r.description }}</p>
    <div class="lib-acts">
     <span class="lib-act lib-details" aria-hidden="true">View Details {{ icon('arrow') }}</span>
-    <a class="lib-act" href="{{ view }}#print" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a>
+    <a class="lib-act" href="{{ url_for('library.print_page', rid=r.id) }}" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a>
     {% if g.user %}<form method="post" action="{{ url_for('library.copy_route', rid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
      <button class="lib-act" aria-label="Copy {{ r.name }} to my routes" title="Copy to my routes">{{ icon('copy') }}<span>Copy</span></button></form>{% endif %}
    </div>
