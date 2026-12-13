@@ -405,7 +405,7 @@ details.fold>summary .summary-action{margin-left:auto}
 .hero-btns .hb-go{width:20px;height:20px;color:var(--orange-600);stroke-width:2.6}
 @media (max-width:760px){
  .hero{align-items:flex-end;min-height:0;
-  background:linear-gradient(0deg,var(--hero-shade-1) 0%,var(--hero-shade-2) 55%,transparent 85%),url(hero-1024.jpg) 72% center/cover}
+  background:linear-gradient(0deg,var(--hero-shade-1) 0%,var(--hero-shade-2) 55%,transparent 85%),url(hero-1024.jpg) 80% center/cover}
  .hero-in{padding:120px 16px 20px}
  .hero-btns{flex-direction:column;gap:8px;margin-top:18px}
  .site .hero-btns a{flex:none;padding:9px 12px} .hero-btns .hb-ic{width:30px;height:30px} .hero-btns b{font-size:17px}
