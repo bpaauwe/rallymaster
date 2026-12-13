@@ -63,3 +63,20 @@ def test_featured_ranked_by_recent_activity(app, client):
     assert [page.index(f">{n}<") for n in ("Beta", "Alpha", "Delta", "Gamma")] == sorted(
         page.index(f">{n}<") for n in ("Beta", "Alpha", "Delta", "Gamma"))
     assert row(app, "SELECT COUNT(*) AS n FROM route_activity")["n"] == 2
+
+
+def test_site_admin_route_list_shows_counts(app, client, master):
+    bob = client().signup("Bob", "bob@example.com")
+    quiet = make_route(bob, "Aardvark Loop", DRIVE, kind="drive", visibility="public")
+    busy = make_route(bob, "Zephyr Run", DRIVE, kind="drive", visibility="public")
+    for _ in range(2):
+        client().get(f"/routes/{busy}")
+    client().post("/generate", data={"data": DRIVE, "kind": "drive", "mode": "participant", "route_id": str(busy)})
+    page = master.get("/admin/routes").get_data(as_text=True)
+    assert ">Views</th>" in page and ">Prints</th>" in page and ">Copies</th>" in page
+    assert page.index("Aardvark Loop") < page.index("Zephyr Run")                  # by name
+    cells = re.findall(r'<td class="num">(\d+)</td>', page)
+    assert cells == ["0", "0", "0", "2", "1", "0"]
+    used = master.get("/admin/routes?sort=used").get_data(as_text=True)
+    assert used.index("Zephyr Run") < used.index("Aardvark Loop") and 'value="used" selected' in used
+    assert quiet

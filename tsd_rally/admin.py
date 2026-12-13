@@ -9,6 +9,7 @@ import functools
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
+import activity
 import auth
 import clubs
 import db
@@ -224,16 +225,22 @@ def routes():
         args.append(a["visibility"])
     if a.get("imported") == "1":
         where.append("r.source_ref IS NOT NULL")
+    # activity.py: views, prints and copies over the last 90 days, and the score Featured routes rank by
+    since = activity.today(-activity.WINDOW_DAYS)
+    used = ", ".join(f"(SELECT COUNT(*) FROM route_activity a WHERE a.route_id = r.id AND a.action = '{x}' "
+                     f"AND a.day >= ?) AS n_{x}" for x in activity.ACTIONS)
+    score, score_args = activity.score_sql()
+    order = (f"score DESC, r.name COLLATE NOCASE" if a.get("sort") == "used" else "r.name COLLATE NOCASE")
     rows = db.all(f"SELECT r.*, u.name AS owner_name, u.email AS owner_email, c.name AS club_name, "
-                  f"{routeinfo.DISTANCE_SQL} AS eff_distance, "
+                  f"{routeinfo.DISTANCE_SQL} AS eff_distance, {used}, {score} AS score, "
                   "(SELECT COUNT(*) FROM route_versions x WHERE x.route_id = r.id) AS n_versions "
                   "FROM routes r JOIN users u ON u.id = r.owner_user_id LEFT JOIN clubs c ON c.id = r.owner_club_id "
                   "JOIN route_versions v ON v.id = r.current_version_id WHERE " + " AND ".join(where) +
-                  " ORDER BY r.name COLLATE NOCASE LIMIT 1000", *args)
+                  f" ORDER BY {order} LIMIT 1000", *[since] * len(activity.ACTIONS), *score_args, *args)
     from library import visibility_label
     rows = [dict(r, vis_label=visibility_label(r), kind_label=kinds.label(r["kind"])) for r in rows]
     all_clubs = db.all("SELECT id, name FROM clubs ORDER BY name")
-    return render_template("admin_routes.html", rows=rows, a=a, all_clubs=all_clubs, bulk_clubs=all_clubs,
+    return render_template("admin_routes.html", rows=rows, a=a, all_clubs=all_clubs, kind_labels=routeinfo.KIND_LABELS, bulk_clubs=all_clubs,
                            bulk_back=request.full_path.rstrip("?"), total=db.one("SELECT COUNT(*) AS n FROM routes")["n"])
 
 

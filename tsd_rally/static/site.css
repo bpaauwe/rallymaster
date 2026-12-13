@@ -161,6 +161,7 @@ a.sorter:hover{color:var(--link)!important;text-decoration:underline}
 th[aria-sort]{color:var(--ink)}
 table.list td{padding:10px 8px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 table.list tr.hl td{background:var(--accent-bg)}
+table.list .num{text-align:right;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 table.sheet{border-collapse:collapse;width:100%;font-size:15px}
 table.sheet th,table.sheet td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
