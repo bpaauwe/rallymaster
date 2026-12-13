@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Live board - {{ e.title }} - Car Rallys{% endblock %}
+{% block title %}Live board - {{ e.title }} - CarRallys{% endblock %}
 {% block main %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -66,7 +66,7 @@
  dialog.popup form.stack label.f span{font-weight:600}
 </style>
 
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / live board</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / live board</nav>
 {% set active = 'board' %}{% include '_live_tabs.html' %}
 <div class="board-top">
  <h1 class="vh">Live board</h1>

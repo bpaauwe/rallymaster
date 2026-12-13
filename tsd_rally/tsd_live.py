@@ -1,4 +1,4 @@
-"""A TSD event's timing (1.3.0; docs/design/live-events.md, Phase 9): Richta, as before, or Car Rallys, where
+"""A TSD event's timing (1.3.0; docs/design/live-events.md, Phase 9): Richta, as before, or CarRallys, where
 the teams' phones time each car and the event runs live like the other types.
 
 The choice and the scoring are in the event's settings: settings.timing = "richta" | "app", and
@@ -25,7 +25,7 @@ MIN_WAITS = (0, 15, 30, 45, 60)
 
 
 def timing(e):
-    """'app' when Car Rallys times the event, else 'richta' (every TSD event before 1.3.0)."""
+    """'app' when CarRallys times the event, else 'richta' (every TSD event before 1.3.0)."""
     return "app" if live.settings(e).get("timing") == "app" else "richta"
 
 
@@ -106,7 +106,7 @@ def controls(e):
 
 
 def active_blocks(e):
-    """Why a TSD event timed by Car Rallys can't go active yet: [problem]."""
+    """Why a TSD event timed by CarRallys can't go active yet: [problem]."""
     problems = []
     cs = controls(e)
     missing = [c["n"] for c in cs if not c["where"]]
@@ -267,7 +267,7 @@ def save(eid):
             return back
         s["timing"] = to
         db.update("events", "id = ?", [eid], settings_json=json.dumps(s), updated_at=db.now())
-        flash("Timing is by Car Rallys now: teams join on their phones, which time each car at the checkpoints."
+        flash("Timing is by CarRallys now: teams join on their phones, which time each car at the checkpoints."
               if to == "app" else
               "Timing is by Richta now. Teams' phones say so, and anything they recorded is kept, in case you switch back.")
         return back

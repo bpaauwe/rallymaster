@@ -782,6 +782,8 @@ def delete_route(rid):
     db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", rid)
     db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", rid)
     db.run("DELETE FROM routes WHERE id = ?", rid)
+    import routephoto
+    routephoto.forget(route["photo"])
     flash(f"Deleted \"{route['name']}\".")
     return redirect(url_for("events.dashboard"))
 

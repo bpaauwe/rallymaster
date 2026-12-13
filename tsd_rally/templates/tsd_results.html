@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Results - {{ e.title }} - Car Rallys{% endblock %}
+{% block title %}Results - {{ e.title }} - CarRallys{% endblock %}
 {% block main %}
-{# A TSD rally's results, timed by Car Rallys (tsd_results.results_view): a tab per class and All cars,
+{# A TSD rally's results, timed by CarRallys (tsd_results.results_view): a tab per class and All cars,
    ties shown as ties, thrown-out checkpoints struck through, times set by hand shaded. #}
 <style>
  .tsd-res td,.tsd-res th{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -14,7 +14,7 @@
  .tsd-throw{display:grid;grid-template-columns:5rem 1fr auto;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
  .tsd-throw:first-of-type{border-top:0}
 </style>
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
 {% set active = 'results' %}{% include '_live_tabs.html' %}
 {% set sc = d.scoring %}
 <div class="row between top" style="margin:10px 0 8px">

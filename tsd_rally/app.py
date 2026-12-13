@@ -1,4 +1,4 @@
-"""Car Rallys: the Flask app.
+"""CarRallys: the Flask app.
 
 Pages:
   /                 the route library (search)            library.py
@@ -93,7 +93,7 @@ def create_app(config=None):
         DATABASE=env("RALLY_DATABASE") or os.path.join(app.instance_path, "rally.sqlite3"),
         MAIL_SERVER=env("RALLY_MAIL_SERVER", ""), MAIL_PORT=int(env("RALLY_MAIL_PORT", "587")),
         MAIL_USERNAME=env("RALLY_MAIL_USERNAME", ""), MAIL_PASSWORD=env("RALLY_MAIL_PASSWORD", ""),
-        MAIL_FROM=env("RALLY_MAIL_FROM", "Car Rallys <noreply@localhost>"),
+        MAIL_FROM=env("RALLY_MAIL_FROM", "CarRallys <noreply@localhost>"),
         MAIL_TLS=env("RALLY_MAIL_TLS", "1") == "1",
         MAIL_SHARE_REPLY_TO=env("RALLY_MAIL_SHARE_REPLY_TO", "0") == "1",
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
@@ -354,7 +354,7 @@ def register_sheet_routes(app):
 
     @app.route("/about")
     def about():
-        """About Car Rallys. PLACEHOLDER text until the page is written."""
+        """About CarRallys. PLACEHOLDER text until the page is written."""
         return render_template("about.html")
 
     @app.route("/favicon.ico")
@@ -366,7 +366,7 @@ def register_sheet_routes(app):
     def webmanifest():
         icon = lambda size: {"src": url_for("static", filename=f"android-chrome-{size}x{size}.png"),
                              "sizes": f"{size}x{size}", "type": "image/png"}
-        return jsonify({"name": "Car Rallys", "short_name": "Car Rallys",
+        return jsonify({"name": "CarRallys", "short_name": "CarRallys",
                         "icons": [icon(192), icon(512)], "theme_color": "#0e3a5f",
                         "background_color": "#ffffff", "display": "browser"})
 

@@ -10,7 +10,7 @@ headless Chrome (Playwright). Run it again whenever those pages change:
 --leaflet DIR   serve Leaflet from DIR (leaflet.js, leaflet.css) instead of unpkg.com
 --flat-tiles    plain grey map tiles instead of OpenStreetMap's (for machines without network access)
 --only SET      take one set: markers, trail, area, routes, drive (the group drive: measuring and drive mode),
-                measure (measuring the other route types) or tsdlive (a TSD rally timed by Car Rallys)
+                measure (measuring the other route types) or tsdlive (a TSD rally timed by CarRallys)
 
 Writes tsd_rally/static/tutorial/*.png and the "as built" images in docs/design/.
 """
@@ -937,10 +937,10 @@ def clue_trail(app, bob, cam):
 
 
 
-# ---------------------------------------------------------------- a TSD rally timed by Car Rallys
+# ---------------------------------------------------------------- a TSD rally timed by CarRallys
 
 def tsd_live(app, bob, cam):
-    """A TSD rally timed by Car Rallys (1.3.0), from the Gold Country Loop example: the Checkpoints page, club
+    """A TSD rally timed by CarRallys (1.3.0), from the Gold Country Loop example: the Checkpoints page, club
     classes, the event's Timing and scoring, one car driven on a phone with a fake clock and GPS (a time check at
     the start, its out time, a checkpoint, an off-course checkpoint, a NEXTMIN out, the log), the other cars'
     times seeded, the live board, a time set by hand, a checkpoint thrown out, the results and a team's results."""
@@ -949,7 +949,7 @@ def tsd_live(app, bob, cam):
     import tsd_timing
     from examples import TSDLIVE
     T, L = TUTORIAL, LIVE_DOCS
-    print("TSD timed by Car Rallys")
+    print("TSD timed by CarRallys")
     r = bob.post("/routes/new", {"title": "Gold Country Loop", "data": TSDLIVE, "kind": "tsd", "visibility": "private",
                                  "action": "save"})
     rid = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))

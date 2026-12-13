@@ -227,7 +227,7 @@ P5 | place | 38.91944,-121.04811 | pts=15 | The stone bridge | Three arches carr
 P6 | place | 38.92402,-121.04276 | | Bear River park | Last one: where the ferry crossed before the bridge. | Welcome to the finish! Lunch is under the oaks.
 """
 
-# A TSD rally timed by Car Rallys (1.3.0): a time check at the start, a TOD out, checkpoints of each kind
+# A TSD rally timed by CarRallys (1.3.0): a time check at the start, a TOD out, checkpoints of each kind
 # (from the last checkpoint, from the out, off course) with positions and messages, and a NEXTMIN out.
 TSDLIVE = r"""[ODOMETER CHECK]
 0.00 | Time check at the start | | | | TIME CHECK | 38.89500,-121.06500 | If you see this, your phone is timing. Good luck!
@@ -258,7 +258,7 @@ EXAMPLES = {
                 "kind": "markers"},
     "photo": {"text": PHOTO, "title": "Foothills Photo Rally", "subtitle": "", "start_time": "10:00:00",
               "kind": "photo"},
-    "tsdlive": {"text": TSDLIVE, "title": "Gold Country Loop", "subtitle": "Timed by Car Rallys", "start_time": "09:30:00"},
+    "tsdlive": {"text": TSDLIVE, "title": "Gold Country Loop", "subtitle": "Timed by CarRallys", "start_time": "09:30:00"},
     "sample": {"text": SAMPLE, "title": "My TSD Rally", "subtitle": "Autumn Classic - Route 2", "start_time": "09:30:00"},
     "simple": {"text": SIMPLE, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},
     "extras": {"text": EXTRAS, "title": "Simple Route", "subtitle": "Tutorial example", "start_time": "09:30:00"},

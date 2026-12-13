@@ -298,7 +298,7 @@ def event_owner_choices(user):
 
 
 def _new_event_page(form, error=None, status=200):
-    """The New event page: like New route, a page of its own (from My routes & events, or a route's
+    """The New event page: like New route, a page of its own (from My Dashboard, or a route's
     Create an event with ?route=)."""
     org_clubs = event_owner_choices(g.user)
     vis_sql, vis_args = perms.visible_sql(g.user)

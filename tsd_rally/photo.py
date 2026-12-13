@@ -341,7 +341,7 @@ def results(eid):
     if route["kind"] == "trail":                # a clue trail's in trail.py
         import trail
         return trail.results_view(e, route)
-    if route["kind"] == "tsd":                  # a TSD rally timed by Car Rallys: tsd_results.py
+    if route["kind"] == "tsd":                  # a TSD rally timed by CarRallys: tsd_results.py
         import tsd_results
         tsd_results.tsd_event(eid)
         return tsd_results.results_view(e, route)

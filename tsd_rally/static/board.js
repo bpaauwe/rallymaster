@@ -285,7 +285,7 @@
     return rows.length ? rows : [el('li', { class: 'empty', text: 'No teams yet.' })];
   }
 
-  // ---------- TSD rallies timed by Car Rallys: one row per car, its last checkpoint and its points ----------
+  // ---------- TSD rallies timed by CarRallys: one row per car, its last checkpoint and its points ----------
   function tsdLast(t) {
     if (!t.tsd_last) return 'no checkpoints yet';
     const d = t.tsd_last_diff, st = t.tsd_last_state;

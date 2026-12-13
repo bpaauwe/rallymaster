@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% set nav = 'library' %}
 {% from '_icons.html' import icon, mini_map %}
-{% block title %}Route library - Car Rallys{% endblock %}
+{% block title %}Route library - CarRallys{% endblock %}
 {% block hero %}{% if landing %}
 <section class="hero" aria-labelledby="hero-title"><div class="hero-in">
  <h1 id="hero-title">Plan. Drive. <em>Explore.</em></h1>
@@ -161,7 +161,7 @@
 {% endblock %}
 {% block footer %}{% if landing %}
 <footer class="lp-foot"><div class="lp-foot-in">
- <img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="Car Rallys" height="44">
+ <img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="CarRallys" height="44">
  <span class="lp-tag">People · Roads · Great adventures</span>
  <nav aria-label="Footer"><a href="{{ all_url }}">Route library</a><a href="{{ url_for('tutorial') }}">Tutorials</a>{% if not g.user %}<a href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}</nav>
 </div></footer>

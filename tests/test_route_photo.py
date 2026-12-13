@@ -61,3 +61,29 @@ def test_not_a_picture_or_too_small(app, client):
     rid = make_route(bob, "Loop", DRIVE, kind="drive")
     assert "isn't a picture" in upload(bob, rid, b"%PDF-1.4 not a photo").get_json()["error"]
     assert "too small" in upload(bob, rid, jpeg_with_gps(300, 150)).get_json()["error"]
+
+
+def test_unused_photo_files_are_deleted(app, client):
+    """A replaced, removed or deleted route's photo goes from the server once no route uses it; a copy that
+    shares it keeps it until the copy lets it go too."""
+    import os
+    import db
+    import routephoto
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Fall Colors", DRIVE, kind="drive", visibility="public")
+    first = upload(bob, rid, jpeg_with_gps()).get_json()
+    bob.post(f"/routes/{rid}/copy")
+    copy = row(app, "SELECT id, photo FROM routes WHERE name = 'Fall Colors (copy)'")
+    with app.test_request_context():
+        folder = routephoto.photo_dir()
+    files = lambda name: [os.path.exists(os.path.join(folder, f"{name}{s}.jpg")) for s in ("", "-sm")]
+    assert files(copy["photo"]) == [True, True]
+    second = upload(bob, rid, jpeg_with_gps(1700, 900)).get_json()                    # replaced on the original
+    assert second["large"] != first["large"] and files(copy["photo"]) == [True, True]   # the copy still uses it
+    bob.post(f"/routes/{copy['id']}/delete")                                          # the copy is deleted
+    assert row(app, "SELECT 1 AS x FROM routes WHERE id = ?", copy["id"]) is None
+    assert files(copy["photo"]) == [False, False]
+    now = row(app, "SELECT photo FROM routes WHERE id = ?", rid)["photo"]
+    bob.post(f"/routes/{rid}/photo", data={"action": "remove"})                       # removed
+    assert files(now) == [False, False]
+    assert db and client().get(second["large"]).status_code == 404

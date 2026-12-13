@@ -36,9 +36,12 @@ def used_by_event(rid):
 
 
 def delete_one(rid):
+    import routephoto
+    photo = (db.one("SELECT photo FROM routes WHERE id = ?", rid) or {"photo": None})["photo"]
     db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", rid)
     db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", rid)
     db.run("DELETE FROM routes WHERE id = ?", rid)
+    routephoto.forget(photo)
 
 
 def change_kind(r, kind):

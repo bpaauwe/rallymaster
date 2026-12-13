@@ -16,7 +16,7 @@ def test_how_it_works_shows_every_guide(app, client):
     for c in (client(), client().signup("Ann", "ann@example.com", plan="free")):
         page = c.get("/tutorial").data.decode()
         assert guides_on(page) == ALL
-        assert ">How It Works</h1>" in page and "Getting Started with Car Rallys" in page
+        assert ">How It Works</h1>" in page and "Getting Started with CarRallys" in page
         assert "Rally &amp; Driving Activities" in page and "Managing Routes &amp; Events" in page
         assert page.count('class="hw-plan premium"') == 4
 
@@ -34,7 +34,7 @@ def test_every_guide_opens_and_its_menu(client):
     page = c.get("/tutorial/find").data.decode()
     assert "Open in the editor" not in page and "Copy Route" in page and "find-copy.png" in page
     start = c.get("/tutorial/start").data.decode()
-    assert "Getting Started with Car Rallys" in start and 'href="/about#membership"' in start
+    assert "Getting Started with CarRallys" in start and 'href="/about#membership"' in start
 
 
 def test_members_get_the_editor_in_tutorials(client):

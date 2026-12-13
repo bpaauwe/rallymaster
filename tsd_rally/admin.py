@@ -94,7 +94,7 @@ def new_user():
         clubs.add_member(club, user, f.get("club_role") if f.get("club_role") in clubs.ROLES else "member")
     if f.get("site_admin") and auth.is_master(g.user):
         db.update("users", "id = ?", [user["id"]], is_site_admin=1)
-    problem = auth.send_invite(user, club["name"] if club else "Car Rallys")
+    problem = auth.send_invite(user, club["name"] if club else "CarRallys")
     flash(f"Created an account for {user['name']}. " +
           (f"We couldn't send their email: {problem}." if problem else "They've been emailed a link to choose their password."))
     return redirect(url_for("admin.users", u=user["id"]))
@@ -182,6 +182,8 @@ def delete_user(u, routes):
             db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", r["id"])
             db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", r["id"])
             db.run("DELETE FROM routes WHERE id = ?", r["id"])
+            import routephoto
+            routephoto.forget(r["photo"])
             continue
         new_owner = me
         if routes == "club" and r["owner_club_id"]:

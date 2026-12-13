@@ -72,6 +72,18 @@ def save(data):
     return name
 
 
+def forget(name):
+    """Delete a photo's files once no route uses it (a copied route shares its photo, so a file can still be
+    in use after one route lets it go). Call after the route's row has been changed or deleted."""
+    if not name or not FILE.match(f"{name}.jpg") or db.one("SELECT 1 FROM routes WHERE photo = ?", name):
+        return
+    for suffix in ("", "-sm"):
+        try:
+            os.remove(os.path.join(photo_dir(), f"{name}{suffix}.jpg"))
+        except OSError:          # already gone, or the folder can't be written: nothing to undo
+            pass
+
+
 def url(route, small=False):
     """The photo's address, or None when the route has none."""
     name = route["photo"] if route is not None and "photo" in route.keys() else None
@@ -102,6 +114,7 @@ def upload(rid):
         abort(404 if route is None or not perms.can_view_route(route, g.user) else 403)
     if request.form.get("action") == "remove":
         db.update("routes", "id = ?", [rid], photo=None, updated_at=db.now())
+        forget(route["photo"])
         return jsonify(ok=True, large=None, small=None)
     f = request.files.get("photo")
     if f is None or not f.filename:
@@ -116,5 +129,7 @@ def upload(rid):
     except ValueError as e:
         return jsonify(error=str(e)), 400
     db.update("routes", "id = ?", [rid], photo=name, updated_at=db.now())
+    if route["photo"] != name:
+        forget(route["photo"])               # the photo it replaced
     route = db.one("SELECT * FROM routes WHERE id = ?", rid)
     return jsonify(ok=True, large=url(route), small=url(route, small=True))

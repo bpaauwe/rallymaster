@@ -41,7 +41,7 @@ def test_from_the_event_it_is_for_looking_over(app, event):
     page = bob.get(f"/routes/{rid}?event={eid}").get_data(as_text=True)
     assert "Print Options" not in page and "Download ▾" not in page and "Create an event" not in page
     assert "Open in editor" in page and "Version history" in page and "Back to the event: Autumn Classic 2027" in page
-    assert f'<a href="/dashboard">My events</a> /\n <a href="/events/{eid}">Autumn Classic 2027</a> /' in page
+    assert f'<a href="/dashboard">My Dashboard</a> /\n <a href="/events/{eid}">Autumn Classic 2027</a> /' in page
     # the pages within the route keep the event's path
     v = bob.get(f"/routes/{rid}/v/1").get_data(as_text=True)
     assert f'<a href="/events/{eid}">Autumn Classic 2027</a> /' in v and "/ version 1</nav>" in v

@@ -3,7 +3,7 @@
    one opened, its kind, message, position (captured, typed, placed on the map), pin, radius and direction. #}
 {% set p = sel.p if sel else None %}
 {% macro val(k) %}{% if form %}{{ form.get(k, '') }}{% elif p and p[k] is not none %}{{ p[k] }}{% endif %}{% endmacro %}
-{% block title %}{% if sel %}{{ sel.n }} - {% endif %}Checkpoints - {{ route.name }} - Car Rallys{% endblock %}
+{% block title %}{% if sel %}{{ sel.n }} - {% endif %}Checkpoints - {{ route.name }} - CarRallys{% endblock %}
 {% from '_route_crumbs.html' import route_crumbs %}
 {% block main %}
 <link rel="stylesheet" href="{{ css_url('stop-editor.css') }}">
@@ -22,7 +22,7 @@
 <div class="se-head">
  {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
  <h1>Checkpoints</h1>
- <p class="muted small">Version {{ route.version_number }} · {{ n_placed }} of {{ cs|length }} placed. For a TSD event timed by Car Rallys: each out point and
+ <p class="muted small">Version {{ route.version_number }} · {{ n_placed }} of {{ cs|length }} placed. For a TSD event timed by CarRallys: each out point and
   checkpoint's kind, the message a team's phone shows when the car passes it, where it is, how close counts and which way the car must be going.
   None of this is printed. An off-course checkpoint is a line in the route like <code>| Mill Rd | | | | CP off course</code>, typed in the
   <a href="{{ url_for('library.edit_route', rid=route.id) }}">editor</a>.</p>

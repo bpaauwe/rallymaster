@@ -1,6 +1,6 @@
 {% extends 'play/base.html' %}
 {% from 'play/_run.html' import top, bottom %}
-{% block title %}{{ team.name }} - Car Rallys{% endblock %}
+{% block title %}{{ team.name }} - CarRallys{% endblock %}
 {% macro photo(name, alt) %}{% if name %}<img class="tr-photo" src="{{ url_for('photo.get', name=name) }}" alt="{{ alt }}">{% endif %}{% endmacro %}
 {% macro para(text) %}{% for line in (text or '').split('\n') if line.strip() %}<p>{{ line }}</p>{% endfor %}{% endmacro %}
 {% block main %}

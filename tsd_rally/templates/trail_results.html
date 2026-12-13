@@ -1,12 +1,12 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Results - {{ e.title }} - Car Rallys{% endblock %}
+{% block title %}Results - {{ e.title }} - CarRallys{% endblock %}
 {% block main %}
 <style>
  .tr-dots{display:inline-flex;gap:3px;flex-wrap:wrap} .tr-dots i{width:13px;height:13px;border-radius:50%;background:var(--line);display:inline-block}
  .tr-dots i.found{background:var(--ok-strong)} .tr-dots i.help{background:var(--warn-strong)}
  .num{font-variant-numeric:tabular-nums}
 </style>
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
 {% set active = 'results' %}{% include '_live_tabs.html' %}
 <div class="row between top" style="margin:10px 0 16px">
  <div><h1>Results</h1>

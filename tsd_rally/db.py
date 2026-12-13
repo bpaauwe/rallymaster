@@ -179,7 +179,7 @@ BEGIN DELETE FROM share_links WHERE kind = 'event' AND target_id = OLD.id; END;
 -- Live events (photo rally, poker run...): the teams that run them from their phones. No accounts:
 -- a phone joins a team with the team's code (from its printed card), or the team signs itself up
 -- with the event's code when the organizer allows it.
--- A club's classes for TSD rallies timed by Car Rallys (equipment, or novice and expert): each team in
+-- A club's classes for TSD rallies timed by CarRallys (equipment, or novice and expert): each team in
 -- such an event has one, and each class has its own results.
 CREATE TABLE IF NOT EXISTS club_classes (
     id INTEGER PRIMARY KEY,

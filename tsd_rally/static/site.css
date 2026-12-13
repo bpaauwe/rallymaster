@@ -1,4 +1,4 @@
-/* Car Rallys site styles.
+/* CarRallys site styles.
 
    1. Tokens: the brand colors and every other color, shadow and radius the site uses. This is the
       place a color is written as a value (hex, rgb()). Everything else, in this file, stop-editor.css
@@ -252,7 +252,7 @@ details.share-menu>div button span{display:block;font-weight:400}
 .pc.sm{width:34px;height:48px;font-size:12px;border-radius:5px} .pc.sm .mid{font-size:17px} .pc.sm .tl{left:3px;top:3px}
 .pc.dim{opacity:.4}
 .cards-row{display:inline-flex;gap:4px;flex-wrap:wrap;vertical-align:middle}
-/* Long lists on My routes & events (static/lists.js): search, filters, a box that scrolls past a threshold */
+/* Long lists on My Dashboard (static/lists.js): search, filters, a box that scrolls past a threshold */
 .lt-count{font-size:15px;font-weight:500;color:var(--muted);margin-left:6px}
 .lt-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
 .site .lt-tools input[type=search]{flex:1 1 220px;max-width:340px}

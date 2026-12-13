@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}{{ e.title }} - Car Rallys{% endblock %}
+{% block title %}{{ e.title }} - CarRallys{% endblock %}
 {% set ro = '' if can_edit else ' disabled' %}
 {% set dedit = can_edit and not stage.locked %}{% set dro = '' if dedit else ' disabled' %}
 {% set redit = dedit %}
@@ -183,19 +183,19 @@
 
 {% macro sec_timing(open=false) %}
 {% if timing %}{% set tm = timing %}{% set sc = tm.scoring %}<details class="card fold" id="timing"{% if open %} open{% endif %}>
- <summary><h2>Timing and scoring</h2><span class="peek">{{ 'by Car Rallys' if tm.timing == 'app' else 'by Richta' }}</span></summary>
+ <summary><h2>Timing and scoring</h2><span class="peek">{{ 'by CarRallys' if tm.timing == 'app' else 'by Richta' }}</span></summary>
  <div class="stack fold-body" style="gap:12px">
   {% if tm.can_edit and tm.can_switch %}
   <form method="post" action="{{ url_for('tsd_live.save', eid=e.id) }}" class="row" style="gap:10px;flex-wrap:wrap;align-items:center"
-        onsubmit="return confirm(this.timing.value === 'app' ? 'Time this event with Car Rallys? Teams join on their phones, which time each car at the checkpoints.' : 'Time this event with Richta? The phones stop timing; anything they recorded is kept, in case you switch back.')">
+        onsubmit="return confirm(this.timing.value === 'app' ? 'Time this event with CarRallys? Teams join on their phones, which time each car at the checkpoints.' : 'Time this event with Richta? The phones stop timing; anything they recorded is kept, in case you switch back.')">
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="switch">
    <b>Timing</b>
    <label class="row" style="gap:6px"><input type="radio" name="timing" value="richta"{% if tm.timing != 'app' %} checked{% endif %}> Richta</label>
-   <label class="row" style="gap:6px"><input type="radio" name="timing" value="app"{% if tm.timing == 'app' %} checked{% endif %}> Car Rallys</label>
+   <label class="row" style="gap:6px"><input type="radio" name="timing" value="app"{% if tm.timing == 'app' %} checked{% endif %}> CarRallys</label>
    <button class="small">Switch</button>
   </form>
-  {% else %}<p style="margin:0"><b>Timing: {{ 'Car Rallys' if tm.timing == 'app' else 'Richta' }}.</b></p>{% endif %}
-  <p class="small muted" style="margin:0">{% if tm.timing == 'app' %}Each team's phone times its car at the checkpoints by GPS, shows its out times, and works without signal; the live board and results come from the phones.{% else %}Richta does the timing and scoring, as before. Car Rallys can do it instead: each team's phone times its car at the checkpoints.{% endif %}
+  {% else %}<p style="margin:0"><b>Timing: {{ 'CarRallys' if tm.timing == 'app' else 'Richta' }}.</b></p>{% endif %}
+  <p class="small muted" style="margin:0">{% if tm.timing == 'app' %}Each team's phone times its car at the checkpoints by GPS, shows its out times, and works without signal; the live board and results come from the phones.{% else %}Richta does the timing and scoring, as before. CarRallys can do it instead: each team's phone times its car at the checkpoints.{% endif %}
    The sheets print the same either way, and the timing can be switched until the event closes; nothing recorded is lost.</p>
   {% if tm.timing == 'app' %}
   <form method="post" action="{{ url_for('tsd_live.save', eid=e.id) }}" class="stack" style="gap:10px">
@@ -486,7 +486,7 @@
 {% endmacro %}
 
 {% block main %}
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / {{ e.title }}</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / {{ e.title }}</nav>
 <div class="row between top" style="margin:10px 0 16px">
  <div class="stack" style="gap:6px">
   <div class="row" style="gap:10px"><h1>{{ e.title }}</h1>

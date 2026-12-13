@@ -320,7 +320,7 @@ def purge(now=None):
 def tracks(e):
     """Whether this event's phones should send where they are: it has automatic stops, it's a clue
     trail (the board shows where teams are), it has an event area (teams are warned outside it), or it's
-    a TSD rally timed by Car Rallys (the board shows where cars are)."""
+    a TSD rally timed by CarRallys (the board shows where cars are)."""
     import area
     import run
     import tsd_live

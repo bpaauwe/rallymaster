@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}{{ club.name }} - Car Rallys{% endblock %}
+{% block title %}{{ club.name }} - CarRallys{% endblock %}
 {% block main %}
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
  <div class="row" style="gap:16px">
@@ -83,7 +83,7 @@
    <p class="tiny muted" style="margin:12px 0 0">Separately, every route has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
   </section>
   {% if admin or classes %}<section class="card stack" id="classes" style="gap:10px">
-   <div><h2 style="margin:0">Classes</h2><span class="small muted">For TSD rallies timed by Car Rallys: each team is given one, and each class has its own results{% if not classes %}, as well as all cars together{% endif %}.</span></div>
+   <div><h2 style="margin:0">Classes</h2><span class="small muted">For TSD rallies timed by CarRallys: each team is given one, and each class has its own results{% if not classes %}, as well as all cars together{% endif %}.</span></div>
    {% for c in classes %}
    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
     {% if admin %}<form method="post" action="{{ url_for('clubs.save_classes', slug=club.slug) }}" class="row" style="gap:6px;flex:1;min-width:14rem">

@@ -134,7 +134,7 @@
  <tr><td><code>NEXTMIN</code></td><td>The car goes out at the next whole minute after it arrives.</td><td>Next minute out</td></tr>
 </table>
 <p>You can also put <code>NEXTMIN</code> in the <b>pause</b> field of an ordinary rally line for a next-minute out partway through a leg.</p>
-<p>The rally master sheet needs a clock time to count from. The <b>Car zero time</b> and <b>Car number</b> under <b>Rally master settings</b> supply it: car N leaves at car zero time + N minutes. For example with <code>CZT +20</code>, a car zero time of 09:30 and car number 1, the sheet is worked out from 09:51:00 (and the same with <code>TOD 09:50</code>). An event has its own car zero time, used for its sheets and, when Car Rallys times it, the phones. For <code>NEXTMIN</code> you can add the arrival time to assume after the word (<code>NEXTMIN 10:12:50</code>); without it the sheet uses the time the car left the previous timed section.</p>
+<p>The rally master sheet needs a clock time to count from. The <b>Car zero time</b> and <b>Car number</b> under <b>Rally master settings</b> supply it: car N leaves at car zero time + N minutes. For example with <code>CZT +20</code>, a car zero time of 09:30 and car number 1, the sheet is worked out from 09:51:00 (and the same with <code>TOD 09:50</code>). An event has its own car zero time, used for its sheets and, when CarRallys times it, the phones. For <code>NEXTMIN</code> you can add the arrival time to assume after the word (<code>NEXTMIN 10:12:50</code>); without it the sheet uses the time the car left the previous timed section.</p>
 {{ preview('sample_master','Rally master sheet for the sample route', 520) }}
 {{ preview('sample_participant','Participant sheet for the sample route', 520) }}
 <div class="richta"><span class="tag">Richta</span>
@@ -184,5 +184,5 @@
 
 <h2 id="next">Next</h2>
 <p>With a free account you can save the route to the library, with every version kept. With Premium you can put it on a date as an event, with its own title, logo, print list and helpers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events tutorial</a>.</p>
-<p>Premium members can also have Car Rallys time the event instead of Richta: each team's phone times its car at the checkpoints by GPS, and the results come out by class. See <a href="{{ url_for('tutorial_guide', guide='tsdlive') }}">TSD rally, timed by Car Rallys</a>.</p>
+<p>Premium members can also have CarRallys time the event instead of Richta: each team's phone times its car at the checkpoints by GPS, and the results come out by class. See <a href="{{ url_for('tutorial_guide', guide='tsdlive') }}">TSD rally, timed by CarRallys</a>.</p>
 {% endblock %}

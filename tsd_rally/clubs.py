@@ -195,7 +195,7 @@ def members(slug):
 @bp.route("/clubs/<slug>/classes", methods=["POST"])
 @auth.login_required
 def save_classes(slug):
-    """The club's classes for TSD rallies timed by Car Rallys (club admins): add, rename, move up, remove.
+    """The club's classes for TSD rallies timed by CarRallys (club admins): add, rename, move up, remove.
     A removed class is taken off its teams."""
     c = get_club(slug)
     if not perms.is_club_admin(g.user, c["id"]):

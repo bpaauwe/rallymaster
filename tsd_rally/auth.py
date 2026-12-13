@@ -91,8 +91,8 @@ def send_invite(user, where):
     them, e.g. 'Example SCC'."""
     token = _serializer("invite").dumps({"uid": user["id"], "ph": user["password_hash"][-16:]})
     link = url_for("auth.welcome", token=token, _external=True)
-    return send_mail(user["email"], "You have a Car Rallys account",
-                     f"Hello {user['name']},\n\nAn account on Car Rallys was made for you ({where}). "
+    return send_mail(user["email"], "You have a CarRallys account",
+                     f"Hello {user['name']},\n\nAn account on CarRallys was made for you ({where}). "
                      f"To choose your password and sign in, open:\n\n{link}\n\nThe link works for 7 days. "
                      "After that, use \"Forgot password\" on the sign-in page.\n", link)
 
@@ -180,7 +180,7 @@ def _serializer(salt):
 def send_verification(user):
     token = _serializer("verify").dumps({"uid": user["id"], "email": user["email"]})
     link = url_for("auth.verify", token=token, _external=True)
-    return send_mail(user["email"], "Confirm your email for Car Rallys",
+    return send_mail(user["email"], "Confirm your email for CarRallys",
               f"Hello {user['name']},\n\nConfirm your email address so you can make routes public:\n\n"
               f"{link}\n\nThe link works for 7 days.\n", link)
 
@@ -188,7 +188,7 @@ def send_verification(user):
 def send_reset(user):
     token = _serializer("reset").dumps({"uid": user["id"], "ph": user["password_hash"][-16:]})
     link = url_for("auth.reset", token=token, _external=True)
-    return send_mail(user["email"], "Reset your Car Rallys password",
+    return send_mail(user["email"], "Reset your CarRallys password",
               f"Hello {user['name']},\n\nSomeone asked to reset the password for this email address. "
               f"To choose a new password, open:\n\n{link}\n\nThe link works for 2 hours. "
               "If you didn't ask for this, ignore this email.\n", link)

@@ -31,7 +31,7 @@
 {# The bar. pdf_fields: the form fields for Download PDF (none: no PDF button). #}
 {% macro screen_bar(what, pdf_fields=none) %}
 <div class="sb-bar"><div class="sb-in">
- <img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="Car Rallys">
+ <img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="CarRallys">
  <span class="sb-what">{{ what }}</span>
  <span class="sb-acts">
   {% if pdf_fields %}<form method="post" action="{{ url_for('pdf') }}">
