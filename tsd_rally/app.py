@@ -242,7 +242,8 @@ def render_output(f, preview=False, model=None):
         fields = None
     model["footer_left"] = css_text(model["footer_left"])
     model["footer_right"] = css_text(model["footer_right"])
-    return render_template("output.html", preview=preview, fields=fields, **model)
+    return render_template("output.html", preview=preview, fields=fields,
+                           autoprint=not preview and fields is not None and bool(f.get("autoprint")), **model)
 
 
 def pdf_response(model, name=None, inline=False):
@@ -372,6 +373,9 @@ def register_sheet_routes(app):
     @app.route("/pdf", methods=["POST"])
     def pdf():
         """The printable sheet as a PDF file (same layout as the print output)."""
+        if request.form.get("mode") == "map":     # a map is saved as a PDF from the print dialog
+            return Response("A map is saved as a PDF from the print dialog: print it and choose Save as PDF.",
+                            status=400, mimetype="text/plain")
         activity.record_print(request.form.get("route_id"))
         return pdf_response(sheet.build_sheet(request.form))
 
@@ -388,6 +392,9 @@ def register_sheet_routes(app):
 
     @app.route("/generate", methods=["POST"])
     def generate():
+        if request.form.get("mode") == "map" and request.form.get("route_id", "").isdigit():
+            # the map (library.print_map), for a form sent without its script; 307 keeps the POST
+            return redirect(url_for("library.print_map", rid=int(request.form["route_id"])), code=307)
         activity.record_print(request.form.get("route_id"))
         return render_output(request.form)
 

@@ -15,7 +15,7 @@ def test_featured_card_links(app, client):
     links = re.findall(r'<a [^>]*href="([^"]+)"', card)
     assert links == [f"/routes/{rid}", f"/routes/{rid}/print"]      # the card (name, stretched) and Print
     assert 'class="feat-link"' in card and ">Free<" in card
-    assert f'href="/routes/{rid}"' in page and 'id="print"' in client().get(f"/routes/{rid}/print").get_data(as_text=True)
+    assert f'href="/routes/{rid}"' in page and "data-print-form" in client().get(f"/routes/{rid}/print").get_data(as_text=True)
 
 
 def test_explore_goes_to_the_library_list(client):

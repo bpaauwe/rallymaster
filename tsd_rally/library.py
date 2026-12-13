@@ -334,8 +334,9 @@ def sheet_modes(route, version):
 
 @bp.route("/routes/<int:rid>/print")
 def print_page(rid):
-    """Print a route's sheets: for anyone who can see the route, visitors included. The Print buttons on
-    the home page, the route list and the route page come here."""
+    """Print a route's sheets, or a map of it: for anyone who can see the route, visitors included. The
+    Print buttons on the home page, the route list and the route page come here. Print Route opens the
+    browser's print dialog straight away (print-options.js)."""
     route, resp = viewable_route(rid)
     if resp:
         return resp
@@ -345,9 +346,49 @@ def print_page(rid):
     if not plans.can_print_route(route, g.user, full):
         flash(plans.NEED_PREMIUM)
         return redirect(url_for("library.route_page", rid=rid))
+    body = routeinfo.body(visible_text(route, version["text"], version["id"]))
+    pts = route_map_points(route, body)
     return render_template("route_print.html", route=route, version=version, kind_label=kinds.label(route["kind"]),
-                           body=routeinfo.body(visible_text(route, version["text"], version["id"])),
-                           modes=plans.sheets_for(route, g.user, full, sheet_modes(route, version)), can_edit=can_edit)
+                           body=body, modes=plans.sheets_for(route, g.user, full, sheet_modes(route, version)),
+                           can_edit=can_edit, map_ok=len(pts) >= 2, mini=mini_path(pts) if len(pts) >= 2 else None,
+                           area=area_text(route) or route["area_note"],
+                           distance=route["distance"] if route["distance"] is not None else version["distance_mi"])
+
+
+@bp.route("/routes/<int:rid>/map", methods=["GET", "POST"])
+def print_map(rid):
+    """A route's map to print (map_output.html): its line, start and finish, and for a group drive layout
+    the instructions that have positions, numbered as on the driver sheet. Takes the print form's title,
+    subtitle, date and logo; with autoprint it opens the print dialog once the map has loaded."""
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    full = perms.can_edit_route(route, g.user) or perms.runs_route(route, g.user)
+    if not plans.can_print_route(route, g.user, full):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
+    version = version_of(route)
+    body = routeinfo.body(visible_text(route, version["text"]))
+    pts = route_map_points(route, body)
+    if len(pts) < 2:
+        abort(404)
+    marks = []
+    if kinds.is_drive_layout(route["kind"]):
+        import drive_positions
+        try:
+            marks = [{"n": r["num"], "at": r["where"], "text": r["text"]}
+                     for r in drive_positions.rows(route["kind"], body) if r["where"] and r["num"] is not None]
+        except Exception:       # a route that doesn't parse has its line only
+            marks = []
+    f = request.values
+    activity.record(route, "print")
+    title = (f.get("title") or "").strip() or route["name"]
+    date_text = sheet.pretty_date(f.get("event_date", ""))
+    from app import css_text
+    return render_template("map_output.html", route=route, title=title, subtitle=(f.get("subtitle") or "").strip(),
+                           date_text=date_text, logo=f.get("logo") if sheet.logo_bytes(f.get("logo")) else "",
+                           points=pts, marks=marks, autoprint=bool(f.get("autoprint")),
+                           footer_left=css_text(f"{title} - Route map"), footer_right=css_text(date_text))
 
 
 def route_map_points(route, body):

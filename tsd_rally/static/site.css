@@ -582,6 +582,78 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .mini-map path{fill:none;stroke:var(--navy);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mini-map .mm-start{fill:var(--white);stroke:var(--navy);stroke-width:1.6} .mini-map .mm-end{fill:var(--brand-orange);stroke:var(--white);stroke-width:1.2}
 
+/* ============================================================== Printing (route_print.html, _print_options.html)
+   The Print page: a short hero with the route card over its lower edge, the route at a glance (small map,
+   name, place, distance, type, description), then the print form. The same form, without the route
+   part, is the route editors' print card on the route page. */
+.pr-hero .hero-in{padding-bottom:58px}
+.pr-card{position:relative;margin:-46px 0 0;padding:28px 30px;border-radius:var(--radius-xl);box-shadow:var(--shadow-3)}
+.pr-route{display:flex;gap:26px;align-items:flex-start;padding:0 0 22px;border-bottom:1px solid var(--line)}
+.pr-map{flex:none;display:block;width:240px;height:144px;border-radius:var(--radius-lg);box-shadow:var(--shadow-2);object-fit:cover}
+.pr-about{min-width:0}
+.site .pr-about h2{margin:0;font:800 clamp(26px,3.2vw,40px)/1.1 var(--font);color:var(--heading)}
+.pr-meta{display:flex;flex-wrap:wrap;gap:8px 24px;margin:12px 0 0;font-size:17px;color:var(--ink-2)}
+.pr-meta span{display:inline-flex;align-items:center;gap:8px} .pr-meta .ic{font-size:20px;color:var(--navy)}
+.pr-desc{margin:12px 0 0;font-size:16px;font-style:italic;color:var(--ink-2)}
+.pr-form{margin:22px 0 0}
+.pr-card-ed .pr-form{margin:0}
+.pr-head{display:flex;align-items:center;gap:16px;margin:0 0 18px}
+.pr-badge{flex:none;display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:var(--navy);color:var(--on-fill)}
+.pr-badge .ic{font-size:28px}
+.site .pr-head h2{margin:0;font-size:26px;font-weight:800} .pr-head p{margin:2px 0 0;color:var(--ink-2)}
+.pr-ver{margin-left:auto;align-self:flex-start}
+.pr-fields{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.pr-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pr-field>span:first-child,.pr-field legend{font-weight:700;color:var(--heading)} .pr-field i{font-weight:400;color:var(--muted)}
+fieldset.pr-field{margin:0;padding:0;border:0} .pr-field legend{padding:0;margin:0 0 6px}
+.pr-sheet{flex:0 1 auto} .pr-title{flex:1 1 220px} .site .pr-title input{width:100%} .pr-date{flex:0 1 190px} .pr-logo{flex:0 1 auto}
+/* the sheets: one choice, like a segmented switch */
+.pr-pills{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--line2);border-radius:var(--radius-lg);background:var(--gray-100)}
+.pr-pill{position:relative;display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:var(--radius);cursor:pointer;font-weight:600;color:var(--ink-2)}
+.pr-pill input{position:absolute;opacity:0;pointer-events:none}
+.pr-pill .ic{font-size:20px;color:var(--navy)}
+.pr-pill:hover{background:var(--card)}
+.pr-pill:has(input:checked){background:var(--accent);color:var(--on-fill);box-shadow:var(--shadow-1)} .pr-pill:has(input:checked) .ic{color:var(--on-fill)}
+.pr-pill:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.pr-file{display:flex;align-items:center;gap:12px;min-height:40px}
+.site .pr-file .btn{font-weight:600;background:var(--gray-100)} .pr-file .btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.pr-file [data-name]{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14em}
+.pr-info{display:flex;align-items:center;gap:14px;margin:20px 0 0;padding:14px 18px;border-radius:var(--radius-lg);background:var(--accent-bg);color:var(--ink-2)}
+.pr-info>.ic{flex:none;font-size:30px;color:var(--navy)} .pr-info p{margin:0;font-style:italic}
+/* the options most people leave alone */
+.pr-more{margin:14px 0 0;border:1px solid var(--line);border-radius:var(--radius-lg)}
+.pr-more summary{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;font-weight:700;color:var(--heading);list-style:none}
+.pr-more summary::-webkit-details-marker{display:none}
+.pr-more summary .ic{color:var(--navy);transition:transform .15s} .pr-more[open] summary .ic{transform:rotate(90deg)}
+.pr-more-in{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 26px;padding:4px 14px 16px}
+.pr-more-in>.pr-field:first-child{flex:1 1 260px} .site .pr-more-in>.pr-field:first-child input{width:100%}
+.pr-checks{display:flex;flex-wrap:wrap;gap:8px 22px;padding-bottom:9px} .pr-checks label{display:inline-flex;align-items:center;gap:8px}
+.pr-tsd{display:flex;flex-wrap:wrap;gap:12px 18px} .site .pr-tsd input[type=number]{width:6em}
+.pr-off{opacity:.45}
+.pr-map-note{flex-basis:100%;margin:0}
+.pr-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 0}
+.pr-go{display:flex;flex-wrap:wrap;gap:12px;margin-left:auto}
+.site .pr-back,.site button.pr-pdf,.site button.pr-print{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:11px 22px;
+ border-radius:var(--radius-lg);font-size:17px;font-weight:700;text-decoration:none}
+.site .pr-back{border:2px solid var(--navy-600);background:var(--card);color:var(--navy-600)}
+.site .pr-back:hover{background:var(--accent-bg);color:var(--navy-600)}
+.site button.pr-pdf{border:2px solid var(--cta);background:var(--card);color:var(--cta)} .site button.pr-pdf:hover{background:var(--orange-50)}
+.site button.pr-print{padding:12px 30px;font-size:18px;border-width:2px} .pr-print .ic,.pr-pdf .ic,.pr-back .ic{font-size:21px}
+.site button.pr-print:disabled{opacity:.75;cursor:progress}
+.pr-note{margin:12px 0 0}
+/* the frame a sheet prints from (print-options.js): out of sight, the size of a page */
+.pr-frame{position:fixed;left:-10000px;top:0;width:8.5in;height:11in;border:0}
+@media (max-width:760px){
+ .pr-hero .hero-in{padding-bottom:40px} .pr-card{margin-top:-28px;padding:20px 16px}
+ .pr-route{flex-direction:column;gap:14px} .pr-map{width:100%;height:150px}
+ .pr-meta{font-size:15px;gap:6px 16px}
+ .pr-head{gap:12px} .pr-badge{width:44px;height:44px} .pr-badge .ic{font-size:22px} .site .pr-head h2{font-size:22px}
+ .pr-sheet,.pr-title,.pr-date,.pr-logo{flex:1 1 100%} .site .pr-date input{width:100%}
+ .pr-pill{flex:1 1 auto;justify-content:center}
+ .pr-acts{flex-direction:column-reverse;align-items:stretch} .pr-go{flex-direction:column-reverse;margin-left:0}
+ .site .pr-back,.site button.pr-pdf,.site button.pr-print{width:100%}
+}
+
 /* ============================================================== The Create page (create.html)
    A card per route type: icon, name, a line about it and its plan (Free, Premium). */
 .cr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}

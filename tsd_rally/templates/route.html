@@ -105,7 +105,10 @@
    {% if preview.more %}<p class="small muted" style="margin:8px 0 0">{% if from_event %}Print the whole route from the event's print list.{% else %}Print or download a sheet for the whole route.{% endif %}</p>{% endif %}
   </section>{% endif %}
 
-  {% if not from_event %}{% include '_route_print.html' %}{% endif %}
+  {% if not from_event %}{% from '_print_options.html' import print_options %}
+  <section class="card pr-card pr-card-ed" id="print" aria-label="Print">
+   {{ print_options(route, version, body, modes, can_edit=can_edit, direct=false, map_ok=map_points|length >= 2) }}</section>
+  <script src="{{ url_for('static', filename='print-options.js') }}" defer></script>{% endif %}
 
   <section class="card" id="versions">
    <h2>Version history</h2>

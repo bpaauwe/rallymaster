@@ -5,6 +5,8 @@
 <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 <link rel="manifest" href="{{ url_for('webmanifest') }}">
+{% from '_sheet_screen.html' import screen_style, screen_bar, screen_errors, autoprint_script %}
+{% if not preview %}{{ screen_style() }}{% endif %}
 <style>
  body{font-family:system-ui,sans-serif;margin:1.5rem}
  .title-area{border-bottom:3px solid #000;margin-bottom:1rem;padding-bottom:.5rem}
@@ -35,7 +37,6 @@
  .textbox>:first-child,.textbox h2+*{margin-top:0} .textbox>:last-child{margin-bottom:0}
  table+.textbox{margin-top:14pt}
  .err{color:#b00020;border:1px solid #b00020;padding:.5rem;margin:1rem 0}
- .noprint button{margin-bottom:1rem}
  @page{
   margin:.5in .5in .75in .5in;
   /* page numbers in the footer (Chrome / Edge 131+; other browsers: use 'Headers and footers' in the print dialog) */
@@ -72,14 +73,13 @@
   tr.end{break-before:avoid;page-break-before:avoid}
   tr{page-break-inside:avoid} thead{display:table-header-group}
  }
-</style></head><body class="{{ 'participant measure' if mode == 'measure' else mode }}{% if kind == 'drive' %} drive{% endif %}">
+</style></head><body class="{{ 'participant measure' if mode == 'measure' else mode }}{% if kind == 'drive' %} drive{% endif %}{% if not preview %} screen{% endif %}">
 {% macro td(c) %}<td{% if c.cls %} class="{{ c.cls }}"{% endif %}>{% if c.lines %}{% for l in c.lines %}<div{% if not l %} class="gap"{% endif %}>{{ l|rich }}</div>{% endfor %}{% elif c.rich %}{{ c.t|rich }}{% else %}{{ c.t }}{% endif %}</td>{% endmacro %}
 
-{% if not preview %}<div class="noprint"><button onclick="print()">Print</button>
- {% if fields %}<form method="post" action="/pdf" style="display:inline">
-  {% for k, v in fields.items() %}{% if k == 'data' %}<textarea name="data" hidden>{{ v }}</textarea>{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-  <button>Download PDF</button></form>{% endif %}
- <small>Page numbers print in the footer in Chrome and Edge (v131+). In other browsers, turn on &ldquo;Headers and footers&rdquo; in the print dialog. If you get two sets of page numbers, turn that option off. The PDF has its own page numbers.</small></div>{% endif %}
+{% if not preview %}{{ screen_bar(title ~ ' · ' ~ label, fields) }}
+<p class="sb-tip">Page numbers print in the footer in Chrome and Edge (v131+). In other browsers, turn on &ldquo;Headers and footers&rdquo; in the print dialog; if you get two sets of page numbers, turn it off. The PDF has its own page numbers.</p>
+{{ screen_errors(errors) }}
+<main class="paper">{% endif %}
 <header class="title-area{% if logo or editor_qr %} has-logo{% endif %}">
  <div class="title-text">
   <h1>{{ title }}</h1>
@@ -91,7 +91,7 @@
 </header>
 {% for n in notes %}<p>{{ n }}</p>
 {% endfor %}
-{% if errors %}<div class="err noprint"><b>Problems found:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if errors and preview %}<div class="err noprint"><b>Problems found:</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 
 {% for b in blocks %}
 {% if b.type == 'heading' %}
@@ -111,4 +111,6 @@
 {% endfor %}</tbody></table>
 {% endif %}
 {% endfor %}
+{% if not preview %}</main>{% endif %}
+{% if autoprint %}{{ autoprint_script() }}{% endif %}
 </body></html>

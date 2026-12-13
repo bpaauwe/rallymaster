@@ -10,7 +10,7 @@ import pathlib
 import re
 
 APP = pathlib.Path(__file__).resolve().parent.parent / "tsd_rally"
-PRINTED = {"output.html", "team_cards.html", "drive_cards.html"}
+PRINTED = {"output.html", "map_output.html", "_sheet_screen.html", "team_cards.html", "drive_cards.html"}
 # Valid anywhere: navy, rally orange, sky blue, light gray; the darker orange for buttons with white text;
 # warning amber; white; black
 ALLOWED = {"#0e3a5f", "#f26522", "#b7d0e3", "#e5e7eb", "#c94c15", "#f59e0b",

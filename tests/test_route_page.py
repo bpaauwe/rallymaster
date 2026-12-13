@@ -13,7 +13,7 @@ def test_route_at_a_glance(app, client):
     assert "By Bob" not in anon and "version 1" not in anon
     for hidden in ("Download ▾", "Open in the editor", "Version history", "First lines of the route", "Where it runs"):
         assert hidden not in anon, hidden                    # visitors see nothing below Print and Copy
-    assert 'id="print"' in client().get(f"/routes/{rid}/print").get_data(as_text=True)
+    assert "data-print-form" in client().get(f"/routes/{rid}/print").get_data(as_text=True)
     assert f'href="/login?tab=signup&amp;next=/routes/{rid}"' in anon            # visitors: Copy Route asks them to join
     mine = bob.get(f"/routes/{rid}").get_data(as_text=True)
     assert ">Free access<" not in mine and f'action="/routes/{rid}/copy"' in mine
