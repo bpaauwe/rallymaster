@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="scheme-auto"><head><meta charset="utf-8"><title>{% if mode_ctx == "route" %}{{ r.name or "New route" }} - Route editor{% else %}Car Rallys{% endif %}</title>
+<html lang="en"><head><meta charset="utf-8"><title>{% if mode_ctx == "route" %}{{ r.name or "New route" }} - Route editor{% else %}Car Rallys{% endif %}</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
 <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="{{ css_url('site.css') }}">
 <style>
- :root{color-scheme:light dark}
+ :root{color-scheme:light}
  body{font-family:system-ui,sans-serif;margin:0;line-height:1.4}
  .page{max-width:920px;margin:1.5rem auto 2rem;padding:0 1rem}
  h1{margin:0;font-size:1.5rem;color:var(--heading)}

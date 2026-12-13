@@ -281,6 +281,10 @@ def editor_context(name="", kind=None):
 def register_sheet_routes(app):
     @app.route("/editor")
     def editor():
+        """The route editor without saving to the library. Visitors view and print only (plans.py), so
+        they're asked to join first, and come back here."""
+        if g.get("user") is None:
+            return redirect(url_for("auth.login", tab="signup", next=request.full_path.rstrip("?")))
         example, kind = request.args.get("example", ""), request.args.get("kind")
         return render_template("index.html", fixed=bool(example or kind), mode_ctx="scratch",
                                **editor_context(example, kind))

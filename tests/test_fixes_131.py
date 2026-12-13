@@ -24,12 +24,14 @@ def test_library_list_has_no_author(app, client):
 
 
 def test_editor_types_menu_and_tutorial_link(client, make_club):
-    anon = client()
-    page = anon.get("/editor").data.decode()
-    assert 'value="tsd"' in page and 'value="drive"' in page and 'value="photo"' not in page and 'value="markers"' not in page
+    anon = client()                                            # visitors are asked to join first
+    r = anon.get("/editor?example=sample")
+    assert r.status_code == 302 and "tab=signup" in r.headers["Location"] and "example" in r.headers["Location"]
+    page = client().signup("Cy", "cy@example.com", plan="free").get("/editor").data.decode()
+    assert 'value="tsd"' in page and 'value="drive"' in page and 'value="photo"' in page and 'value="markers"' not in page
     assert ">Create</a>" in page and ">Make sheets<" not in page and ">Make routes<" not in page
     assert 'class="tut"' not in page
-    assert 'value="photo"' in anon.get("/editor?example=photo").data.decode()       # the example's own type stays
+    assert 'value="markers"' in client().signup("Dee", "dee@example.com", plan="free").get("/editor?example=markers").data.decode()       # the example's own type stays
     bob = client().signup("Bob", "bob@example.com", plan="free")      # Free: the paper types (plans.py)
     page = bob.get("/routes/new").data.decode()
     assert 'value="photo"' in page and 'value="poker"' in page and 'value="trail"' not in page and 'value="markers"' not in page

@@ -23,6 +23,7 @@
    </button>
    <div class="sn-acct-menu" id="sn-acct-menu">
     <div class="sn-acct-who"><b>{{ g.user.name }}</b><span>{{ g.user.email }}</span></div>
+    <a class="sn-dup" href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'events') %} aria-current="page"{% endif %}>My Dashboard</a>
     <a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>How it Works</a>
     {% if g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
     <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>

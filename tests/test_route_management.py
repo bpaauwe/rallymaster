@@ -429,8 +429,9 @@ def test_pages_render(app, client, event_setup):
                 "/tutorial"):
         assert bob.get(url).status_code == 200, url
     anon = client()
-    for url in ("/", "/editor", "/login", "/login?tab=signup", "/forgot", f"/clubs/{slug}"):
+    for url in ("/", "/login", "/login?tab=signup", "/forgot", f"/clubs/{slug}"):
         assert anon.get(url).status_code == 200, url
+    assert anon.get("/editor").status_code == 302              # the editor is for members
 
 
 def test_save_from_scratch_editor(app, client):

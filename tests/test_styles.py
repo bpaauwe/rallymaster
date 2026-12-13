@@ -24,10 +24,9 @@ def site_css():
 
 
 def token_blocks(css):
-    """The :root block and the dark-mode override block, where colors are written as values."""
+    """The :root block, where colors are written as values (the site is light only)."""
     root = re.search(r"^:root\{.*?^\}", css, re.S | re.M).group(0)
-    dark = re.search(r"^@media \(prefers-color-scheme:dark\)\{.*?^\}", css, re.S | re.M).group(0)
-    return root, dark
+    return root, ""
 
 
 def css_regions(path):

@@ -12,8 +12,8 @@
    4. The top bar (_nav.html), also on the editor, tutorial and phone pages.
    5. Parts used by one page family, labelled with the page.
 
-   The editor (index.html) and tutorials keep their own layout (and dark mode, through .scheme-auto
-   below) but take their colors from these tokens. */
+   The editor (index.html) and tutorials keep their own layout but take their colors from these tokens;
+   like the rest of the site they're light only. */
 
 /* ============================================================== 1. Tokens */
 :root{
@@ -94,11 +94,6 @@
  --radius:8px; --radius-lg:10px; --radius-xl:12px;
  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
  --mono:ui-monospace,Menlo,Consolas,monospace;
-}
-/* Pages that follow the device's light or dark mode (the editor and tutorials) */
-@media (prefers-color-scheme:dark){
- .scheme-auto{--ink:#e7eef5; --heading:#e7eef5; --muted:#b4c2cf; --link:var(--brand-sky); --link-hover:var(--white); --accent-ink:#e7eef5; --accent-line:rgb(183 208 227 / .35);
-  --accent-bg:rgb(183 208 227 / .14); --tint-accent:rgb(183 208 227 / .16); --card:#0f2236; --bg:#0b1a2a}
 }
 
 /* ============================================================== 2. Base */
@@ -331,6 +326,7 @@ table.list tr.lt-more{display:none}
  .site .sn-acct-menu a,.sn-acct-menu a,.site .sn-acct-menu button,.sn-acct-menu button{color:var(--on-fill);padding:12px 0;font-size:16px}
  .site .sn-acct-menu a:hover,.sn-acct-menu a:hover,.site .sn-acct-menu button:hover,.sn-acct-menu button:hover{background:none;text-decoration:underline}
  .sn-acct-menu form{border-color:var(--glass-2)}
+ .sn-acct-menu .sn-dup{display:none}   /* My Dashboard is already in the menu above */
 }
 
 /* ============================================================== 5. Page families */
@@ -631,5 +627,4 @@ a.hw-card:hover{border-color:var(--accent-line);box-shadow:var(--shadow-2)} .hw-
 .hw-go{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:600;color:var(--link)}
 .hw-start .hw-go{flex:none;font-size:15px}
 .hw-note{margin:10px 0 0;font-size:13px;color:var(--muted)}
-@media (prefers-color-scheme:dark){.scheme-auto .hw-ic{color:var(--brand-sky)}}
 @media (max-width:640px){.hw-grid{grid-template-columns:1fr} .hw-start{flex-wrap:wrap} .hw-start .hw-go{margin-left:58px}}
