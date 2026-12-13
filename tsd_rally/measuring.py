@@ -55,9 +55,11 @@ def _mileage_text(r):
 
 def lines(kind, body):
     """The lines a measuring drive taps, in order: [{key, line, num, note, restart, mileage, text, where,
-    pos, label, tag}]. pos: whether the line's position is collected. restart: the mileage starts again
-    from 0.000 here (a later group drive [ROUTE] section; a TSD line whose mileage drops back, like the
-    out point after the odometer check)."""
+    pos, nomile, auto, label, tag}]. pos: whether the line's position is collected. restart: the mileage
+    starts again from 0.000 here (a later group drive [ROUTE] section; a line typed 0.00 after the start,
+    like an out point; a TSD line whose mileage drops back, like the out point after the odometer check).
+    nomile: a position only, no mileage (a TSD time check). auto: a TSD control with a typed position, so
+    the phone takes its mileage as the car passes that position (Here still overrides it)."""
     out = []
     if kind == "tsd":
         segments, _ = tsd.parse_input(body)
@@ -67,8 +69,10 @@ def lines(kind, body):
             for r in seg.rows:
                 if r.is_note or r.cp_kind == "off":  # nothing to measure on a note; an off-course checkpoint
                     continue                         # is off the route (placed on the Checkpoints page)
-                restart = prev is not None and r.mileage is not None and r.mileage < prev - 0.005
-                if r.mileage is not None:
+                nomile = r.cp_kind == "check"         # a time check: where it is, never a mileage
+                restart = not nomile and prev is not None and r.mileage is not None and (
+                    r.mileage < prev - 0.005 or r.mileage == 0)
+                if r.mileage is not None and not nomile:
                     prev = r.mileage
                 tag = label = ""
                 if r.is_cp:
@@ -76,20 +80,25 @@ def lines(kind, body):
                     label = ("Time check" if r.cp_kind == "check" else tag) + " here"
                 elif r.is_out or r.next_min:
                     tag, label = "Out point", "Out point here"
+                pos = bool(r.is_cp or r.is_out or r.next_min)
                 out.append({"key": f"L{r.line_no}", "line": r.line_no, "num": r.num, "note": False, "restart": restart,
-                            "mileage": _mileage_text(r), "text": plain(r.instruction),
-                            "where": list(r.where) if r.where else None, "pos": bool(r.is_cp or r.is_out or r.next_min),
-                            "label": label or "Here", "tag": tag})
+                            "mileage": "" if nomile else _mileage_text(r), "text": plain(r.instruction),
+                            "where": list(r.where) if r.where else None, "pos": pos, "nomile": nomile,
+                            "auto": pos and bool(r.where), "label": label or "Here", "tag": tag})
         return out
     sections, _, _ = drive.parse_route(body, kind)
     tsd.number_rows(sections)
+    seen = False                                    # a line with a mileage has come before
     for si, s in enumerate(x for x in sections if x.kind == "route"):
         for ri, r in enumerate(s.rows):
             if r.is_note and kind != "drive":       # a note has no mileage: only a group drive wants its position
                 continue
+            restart = (si > 0 and ri == 0) or (seen and not r.is_note and r.mileage == 0)   # typed 0.00 later on
+            seen = seen or (not r.is_note and r.mileage is not None)
             out.append({"key": f"L{r.line_no}", "line": r.line_no, "num": None if r.is_note else r.num, "note": r.is_note,
-                        "restart": si > 0 and ri == 0, "mileage": _mileage_text(r), "text": plain(r.instruction),
-                        "where": list(r.where) if r.where else None, "pos": kind == "drive", "label": "Here", "tag": ""})
+                        "restart": restart, "mileage": _mileage_text(r), "text": plain(r.instruction),
+                        "where": list(r.where) if r.where else None, "pos": kind == "drive", "nomile": False,
+                        "auto": False, "label": "Here", "tag": ""})
     return out
 
 

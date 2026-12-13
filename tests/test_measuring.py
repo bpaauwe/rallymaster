@@ -244,3 +244,53 @@ def test_near_on_card_stops_and_markers(app, client):
         import db
         d = db.one("SELECT place, lat, lon FROM stop_drafts WHERE stop_key = 'C1'")
     assert (d["place"], d["lat"], d["lon"]) == ("@MILL", 38.9, -121.0)          # the typed position kept as its position
+
+
+TC_TSD = """[ODOMETER CHECK]
+0.00 | Time check at the start | | | | TIME CHECK | 38.89500,-121.06500
+0.00 | START: leave the lot
+OUTPOINT | 0.00 | Out: the old school | CZT +20 | 30 | | | 38.90000,-121.06000
+[RALLY]
+1.50 | Right onto Lozanos Rd
+2.80 | Checkpoint 1 | | | | CP 1 | 38.94057,-121.06000
+3.40 | Left at the barn
+"""
+
+
+def test_tsd_time_checks_typed_zero_and_typed_positions(app, client):
+    """A time check is a position only; a line typed 0.00 after the start is 0.000 again (even straight
+    after the start); a control with a typed position is taken as the car passes it (auto)."""
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Loop", TC_TSD, kind="tsd")
+    vid = current(app)["id"]
+    walk, _, page = walk_of(bob, rid)
+    got = [(x["text"], x["nomile"], x["restart"], x["auto"], x["mileage"]) for x in walk]
+    assert got == [("Time check at the start", True, False, True, ""),          # no mileage, ever
+                   ("START: leave the lot", False, False, False, "0.00"),        # the start: sets 0.000
+                   ("Out: the old school", False, True, True, "0.00"),           # typed 0.00 again: restarts
+                   ("Right onto Lozanos Rd", False, False, False, "1.50"),
+                   ("Checkpoint 1", False, False, True, "2.80"),
+                   ("Left at the barn", False, False, False, "3.40")]
+    key = {x["text"]: x["key"] for x in walk}
+    taps = {key["Time check at the start"]: {"where": "38.89510,-121.06510", "mileage": 0.017},   # a mileage is ignored
+            key["START: leave the lot"]: {"where": "38.896,-121.065", "mileage": 0}}
+    r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": [], "from_start": True})
+    assert r.status_code == 200
+    lines = [x for x in current(app)["text"].splitlines() if "|" in x]
+    assert lines[0] == "0.00 | Time check at the start | | | | TIME CHECK | 38.895100,-121.065100"
+    assert lines[1] == "0.000 | START: leave the lot"
+
+
+def test_drive_typed_zero_restarts():
+    import measuring
+    ls = measuring.lines("drive", "[ROUTE]\n0.00 | Start\n0.00 | Regroup at the gate\n1.00 | Left\n")
+    assert [x["restart"] for x in ls] == [False, True, False]
+
+
+def test_time_checks_only_on_the_rally_master_sheet():
+    import sheet
+    for mode, shown in (("participant", False), ("measure", False), ("master", True)):
+        model = sheet.build_sheet({"data": TC_TSD, "kind": "tsd", "mode": mode, "start_time": "09:00:00"})
+        text = str(model["blocks"])
+        assert ("Time check at the start" in text) is shown, mode
+        assert ("Checkpoint 1" in text) is (mode != "participant"), mode     # the measure sheet keeps checkpoints

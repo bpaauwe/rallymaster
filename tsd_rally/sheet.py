@@ -186,6 +186,8 @@ def _build_sheet(f):
             head = [{"t": RI_HEADING, "cls": "c"}, {"t": "Mileage"}, {"t": "Instruction"}] + ([{"t": "Notes"}] if master else [])
             rows = []
             for r in seg.rows:
+                if r.is_cp and not master:      # a time check (the only checkpoint allowed here): rally master only
+                    continue
                 cells = [{"t": str(r.num), "cls": "c"}, {"t": _mile_text(r, mode), "cls": "n"},
                          {"lines": r.raw_lines}]
                 if master:
@@ -195,7 +197,10 @@ def _build_sheet(f):
             blocks.append({"type": "table", "head": head, "rows": rows})
             continue
         first = seg.rows[0]
-        shown = seg.rows if mode in ("master", "measure") else [r for r in seg.rows if not r.is_cp]
+        # the measure sheet has the checkpoints, to write in their mileages; a time check has no mileage
+        # (only a position), so like every checkpoint for participants it's on the rally master sheet only
+        shown = (seg.rows if master else [r for r in seg.rows if r.cp_kind != "check"] if mode == "measure"
+                 else [r for r in seg.rows if not r.is_cp])
         if (len(segments) > 1 or seg.label) and headings:
             blocks.append({"type": "heading", "text": seg.heading})
         if first.is_out and master:

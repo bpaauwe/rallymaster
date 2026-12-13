@@ -270,7 +270,7 @@ def measure(rid):
         if line is None:
             continue
         where = drive.fmt_where(*p) if line["pos"] else None
-        mtext = None if line["note"] or mileage is None else f"{mileage:.3f}"
+        mtext = None if line["note"] or line["nomile"] or mileage is None else f"{mileage:.3f}"
         if mtext is not None:
             line_mileages[n] = mileage
         if where is None and mtext is None:
