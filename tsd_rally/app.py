@@ -39,6 +39,7 @@ from flask import (Flask, Response, abort, g, jsonify, redirect, render_template
                    url_for)
 from markupsafe import Markup, escape
 
+import activity
 import auth
 import db
 import export
@@ -371,6 +372,7 @@ def register_sheet_routes(app):
     @app.route("/pdf", methods=["POST"])
     def pdf():
         """The printable sheet as a PDF file (same layout as the print output)."""
+        activity.record_print(request.form.get("route_id"))
         return pdf_response(sheet.build_sheet(request.form))
 
     @app.route("/export", methods=["POST"])
@@ -386,6 +388,7 @@ def register_sheet_routes(app):
 
     @app.route("/generate", methods=["POST"])
     def generate():
+        activity.record_print(request.form.get("route_id"))
         return render_output(request.form)
 
 

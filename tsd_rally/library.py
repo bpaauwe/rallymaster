@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from flask import (Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request,
                    url_for)
 
+import activity
 import auth
 import convert
 import db
@@ -174,6 +175,8 @@ def index():
     dist = routeinfo.DISTANCE_SQL
     order = {"name": "r.name COLLATE NOCASE", "shortest": f"{dist} IS NULL, {dist}",
              "longest": f"{dist} DESC"}.get(a.get("sort"), "r.updated_at DESC")
+    if a.get("featured") and not a.get("sort"):     # in the carousel's order (ids are the app's own numbers)
+        order = "CASE r.id " + " ".join(f"WHEN {int(i)} THEN {n}" for n, i in enumerate(ids)) + " END"
     base = ("FROM routes r JOIN route_versions v ON v.id = r.current_version_id JOIN users u ON u.id = r.owner_user_id "
             "LEFT JOIN clubs c ON c.id = r.owner_club_id WHERE " + " AND ".join(where))
     landing = not a          # the start page as a first-time visitor sees it: no search yet
@@ -241,18 +244,21 @@ def short_date(stamp):
 
 
 def featured_routes():
-    """PLACEHOLDER for the start page's Featured routes until routes can be marked featured and carry a
-    photo and a map: the public routes that have been in the library longest. Always public routes, even
-    for a signed-in member, because the section is a showcase for first-time visitors. Visitors get group
-    drives only (VISITOR_KINDS)."""
+    """The start page's Featured routes: public routes ranked by how much they've been used in the last
+    90 days (activity.py: prints count most, then copies, then views). Routes nobody has used yet fill
+    the rest, those with a photo first, then the newest. Always public routes, even for a signed-in
+    member, because the section is a showcase for first-time visitors. Visitors get group drives only
+    (VISITOR_KINDS)."""
     vis_sql, vis_args = perms.visible_sql(None)
     if not g.user:           # visitors see group drives only
         vis_sql = f"({vis_sql}) AND r.kind IN ({','.join('?' * len(VISITOR_KINDS))})"
         vis_args = [*vis_args, *VISITOR_KINDS]
+    score, score_args = activity.score_sql()
     rows = db.all(f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, {routeinfo.TIME_SQL} AS eff_time, "
-                  "v.n_instructions, v.n_checkpoints, v.n_transit, NULL AS club_name "
+                  f"v.n_instructions, v.n_checkpoints, v.n_transit, NULL AS club_name, {score} AS score "
                   "FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
-                  f"WHERE {vis_sql} ORDER BY r.created_at, r.id LIMIT ?", *vis_args, FEATURED)
+                  f"WHERE {vis_sql} ORDER BY score DESC, r.photo IS NULL, r.created_at DESC, r.id DESC LIMIT ?",
+                  *score_args, *vis_args, FEATURED)
     return [list_row(r) for r in rows]
 
 
@@ -302,6 +308,7 @@ def route_page(rid):
     pending = g.user and db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' "
                                 "AND target_id = ? AND status = 'pending'", g.user["id"], rid)
     body = routeinfo.body(visible_text(route, version["text"], version["id"]))
+    activity.record(route, "view")
     return render_template(
         "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
         map_points=route_map_points(route, body),
@@ -405,6 +412,7 @@ def download(rid, fmt):
     m = re.fullmatch(r"(participant|master|measure|info)\.pdf", fmt)
     if m and not (m.group(1) == "master" and route["kind"] != "tsd"):
         from app import pdf_response
+        activity.record(route, "print")
         return pdf_response(sheet.build_sheet(sheet_form(route, v, m.group(1))))
     abort(404)
 
@@ -658,6 +666,7 @@ def copy_route(rid):
     name = f"{route['name']} (copy)"
     new = save_copy(route, v, route["kind"], name, routeinfo.body(visible_text(route, v["text"])),
                     f"Copied from {route['name']} v{v['number']}")
+    activity.record(route, "copy")
     flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
     return redirect(url_for("library.edit_route", rid=new))
 
@@ -697,6 +706,7 @@ def copy_as(rid, kind):
     if request.method == "POST":
         new = save_copy(route, v, kind, name, body,
                         f"Copied from {route['name']} v{v['number']} as a {label}")
+        activity.record(route, "copy")
         flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
         return redirect(url_for("library.edit_route", rid=new))
     return render_template("copy_as.html", route=route, v=v, kind=kind, label=label, name=name, body=body,

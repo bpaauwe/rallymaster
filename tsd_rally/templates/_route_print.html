@@ -2,7 +2,7 @@
 <section class="card" id="print">
    <form method="post" action="{{ url_for('generate') }}" target="_blank" class="stack" style="gap:14px">
     <div class="row between base"><h2 style="margin:0">Print-ready sheets</h2><span class="small muted">From version {{ version.number }}</span></div>
-    <textarea name="data" hidden>{{ body }}</textarea><input type="hidden" name="kind" value="{{ route.kind }}">
+    <textarea name="data" hidden>{{ body }}</textarea><input type="hidden" name="kind" value="{{ route.kind }}"><input type="hidden" name="route_id" value="{{ route.id }}">
     <textarea name="extra_info" hidden>{{ version.extra_info }}</textarea>
     <div class="row" style="gap:8px 16px"><strong>Sheet</strong>
      {% for k, label in modes.items() %}<label><input type="radio" name="mode" value="{{ k }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>{% endfor %}</div>

@@ -24,8 +24,8 @@
 {% block main %}
 {% set all_url = url_for('library.index', q='') %}
 {% if landing and featured %}
-{# PLACEHOLDER: which routes are featured is to be decided; for now the longest-standing public routes
-   (library.featured_routes), with stand-in photo and map pictures. #}
+{# The most used public routes of the last 90 days (library.featured_routes, activity.py), with the
+   stand-in photo for routes that have none. #}
 <section class="lp-sec carousel" aria-labelledby="featured-title" aria-roledescription="carousel">
  <div class="lp-head"><h2 class="lp-title" id="featured-title">Featured routes</h2>
   <a class="lp-more" href="{{ url_for('library.index', featured=1) }}">View all featured routes {{ icon('arrow') }}</a></div>
