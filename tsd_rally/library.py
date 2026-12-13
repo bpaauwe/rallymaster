@@ -633,7 +633,7 @@ def save_copy(route, v, kind, name, body, note):
     stamp = db.now()
     keep = {k: route[k] for k in ("description", "author_name", "attribution_note", "start_address",
                                   "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
-                                  "measured_on", "distance", "driving_time_s")}
+                                  "measured_on", "distance", "driving_time_s", "photo")}
     new = db.insert("routes", name=name, kind=kind, owner_user_id=g.user["id"], visibility="private",
                     copied_from_id=route["id"], created_at=stamp, updated_at=stamp, **keep)
     text = routeinfo.compose(kind, name, body)

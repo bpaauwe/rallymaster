@@ -33,6 +33,9 @@
   <label class="f"><span>Difficulty</span><select name="difficulty" form="route-form"><option value="">Not set</option>{% for d in DIFFICULTIES %}<option value="{{ d }}"{% if r.difficulty == d %} selected{% endif %}>{{ d|capitalize }}</option>{% endfor %}</select></label>
   <label class="f wide"><span>Attribution notes <span style="font-weight:400">(optional)</span></span><input name="attribution_note" form="route-form" value="{{ r.attribution_note }}" placeholder="First run as the 1998 Autumn Classic"><span class="hint" style="margin:0">Co-authors, the original event, where it came from.</span></label>
   <label class="f"><span>Tags</span><input name="tags" form="route-form" value="{{ r.tags }}" placeholder="scenic, twisty, novice-friendly"></label>
+  <div class="f full"><span style="font-weight:600">Route photo</span>
+   {% if route %}{% from '_route_photo.html' import photo_control %}{{ photo_control(route) }}
+   {% else %}<span class="hint" style="margin:0">Save the route first, then add its photo here.</span>{% endif %}</div>
   <label class="f full"><span>Description</span><textarea class="prose" name="description" form="route-form" rows="4" placeholder="What the route is like: roads, scenery, who it suits">{{ r.description }}</textarea>
    <span class="hint" style="margin:0">A blank line starts a paragraph, &ldquo;- &rdquo; starts a bullet, and **bold** and *italic* work. The first lines show in the library.</span></label>
   <label class="f"><span>Distance (miles)</span><input name="distance" form="route-form" inputmode="decimal" value="{{ '%g'|format(r.distance) if r.distance is not none else '' }}" placeholder="{{ '%.2f'|format(worked_out.distance) if worked_out.distance is not none else '' }}">

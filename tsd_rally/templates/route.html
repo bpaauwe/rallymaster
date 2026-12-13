@@ -5,8 +5,9 @@
 {% from '_route_crumbs.html' import route_crumbs %}
 {% from '_icons.html' import icon %}
 {% block hero %}
-{# PLACEHOLDER: routes have no photo yet; this stand-in shows until they do #}
-<img class="rt-photo" src="{{ url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
+{# the route's photo (routephoto.py), or the stand-in picture #}
+<img class="rt-photo" data-route-photo="large" data-placeholder="{{ url_for('static', filename='route-photo-placeholder.svg') }}"
+     src="{{ route_photo(route) or url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
 {% endblock %}
 {% block main %}
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
@@ -55,6 +56,9 @@
  <p class="small muted" style="margin:8px 0 0">This route has no map yet. A map appears once the route has been measured on a phone or its instructions have positions.</p>{% endif %}
 </dialog>
 
+{% if can_edit and not from_event %}{% from '_route_photo.html' import photo_control %}
+<section class="card rt-photo-card" aria-label="Route photo"><h2>Route photo</h2>{{ photo_control(route) }}</section>
+<script src="{{ url_for('static', filename='route-photo.js') }}" defer></script>{% endif %}
 {# Below the card: only for people who can edit the route, or an event's organizers looking it over
    from their event. Visitors and other members print it or copy it to their own routes. #}
 {% if can_edit or from_event %}

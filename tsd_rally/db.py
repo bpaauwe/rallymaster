@@ -542,6 +542,7 @@ ADDED_COLUMNS = [
     ("routes", "source_ref", "TEXT"),
     ("route_versions", "extra_info", "TEXT NOT NULL DEFAULT ''"),
     ("routes", "distance", "REAL"),
+    ("routes", "photo", "TEXT"),           # routephoto.py: the file name, or NULL for the stand-in picture
     ("routes", "driving_time_s", "INTEGER"),
     ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"),
     # live events (live.py)

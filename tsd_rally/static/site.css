@@ -628,3 +628,10 @@ a.hw-card:hover{border-color:var(--accent-line);box-shadow:var(--shadow-2)} .hw-
 .hw-start .hw-go{flex:none;font-size:15px}
 .hw-note{margin:10px 0 0;font-size:13px;color:var(--muted)}
 @media (max-width:640px){.hw-grid{grid-template-columns:1fr} .hw-start{flex-wrap:wrap} .hw-start .hw-go{margin-left:58px}}
+
+/* A route's photo control (_route_photo.html) */
+.rp{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.rp-img{width:220px;aspect-ratio:2/1;object-fit:cover;border-radius:var(--radius);border:1px solid var(--line);background:var(--sky)}
+.rp-side{flex:1 1 240px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.rp-rights{display:flex;gap:8px;align-items:flex-start} .rp-btns{display:flex;gap:8px;flex-wrap:wrap}
+.rt-photo-card{margin:0 0 18px} .rt-photo-card h2{margin:0 0 12px}

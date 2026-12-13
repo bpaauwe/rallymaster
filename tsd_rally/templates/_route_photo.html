@@ -1,0 +1,14 @@
+{# The route's photo control (static/route-photo.js): for its editors, in Route details and on the route's
+   page. Uploads go to routephoto.upload, which resizes them and drops their location data. #}
+{% macro photo_control(route) %}
+<div class="rp" data-url="{{ url_for('routephoto.upload', rid=route.id) }}" data-csrf="{{ csrf_token() }}">
+ <img class="rp-img" data-route-photo="small" data-placeholder="{{ url_for('static', filename='route-photo-placeholder.svg') }}" src="{{ route_photo(route, small=True) or url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
+ <div class="rp-side">
+  <label class="rp-rights"><input type="checkbox"> I took this photo or have permission to use it.</label>
+  <div class="rp-btns"><button type="button" class="small rp-choose">{{ 'Change photo' if route.photo else 'Choose photo' }}</button>
+   <button type="button" class="small rp-remove"{% if not route.photo %} hidden{% endif %}>Remove photo</button>
+   <input type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
+  <span class="rp-status hint" style="margin:0">{% if not route.photo %}No photo yet: the route shows a stand-in picture. {% endif %}A wide landscape photo works best (JPEG, PNG or WebP, up to 12 MB). Location data in the photo is removed.</span>
+ </div>
+</div>
+{% endmacro %}

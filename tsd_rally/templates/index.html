@@ -707,4 +707,5 @@ if (ROUTE_MODE) {
   document.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => { dirty = false; }));
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 }
-</script></body></html>
+</script><script src="{{ url_for('static', filename='route-photo.js') }}" defer></script>
+</body></html>

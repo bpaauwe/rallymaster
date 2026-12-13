@@ -36,7 +36,7 @@
    {% set view = url_for('library.route_page', rid=r.id) %}
    {# The whole card opens the route (the name's link stretches over it); Print goes to its print section #}
    <li><article class="feat-card">
-    <div class="feat-top"><img class="feat-photo" src="{{ url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
+    <div class="feat-top"><img class="feat-photo" src="{{ route_photo(r, small=True) or url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
      {# PLACEHOLDER: every public route is free for now #}<span class="feat-free">Free</span></div>
     <div class="feat-body">
      <div class="feat-text">

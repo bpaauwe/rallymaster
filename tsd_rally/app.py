@@ -26,6 +26,7 @@ Settings come from environment variables:
                         (the sign-in throttle counts failures per address)
   RALLY_PHOTOS          folder for photo rally photos (default instance/photos)
   RALLY_PROOF           folder for Q&A proof photos (default instance/proof); deleted after events
+  RALLY_ROUTE_PHOTOS    folder for routes' photos (default instance/route-photos)
   RALLY_PREVIEW_TYPES   live route types to offer before they're finished, for a test site,
                         e.g. "photo" (comma separated; see kinds.py)
 """
@@ -98,6 +99,7 @@ def create_app(config=None):
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
         PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
         PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""), PHOTO_DIR=env("RALLY_PHOTOS", ""), PROOF_DIR=env("RALLY_PROOF", ""),
+        ROUTE_PHOTO_DIR=env("RALLY_ROUTE_PHOTOS", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
@@ -156,6 +158,9 @@ def create_app(config=None):
     app.before_request(qa.purge_now_and_then)                 # proof photos past their keep time
     import run
     import stop_editor
+    import routephoto
+    app.register_blueprint(routephoto.bp)
+    app.jinja_env.globals.update(route_photo=routephoto.url)
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
