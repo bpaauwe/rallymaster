@@ -150,7 +150,10 @@ def _build_sheet(f):
             elif r.pause:
                 bits.append("**Pause %g**" % r.pause)
             if r.is_out and r.out_kind in ("tod", "czt"):   # a CZT one at its time from the car zero time
-                bits.append("**Out time %s + car number**" % tsd.fmt_tod(r.out_time))
+                # the measure sheet skips tsd.compute, which sets a CZT out point's time: work it out here
+                at = r.out_time if r.out_time is not None else (
+                    start + r.out_rel if r.out_kind == "czt" and r.out_rel is not None else None)
+                bits.append("**Out time %s + car number**" % tsd.fmt_tod(at) if at is not None else "**Out point**")
             elif r.is_out and r.out_kind == "nextmin":
                 bits.append("**Next minute out**")
             if r.speed is not None:

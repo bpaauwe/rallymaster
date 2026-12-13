@@ -142,3 +142,13 @@ def test_a_pre_run_teams_test_run(app, client, make_club):
     post_json(phones[99], "/team/tsd/start", {"out": T(15, 0)})
     set_stage(bob, eid, "active", "running")                                                   # no test runs once active
     assert post_json(phones[7], "/team/tsd/restart", {}).status_code == 403
+
+
+def test_measure_sheet_with_a_czt_out_point():
+    """The measure sheet does no calculations, but a CZT out point still shows its time (it crashed)."""
+    import re
+    import sheet
+    from examples import EXAMPLES
+    for mode in ("measure", "participant"):
+        model = sheet.build_sheet({"data": EXAMPLES["tsdlive"]["text"], "kind": "tsd", "mode": mode, "start_time": "09:00:00"})
+        assert "Out time 9:20 + car number" in str(model["blocks"]), mode
