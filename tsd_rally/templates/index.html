@@ -708,4 +708,6 @@ if (ROUTE_MODE) {
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 }
 </script><script src="{{ url_for('static', filename='route-photo.js') }}" defer></script>
+{% if mode_ctx == 'route' %}<script src="{{ url_for('static', filename='region-picker.js') }}" defer></script>
+<script src="{{ url_for('static', filename='region-suggest.js') }}" defer></script>{% endif %}
 </body></html>

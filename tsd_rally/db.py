@@ -607,9 +607,11 @@ def init(app):
             con.execute(sql)
         import activity
         import plans
+        import regions
         import stages
         import stopstore
         activity.migrate(con)
+        regions.migrate(con)
         plans.migrate(con)
         stages.migrate(con)
         stopstore.migrate(con)

@@ -1,5 +1,6 @@
 {# The editor's route mode: Save buttons and the route's details. Every field belongs to the
    editor's #route-form (form="route-form"), so Save sends the route text and details together. #}
+{% from '_region_picker.html' import region_picker %}
 {% set save_url = url_for('library.save_route', rid=route.id) if route else url_for('library.new_route') %}
 <div class="savebar">
  <div>
@@ -51,6 +52,12 @@
     <label class="f"><span>Towns</span><input name="area_towns" form="route-form" value="{{ r.area_towns }}" placeholder="Shingle Springs, Placerville"></label>
     <label class="f wide"><span>Finish address</span><input name="end_address" form="route-form" value="{{ r.end_address }}" placeholder="Place, street address, town"></label>
     <label class="f"><span>Counties</span><input name="area_counties" form="route-form" value="{{ r.area_counties }}" placeholder="El Dorado"></label>
+    <div class="f full rg-field"><span id="rg-label">Regions</span>
+     {{ region_picker(region_tree, route_region_ids, empty='No regions yet', form='route-form') }}
+     {% if route %}<div class="rg-suggest" data-suggest-url="{{ url_for('library.suggest_regions', rid=route.id) }}">
+      <button type="button" class="btn small" data-suggest>Suggest from the route's positions</button>
+      <span class="rg-sugs" data-sugs aria-live="polite"></span></div>{% endif %}
+     <span class="hint" style="margin:0">Where the route runs, for searching: as many as it passes through, as specific as you like.{% if not route %} Once the route is saved, its positions can suggest them.{% endif %}</span></div>
     <label class="f full"><span>Area description</span><input name="area_note" form="route-form" value="{{ r.area_note }}" placeholder="Sierra foothills, south of Hwy 50"><span class="hint" style="margin:0">Searchable, along with the towns, counties and addresses.</span></label>
    </div>
   </fieldset>

@@ -21,7 +21,8 @@
 <section class="card rt-show" aria-labelledby="rt-name">
  <h1 id="rt-name">{{ route.name }}</h1>
  <div class="rt-where"><span class="badge {{ route.kind }}">{{ kind_label }}</span>
-  {% if area or route.area_note %}<span>{{ icon('pin') }} {{ area or route.area_note }}</span>{% endif %}
+  {% set region_names = route_regions|map(attribute='name')|join(', ') %}
+  {% if region_names or area or route.area_note %}<span>{{ icon('pin') }} {{ region_names or area or route.area_note }}</span>{% endif %}
   {% if g.user and route.owner_user_id == g.user.id %}<span class="badge ok">You own this route</span>
   {% elif can_edit %}<span class="badge ok">You can edit this route</span>{% endif %}</div>
  <dl class="rt-stats">
@@ -125,12 +126,14 @@
   <section class="card">
    <h2>Where it runs</h2>
    <dl style="margin:0;display:flex;flex-direction:column;gap:10px">
+    {% if route_regions %}<div><dt class="small muted">Region{{ 's' if route_regions|length > 1 }}</dt><dd style="margin:0">
+     {% for x in route_regions %}<a href="{{ url_for('library.index', region=x.id) }}">{{ x.name }}</a>{% if x.path|length > 2 %} <span class="muted small">({{ x.path[1:-1]|reverse|join(', ') }})</span>{% endif %}{{ '' if loop.last else ' · ' }}{% endfor %}</dd></div>{% endif %}
     {% if route.area_note %}<div><dt class="small muted">Area</dt><dd style="margin:0">{{ route.area_note }}</dd></div>{% endif %}
     {% if route.area_towns %}<div><dt class="small muted">Towns</dt><dd style="margin:0">{{ route.area_towns }}</dd></div>{% endif %}
     {% if route.area_counties %}<div><dt class="small muted">Counties</dt><dd style="margin:0">{{ route.area_counties }}</dd></div>{% endif %}
     {% if route.start_address %}<div><dt class="small muted">Start</dt><dd style="margin:0">{{ route.start_address }} · <a href="https://www.openstreetmap.org/search?query={{ route.start_address|urlencode }}" target="_blank" rel="noopener">Map</a></dd></div>{% endif %}
     {% if route.end_address %}<div><dt class="small muted">Finish</dt><dd style="margin:0">{{ route.end_address }} · <a href="https://www.openstreetmap.org/search?query={{ route.end_address|urlencode }}" target="_blank" rel="noopener">Map</a></dd></div>{% endif %}
-    {% if not (area or route.start_address or route.end_address) %}<div class="muted">Not given.</div>{% endif %}
+    {% if not (route_regions or area or route.start_address or route.end_address) %}<div class="muted">Not given.</div>{% endif %}
    </dl>
   </section>
   <section class="card">

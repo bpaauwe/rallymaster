@@ -582,6 +582,65 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .mini-map path{fill:none;stroke:var(--navy);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mini-map .mm-start{fill:var(--white);stroke:var(--navy);stroke-width:1.6} .mini-map .mm-end{fill:var(--brand-orange);stroke:var(--white);stroke-width:1.2}
 
+/* ============================================================== Region picker (_region_picker.html, region-picker.js)
+   A button showing what's chosen; it opens continent > country > region > subregion as columns (one
+   level at a time on a phone, as a sheet from the bottom). */
+.rgp{position:relative;display:inline-flex}
+.rgp .rgp-open,.site .lib-search .rgp .rgp-open{display:inline-flex;align-items:center;gap:8px;min-height:46px;max-width:280px;padding:0 12px;
+ border:1px solid var(--line2);border-radius:var(--radius);background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.rgp-open .ic{flex:none;color:var(--navy)} .rgp-open .ic:last-child{transform:rotate(90deg);color:var(--muted)}
+.rgp-sum{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgp.has .rgp-open{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--heading)}
+.rgp-panel{position:absolute;z-index:60;top:calc(100% + 6px);right:0;width:min(920px,calc(100vw - 32px));padding:14px;
+ border:1px solid var(--line2);border-radius:var(--radius-lg);background:var(--card);box-shadow:var(--shadow-3);color:var(--ink);text-align:left}
+.rg-field .rgp-panel{left:0;right:auto}
+.rgp-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px} .rgp-top b{color:var(--heading)}
+.rgp-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rgp .rgp-chip,.site .lib-search .rgp .rgp-chip{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:3px 10px;border:1px solid var(--sky);border-radius:999px;
+ background:var(--accent-bg);color:var(--heading);font-size:14px;font-weight:600;cursor:pointer}
+.rgp-chip span{color:var(--muted);font-size:16px;line-height:1}
+.rgp-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;min-height:260px}
+.rgp-col{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.rgp-h{padding:8px 10px;background:var(--gray-100);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.rgp-list{list-style:none;margin:0;padding:4px;max-height:330px;overflow:auto}
+.rgp-item{display:flex;align-items:center;gap:6px;padding:0 6px;border-radius:6px}
+.rgp-item:hover{background:var(--gray-50)} .rgp-item.open{background:var(--accent-bg)}
+.rgp-item input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.rgp .rgp-name,.site .lib-search .rgp .rgp-name{flex:1;display:flex;align-items:center;gap:6px;min-width:0;min-height:0;padding:8px 2px;border:0;border-radius:0;
+ background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer}
+.rgp-item.open .rgp-name{font-weight:700;color:var(--heading)}
+.rgp-more{margin-left:auto;font-size:20px;line-height:1;color:var(--muted)}
+.rgp-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--highlight)}
+.rgp .rgp-back,.site .lib-search .rgp .rgp-back{min-height:0;padding:0;border:0;background:none;color:var(--link);font:inherit;font-size:14px;font-weight:700;
+ letter-spacing:0;text-transform:none;cursor:pointer}
+.rgp-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0}
+.rgp-btns{display:flex;gap:8px} .site .lib-search .rgp .rgp-btns button{min-height:40px;padding:0 18px;font-size:15px}
+/* in Route details: suggestions from the route's positions */
+.rg-field{display:flex;flex-direction:column;gap:6px;font-size:14px} .rg-field>span:first-child{font-weight:600} .rg-field .rgp{align-self:flex-start}
+.rg-suggest{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.rg-sugs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
+.rg-sug{padding:3px 10px;border:1px dashed var(--accent);border-radius:999px;background:var(--card);color:var(--heading);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.rg-sug:hover{background:var(--accent-bg)}
+@media (max-width:640px){
+ .lib-search .rgp{flex:1 1 40%} .rgp .rgp-open,.site .lib-search .rgp .rgp-open{width:100%;max-width:none}
+ .rgp-panel{position:fixed;inset:auto 0 0 0;width:auto;max-height:85vh;display:flex;flex-direction:column;border-radius:var(--radius-xl) var(--radius-xl) 0 0}
+ .rgp-cols{display:block;min-height:0;flex:1;overflow:auto} .rgp-col{border:0} .rgp-list{max-height:none}
+ .rgp-item{min-height:44px}
+}
+
+/* ============================================================== Site admin: Regions (admin_regions.html) */
+.rga-tree{list-style:none;margin:0;padding:0}
+.rga-tree .rga-tree{margin:4px 0 0 4px;padding-left:16px;border-left:2px solid var(--line)}
+.rga-tree summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:7px 8px;border-radius:6px;cursor:pointer}
+.rga-tree summary:hover{background:var(--gray-50)}
+.rga-tree details[open]>summary{background:var(--accent-bg)}
+.rga-name{font-weight:700;color:var(--heading)}
+.rga-body{padding:8px 0 10px 12px}
+.rga-edit,.rga-add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px}
+.rga-acts{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin:10px 0 4px;padding-top:10px;border-top:1px dashed var(--line)}
+.rga-sort input{width:5em} .rga-box input{width:17em} .rga-box i{font-weight:400;font-style:normal;color:var(--muted)}
+.rga-new{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+
 /* ============================================================== Printing (route_print.html, _print_options.html)
    The Print page: a short hero with the route card over its lower edge, the route at a glance (small map,
    name, place, distance, type, description), then the print form. The same form, without the route

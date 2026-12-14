@@ -10,6 +10,7 @@ from flask import (Blueprint, Response, abort, flash, g, jsonify, redirect, rend
                    url_for)
 
 import activity
+import regions
 import auth
 import convert
 import db
@@ -128,6 +129,11 @@ def index():
         where.append("(r.area_towns LIKE ? OR r.area_counties LIKE ? OR r.area_note LIKE ? "
                      "OR r.start_address LIKE ? OR r.end_address LIKE ?)")
         args += [f"%{a['area'].strip()}%"] * 5
+    region_ids = regions.ids_from(a.getlist("region"))
+    if region_ids:          # the regions chosen, and anywhere inside them
+        sql, more = regions.search_sql(region_ids)
+        where.append(sql)
+        args += more
     type_keys = [k for k in a.getlist("type") if k in routeinfo.KIND_LABELS]
     if not g.user:           # visitors see group drives only (VISITOR_KINDS)
         type_keys = list(VISITOR_KINDS)
@@ -197,12 +203,14 @@ def index():
     return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a, landing=landing,
                            featured=featured_routes() if landing else [], all_kinds=routeinfo.KIND_LABELS,
                            kinds=type_keys, diffs=diffs, times=a.getlist("time"), scope=scope,
+                           region_tree=regions.picker_data(), region_ids=region_ids,
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
 
 
 def list_row(r):
     return dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
                 counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]), updated=short_date(r["updated_at"]),
+                regions=regions.text(regions.of_routes([r["id"]]).get(r["id"], [])),
                 mini=mini_map(r))
 
 
@@ -318,6 +326,7 @@ def route_page(rid):
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
+        route_regions=regions.of_route(rid),
         kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
         copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"] and plans.can_create_kind(g.user, k)},
         time=routeinfo.fmt_clock(version["perfect_time_s"]), body=body,
@@ -351,8 +360,31 @@ def print_page(rid):
     return render_template("route_print.html", route=route, version=version, kind_label=kinds.label(route["kind"]),
                            body=body, modes=plans.sheets_for(route, g.user, full, sheet_modes(route, version)),
                            can_edit=can_edit, map_ok=len(pts) >= 2, mini=mini_path(pts) if len(pts) >= 2 else None,
-                           area=area_text(route) or route["area_note"],
+                           area=regions.text([x["name"] for x in regions.of_route(rid)]) or area_text(route) or route["area_note"],
                            distance=route["distance"] if route["distance"] is not None else version["distance_mi"])
+
+
+@bp.route("/routes/<int:rid>/regions/suggest")
+@auth.login_required
+def suggest_regions(rid):
+    """Regions for the route from its positions (its measured track, else its instructions' and stops'
+    positions), for Route details: {"ok", "suggestions": [{id, name, path, share}], "note"}. ?have= the
+    regions already ticked, which aren't suggested again."""
+    from flask import jsonify
+    route = get_route(rid)
+    if not perms.can_edit_route(route, g.user):
+        abort(403)
+    v = version_of(route)
+    pts = route_map_points(route, routeinfo.body(visible_text(route, v["text"], v["id"])))
+    if not pts:
+        return jsonify(ok=True, suggestions=[], note="The route has no positions yet: measure it on a phone, "
+                                                    "or add positions to its instructions, to get suggestions.")
+    have = regions.ids_from(request.args.getlist("have"))
+    found = regions.suggest(pts, have)
+    note = "" if found else "Nothing to add: the regions ticked already cover the route's positions."
+    if not found and not have:
+        note = "None of the regions' map boxes take in this route's positions. Choose its regions above."
+    return jsonify(ok=True, suggestions=found, note=note)
 
 
 @bp.route("/routes/<int:rid>/map", methods=["GET", "POST"])
@@ -524,6 +556,9 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
                      "WHERE e.route_id = ? ORDER BY u.name", route["id"]) if route else []
     used = route and db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", version["id"])["n"]
     ctx["n_stops"] = len(stopstore.rows(version["id"])) if route else 0
+    ctx["region_tree"] = regions.picker_data()
+    ctx["route_region_ids"] = (regions.ids_from(request.form.getlist("region")) if request.method == "POST"
+                               else [x["id"] for x in regions.of_route(route["id"])] if route else [])
     return render_template(
         "index.html", fixed=True, mode_ctx="route", route=route, version=version, r=v, imports=imports,
         clubs=clubs, editors=editors, used_by_events=used, VISIBILITIES=VISIBILITIES, DIFFICULTIES=DIFFICULTIES,
@@ -635,6 +670,8 @@ def save(route):
         vid = db.insert("route_versions", route_id=rid, number=1, text=text, extra_info=extra,
                         note=note or "First version", created_by=g.user["id"], created_at=stamp, **st)
         db.update("routes", "id = ?", [rid], current_version_id=vid)
+        if "regions_sent" in f:
+            regions.set_route(rid, f.getlist("region"))
         took_in(vid, found)
         flash("Saved to the library as version 1.")
         return redirect(url_for("library.edit_route", rid=rid))
@@ -646,6 +683,8 @@ def save(route):
         extra = cur["extra_info"]
     changed = text != cur["text"] or extra != cur["extra_info"] or bool(found)
     db.update("routes", "id = ?", [rid], updated_at=stamp, **{k: v for k, v in values.items() if k != "kind"})
+    if "regions_sent" in f:               # the Regions field was on the form (Route details)
+        regions.set_route(rid, f.getlist("region"))
     if f.get("action") == "new_version" or (changed and in_use):
         number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
         vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=extra, note=note,
@@ -685,6 +724,7 @@ def save_copy(route, v, kind, name, body, note):
                                   "measured_on", "distance", "driving_time_s", "photo")}
     new = db.insert("routes", name=name, kind=kind, owner_user_id=g.user["id"], visibility="private",
                     copied_from_id=route["id"], created_at=stamp, updated_at=stamp, **keep)
+    regions.copy_route(route["id"], new)
     text = routeinfo.compose(kind, name, body)
     vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"], note=note,
                     created_by=g.user["id"], created_at=stamp, **routeinfo.stats(kind, text))

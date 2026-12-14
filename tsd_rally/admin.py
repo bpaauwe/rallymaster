@@ -301,3 +301,81 @@ def give_admin():
         abort(404)
     flash(clubs.invite_or_add(club, request.form.get("name", ""), request.form.get("email", ""), "admin"))
     return redirect(url_for("admin.club_list"))
+
+
+# ---------------------------------------------------------------- regions
+
+@bp.route("/regions")
+@site_admin_required
+def region_list():
+    """The regions routes are tagged with (regions.py): continent > country > region > subregion."""
+    import regions
+    open_id = request.args.get("open", type=int)
+    opened = set(regions.ancestors(open_id)) | {open_id} if open_id in regions.nodes() else set()
+    return render_template("admin_regions.html", tree=regions.tree(), counts=regions.route_counts(),
+                           total=len(regions.flat()), LEVELS=regions.LEVELS, MAX_DEPTH=regions.MAX_DEPTH, opened=opened)
+
+
+@bp.route("/regions", methods=["POST"])
+@site_admin_required
+def region_change():
+    """action=add (parent_id, name), save (id, name, sort, box) or delete (id: with everything inside it,
+    and its routes lose it)."""
+    import regions
+    f, action = request.form, request.form.get("action")
+    ns = regions.nodes()
+    back = None
+    if action == "add":
+        parent = ns.get(f.get("parent_id", type=int)) if f.get("parent_id") else None
+        name = f.get("name", "").strip()
+        if f.get("parent_id") and parent is None:
+            abort(404)
+        if not name:
+            flash("Give the region a name.")
+        elif parent and parent["level"] >= regions.MAX_DEPTH:
+            flash(f"{parent['name']} is a {regions.LEVELS[-1].lower()}: regions go {regions.MAX_DEPTH} levels deep.")
+        elif any(n["name"].lower() == name.lower() for n in (parent["children"] if parent else regions.tree())):
+            flash(f"{name} is already there.")
+        else:
+            try:
+                box = regions.parse_box(f.get("box", ""))
+            except ValueError as e:
+                flash(str(e))
+                box = None
+            siblings = parent["children"] if parent else regions.tree()
+            sort = max([n["sort"] for n in siblings] or [0]) + 10
+            rid = db.insert("regions", parent_id=parent["id"] if parent else None, name=name, sort=sort,
+                            box=",".join(f"{x:g}" for x in box) if box else "", created_at=db.now())
+            flash(f"Added {name}" + (f" in {parent['name']}." if parent else "."))
+            back = rid
+    elif action == "save":
+        n = ns.get(f.get("id", type=int))
+        if n is None:
+            abort(404)
+        name = f.get("name", "").strip() or n["name"]
+        try:
+            box = regions.parse_box(f.get("box", ""))
+            values = {"name": name, "box": ",".join(f"{x:g}" for x in box) if box else ""}
+        except ValueError as e:
+            flash(f"{n['name']}: {e} The rest was saved.")
+            values = {"name": name}
+        if f.get("sort", "").strip().lstrip("-").isdigit():
+            values["sort"] = int(f["sort"])
+        db.update("regions", "id = ?", [n["id"]], **values)
+        flash(f"Saved {name}.")
+        back = n["id"]
+    elif action == "delete":
+        n = ns.get(f.get("id", type=int))
+        if n is None:
+            abort(404)
+        inside = regions.within([n["id"]])
+        k = db.one(f"SELECT COUNT(DISTINCT route_id) AS k FROM route_regions WHERE region_id IN "
+                   f"({','.join('?' * len(inside))})", *inside)["k"]
+        db.run("DELETE FROM regions WHERE id = ?", n["id"])          # what's inside it and its route links go too
+        flash(f"Deleted {n['name']}" + (f" and the {len(inside) - 1} inside it" if len(inside) > 1 else "")
+              + (f"; {k} route{'s' if k != 1 else ''} no longer list{'s' if k == 1 else ''} it." if k else "."))
+        back = n["parent"]
+    else:
+        abort(400)
+    regions.invalidate()
+    return redirect(url_for("admin.region_list", open=back) + (f"#rg-{back}" if back else ""))

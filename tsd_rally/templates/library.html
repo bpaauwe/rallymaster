@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% set nav = 'library' %}
 {% from '_icons.html' import icon, mini_map %}
+{% from '_region_picker.html' import region_picker %}
 {% block title %}Route library - CarRallys{% endblock %}
 {% block hero %}{% if landing %}
 <section class="hero" aria-labelledby="hero-title"><div class="hero-in">
@@ -41,7 +42,7 @@
     <div class="feat-body">
      <div class="feat-text">
       <h3 class="feat-name"><a class="feat-link" href="{{ view }}">{{ r.name }}</a></h3>
-      {% if r.area %}<span class="meta area">{{ icon('pin') }}<span>{{ r.area }}</span></span>{% endif %}
+      {% if r.regions or r.area %}<span class="meta area">{{ icon('pin') }}<span>{{ r.regions or r.area }}</span></span>{% endif %}
       <span class="meta">{% if r.eff_distance is not none %}{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span>{% endif %}
        {{ icon('trophy') }}<span>{{ r.kind_label }}</span></span>
       {% if r.description %}<span class="feat-desc">{{ r.description|plain_text }}</span>{% endif %}
@@ -73,9 +74,7 @@
    <option value="">All types</option>
    {% for k, label in all_kinds.items() %}<option value="{{ k }}"{% if kinds == [k] %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></label>{% endif %}{# visitors see group drives only #}
-  {# PLACEHOLDER: routes have no region yet; the Area filter under More filters searches towns and counties #}
-  <label><span class="vh">Region (coming later)</span><select disabled title="Regions are coming later. Use More filters, Area, for now.">
-   <option>All regions</option></select></label>
+  {{ region_picker(region_tree, region_ids, submit=true) }}
   <button class="primary">Search</button>
  </div>
 
@@ -124,7 +123,7 @@
     <span class="lib-title"><a class="lib-link" href="{{ view }}">{{ r.name }}</a>
      {% if r.visibility != 'public' %}<span class="badge plain">{{ r.vis_label }}</span>{% endif %}</span>
     <span class="lib-meta">
-     {% if r.area %}<span class="lib-area">{{ icon('pin') }}<span>{{ r.area }}</span></span>{% endif %}
+     {% if r.regions or r.area %}<span class="lib-area">{{ icon('pin') }}<span>{{ r.regions or r.area }}</span></span>{% endif %}
      {% if r.eff_distance is not none %}<span>{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span></span>{% endif %}
      <span>{{ icon('trophy') }}<span>{{ r.kind_label }}</span></span>
     </span>
@@ -158,6 +157,7 @@
 </section>
 {% endif %}
 {% if landing and featured %}<script src="{{ url_for('static', filename='carousel.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='region-picker.js') }}" defer></script>
 {% endblock %}
 {% block footer %}{% if landing %}
 <footer class="lp-foot"><div class="lp-foot-in">
