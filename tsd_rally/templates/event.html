@@ -1,4 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% from '_icons.html' import icon %}
 {% block title %}{{ e.title }} - CarRallys{% endblock %}
 {% set ro = '' if can_edit else ' disabled' %}
 {% set dedit = can_edit and not stage.locked %}{% set dro = '' if dedit else ' disabled' %}
@@ -69,54 +70,63 @@
 {% endmacro %}
 
 {% macro sec_print(open=false) %}
+  {# The event's print list, in the print page's design (route_print.html, _print_options.html): one row
+     per document, in print order, with its copies and settings; Preview opens it in the preview page
+     (output.html), with anything that needs fixing listed above it. #}
+  {% set doc_icons = {'cover': 'file', 'general_instructions': 'book', 'participant': 'car', 'master': 'clipboard',
+                      'measure': 'ruler', 'info': 'info'} %}
   <details class="card fold" id="print"{% if open %} open{% endif %}>
    <summary><h2>Print for the event</h2>{{ lock() }}<span class="peek">{{ docs|selectattr('include')|list|length }} of {{ docs|length }} items selected{% if live %} · copies follow the teams{% endif %}</span></summary>
-   <div class="stack fold-body" style="gap:8px">
-   <span class="small muted">Printed in this order, with this event's title, date, logo and start time.</span>
+   <div class="fold-body">
+   <div class="pr-info epl-note">{{ icon('info') }}<p>Printed in this order, each starting on a new page and repeated for its number of copies, with this event's title, date, logo and start time.</p></div>
    <form method="post" action="{{ url_for('events.print_list', eid=e.id) }}" id="print-list">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <ol class="epl">
     {% for d in docs %}
-    <div class="docrow">
-     <input type="checkbox" name="include_{{ d.kind }}" value="1"{% if d.include %} checked{% endif %} aria-label="Include {{ label(d.kind) }}"{{ pro }}>
-     <div class="what"><strong>{{ label(d.kind) }}</strong><br><span class="tiny muted">
+    <li class="epl-row">
+     <label class="epl-pick"><input type="checkbox" name="include_{{ d.kind }}" value="1"{% if d.include %} checked{% endif %} aria-label="Include {{ label(d.kind) }}"{{ pro }}></label>
+     <span class="epl-ic">{{ icon(doc_icons.get(d.kind, 'file')) }}</span>
+     <div class="epl-what"><strong>{{ label(d.kind) }}</strong><span class="small muted">
       {% if d.kind == 'cover' %}{% if d.document_id %}Attached PDF: {{ d.doc_name }}{% else %}Written below: welcome, schedule, contacts and supplemental instructions{% endif %}
       {% elif d.kind == 'general_instructions' %}Definitions and rules entrants read before the start
       {% elif d.kind == 'participant' %}The route instructions, version {{ route.version_number }}
       {% elif d.kind == 'master' %}Perfect times and out times for the organizers
       {% elif d.kind == 'info' %}{% if route.version_extra.strip() %}The route's additional information: question answers and the like{% else %}This route has no additional information{% endif %}
-      {% else %}Blank mileage cells for a check run{% endif %}</span></div>
-     <div class="how">
-      {% if d.kind == 'cover' and pedit %}
+      {% else %}Blank mileage cells for a check run{% endif %}</span>
+      {% if d.kind == 'cover' and pedit %}<span class="epl-how">
        {% if d.document_id %}<button class="small" form="up-cover-remove">Remove the PDF, use the written one</button>
-       {% else %}<input type="file" name="file" accept="application/pdf" form="up-cover" aria-label="Cover page PDF"><button class="small" form="up-cover">Attach a PDF instead</button>{% endif %}
-      {% elif d.kind == 'general_instructions' %}
+       {% else %}<input type="file" name="file" accept="application/pdf" form="up-cover" aria-label="Cover page PDF"><button class="small" form="up-cover">Attach a PDF instead</button>{% endif %}</span>
+      {% elif d.kind == 'general_instructions' %}<span class="epl-how">
        <label class="vh" for="gi-doc">General instructions version</label>
        <select id="gi-doc" name="gi_doc"{{ pro }}><option value="">None</option>
         {% for c in choices %}<option value="{{ c.id }}"{% if c.id == d.document_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
        {% if pedit %}<a class="small" href="{{ url_for('clubs.club', slug=club.slug) }}#gi">Club versions</a>
-       <input type="file" name="file" accept="application/pdf" form="up-gi" aria-label="General instructions PDF for this event"><button class="small" form="up-gi">Upload for this event only</button>{% endif %}
-      {% elif d.kind == 'master' %}
-       <label class="small">Times for car <input type="number" name="master_car" min="0" value="{{ e.master_car }}" style="width:4.5em"{{ pro }}></label>
+       <input type="file" name="file" accept="application/pdf" form="up-gi" aria-label="General instructions PDF for this event"><button class="small" form="up-gi">Upload for this event only</button>{% endif %}</span>
+      {% elif d.kind == 'master' %}<span class="epl-how">
+       <label class="small">Times for car <input type="number" name="master_car" min="0" value="{{ e.master_car }}" style="width:4.5em"{{ pro }}></label></span>
       {% endif %}
      </div>
-     <label class="small" style="width:120px">Copies <input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}" style="width:5em"{{ pro }}></label>
-     <span class="small" style="white-space:nowrap">{% if d.kind in ('participant', 'master', 'measure', 'info') or (d.kind == 'cover' and not d.document_id) %}<a href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">Print</a> · {% endif %}<a href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">PDF</a></span>
-    </div>
-    {% if d.kind == 'cover' and not d.document_id %}
-    <details class="stack" style="padding:12px 0;border-bottom:1px solid var(--line-soft)"{% if pedit and not d.cover_text %} open{% endif %}>
-     <summary style="cursor:pointer;font-weight:600">{{ 'Write the cover page' if pedit else 'Cover page text' }}</summary>
-     <div class="stack" style="gap:12px;margin-top:10px">
-      <span class="small muted">The title, subtitle, date and logo come from the event details. A blank line starts a paragraph, "- " starts a bullet, and **bold** and *italic* work.</span>
-      <label class="f"><span>Welcome, schedule and contacts</span><textarea name="cover_text" rows="7" placeholder="Registration 6:00 pm. Drivers' meeting 6:30. First car out 7:01.&#10;&#10;Rallymaster: name, phone"{{ pro }}>{{ d.cover_text }}</textarea></label>
-      <label class="f"><span>Supplemental instructions <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="supplemental_text" rows="4" placeholder="Additions or changes to the general instructions for this event only"{{ pro }}>{{ d.supplemental_text }}</textarea></label>
-     </div>
-    </details>{% endif %}
+     <label class="epl-copies"><span>Copies</span><input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}"{{ pro }}></label>
+     <span class="epl-open">{% if d.kind in ('participant', 'master', 'measure', 'info') or (d.kind == 'cover' and not d.document_id) %}<a class="epl-btn" href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">{{ icon('print') }} Preview</a>{% endif %}
+      <a class="epl-btn" href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">{{ icon('download') }} PDF</a></span>
+     {% if d.kind == 'cover' and not d.document_id %}
+     <details class="epl-cover"{% if pedit and not d.cover_text %} open{% endif %}>
+      <summary>{{ icon('chevron') }} {{ 'Write the cover page' if pedit else 'Cover page text' }}</summary>
+      <div class="stack" style="gap:12px;margin-top:10px">
+       <span class="small muted">The title, subtitle, date and logo come from the event details. A blank line starts a paragraph, "- " starts a bullet, and **bold** and *italic* work.</span>
+       <label class="f"><span>Welcome, schedule and contacts</span><textarea name="cover_text" rows="7" placeholder="Registration 6:00 pm. Drivers' meeting 6:30. First car out 7:01.&#10;&#10;Rallymaster: name, phone"{{ pro }}>{{ d.cover_text }}</textarea></label>
+       <label class="f"><span>Supplemental instructions <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="supplemental_text" rows="4" placeholder="Additions or changes to the general instructions for this event only"{{ pro }}>{{ d.supplemental_text }}</textarea></label>
+      </div>
+     </details>{% endif %}
+    </li>
     {% endfor %}
-    <div class="row" style="margin-top:14px">
-     {% if pedit %}<button class="primary" name="action" value="save">Save print list</button>
-     <button class="dark" name="action" value="packet" formtarget="_blank">Save and download selected as one PDF</button>
-     {% else %}<a class="btn dark" href="{{ url_for('events.packet', eid=e.id) }}" target="_blank">Download selected as one PDF</a>{% endif %}
-     <span class="small muted">Each document starts on a new page, repeated for its number of copies.</span>
+    </ol>
+    <div class="pr-acts">
+     {% if pedit %}<button class="pr-back" name="action" value="save">{{ icon('check') }} Save print list</button>{% endif %}
+     <span class="pr-go">
+      {% if pedit %}<button class="cta pr-print" name="action" value="packet" formtarget="_blank">{{ icon('download') }} <span>Save and download selected as one PDF</span></button>
+      {% else %}<a class="btn cta pr-print" href="{{ url_for('events.packet', eid=e.id) }}" target="_blank">{{ icon('download') }} <span>Download selected as one PDF</span></a>{% endif %}
+     </span>
     </div>
    </form>
    {% if pedit %}

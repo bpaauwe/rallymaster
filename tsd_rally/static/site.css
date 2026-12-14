@@ -702,6 +702,31 @@ fieldset.pr-field{margin:0;padding:0;border:0} .pr-field legend{padding:0;margin
 .site button.pr-print{padding:12px 30px;font-size:18px;border-width:2px} .pr-print .ic,.pr-pdf .ic,.pr-back .ic{font-size:21px}
 .site button.pr-print:disabled{opacity:.75;cursor:progress}
 .pr-note{margin:12px 0 0}
+/* the event's print list (event.html sec_print): a row per document, in print order */
+.epl-note{margin:0 0 6px}
+.epl{list-style:none;margin:0;padding:0}
+.epl-row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;align-items:center;gap:8px 16px;padding:14px 4px;border-bottom:1px solid var(--line)}
+.epl-row:has(.epl-pick input:not(:checked)) :is(.epl-ic,.epl-what>strong){opacity:.45}
+.epl-pick input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.epl-ic{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:var(--accent-bg);color:var(--navy)}
+.epl-ic .ic{font-size:22px}
+.epl-what{display:flex;flex-direction:column;gap:2px;min-width:0} .epl-what strong{color:var(--heading);font-size:16px}
+.epl-how{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.epl-copies{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--heading)} .site .epl-copies input{width:5em}
+.epl-open{display:flex;gap:8px;white-space:nowrap}
+.site .epl-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1.5px solid var(--navy-600);border-radius:var(--radius);
+ background:var(--card);color:var(--navy-600);font-size:14px;font-weight:700;text-decoration:none}
+.site .epl-btn:hover{background:var(--accent-bg)} .epl-btn .ic{font-size:17px}
+.epl-cover{grid-column:3 / -1}
+.epl-cover summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:var(--heading);list-style:none}
+.epl-cover summary::-webkit-details-marker{display:none}
+.epl-cover summary .ic{color:var(--navy);transition:transform .15s} .epl-cover[open] summary .ic{transform:rotate(90deg)}
+.site a.btn.pr-print{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 26px;border-radius:var(--radius-lg);font-size:17px;font-weight:700}
+@media (max-width:760px){
+ .epl-row{grid-template-columns:auto auto minmax(0,1fr)}
+ .epl-copies,.epl-open,.epl-cover{grid-column:3 / -1}
+ .epl-ic{width:36px;height:36px}
+}
 /* the frame a sheet prints from (print-options.js): out of sight, the size of a page */
 .pr-frame{position:fixed;left:-10000px;top:0;width:8.5in;height:11in;border:0}
 @media (max-width:760px){
