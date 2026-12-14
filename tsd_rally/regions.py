@@ -123,10 +123,12 @@ def flat():
     return out
 
 
-def picker_data():
-    """The tree for the region picker (region-picker.js): [{id, name, kids: [...]}]."""
+def picker_data(counts=None):
+    """The tree for the region picker (region-picker.js): [{id, name, kids: [...]}], with n (routes in
+    it or inside it) when `counts` is given, so the picker can grey out the empty ones."""
     def conv(items):
-        return [{"id": n["id"], "name": n["name"], "kids": conv(n["children"])} for n in items]
+        return [dict({"id": n["id"], "name": n["name"], "kids": conv(n["children"])},
+                     **({"n": counts.get(n["id"], 0)} if counts is not None else {})) for n in items]
     return conv(tree())
 
 
@@ -213,10 +215,14 @@ def search_sql(ids):
             f"({','.join('?' * len(inside))}))", inside)
 
 
-def route_counts():
-    """{region id: routes in it or inside it}."""
+def route_counts(where="", args=()):
+    """{region id: routes in it or inside it}; `where` (on routes r) limits which routes count, such as
+    the ones a person can find."""
     direct = {}
-    for r in db.all("SELECT region_id, route_id FROM route_regions"):
+    sql = "SELECT rr.region_id, rr.route_id FROM route_regions rr"
+    if where:
+        sql += f" JOIN routes r ON r.id = rr.route_id WHERE {where}"
+    for r in db.all(sql, *args):
         direct.setdefault(r["region_id"], set()).add(r["route_id"])
     out = {}
 

@@ -147,3 +147,28 @@ def test_bulk_set_regions(app, client):
     assert _links(app, a) == [] and _links(app, b) == []
     r = go("add", [], [a])
     assert r.status_code == 302
+
+
+def test_search_picker_greys_out_empty_regions(app, client):
+    """Every region shows in the search picker, but the ones with no routes the person could find are
+    marked empty (n == 0); a private route doesn't count for visitors."""
+    import json
+    bob = client().signup("Bob", "bob@example.com")
+    make_route(bob, "Seen", DRIVE, kind="drive", visibility="public", regions_sent="1", region=[str(rg(app, "Oregon"))])
+    make_route(bob, "Hidden", DRIVE, kind="drive", regions_sent="1", region=[str(rg(app, "Northern California"))])
+
+    def counts(c):
+        page = c.get("/?q=").get_data(as_text=True)
+        tree = json.loads(re.search(r'<script type="application/json" data-tree>(.*?)</script>', page, re.S).group(1))
+        out = {}
+
+        def walk(items):
+            for n in items:
+                out[n["name"]] = n["n"]
+                walk(n["kids"])
+        walk(tree)
+        return out
+    v = counts(client())
+    assert len(v) == 147 and v["Oregon"] == 1 and v["Pacific Northwest"] == 1 and v["United States"] == 1
+    assert v["Northern California"] == 0 and v["Canada"] == 0
+    assert counts(bob)["Northern California"] == 1                           # Bob can find his own

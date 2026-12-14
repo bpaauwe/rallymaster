@@ -215,8 +215,9 @@ def test_an_event_holds_its_route_back(app, client, rally):
         mid = db.one("SELECT id FROM users WHERE email = 'max@example.com'")["id"]
         db.run("INSERT INTO club_members (club_id, user_id, role, status, joined_at) VALUES (1, ?, 'member', 'active', ?)",
                mid, db.now())
-    assert member.get(f"/routes/{rid}").status_code == 200               # a club route, while the event is a draft
-    assert b"Foothills Photo Rally" in member.get("/?q=Foothills").data
+    # held back from the moment the event exists: a draft is when organizers set the checkpoints
+    assert member.get(f"/routes/{rid}").status_code in (403, 404)
+    assert b"Foothills Photo Rally" not in member.get("/?q=Foothills").data
     set_stage(bob, eid, "open")
     assert member.get(f"/routes/{rid}").status_code in (403, 404)
     assert b"Foothills Photo Rally" not in member.get("/?q=Foothills").data
@@ -297,3 +298,30 @@ def test_tutorials(app, client):
     assert b"Gold Country Loop" in editor and b"CP 3 from out" in editor
     assert b"/tutorial/tsdlive" in c.get("/tutorial/tsd").data
     assert c.get("/tutorial/nope").status_code == 404
+
+
+def test_an_event_needs_a_route_its_organizer_can_edit(app, client, rally):
+    """An event's route is edited for each event (its stops, spots and checkpoints), so an organizer
+    can't create an event on, or switch one to, a route they can only see: they copy it first."""
+    bob, rid, eid = rally
+    ann = client().signup("Ann", "ann@example.com")
+    import db
+    with app.app_context():
+        db.run("UPDATE users SET plan = 'premium' WHERE email = 'ann@example.com'")
+    pub = make_route(bob, "Public Loop", BODY, kind="photo", visibility="public")
+    page = ann.get("/events/new").get_data(as_text=True)
+    assert "Public Loop" not in page                                   # not offered
+    r = ann.post("/events/new", {"club_id": "personal", "route_id": pub, "title": "Mine", "event_date": "2030-12-06"})
+    assert r.status_code == 403 and "copy the route first" in r.get_data(as_text=True)
+    assert row(app, "SELECT COUNT(*) AS n FROM events")["n"] == 1
+    ann.post(f"/routes/{pub}/copy")                                    # her copy works
+    mine = row(app, "SELECT id FROM routes WHERE name = 'Public Loop (copy)'")["id"]
+    assert "Public Loop (copy)" in ann.get("/events/new").get_data(as_text=True)
+    r = ann.post("/events/new", {"club_id": "personal", "route_id": mine, "title": "Mine", "event_date": "2030-12-06"})
+    assert r.status_code == 302
+    # switching Bob's event to a route he can only see is refused too
+    cy = client().signup("Cy", "cy@example.com")
+    other = make_route(cy, "Cy's Loop", BODY, kind="photo", visibility="public")
+    r = bob.post(f"/events/{eid}/route", {"route_id": other})
+    assert r.status_code == 302 and row(app, "SELECT v.route_id FROM events e JOIN route_versions v "
+                                              "ON v.id = e.route_version_id WHERE e.id = ?", eid)["route_id"] == rid

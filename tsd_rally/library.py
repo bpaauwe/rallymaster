@@ -203,7 +203,7 @@ def index():
     return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a, landing=landing,
                            featured=featured_routes() if landing else [], all_kinds=routeinfo.KIND_LABELS,
                            kinds=type_keys, diffs=diffs, times=a.getlist("time"), scope=scope,
-                           region_tree=regions.picker_data(), region_ids=region_ids,
+                           region_tree=regions.picker_data(_findable_counts()), region_ids=region_ids,
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
 
 
@@ -249,6 +249,15 @@ def short_date(stamp):
     except ValueError:
         return ""
     return f"{d:%b} {d.day}, {d.year}"
+
+
+def _findable_counts():
+    """{region id: routes this person could find there}, for greying out empty regions in the picker."""
+    vis_sql, vis_args = perms.visible_sql(g.user)
+    if not g.user:
+        vis_sql = f"({vis_sql}) AND r.kind IN ({','.join('?' * len(VISITOR_KINDS))})"
+        vis_args = [*vis_args, *VISITOR_KINDS]
+    return regions.route_counts(vis_sql, vis_args)
 
 
 def featured_routes():

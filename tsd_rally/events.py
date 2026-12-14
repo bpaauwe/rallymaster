@@ -297,13 +297,20 @@ def event_owner_choices(user):
     return out
 
 
+def editable_routes(cols, join=""):
+    """The routes this person can edit (an event's route is edited for each event: its stops, spots and
+    checkpoints), by name: the only ones an event can use."""
+    vis_sql, vis_args = perms.visible_sql(g.user)
+    rows = db.all(f"SELECT r.*, {cols} FROM routes r {join} WHERE {vis_sql} ORDER BY r.name COLLATE NOCASE LIMIT 1000",
+                  *vis_args)
+    return [r for r in rows if perms.can_edit_route(r, g.user)][:500]
+
+
 def _new_event_page(form, error=None, status=200):
     """The New event page: like New route, a page of its own (from My Dashboard, or a route's
     Create an event with ?route=)."""
     org_clubs = event_owner_choices(g.user)
-    vis_sql, vis_args = perms.visible_sql(g.user)
-    routes = db.all("SELECT r.id, r.name, r.kind, v.number FROM routes r JOIN route_versions v ON "
-                    "v.id = r.current_version_id WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500", *vis_args)
+    routes = editable_routes("r.id, r.name, r.kind, v.number", "JOIN route_versions v ON v.id = r.current_version_id")
     routes = [dict(r, kind_label=route_kinds.label(r["kind"]), live=live.is_live(r["kind"])) for r in routes]
     return render_template("new_event.html", org_clubs=org_clubs, routes=routes, f=form, error=error), status
 
@@ -320,11 +327,15 @@ def new_event():
     allowed = dict(event_owner_choices(g.user))
     if f.get("club_id") not in allowed:
         return _new_event_page(f, "Choose who the event is for.", 403)
-    club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
-               else int(f.get("club_id")))
     route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
     if route is None or not perms.can_view_route(route, g.user):
         return _new_event_page(f, "Choose a route for the event.", 400)
+    if not perms.can_edit_route(route, g.user):
+        return _new_event_page(f, f"You can't edit {route['name']}. An event's route is changed for each event "
+                                  "(its stops, spots and checkpoints), so copy the route first and use your copy.", 403)
+    # after the checks, so a refused event doesn't leave a personal club behind
+    club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
+               else int(f.get("club_id")))
     title = f.get("title", "").strip() or route["name"]
     event_date = _clean_date(f.get("event_date"))
     stamp = db.now()
@@ -386,9 +397,7 @@ def event(eid):
                            (" (this event only)" if gi_row["doc_club_id"] is None else " (replaced at the club)")})
     organizers = db.all("SELECT u.id, u.name, u.email, o.role FROM event_organizers o JOIN users u ON u.id = o.user_id "
                         "WHERE o.event_id = ? ORDER BY o.role DESC, u.name", eid)
-    vis_sql, vis_args = perms.visible_sql(g.user)
-    other_routes = db.all("SELECT r.id, r.name FROM routes r WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500",
-                          *vis_args)
+    other_routes = editable_routes("r.id, r.name")
     st = stages.status(e)
     can_edit = perms.can_edit_event(e, g.user)
     lv = live.event_context(e, route)
@@ -574,6 +583,9 @@ def change_route(eid):
         route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
         if route is None or not perms.can_view_route(route, g.user):
             abort(404)
+        if not perms.can_edit_route(route, g.user):
+            flash(f"You can't edit {route['name']}: copy it first and use your copy.")
+            return redirect(url_for("events.event", eid=eid))
         vid = route["current_version_id"]
         new_kind, old_kind = route["kind"], route_for_version(e["route_version_id"])["kind"]
         if new_kind != old_kind:

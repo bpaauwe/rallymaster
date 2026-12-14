@@ -612,6 +612,7 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .rgp-item.open .rgp-name{font-weight:700;color:var(--heading)}
 .rgp-more{margin-left:auto;font-size:20px;line-height:1;color:var(--muted)}
 .rgp-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--highlight)}
+.rgp-item.empty .rgp-name,.site .lib-search .rgp .rgp-item.empty .rgp-name{color:var(--muted);font-weight:400} .rgp-item.empty input{opacity:.55}
 .rgp .rgp-back,.site .lib-search .rgp .rgp-back{min-height:0;padding:0;border:0;background:none;color:var(--link);font:inherit;font-size:14px;font-weight:700;
  letter-spacing:0;text-transform:none;cursor:pointer}
 .rgp-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0}
