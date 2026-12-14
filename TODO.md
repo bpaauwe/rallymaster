@@ -23,6 +23,16 @@ Notes on things to consider doing
   3. Low cost organizer plan (create events, run events, can join clubs?)
   4. club plan (maintain club specific routes and events)
 
+- Another large feature would be to add mileages and positions to routes
+  that don't have them.  Create an instruction interpeter that reads a
+  list of route instructions, finds the proper control points along the 
+  route and adds the mileage and GPS coordinate to the fields automatically.
+  ChatGPT thinks this is possible.  Having this would make for some
+  interesting possibilities. It could be used to check a route and point
+  out descrepencies between what is currently set in the route and what
+  it finds on the map. It may be able to create a route, given a start
+  and end location. 
+
 - Can we have voice recognision? When testing an initial route, is it 
   possible to have the GPS odo running and when at a control point, tell
   the system to add an instruction at this spot and what the instruction
