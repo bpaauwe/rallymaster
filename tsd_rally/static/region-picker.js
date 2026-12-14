@@ -102,7 +102,14 @@
     function show(on) {
       panel.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
       el.classList.toggle('is-open', on);
-      if (on) { open = startPath(); render(); }
+      if (on) { open = startPath(); render(); fit(); }
+    }
+    function fit() {                  // keep the panel inside the window (it opens from wherever the button is)
+      panel.style.transform = '';
+      if (narrow()) return;
+      const r = panel.getBoundingClientRect(), room = document.documentElement.clientWidth - 12;
+      const dx = r.right > room ? room - r.right : r.left < 12 ? 12 - r.left : 0;
+      if (dx) panel.style.transform = 'translateX(' + Math.round(dx) + 'px)';
     }
     btn.addEventListener('click', () => show(panel.hidden));
     el.querySelector('[data-clear]').addEventListener('click', () => { chosen = []; write(); render(); });

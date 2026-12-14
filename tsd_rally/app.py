@@ -162,6 +162,8 @@ def create_app(config=None):
     import routephoto
     app.register_blueprint(routephoto.bp)
     app.jinja_env.globals.update(route_photo=routephoto.url)
+    import regions as _regions
+    app.jinja_env.globals.update(region_tree=_regions.picker_data)
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)

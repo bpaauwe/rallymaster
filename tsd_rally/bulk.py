@@ -26,7 +26,7 @@ import stopstore
 
 bp = Blueprint("bulk", __name__)
 
-ACTIONS = {"club": "Set the owning club", "visibility": "Set who can see them", "kind": "Change the route type",
+ACTIONS = {"regions": "Set regions", "club": "Set the owning club", "visibility": "Set who can see them", "kind": "Change the route type",
            "delete": "Delete", "owner": "Give them to another owner"}
 
 
@@ -117,6 +117,15 @@ def bulk():
     if action == "kind" and kind not in routeinfo.KIND_LABELS:
         flash("Choose the new route type.")
         return redirect(back)
+    region_ids, region_mode = [], f.get("region_mode", "add")
+    if action == "regions":
+        import regions
+        region_ids = regions.ids_from(f.getlist("region"))
+        if region_mode not in ("add", "replace", "remove"):
+            region_mode = "add"
+        if not region_ids and region_mode != "replace":
+            flash("Choose the regions to " + ("add." if region_mode == "add" else "take off."))
+            return redirect(back)
     if action == "owner":
         new_owner = db.one("SELECT * FROM users WHERE email = ?", f.get("owner_email", "").strip())
         if new_owner is None:
@@ -129,6 +138,25 @@ def bulk():
         if r is None:
             continue
         name = r["name"]
+        if action == "regions":           # like Route details: the route's editors
+            if not perms.can_edit_route(r, g.user):
+                skipped.append((name, "you can't edit it"))
+                continue
+            have = [x["id"] for x in regions.of_route(rid)]
+            if region_mode == "replace":
+                new = region_ids
+            elif region_mode == "add":
+                new = have + region_ids
+            else:                         # remove the regions chosen, and anything inside them
+                gone = regions.within(region_ids)
+                new = [i for i in have if i not in gone]
+            if sorted(regions.clean(new)) == sorted(have):
+                skipped.append((name, "its regions already are that"))
+                continue
+            regions.set_route(rid, new)
+            db.update("routes", "id = ?", [rid], updated_at=db.now())
+            done.append(name)
+            continue
         if not perms.can_manage_route(r, g.user):
             skipped.append((name, "you can't change who owns or sees it"))
             continue
@@ -166,7 +194,8 @@ def bulk():
 
     one = len(done) == 1
     are, have, their = ("is", "has", "its") if one else ("are", "have", "their")
-    what = {"club": f"now belong{'s' if one else ''} to {club['name']}" if club else f"no longer belong{'s' if one else ''} to a club",
+    what = {"regions": f"{have} {their} regions " + {"add": "added to", "replace": "set", "remove": "taken off"}.get(region_mode, "set"),
+            "club": f"now belong{'s' if one else ''} to {club['name']}" if club else f"no longer belong{'s' if one else ''} to a club",
             "visibility": f"{have} {their} visibility set", "delete": f"{'was' if one else 'were'} deleted",
             "kind": f"{are} now {'a ' if one else ''}{routeinfo.KIND_LABELS.get(kind, '')}{'' if one else ' routes'}",
             "owner": f"now belong{'s' if one else ''} to {new_owner['name'] if new_owner else ''}"}[action]

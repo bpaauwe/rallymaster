@@ -120,3 +120,30 @@ def test_the_list_is_seeded_once(app):
         con = db.get()
         regions.migrate(con)
         assert db.one("SELECT COUNT(*) AS n FROM regions")["n"] == 0
+
+
+def test_bulk_set_regions(app, client):
+    """The dashboard's Set regions: add, replace or take off, for the routes the person can edit."""
+    bob = client().signup("Bob", "bob@example.com")
+    ann = client().signup("Ann", "ann@example.com")
+    a = make_route(bob, "Alpha", DRIVE, kind="drive")
+    b = make_route(bob, "Beta", DRIVE, kind="drive", regions_sent="1", region=[str(rg(app, "Oregon"))])
+    theirs = make_route(ann, "Ann's", DRIVE, kind="drive")
+    n_ca, ca, orr = rg(app, "Northern California"), rg(app, "California"), rg(app, "Oregon")
+    page = bob.get("/dashboard").get_data(as_text=True)
+    assert 'value="regions"' in page and "data-region-picker" in page
+    go = lambda mode, ids, routes: bob.post("/routes/bulk", data={"action": "regions", "region_mode": mode,
+                                                                  "region": [str(i) for i in ids],
+                                                                  "route_ids": [str(r) for r in routes]})
+    go("add", [n_ca], [a, b, theirs])
+    assert [r["region_id"] for r in _links(app, a)] == [n_ca]
+    assert sorted(r["region_id"] for r in _links(app, b)) == sorted([n_ca, orr])
+    assert _links(app, theirs) == []                                   # not Bob's to edit: skipped
+    go("add", [ca], [a])                                               # California is already implied
+    assert [r["region_id"] for r in _links(app, a)] == [n_ca]
+    go("remove", [ca], [b])                                            # takes Northern California with it
+    assert [r["region_id"] for r in _links(app, b)] == [orr]
+    go("replace", [], [a, b])                                          # replace with nothing: cleared
+    assert _links(app, a) == [] and _links(app, b) == []
+    r = go("add", [], [a])
+    assert r.status_code == 302
