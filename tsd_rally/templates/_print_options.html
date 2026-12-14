@@ -8,7 +8,9 @@
 {% from '_icons.html' import icon %}
 {% macro print_options(route, version, body, modes, can_edit=false, direct=false, map_ok=false, back=none) %}
 {% set tsd = route.kind == 'tsd' %}
-{% set sheet_icons = {'participant': 'car', 'master': 'clipboard', 'measure': 'ruler', 'info': 'info'} %}
+{% set sheet_icons = {'participant': 'car', 'master': 'clipboard', 'measure': 'ruler', 'info': 'info', 'photos': 'camera',
+                      'photo_key': 'clipboard', 'questions': 'file', 'answers': 'clipboard', 'scorecard': 'file', 'card_stops': 'clipboard'} %}
+{% set paper_about = paper_info() %}
 {% set about = {
   'participant': 'The participant sheet has every instruction with its mileage, speed and out points, for the driver and navigator.' if tsd
                  else 'The driver sheet has turn-by-turn instructions with their mileages.',
@@ -29,7 +31,7 @@
  <div class="pr-fields">
   <fieldset class="pr-field pr-sheet"><legend>Sheet</legend>
    <div class="pr-pills">
-    {% for k, label in modes.items() %}<label class="pr-pill"><input type="radio" name="mode" value="{{ k }}"{% if loop.first %} checked{% endif %}>{{ icon(sheet_icons.get(k, 'file')) }}<span>{{ label }}</span></label>{% endfor %}
+    {% for k, label in modes.items() %}<label class="pr-pill"><input type="radio" name="mode" value="{{ k }}"{% if loop.first %} checked{% endif %}{% if k in paper_about %} data-url="{{ url_for('library.paper_sheet', rid=route.id, mode=k) }}" data-pdf-url="{{ url_for('library.paper_pdf', rid=route.id, mode=k) }}"{% endif %}>{{ icon(sheet_icons.get(k, 'file')) }}<span>{{ label }}</span></label>{% endfor %}
     {% if map_ok %}<label class="pr-pill"><input type="radio" name="mode" value="map">{{ icon('map') }}<span>Map</span></label>{% endif %}
    </div></fieldset>
   <label class="pr-field pr-title"><span>Title</span><input name="title" value="{{ route.name }}"></label>
@@ -41,13 +43,14 @@
  </div>
 
  <div class="pr-info">{{ icon('info') }}
-  <div>{% for k in modes %}<p data-about="{{ k }}"{% if not loop.first %} hidden{% endif %}>{{ about.get(k, '') }}</p>{% endfor %}
+  <div>{% for k in modes %}<p data-about="{{ k }}"{% if not loop.first %} hidden{% endif %}>{{ about.get(k) or paper_about.get(k, '') }}</p>{% endfor %}
    {% if map_ok %}<p data-about="map" hidden>{{ about.map }}</p>{% endif %}</div></div>
 
  <details class="pr-more">
   <summary>{{ icon('chevron') }} More options</summary>
   <div class="pr-more-in">
    <label class="pr-field"><span>Subtitle <i>(optional)</i></span><input name="subtitle"></label>
+   {% if 'photos' in modes %}<div class="pr-checks" data-only="photos"><label><input type="checkbox" name="show_names"> Show the spots' names on the photo sheet</label></div>{% endif %}
    <div class="pr-checks" data-sheet-only>
     <label><input type="checkbox" name="show_leg"> Show leg distance</label>
     <label><input type="checkbox" name="hide_headings"> Hide section headings</label>
@@ -59,7 +62,7 @@
     <label class="pr-field"><span>Car number</span><input type="number" name="car" value="1" min="0"></label>
     <label class="pr-field"><span>Time resolution</span><select name="resolution"><option value="second">Seconds</option><option value="decimal">Decimal minutes</option></select></label>
    </div>{% endif %}
-   <p class="tiny muted pr-map-note" hidden>The map uses the title, subtitle, date and logo; the other options are for the sheets.</p>
+   <p class="tiny muted pr-map-note" hidden>This one uses the title, subtitle, date and logo; the other options are for the route sheets.</p>
   </div>
  </details>
 

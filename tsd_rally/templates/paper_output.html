@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{ m.title }} - {{ m.label }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
+{% from '_sheet_screen.html' import screen_style, screen_bar, autoprint_script %}
+{{ screen_style() }}
+{# A paper sheet for a live route type (paper.py): photo sheet and key, question sheet and answer key,
+   poker scorecards and card stop list. The same header as the route sheets; US Letter. #}
+<style>
+ body{font-family:Arial,Helvetica,sans-serif;margin:1.5rem;color:#000}
+ .title-area{border-bottom:3px solid #000;margin-bottom:12pt;padding-bottom:.5rem}
+ .title-area h1{margin:0;font-size:26pt} .title-area .title-text{min-width:0}
+ .title-area.has-logo{display:flex;align-items:stretch;gap:1rem} .title-area.has-logo .title-text{flex:1 1 auto}
+ .logo-box{flex:0 0 2in;position:relative}
+ .logo-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:right center}
+ .subtitle{font-size:18pt;margin-top:.25rem} .meta{margin-top:.35rem;font-size:14pt}
+ table.k{width:100%;border-collapse:collapse;font-size:10.5pt} table.k th,table.k td{border:1px solid #000;padding:5px 6px;vertical-align:top;text-align:left}
+ table.k th{background:#e5e7eb} table.k tr{break-inside:avoid} .n{font-weight:bold;width:.4in}
+ .thumb{width:1.3in;height:1in;object-fit:contain;display:block}
+ .photos{display:grid;grid-template-columns:1fr 1fr;border:1px solid #999}
+ .ph{border:1px solid #999;padding:8px;text-align:center;break-inside:avoid;height:3.05in;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px}
+ .ph b{align-self:flex-start;font-size:13pt} .ph img{width:100%;height:2.2in;object-fit:contain} .ph .w{font-size:10pt;margin-top:auto}
+ .q{break-inside:avoid;margin:0 0 16pt;font-size:12pt} .q small{color:#555;font-size:9pt}
+ .q .ch{margin-top:5pt;font-size:11pt} .q .ch span{margin-right:18pt;white-space:nowrap}
+ .q .line{border-bottom:1px solid #000;height:18pt} .q .line.short{width:70%}
+ .card{break-inside:avoid;font-size:11pt} .card h2{font-size:15pt;margin:0 0 4pt} .card td{height:20pt}
+ .cut{border-top:1px dashed #888;margin:16pt 0}
+ .none{font-style:italic}
+ * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ @page{margin:.5in .5in .75in .5in;
+  @bottom-left{content:"{{ m.footer_left|replace('"', '') }}";font:10pt Arial,Helvetica,sans-serif;color:#000}
+  @bottom-center{content:"Page " counter(page) " of " counter(pages);font:bold 11pt Arial,Helvetica,sans-serif;color:#000}
+  @bottom-right{content:"{{ m.footer_right|replace('"', '') }}";font:10pt Arial,Helvetica,sans-serif;color:#000}}
+ @media print{body{margin:0}}
+</style></head>
+<body class="screen">
+{{ screen_bar(m.title ~ ' · ' ~ m.label, fields, pdf_url) }}
+<main class="paper">
+<header class="title-area{% if m.logo %} has-logo{% endif %}">
+ <div class="title-text"><h1>{{ m.title }}</h1>
+  {% if m.subtitle %}<div class="subtitle">{{ m.subtitle }}</div>{% endif %}
+  <div class="meta">{% if m.date_text %}{{ m.date_text }} &middot; {% endif %}{{ m.label }}</div></div>
+ {% if m.logo %}<div class="logo-box"><img src="{{ m.logo }}" alt=""></div>{% endif %}
+</header>
+{% if not m['items'] %}<p class="none">This route has no {{ {'photos': 'photo spots', 'photo_key': 'photo spots', 'questions': 'questions', 'answers': 'questions', 'scorecard': 'card stops', 'card_stops': 'card stops'}[m.mode] }} yet.</p>
+{% elif m.mode == 'photos' %}
+<div class="photos">{% for it in m['items'] %}
+ <div class="ph"><b>{{ it.n }}{% if m.show_names %} &nbsp;{{ it.name }}{% endif %}</b>
+  {% if it.photo %}<img src="{{ url_for('photo.get', name=it.photo) }}" alt="Photo {{ it.n }}">{% else %}<i>No photo yet</i>{% endif %}
+  <span class="w">Instruction no. ________ &nbsp; Mileage ________</span></div>{% endfor %}</div>
+{% elif m.mode == 'photo_key' %}
+<table class="k"><thead><tr><th>No.</th><th>Photo</th><th>Name and description</th><th>Where</th></tr></thead><tbody>
+{% for it in m['items'] %}<tr><td class="n">{{ it.n }}</td><td>{% if it.photo %}<img class="thumb" src="{{ url_for('photo.get', name=it.photo) }}" alt="">{% else %}<i>No photo yet</i>{% endif %}</td>
+ <td><b>{{ it.name }}</b>{% if it.details %}<br>{{ it.details }}{% endif %}</td><td>{{ it.where or '–' }}</td></tr>{% endfor %}</tbody></table>
+{% elif m.mode == 'questions' %}
+{% for it in m['items'] %}<div class="q"><b>{{ it.n }}.</b> {{ it.name }}
+ {% set meta = [it.where if it.where.startswith('Near') else '', points(it.points)]|select|join(' · ') %}{% if meta %} <small>({{ meta }})</small>{% endif %}
+ {% if it.qtype == 'choice' or it.choices %}<div class="ch">{% for c in it.choices %}<span>&#9744; {{ c }}</span>{% endfor %}</div>
+ {% elif it.qtype == 'photo' %}<div class="ch"><i>Photo answer: show it at the finish.</i></div>
+ {% else %}<div class="line{{ ' short' if it.qtype == 'number' }}"></div>{% endif %}</div>{% endfor %}
+{% elif m.mode == 'answers' %}
+<table class="k"><thead><tr><th>No.</th><th>Question</th><th>Accepted answers</th><th>Points</th><th>Where</th></tr></thead><tbody>
+{% for it in m['items'] %}<tr><td class="n">{{ it.n }}</td><td>{{ it.name }}</td>
+ <td>{{ it.answers|join('; ') or ('Judge the photo' if it.qtype == 'photo' else '–') }}{% if it.within %} (±{{ '%g'|format(it.within) }}){% endif %}</td>
+ <td>{{ it.points if it.points is not none else 1 }}</td><td>{{ it.where or '–' }}</td></tr>{% endfor %}</tbody></table>
+{% elif m.mode == 'scorecard' %}
+{% macro card() %}<div class="card"><h2>{{ m.title }}</h2><p>Car no. __________ &nbsp;&nbsp; Team ______________________________</p>
+ <table class="k"><thead><tr><th>Stop</th><th style="width:1.6in">Card</th><th style="width:1.8in">Dealer's initials</th></tr></thead><tbody>
+ {% for it in m['items'] %}<tr><td><b>{{ it.n }}</b> &nbsp;{{ it.name if it.shown else 'Stop ' ~ it.n }}</td><td></td><td></td></tr>{% endfor %}</tbody></table>
+ <p style="font-size:12pt;margin-top:10pt">Best hand: ______________________________________</p></div>{% endmacro %}
+{{ card() }}{% if m['items']|length <= 9 %}<div class="cut"></div>{{ card() }}{% endif %}
+{% elif m.mode == 'card_stops' %}
+<table class="k"><thead><tr><th>No.</th><th>Stop</th><th>Where</th><th>How the card is dealt</th></tr></thead><tbody>
+{% for it in m['items'] %}<tr><td class="n">{{ it.n }}</td><td><b>{{ it.name }}</b>{% if it.details %}<br>{{ it.details }}{% endif %}{% if not it.shown %}<br><i>Hidden: not named on the scorecards</i>{% endif %}</td>
+ <td>{{ it.where or '–' }}</td><td>{{ how.get(it.how, '') }}</td></tr>{% endfor %}</tbody></table>
+{% endif %}
+</main>
+{% if autoprint %}{{ autoprint_script() }}{% endif %}
+</body></html>

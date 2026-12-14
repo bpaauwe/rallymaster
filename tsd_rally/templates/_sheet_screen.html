@@ -29,12 +29,12 @@
 {% endmacro %}
 
 {# The bar. pdf_fields: the form fields for Download PDF (none: no PDF button). #}
-{% macro screen_bar(what, pdf_fields=none) %}
+{% macro screen_bar(what, pdf_fields=none, pdf_url=none) %}
 <div class="sb-bar"><div class="sb-in">
  <img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="CarRallys">
  <span class="sb-what">{{ what }}</span>
  <span class="sb-acts">
-  {% if pdf_fields %}<form method="post" action="{{ url_for('pdf') }}">
+  {% if pdf_fields %}<form method="post" action="{{ pdf_url or url_for('pdf') }}">
    {% for k, v in pdf_fields.items() %}{% if k == 'data' %}<textarea name="data" hidden>{{ v }}</textarea>{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
    <button class="sb-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 15v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V15"/></svg>Download PDF</button></form>{% endif %}
   <button type="button" class="sb-btn go" onclick="print()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/></svg>Print</button>

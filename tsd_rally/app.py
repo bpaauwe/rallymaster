@@ -164,6 +164,8 @@ def create_app(config=None):
     app.jinja_env.globals.update(route_photo=routephoto.url)
     import regions as _regions
     app.jinja_env.globals.update(region_tree=_regions.picker_data)
+    import paper as _paper
+    app.jinja_env.globals.update(paper_info=lambda: _paper.ABOUT)
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
@@ -375,6 +377,9 @@ def register_sheet_routes(app):
     @app.route("/pdf", methods=["POST"])
     def pdf():
         """The printable sheet as a PDF file (same layout as the print output)."""
+        import paper
+        if request.form.get("mode") in paper.ALL and request.form.get("route_id", "").isdigit():
+            return redirect(url_for("library.paper_pdf", rid=int(request.form["route_id"]), mode=request.form["mode"]), code=307)
         if request.form.get("mode") == "map":     # a map is saved as a PDF from the print dialog
             return Response("A map is saved as a PDF from the print dialog: print it and choose Save as PDF.",
                             status=400, mimetype="text/plain")
@@ -397,6 +402,9 @@ def register_sheet_routes(app):
         if request.form.get("mode") == "map" and request.form.get("route_id", "").isdigit():
             # the map (library.print_map), for a form sent without its script; 307 keeps the POST
             return redirect(url_for("library.print_map", rid=int(request.form["route_id"])), code=307)
+        import paper
+        if request.form.get("mode") in paper.ALL and request.form.get("route_id", "").isdigit():
+            return redirect(url_for("library.paper_sheet", rid=int(request.form["route_id"]), mode=request.form["mode"]), code=307)
         activity.record_print(request.form.get("route_id"))
         return render_output(request.form)
 

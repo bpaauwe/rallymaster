@@ -345,9 +345,13 @@ def route_page(rid):
 
 
 def sheet_modes(route, version):
-    """The sheets the print form offers for a route, the participant (driver) sheet first."""
+    """The sheets the print form offers for a route, the participant (driver) sheet first; then a paper
+    photo, Q&A or poker rally's own sheets (paper.py), which only its editors and organizers get
+    (plans.sheets_for)."""
+    import paper
     return dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
-                **({"info": "Additional information"} if version["extra_info"].strip() else {}))
+                **({"info": "Additional information"} if version["extra_info"].strip() else {}),
+                **paper.modes_for(route["kind"]))
 
 
 @bp.route("/routes/<int:rid>/print")
@@ -371,6 +375,42 @@ def print_page(rid):
                            can_edit=can_edit, map_ok=len(pts) >= 2, mini=mini_path(pts) if len(pts) >= 2 else None,
                            area=regions.text([x["name"] for x in regions.of_route(rid)]) or area_text(route) or route["area_note"],
                            distance=route["distance"] if route["distance"] is not None else version["distance_mi"])
+
+
+@bp.route("/routes/<int:rid>/paper/<mode>", methods=["GET", "POST"])
+def paper_sheet(rid, mode, pdf=False):
+    """A paper photo, Q&A or poker rally's own sheet (paper.py), from the print form: for the route's
+    editors and organizers. Takes the form's title, subtitle, date, logo and show_names; autoprint
+    opens the print dialog once it has loaded."""
+    import paper
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    if mode not in paper.modes_for(route["kind"]):
+        abort(404)
+    if not (perms.can_edit_route(route, g.user) or perms.runs_route(route, g.user)):
+        abort(403)
+    version = version_of(route)
+    body = routeinfo.body(visible_text(route, version["text"], version["id"]))
+    f = request.values
+    m = paper.model(route, version, mode, f, body)
+    activity.record(route, "print")
+    if pdf:
+        try:
+            data = paper.build_pdf(m)
+        except ImportError:
+            return Response("PDF output needs the reportlab package: pip install reportlab", status=501,
+                            mimetype="text/plain")
+        name = routeinfo.file_name(f"{m['title']} {m['label']}")
+        return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'})
+    keep = {k: f.get(k) for k in ("title", "subtitle", "event_date", "logo", "show_names") if f.get(k)}
+    return render_template("paper_output.html", m=m, how=paper.HOW, points=paper.POINTS, autoprint=bool(f.get("autoprint")),
+                           fields=keep, pdf_url=url_for("library.paper_pdf", rid=rid, mode=mode))
+
+
+@bp.route("/routes/<int:rid>/paper/<mode>.pdf", methods=["GET", "POST"])
+def paper_pdf(rid, mode):
+    return paper_sheet(rid, mode, pdf=True)
 
 
 @bp.route("/routes/<int:rid>/regions/suggest")
