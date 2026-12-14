@@ -1,0 +1,56 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Checkpoint positions - {{ e.title }} - CarRallys{% endblock %}
+{% from '_icons.html' import icon %}
+{# The checkpoint positions report (tsd_report.py): for each control, how close the teams' phones passed
+   its position, which way, and which phones missed it; a flagged one gets a suggested spot. #}
+{% macro plot(it) %}
+ {# where the cars passed (dots) around the position (cross) and its radius (ring); north is up #}
+ {% set far = [it.radius_m * 1.15, (it.far_d or 0) * 1.15, 30]|max %}{% set k = 70 / far %}
+ <svg class="cpr-plot" viewBox="-80 -80 160 160" role="img" aria-label="Where cars passed {{ it.n }}: {{ it.passes|length }} passes">
+  <circle r="{{ (it.radius_m * k)|round(1) }}" class="ring"/><path d="M-8 0H8M0-8V8" class="cross"/>
+  {% for p in it.passes %}<circle cx="{{ (p.x * k)|round(1) }}" cy="{{ (-p.y * k)|round(1) }}" r="4" class="dot{{ ' pre' if p.prerun }}"><title>{{ p.team }}{% if p.car is not none %} (car {{ p.car }}){% endif %}: {{ feet(p.d) }}</title></circle>{% endfor %}
+  {% if it.off and it.suggested %}<rect x="{{ (it.off[0] * k - 5)|round(1) }}" y="{{ (-it.off[1] * k - 5)|round(1) }}" width="10" height="10" transform="rotate(45 {{ (it.off[0] * k)|round(1) }} {{ (-it.off[1] * k)|round(1) }})" class="sug"/>{% endif %}
+  <text x="-76" y="-66" class="n">N ↑</text><text x="76" y="74" class="sc" text-anchor="end">ring {{ feet(it.radius_m) }}</text>
+ </svg>
+{% endmacro %}
+{% block main %}
+<nav class="crumbs small" aria-label="Breadcrumb"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / Checkpoint positions</nav>
+<section class="card">
+ <div class="pr-head"><span class="pr-badge">{{ icon('pin') }}</span>
+  <div><h2>Checkpoint positions</h2><p>How close the teams' phones passed each checkpoint's position{{ ', in the pre-run' if only_prerun }}.</p></div></div>
+ {% if has_prerun %}<p class="small" style="margin:0 0 10px">{% if only_prerun %}<a href="{{ url_for('tsd_report.page', eid=e.id) }}">All teams</a> · <b>Pre-run teams only</b>{% else %}<b>All teams</b> · <a href="{{ url_for('tsd_report.page', eid=e.id, teams='prerun') }}">Pre-run teams only</a>{% endif %}</p>{% endif %}
+ <div class="pr-info">{{ icon('info') }}<p>{% if not summary.times %}No times yet: the report fills in as pre-run teams or the event's teams pass the checkpoints.
+  {% else %}{{ summary.times }} time{{ '' if summary.times == 1 else 's' }} from {{ summary.teams }} team{{ '' if summary.teams == 1 else 's' }}.
+  {% if summary.flagged %}{{ summary.flagged }} of {{ summary.controls }} checkpoints and out points to look at.{% else %}Every position looks right.{% endif %}
+  {% endif %}A phone times a checkpoint where the car comes closest to its position, so cars typically passing more than {{ feet(off_m) }} away mean the position is off to the side of the road, and phones may miss it. It can't show a checkpoint set at the wrong place along the road: cars pass right over that.</p></div>
+</section>
+{% for it in items %}
+<section class="card cpr{{ ' flag-' ~ it.flag if it.flag }}" id="cp{{ it.line }}">
+ <div class="cpr-head"><h3><span class="cpr-tag">{{ it.n }}</span> {{ it.instruction }}</h3>
+  {% if it.flag == 'off' %}<span class="badge warn">Position looks off</span>{% elif it.flag == 'missed' %}<span class="badge warn">Some phones missed it</span>
+  {% elif it.passes %}<span class="badge ok">Looks right</span>{% elif not it.where %}<span class="badge plain">No position</span>{% elif it.kind == 'outpoint' %}<span class="badge plain">No arrivals recorded</span>{% else %}<span class="badge plain">No passes yet</span>{% endif %}</div>
+ <div class="cpr-body">
+  {% if it.passes %}{{ plot(it) }}{% endif %}
+  <dl class="cpr-stats">
+   {% if it.passes %}
+   <div><dt>Passes</dt><dd>{{ it.passes|length }}</dd></div>
+   <div><dt>Typical distance</dt><dd>{{ feet(it.median_d) }}</dd></div>
+   <div><dt>Which way</dt><dd>{{ it.off_text }}</dd></div>
+   <div><dt>Farthest</dt><dd>{{ feet(it.far_d) }}</dd></div>
+   {% endif %}
+   {% if it.hand %}<div><dt>Set by hand</dt><dd>{{ it.hand }}</dd></div>{% endif %}
+   {% if it.missed %}<div><dt>Marked missed</dt><dd>{{ it.missed }}</dd></div>{% endif %}
+   {% if it.no_time %}<div class="wide"><dt>No time from</dt><dd>{{ it.no_time|join(', ') }} <span class="muted small">(they have times further on)</span></dd></div>{% endif %}
+  </dl>
+ </div>
+ {% if it.suggested %}
+ <div class="cpr-fix"><p class="small" style="margin:0"><b>Where the cars passed:</b> {{ '%.6f'|format(it.suggested[0]) }}, {{ '%.6f'|format(it.suggested[1]) }}
+  <a href="https://www.openstreetmap.org/?mlat={{ '%.6f'|format(it.suggested[0]) }}&amp;mlon={{ '%.6f'|format(it.suggested[1]) }}#map=18/{{ '%.6f'|format(it.suggested[0]) }}/{{ '%.6f'|format(it.suggested[1]) }}" target="_blank" rel="noopener">map</a></p>
+  {% if can_pin %}<form method="post" action="{{ url_for('tsd_report.pin', eid=e.id, line=it.line) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   {% if only_prerun %}<input type="hidden" name="teams" value="prerun">{% endif %}<button class="primary small">Move its pin there</button></form>
+  {% else %}<span class="small muted">Its route's editors can move it on the <a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints page</a>{% if e.route_version_id != route.current_version_id %} (the event uses an older version){% endif %}.</span>{% endif %}
+ </div>{% endif %}
+</section>
+{% endfor %}
+<p class="small"><a href="{{ url_for('events.event', eid=e.id) }}#timing">Back to the event</a>{% if can_pin %} · <a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints page</a>{% endif %}</p>
+{% endblock %}

@@ -582,6 +582,20 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .mini-map path{fill:none;stroke:var(--navy);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mini-map .mm-start{fill:var(--white);stroke:var(--navy);stroke-width:1.6} .mini-map .mm-end{fill:var(--brand-orange);stroke:var(--white);stroke-width:1.2}
 
+/* ============================================================== Checkpoint positions report (tsd_positions.html) */
+.cpr-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.site .cpr-head h3{margin:0;font-size:18px} .cpr-tag{display:inline-block;min-width:2.4em;padding:1px 8px;margin-right:4px;border-radius:999px;background:var(--navy);color:var(--on-fill);font-size:14px;text-align:center}
+.cpr.flag-off,.cpr.flag-missed{border-left:5px solid var(--warn)}
+.cpr-body{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 28px;margin-top:10px}
+.cpr-plot{flex:none;width:150px;height:150px;border:1px solid var(--line);border-radius:var(--radius);background:var(--gray-50)}
+.cpr-plot .ring{fill:var(--accent-bg);stroke:var(--sky);stroke-width:1.5} .cpr-plot .cross{stroke:var(--navy);stroke-width:2}
+.cpr-plot .dot{fill:var(--navy);stroke:var(--card);stroke-width:1.5} .cpr-plot .dot.pre{fill:var(--sky);stroke:var(--navy)}
+.cpr-plot .sug{fill:var(--highlight);stroke:var(--card);stroke-width:1.5} .cpr-plot text{font-size:10px;fill:var(--muted)}
+.cpr-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 20px;flex:1 1 320px;margin:0}
+.cpr-stats dt{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)} .cpr-stats dd{margin:2px 0 0;font-weight:600;color:var(--heading)}
+.cpr-stats .wide{grid-column:1 / -1} .cpr-stats .wide dd{font-weight:400}
+.cpr-fix{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+
 /* ============================================================== Region picker (_region_picker.html, region-picker.js)
    A button showing what's chosen; it opens continent > country > region > subregion as columns (one
    level at a time on a phone, as a sheet from the bottom). */

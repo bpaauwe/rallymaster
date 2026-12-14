@@ -240,6 +240,11 @@
    <p class="small" style="margin:6px 0 0">{% if tm.can_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}">Checkpoints (CSV, for Richta)</a>
     {% if tm.timing == 'app' and tm.missing %}<br><span class="muted">Positions are saved as a new version of the route: use that version for the event.</span>{% endif %}</p>
   </div>
+  {% if tm.timing == 'app' and tm.can_edit %}
+   <p class="small" style="margin:0"><a href="{{ url_for('tsd_report.page', eid=e.id) }}"><b>Checkpoint positions report</b></a> &middot;
+    {% if tm.report %}{{ tm.report.times }} time{{ '' if tm.report.times == 1 else 's' }} from {{ tm.report.teams }} team{{ '' if tm.report.teams == 1 else 's' }}{% if tm.report.flagged %}; <b style="color:var(--warn)">{{ tm.report.flagged }} checkpoint{{ '' if tm.report.flagged == 1 else 's' }} to look at</b>{% else %}; every position looks right{% endif %}
+    {% else %}<span class="muted">how close the teams' phones pass each checkpoint, once a pre-run or the event has times</span>{% endif %}</p>
+  {% endif %}
   {% if tm.timing == 'app' %}
    <p class="small muted" style="margin:0">Every team needs a car number{% if tm.classes %} and a class ({{ tm.classes|map(attribute='name')|join(', ') }}){% else %}. Classes, with results of their own, are set on the <a href="{{ url_for('clubs.club', slug=tm.club.slug) }}#classes">club's page</a>{% endif %}.</p>
    {% if tm.blocks %}<div class="notice small" style="margin:0"><b>Before the event can go active:</b><ul style="margin:4px 0 0;padding-left:1.2rem">{% for b in tm.blocks %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}

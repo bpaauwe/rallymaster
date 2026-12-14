@@ -138,7 +138,16 @@ def context(e, route, can_edit):
             "club": db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]),
             "blocks": active_blocks(e) if timing(e) == "app" and st in ("draft", "open") else [],
             "can_fix_czt": can_edit and st in ("draft", "open") and perms.can_edit_route(route, g.user)
-                           and e["route_version_id"] == route["current_version_id"]}
+                           and e["route_version_id"] == route["current_version_id"],
+            "report": _report_summary(e) if can_edit and timing(e) == "app" else None}
+
+
+def _report_summary(e):
+    """For the Timing section's link to the checkpoint positions report: {times, flagged}, or None."""
+    if not db.one("SELECT 1 FROM tsd_times WHERE event_id = ? AND source = 'gps'", e["id"]):
+        return None
+    import tsd_report
+    return tsd_report.report(e)[1]
 
 
 def _number(f, name, lo, hi, default):
