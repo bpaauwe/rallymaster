@@ -14,9 +14,11 @@
 </ol></nav>
 
 <h2 id="f1">1. Explore the route library</h2>
-<p>Choose <b>Explore</b> at the top. Type a few words in the search box (a route's name, a town or a road), or open <b>More filters</b> to narrow the list by area, distance, driving time, difficulty or tag. The home page shows a few <b>featured routes</b> too.</p>
+<p>Choose <b>Explore</b> at the top. Type a few words in the search box (a route's name, a town or a road), choose the <b>regions</b> you want, or open <b>More filters</b> to narrow the list by distance, driving time, difficulty or tag. The home page shows a few <b>featured routes</b> too: the routes people print, copy and look at most.</p>
+<p><b>Regions</b> go from a continent down to a country, a region and a subregion. Tick as many as you like: a region takes in everything inside it, and a region with no routes for you yet is greyed out.</p>
 <p>Without an account the library shows the public <b>group drives</b>. With a free account you'll see every public route, of every type, and the type list lets you pick one kind.</p>
 {{ shot('find-library.png', 'The route library') }}
+{{ shot('find-regions.png', 'Choosing regions') }}
 
 <h2 id="f2">2. Look a route over</h2>
 <p>Click a route to open its page. It shows the route at a glance: its type and where it runs, the distance and driving time, and what it's about. <b>View Map</b> shows the route on a map when it has been measured.</p>
@@ -38,6 +40,7 @@
  <li><b>Visitors</b> (no account): browse the public group drives, and print their participant sheets.</li>
  <li><b>Free</b>: every public route, of any type, printed or copied to make your own. Clue trails and course marker rallies are view only, since they run live on the teams' phones.</li>
  <li><b>Premium</b>: clue trails and course marker rallies too, and events: put a route on a date and run it.</li>
+ <li><b>Club account</b>: for a club. Its administrators and organizers get seats, and whoever holds one can run the club's events, whatever their own plan.</li>
 </ul>
 <p>The <a href="{{ url_for('about') }}#membership">About page</a> has the details.</p>
 {% endblock %}
