@@ -96,3 +96,25 @@ def test_typed_club_regions_carry_over(app):
         regions.invalidate()
         assert [r["name"] for r in regions.of_club(a["id"])] == ["Oregon"] and a["region"] == ""
         assert regions.club_text(b) == "Bay Area-ish"                       # no match: the text stays
+
+
+def test_sign_up_asks_to_join_chosen_clubs(app, client, make_club):
+    make_club("Example SCC")
+    make_club("Valley Rally Club")
+    page = client().get("/login?tab=signup").get_data(as_text=True)
+    assert 'name="club" value="Example SCC"' in page and 'name="club" value="Valley Rally Club"' in page
+    assert "make sheets without an account" not in page
+    c, r = signup(client, "joiner@example.com", club=["Example SCC", "Valley Rally Club"])
+    assert r.status_code == 302
+    n = row(app, "SELECT COUNT(*) AS n FROM club_members m JOIN users u ON u.id = m.user_id "
+                 "WHERE u.email = 'joiner@example.com' AND m.status = 'pending'")["n"]
+    assert n == 2
+    c, r = signup(client, "typo@example.com", club=["Nope Club"])
+    assert r.status_code == 400 and row(app, "SELECT 1 AS x FROM users WHERE email = 'typo@example.com'") is None
+
+
+def test_site_admin_gets_back_to_club_list(app, make_club, master):
+    make_club("Example SCC")
+    c = row(app, "SELECT id, slug FROM clubs WHERE name = 'Example SCC'")
+    page = master.get(f"/clubs/{c['slug']}").get_data(as_text=True)
+    assert f'href="/admin/clubs#club-{c["id"]}"' in page and "Site admin: Clubs" in page

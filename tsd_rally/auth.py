@@ -233,6 +233,11 @@ def login():
                            form={k: request.args[k] for k in ("plan", "level") if k in request.args})
 
 
+def _names(clubs):
+    names = [c["name"] for c in clubs]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 @bp.route("/signup", methods=["POST"])
 def signup():
     f = request.form
@@ -252,19 +257,22 @@ def signup():
     plan, level = checkout.choice(f)
     if plan == "club" and level is None:
         problems.append("Choose a level for the Club account.")
-    club = None
-    if f.get("club", "").strip():
-        club = db.one("SELECT * FROM clubs WHERE name = ?", f["club"].strip())
-        if club is None:
-            problems.append("No club has that name. Leave it blank and join a club later, or check the spelling.")
+    wanted = list(dict.fromkeys(n.strip() for n in f.getlist("club") if n.strip()))
+    joining = []
+    for n in wanted:
+        c = db.one("SELECT * FROM clubs WHERE name = ? AND personal_user_id IS NULL", n)
+        if c is None:
+            problems.append(f"No club is called {n}. Choose from the list, or join a club later.")
+        else:
+            joining.append(c)
     if problems:
         for p in problems:
             flash(p)
         return render_template("auth/login.html", tab="signup", form=f, next=safe_next(f.get("next"))), 400
     uid = db.insert("users", email=email, name=name, password_hash=generate_password_hash(password),
                     created_at=db.now())
-    if club:
-        db.insert("club_members", club_id=club["id"], user_id=uid, role="member", status="pending",
+    for c in joining:
+        db.insert("club_members", club_id=c["id"], user_id=uid, role="member", status="pending",
                   joined_at=db.now())
     user = db.one("SELECT * FROM users WHERE id = ?", uid)
     _sign_in(user)
@@ -272,7 +280,8 @@ def signup():
     flash(("Welcome! We've sent you an email to confirm your address." if not problem else
            f"Welcome! We couldn't send the email to confirm your address: {problem}. "
            "You can send it again from the notice at the top of the page.") +
-          (f" {club['name']}'s admins will see your request to join." if club else ""))
+          (f" {_names(joining)}'s admins will see your request to join." if len(joining) == 1 else
+           f" The admins of {_names(joining)} will see your requests to join." if joining else ""))
     if plan in checkout.PAID:            # no payments yet: the checkout page says so; the account is Free
         return redirect(checkout.url(plan, level["key"] if level else None, safe_next(f.get("next"))))
     return redirect(safe_next(f.get("next")) or url_for("events.dashboard"))

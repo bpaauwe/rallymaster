@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
 {% block title %}{{ 'Create an account' if tab == 'signup' else 'Sign in' }} - CarRallys{% endblock %}
+{% from '_icons.html' import icon %}
 {% block main %}
 <div class="cols" style="max-width:1000px;margin:20px auto 0;gap:40px">
  <section class="main stack" style="flex:1 1 360px;gap:14px;padding-top:10px">
   <h1 style="font-size:32px">Share routes with your club and beyond</h1>
-  <p style="margin:0;font-size:17px;color:var(--ink-2)">You can still <a href="{{ url_for('editor') }}">make sheets without an account</a>. Sign in to save routes to the library, keep versions, run events with co-organizers, and find routes other clubs have shared.</p>
+  <p style="margin:0;font-size:17px;color:var(--ink-2)">Anyone can browse the public group drives and print their sheets. Sign in to build and print your own routes, keep their versions, work with your clubs, and run events.</p>
   <ul style="margin:0;padding-left:20px;line-height:1.7;color:var(--ink-2)">
    <li>Search public routes by area, distance and time</li>
    <li>Keep each route's history, and see which events used it</li>
@@ -35,7 +36,13 @@
     <label class="f pp-level"><span>Club account level</span><select name="level">{% for lv in lvls %}<option value="{{ lv.key }}"{% if form.level == lv.key %} selected{% endif %}>{{ lv.name }}: {{ lv.admins if lv.admins is not none else 'unlimited' }} admins, {{ lv.organizers if lv.organizers is not none else 'unlimited' }} organizers · {{ lv.price }}</option>{% endfor %}</select></label>{% endif %}
     <span class="tiny muted">CarRallys doesn't take payments yet: a paid plan starts your account on Free. <a href="{{ url_for('about') }}#membership">Compare plans</a></span>
    </fieldset>
-   <label class="f"><span>Club <span class="muted" style="font-weight:400">(optional)</span></span><input name="club" value="{{ form.club }}" placeholder="Your club's name, exactly"><span class="tiny muted">The club's admins approve your request. You can join later too.</span></label>
+   {% set picked = form.getlist('club') if form.getlist is defined else [] %}{% set all_clubs = signup_clubs() %}
+   {% if all_clubs %}<div class="f"><span style="font-weight:600">Clubs <span class="muted" style="font-weight:400">(optional)</span></span>
+    <details class="pick-many" data-pick-many data-empty="Choose clubs to join">
+     <summary><span data-summary>{% if picked %}{{ picked|join(', ') }}{% else %}Choose clubs to join{% endif %}</span>{{ icon('chevron') }}</summary>
+     <div role="group" aria-label="Clubs to join">{% for c in all_clubs %}<label><input type="checkbox" name="club" value="{{ c.name }}"{% if c.name in picked %} checked{% endif %}> {{ c.name }}{% set rt = club_region(c) %}{% if rt %} <span class="tiny muted">{{ rt }}</span>{% endif %}</label>{% endfor %}</div>
+    </details>
+    <span class="tiny muted">Each club's admins approve your request. You can join later too.</span></div>{% endif %}
    <label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" name="terms" value="1" style="margin-top:4px"{% if form.terms %} checked{% endif %}><span>I agree that routes I make public can be viewed, downloaded and copied by others.</span></label>
    <button class="primary">Create account</button>
    <p class="small muted" style="margin:0">We'll email you a link to confirm your address before you can make routes public.</p>
@@ -51,4 +58,14 @@
   {% endif %}
  </section>
 </div>
+<script>
+document.querySelectorAll('[data-pick-many]').forEach(function (d) {
+  var sum = d.querySelector('[data-summary]');
+  d.addEventListener('change', function () {
+    var names = Array.prototype.map.call(d.querySelectorAll('input:checked'), function (i) { return i.value; });
+    sum.textContent = names.length ? names.join(', ') : d.dataset.empty;
+  });
+  document.addEventListener('click', function (e) { if (d.open && !d.contains(e.target)) d.open = false; });
+});
+</script>
 {% endblock %}

@@ -202,7 +202,9 @@ def create_app(config=None):
     import seats as _seats
     app.register_blueprint(checkout.bp)
     app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,
-                                 offered_levels=lambda: _seats.levels(offered=True), checkout_url=checkout.url)
+                                 offered_levels=lambda: _seats.levels(offered=True), checkout_url=checkout.url,
+                                 signup_clubs=lambda: db.all("SELECT * FROM clubs WHERE " + _plans.PUBLIC_CLUBS_SQL +
+                                                             " ORDER BY name COLLATE NOCASE"))
     app.jinja_env.globals.update(team_classes=tsd_live.team_classes, czt_hint=tsd_live.czt_hint)
     register_sheet_routes(app)
     import importer
