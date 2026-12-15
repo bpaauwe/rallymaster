@@ -800,6 +800,14 @@ fieldset.pr-field{margin:0;padding:0;border:0} .pr-field legend{padding:0;margin
 /* Membership plans on the About page */
 .plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 .plans-grid>div{padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--bg)}
+.plan-pick{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.plan-pick legend{font-weight:600;padding:0;margin-bottom:6px}
+.plan-pick .pp{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-lg);cursor:pointer;background:var(--bg)}
+.plan-pick .pp input{margin-top:4px}
+.plan-pick .pp:has(input:checked){border-color:var(--accent);background:var(--accent-bg)}
+.plan-pick .pp-level{display:none;margin-left:28px}
+.plan-pick:has(input[value=club]:checked) .pp-level{display:flex}
+.plans-grid .plan-go{margin:12px 0 0}
 .plans-grid h3{margin:0;color:var(--heading)} .plans-grid p{margin:2px 0 8px} .plans-grid ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:4px}
 
 /* ============================================================== How it Works (tutorial/index.html)

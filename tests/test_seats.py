@@ -57,11 +57,12 @@ def test_a_seat_brings_the_roles_abilities(app, client, make_club, master):
 def test_levels_are_data(app, client, master):
     page = master.get("/admin/clubs").get_data(as_text=True)
     assert "Club account levels" in page and 'value="Intermediate"' in page
-    master.post("/admin/clubs/levels", {"action": "add", "name": "Chapter", "admins": "2", "organizers": "", "price": "$99 a year"})
+    master.post("/admin/clubs/levels", {"action": "add", "name": "Chapter", "admins": "2", "organizers": "", "price": "$99 a year",
+                                        "offered": "1"})
     lv = row(app, "SELECT * FROM club_levels WHERE key = 'chapter'")
     assert lv["admins"] == 2 and lv["organizers"] is None                          # blank: unlimited
     master.post("/admin/clubs/levels", {"action": "save", "key": "basic", "name": "Basic", "admins": "4", "organizers": "8",
-                                        "price": "$150 a year", "sort": "10"})
+                                        "price": "$150 a year", "sort": "10", "offered": "1"})
     about = client().get("/about").get_data(as_text=True)
     assert "Chapter" in about and "$150 a year" in about and "Unlimited" in about
     master.post("/admin/clubs/levels", {"action": "delete", "key": "chapter"})

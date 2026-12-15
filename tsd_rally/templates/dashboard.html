@@ -60,7 +60,7 @@
   <section class="card" style="flex:1 1 420px">
    <h2>My clubs</h2>
    <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
-    {% for c in my_clubs %}<li class="row between top"><span><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a><br><span class="small muted">{{ c.n_members }} member{{ '' if c.n_members == 1 else 's' }}{% if c.region %} · {{ c.region }}{% endif %}</span></span>
+    {% for c in my_clubs %}<li class="row between top"><span><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a><br><span class="small muted">{{ c.n_members }} member{{ '' if c.n_members == 1 else 's' }}{% set rtext = club_region(c) %}{% if rtext %} · {{ rtext }}{% endif %}</span></span>
      <span class="badge {{ 'warn' if c.status == 'pending' else ('ok' if c.role == 'admin' else 'plain') }}">{{ 'Waiting for approval' if c.status == 'pending' else c.role|capitalize }}</span></li>
     {% else %}<li class="muted">You're not in a club yet.</li>{% endfor %}
    </ul>

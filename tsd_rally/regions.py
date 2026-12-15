@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS route_regions (
     PRIMARY KEY (route_id, region_id)
 );
 CREATE INDEX IF NOT EXISTS ix_route_regions_region ON route_regions(region_id);
+CREATE TABLE IF NOT EXISTS club_regions (
+    club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+    region_id INTEGER NOT NULL REFERENCES regions(id) ON DELETE CASCADE,
+    PRIMARY KEY (club_id, region_id)
+);
 """
 
 
@@ -49,6 +54,20 @@ def migrate(con):
     con.executescript(SCHEMA)
     if new:                  # only when the table is first made: after that, admins own the list
         seed(con)
+    _match_club_text(con)
+
+
+def _match_club_text(con):
+    """Clubs used to type their region. A typed name that is exactly a region's name becomes that region
+    (and the text is cleared); anything else stays as text, shown until the club picks regions."""
+    rows = con.execute("SELECT id, region FROM clubs WHERE TRIM(COALESCE(region, '')) != '' AND id NOT IN "
+                       "(SELECT club_id FROM club_regions)").fetchall()
+    for cid, text in rows:
+        hit = con.execute("SELECT id FROM regions WHERE name = ? COLLATE NOCASE ORDER BY parent_id IS NULL, id "
+                          "LIMIT 1", (text.strip(),)).fetchone()
+        if hit:
+            con.execute("INSERT OR IGNORE INTO club_regions (club_id, region_id) VALUES (?, ?)", (cid, hit[0]))
+            con.execute("UPDATE clubs SET region = '' WHERE id = ?", (cid,))
 
 
 def seed(con, path=SEED):
@@ -206,6 +225,31 @@ def set_route(rid, ids):
 def copy_route(src, dst):
     db.run("INSERT OR IGNORE INTO route_regions (route_id, region_id) SELECT ?, region_id FROM route_regions "
            "WHERE route_id = ?", dst, src)
+
+
+# ---------------------------------------------------------------- clubs
+
+def of_club(cid):
+    """A club's regions, in tree order: [{id, name, path}]."""
+    have = {r["region_id"] for r in db.all("SELECT region_id FROM club_regions WHERE club_id = ?", cid)}
+    return [{"id": n["id"], "name": n["name"], "path": n["path"]} for n in flat() if n["id"] in have]
+
+
+def club_text(club):
+    """What to show for a club's region: its regions' names, or the text it typed before regions."""
+    if not club:
+        return ""
+    names = [r["name"] for r in of_club(club["id"])]
+    return text(names) if names else (club["region"] or "").strip()
+
+
+def set_club(cid, ids):
+    ids = clean(ids)
+    db.run("DELETE FROM club_regions WHERE club_id = ?", cid)
+    for i in ids:
+        db.run("INSERT OR IGNORE INTO club_regions (club_id, region_id) VALUES (?, ?)", cid, i)
+    db.run("UPDATE clubs SET region = '' WHERE id = ?", cid)
+    return ids
 
 
 def search_sql(ids):

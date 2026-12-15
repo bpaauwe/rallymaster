@@ -23,6 +23,18 @@
    <label class="f"><span>Your name</span><input name="name" autocomplete="name" value="{{ form.name }}" required></label>
    <label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" value="{{ form.email }}" required></label>
    <label class="f"><span>Password</span><input type="password" name="password" autocomplete="new-password" minlength="8" required><span class="tiny muted">At least 8 characters.</span></label>
+   {% set chosen = form.plan if form.plan in ('premium', 'club') else 'free' %}{% set lvls = offered_levels() %}
+   <fieldset class="plan-pick">
+    <legend>Plan</legend>
+    <label class="pp"><input type="radio" name="plan" value="free"{% if chosen == 'free' %} checked{% endif %}>
+     <span><b>Free</b> <span class="muted">$0</span><br><span class="small muted">Build and print your own routes, measure on your phone, join clubs.</span></span></label>
+    <label class="pp"><input type="radio" name="plan" value="premium"{% if chosen == 'premium' %} checked{% endif %}>
+     <span><b>Premium</b> <span class="muted">{{ premium_price }}</span><br><span class="small muted">Everything in Free, plus your own events, live on the teams' phones.</span></span></label>
+    {% if lvls %}<label class="pp"><input type="radio" name="plan" value="club"{% if chosen == 'club' %} checked{% endif %}>
+     <span><b>Club account</b> <span class="muted">{{ lvls[0].price }}{% if lvls|length > 1 %} and up{% endif %}</span><br><span class="small muted">Administrator and organizer seats for your club's events.</span></span></label>
+    <label class="f pp-level"><span>Club account level</span><select name="level">{% for lv in lvls %}<option value="{{ lv.key }}"{% if form.level == lv.key %} selected{% endif %}>{{ lv.name }}: {{ lv.admins if lv.admins is not none else 'unlimited' }} admins, {{ lv.organizers if lv.organizers is not none else 'unlimited' }} organizers · {{ lv.price }}</option>{% endfor %}</select></label>{% endif %}
+    <span class="tiny muted">CarRallys doesn't take payments yet: a paid plan starts your account on Free. <a href="{{ url_for('about') }}#membership">Compare plans</a></span>
+   </fieldset>
    <label class="f"><span>Club <span class="muted" style="font-weight:400">(optional)</span></span><input name="club" value="{{ form.club }}" placeholder="Your club's name, exactly"><span class="tiny muted">The club's admins approve your request. You can join later too.</span></label>
    <label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" name="terms" value="1" style="margin-top:4px"{% if form.terms %} checked{% endif %}><span>I agree that routes I make public can be viewed, downloaded and copied by others.</span></label>
    <button class="primary">Create account</button>

@@ -9,7 +9,9 @@ account have no seats.
 
 The levels are rows in club_levels, so prices and seat counts can change without code: a site admin
 edits them on the admin Clubs page, and sets each club's level and add-ons there until the site takes
-payments. A level's seats of None means unlimited. The site won't give a seat past the limit: making
+payments. A level's seats of None means unlimited. A hidden level is never offered on the About page or at
+sign-up: a site admin puts a club on it by hand, to give it seats without moving it to a dearer level, or
+to let it try something new. The site won't give a seat past the limit: making
 someone an admin or organizer, or adding them with that role, is refused with a message (a club
 already over its limit, after a level change, keeps everyone but gives no new seats).
 """
@@ -27,7 +29,8 @@ CREATE TABLE IF NOT EXISTS club_levels (
     admins INTEGER,                         -- seats; NULL: unlimited
     organizers INTEGER,
     price TEXT NOT NULL DEFAULT '',         -- shown on the About page; a placeholder until payments
-    sort INTEGER NOT NULL DEFAULT 0
+    sort INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0       -- 1: not offered (About page, sign-up); a site admin moves clubs onto it
 );
 """
 SEED = (("basic", "Basic", 3, 5, "$xxx a year", 10),
@@ -42,6 +45,8 @@ def migrate(con):
     if new:
         con.executemany("INSERT INTO club_levels (key, name, admins, organizers, price, sort) VALUES (?, ?, ?, ?, ?, ?)",
                         SEED)
+    if "hidden" not in {r["name"] for r in con.execute("PRAGMA table_info(club_levels)")}:
+        con.execute("ALTER TABLE club_levels ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
     have = {r["name"] for r in con.execute("PRAGMA table_info(clubs)")}
     for col, decl in (("level", f"TEXT NOT NULL DEFAULT '{DEFAULT_LEVEL}'"), ("extra_admins", "INTEGER NOT NULL DEFAULT 0"),
                       ("extra_organizers", "INTEGER NOT NULL DEFAULT 0")):
@@ -49,12 +54,19 @@ def migrate(con):
             con.execute(f"ALTER TABLE clubs ADD COLUMN {col} {decl}")
 
 
-def levels():
-    return db.all("SELECT * FROM club_levels ORDER BY sort, name")
+def levels(offered=False):
+    """Every level, or with offered=True only the ones shown to the public (About page, sign-up)."""
+    return db.all("SELECT * FROM club_levels" + (" WHERE hidden = 0" if offered else "") + " ORDER BY sort, name")
+
+
+def offered(key):
+    """The offered level with this key, or None."""
+    return db.one("SELECT * FROM club_levels WHERE key = ? AND hidden = 0", key)
 
 
 def level(key):
-    return db.one("SELECT * FROM club_levels WHERE key = ?", key) or db.one("SELECT * FROM club_levels ORDER BY sort LIMIT 1")
+    return (db.one("SELECT * FROM club_levels WHERE key = ?", key)
+            or db.one("SELECT * FROM club_levels ORDER BY hidden, sort LIMIT 1"))
 
 
 def applies(club):

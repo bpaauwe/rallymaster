@@ -291,8 +291,9 @@ def club_seats():
 @bp.route("/clubs/levels", methods=["POST"])
 @site_admin_required
 def club_levels():
-    """The Club account levels: save (name, seats, price note, order), add, or delete an unused one.
-    Blank seats mean unlimited."""
+    """The Club account levels: save (name, seats, price note, order, offered or hidden), add, or delete an
+    unused one. Blank seats mean unlimited. A hidden level isn't offered to the public; clubs are put on it
+    here."""
     import re as _re
     f, action = request.form, request.form.get("action")
     seats_of = lambda k: None if not (f.get(k) or "").strip() else max(0, min(999, f.get(k, type=int) or 0))
@@ -306,8 +307,8 @@ def club_levels():
         else:
             top = db.one("SELECT COALESCE(MAX(sort), 0) AS s FROM club_levels")["s"]
             db.insert("club_levels", key=key, name=name, admins=seats_of("admins"), organizers=seats_of("organizers"),
-                      price=(f.get("price") or "").strip()[:60], sort=top + 10)
-            flash(f"Added the {name} level.")
+                      price=(f.get("price") or "").strip()[:60], sort=top + 10, hidden=0 if f.get("offered") else 1)
+            flash(f"Added the {name} level" + ("." if f.get("offered") else ", hidden: only site admins can put clubs on it."))
     elif action in ("save", "delete"):
         lv = db.one("SELECT * FROM club_levels WHERE key = ?", f.get("key", ""))
         if lv is None:
@@ -315,7 +316,8 @@ def club_levels():
         if action == "save":
             db.update("club_levels", "key = ?", [lv["key"]], name=(f.get("name") or lv["name"]).strip()[:40],
                       admins=seats_of("admins"), organizers=seats_of("organizers"), price=(f.get("price") or "").strip()[:60],
-                      sort=f.get("sort", type=int) if (f.get("sort") or "").strip().lstrip("-").isdigit() else lv["sort"])
+                      sort=f.get("sort", type=int) if (f.get("sort") or "").strip().lstrip("-").isdigit() else lv["sort"],
+                      hidden=0 if f.get("offered") else 1)
             flash(f"Saved the {lv['name']} level.")
         elif db.one("SELECT 1 FROM clubs WHERE level = ?", lv["key"]):
             flash(f"Clubs are on the {lv['name']} level: move them to another level first.")
@@ -351,8 +353,10 @@ def new_club():
     elif db.one("SELECT 1 FROM clubs WHERE name = ?", name):
         flash("A club with that name already exists.")
     else:
-        cid = db.insert("clubs", name=name, slug=clubs.slugify(name), region=f.get("region", "").strip(),
+        import regions
+        cid = db.insert("clubs", name=name, slug=clubs.slugify(name), region="",
                         created_by=g.user["id"], created_at=db.now())
+        regions.set_club(cid, f.getlist("region"))
         club = db.one("SELECT * FROM clubs WHERE id = ?", cid)
         msg = f"Created {name}."
         if f.get("admin_email", "").strip():

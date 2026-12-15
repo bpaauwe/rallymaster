@@ -19,6 +19,7 @@ and site admins become Premium and existing clubs become Club accounts, so nobod
 import db
 
 PLANS = {"free": "Free", "premium": "Premium"}
+PREMIUM_PRICE = "$x.xx a month"                               # PLACEHOLDER until payments
 CLUB_PLANS = {"club": "Club account", "none": "No account (routes and members only)"}
 PAPER_KINDS = ("drive", "tsd", "photo", "hunt", "poker")     # Free members build and print these
 PREMIUM_KINDS = ("trail", "markers")                          # live only: Premium members

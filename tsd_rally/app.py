@@ -163,7 +163,7 @@ def create_app(config=None):
     app.register_blueprint(routephoto.bp)
     app.jinja_env.globals.update(route_photo=routephoto.url)
     import regions as _regions
-    app.jinja_env.globals.update(region_tree=_regions.picker_data)
+    app.jinja_env.globals.update(region_tree=_regions.picker_data, club_region=_regions.club_text)
     import paper as _paper
     app.jinja_env.globals.update(paper_info=lambda: _paper.ABOUT)
     app.register_blueprint(auth.bp)
@@ -197,6 +197,12 @@ def create_app(config=None):
     app.config.setdefault("AVATAR_DIR", os.environ.get("RALLY_AVATARS") or None)
     app.jinja_env.globals.update(avatar_url=avatar.url, avatar_initials=avatar.initials)
     app.register_blueprint(tsd_results.bp)
+    import checkout
+    import plans as _plans
+    import seats as _seats
+    app.register_blueprint(checkout.bp)
+    app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,
+                                 offered_levels=lambda: _seats.levels(offered=True), checkout_url=checkout.url)
     app.jinja_env.globals.update(team_classes=tsd_live.team_classes, czt_hint=tsd_live.czt_hint)
     register_sheet_routes(app)
     import importer
@@ -367,7 +373,7 @@ def register_sheet_routes(app):
         """About CarRallys. PLACEHOLDER text until the page is written; the Club account levels and their
         (placeholder) prices come from the database (seats.py)."""
         import seats
-        return render_template("about.html", club_levels=seats.levels())
+        return render_template("about.html", club_levels=seats.levels(offered=True))
 
     @app.route("/favicon.ico")
     def favicon():

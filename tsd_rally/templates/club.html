@@ -1,11 +1,12 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% from '_region_picker.html' import region_picker %}
 {% block title %}{{ club.name }} - CarRallys{% endblock %}
 {% from '_avatar.html' import avatar %}
 {% block main %}
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
  <div class="row" style="gap:16px">
   {% if club.logo %}<img src="{{ club.logo }}" alt="" style="max-height:56px;max-width:160px">{% endif %}
-  <div><h1>{{ club.name }}</h1><p class="muted" style="margin:6px 0 0">{% if club.region %}{{ club.region }} · {% endif %}{{ members|length if members else '' }}{% if members %} member{{ '' if members|length == 1 else 's' }} · {% endif %}{{ n_routes }} route{{ '' if n_routes == 1 else 's' }}
+  <div><h1>{{ club.name }}</h1><p class="muted" style="margin:6px 0 0">{% set rtext = club_region(club) %}{% if rtext %}{{ rtext }} · {% endif %}{{ members|length if members else '' }}{% if members %} member{{ '' if members|length == 1 else 's' }} · {% endif %}{{ n_routes }} route{{ '' if n_routes == 1 else 's' }}
    {% if role %} · you are {{ 'an' if role in ('admin', 'organizer') else 'a' }} {{ role }}{% endif %}</p></div>
  </div>
  {% if g.user and not mine %}<form method="post" action="{{ url_for('clubs.join', slug=club.slug) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Ask to join</button></form>
@@ -116,7 +117,10 @@
    <form method="post" action="{{ url_for('clubs.settings', slug=club.slug) }}" class="stack" style="gap:12px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="f"><span>Name</span><input name="name" value="{{ club.name }}" required></label>
-    <label class="f"><span>Region</span><input name="region" value="{{ club.region }}"></label>
+    <div class="f" style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Region</span>
+     {{ region_picker(region_tree(), club_region_ids, empty='No region yet', label='Regions') }}
+     <input type="hidden" name="regions_sent" value="1">
+     {% if club.region and not club_region_ids %}<span class="tiny muted">Typed before: {{ club.region }}. Pick its region above to replace it.</span>{% endif %}</div>
     <div class="f" data-logo-picker style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Logo</span>
      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Club logo image"><span data-name class="small muted"></span><input type="hidden" name="logo">
      {% if club.logo %}<label class="small"><input type="checkbox" name="logo_action" value="remove"> Remove the current logo</label>{% endif %}
@@ -127,4 +131,5 @@
  </aside>
 </div>
 {% endif %}
+{% if admin %}<script src="{{ url_for('static', filename='region-picker.js') }}" defer></script>{% endif %}
 {% endblock %}

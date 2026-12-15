@@ -228,7 +228,9 @@ def login():
         throttle.record_failure(email, ip)
         flash("That email and password don't match an account.")
         return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 401
-    return render_template("auth/login.html", tab=request.args.get("tab", "signin"), form={}, next=nxt)
+    return render_template("auth/login.html", next=nxt,
+                           tab=request.args.get("tab") or ("signup" if request.args.get("plan") else "signin"),
+                           form={k: request.args[k] for k in ("plan", "level") if k in request.args})
 
 
 @bp.route("/signup", methods=["POST"])
@@ -246,6 +248,10 @@ def signup():
         problems.append(f"Use a password of at least {MIN_PASSWORD} characters.")
     if not f.get("terms"):
         problems.append("Tick the box to agree that routes you make public can be copied by others.")
+    import checkout
+    plan, level = checkout.choice(f)
+    if plan == "club" and level is None:
+        problems.append("Choose a level for the Club account.")
     club = None
     if f.get("club", "").strip():
         club = db.one("SELECT * FROM clubs WHERE name = ?", f["club"].strip())
@@ -267,6 +273,8 @@ def signup():
            f"Welcome! We couldn't send the email to confirm your address: {problem}. "
            "You can send it again from the notice at the top of the page.") +
           (f" {club['name']}'s admins will see your request to join." if club else ""))
+    if plan in checkout.PAID:            # no payments yet: the checkout page says so; the account is Free
+        return redirect(checkout.url(plan, level["key"] if level else None, safe_next(f.get("next"))))
     return redirect(safe_next(f.get("next")) or url_for("events.dashboard"))
 
 
