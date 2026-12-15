@@ -80,3 +80,47 @@ def test_without_the_forms_script(app, client):
     r = bob.post("/pdf", data={"mode": "card_stops", "route_id": str(rid), "data": "x"})
     assert r.status_code == 307 and r.headers["Location"].endswith(f"/routes/{rid}/paper/card_stops.pdf")
     assert row(app, "SELECT kind FROM routes WHERE id = ?", rid)["kind"] == "poker"
+
+
+def _event(app, client, make_club, kind, body, name):
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    rid = make_route(bob, name, body, kind=kind)
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Saturday Run", "event_date": "2030-10-17",
+                             "cars": "5"})
+    return bob, row(app, "SELECT id FROM events")["id"], rid
+
+
+def test_event_print_list_offers_the_paper_sheets(app, client, make_club):
+    bob, eid, rid = _event(app, client, make_club, "hunt", EXAMPLES["qa"]["text"], "Foothills Q&A")
+    page = bob.get(f"/events/{eid}").get_data(as_text=True)
+    assert 'name="include_questions"' in page and 'name="include_answers"' in page
+    assert 'name="include_photos"' not in page and 'name="include_scorecard"' not in page
+    assert "Paper backup." in page and f"/events/{eid}/doc/questions/print" in page
+    assert row(app, f"SELECT include FROM event_documents WHERE event_id = {eid} AND kind = 'questions'")["include"] == 0
+    q = bob.get(f"/events/{eid}/doc/questions/print").get_data(as_text=True)
+    assert "<h1>Saturday Run</h1>" in q and "What color is the barn at the corner?" in q and "maroon" not in q
+    assert "red; maroon" in bob.get(f"/events/{eid}/doc/answers/print").get_data(as_text=True)
+    r = bob.get(f"/events/{eid}/doc/answers.pdf")
+    assert r.status_code == 200 and r.data[:4] == b"%PDF"
+    # ticked, they go into the one-PDF packet
+    form = {f"include_{d}": "1" for d in ("questions", "answers")}
+    form.update({f"copies_{d}": "1" for d in ("questions", "answers")})
+    r = bob.post(f"/events/{eid}/print-list", data={**form, "action": "packet"})
+    assert r.status_code == 200 and r.data[:4] == b"%PDF"
+
+
+def test_poker_event_gets_scorecards_and_older_events_catch_up(app, client, make_club):
+    bob, eid, rid = _event(app, client, make_club, "poker", EXAMPLES["poker"]["text"], "Poker Run")
+    page = bob.get(f"/events/{eid}").get_data(as_text=True)
+    assert 'name="include_scorecard"' in page and 'name="include_card_stops"' in page
+    import db
+    with app.app_context():
+        db.run("DELETE FROM event_documents WHERE kind IN ('scorecard', 'card_stops')")   # made before the paper sheets
+        db.run("INSERT INTO event_documents (event_id, kind, position, include, copies) VALUES (?, 'photos', 20, 0, 1)", eid)
+    bob.get(f"/events/{eid}")
+    kinds = {r["kind"] for r in [row(app, f"SELECT kind FROM event_documents WHERE event_id = {eid} AND kind = ?", k)
+                                 for k in ("scorecard", "card_stops", "photos")] if r}
+    assert kinds == {"scorecard", "card_stops"}                                  # added back; the photo sheet dropped
+    r = bob.get(f"/events/{eid}/doc/scorecard.pdf")
+    assert r.status_code == 200 and r.data[:4] == b"%PDF"

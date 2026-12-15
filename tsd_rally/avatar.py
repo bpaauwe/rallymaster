@@ -82,7 +82,10 @@ def forget(name):
 
 
 def url(user):
-    """The picture's address for a user row (or dict), or ''."""
+    """The picture's address for a user row (or dict), or ''. Pictures are for signed-in members only, so
+    visitors get '' (and see initials)."""
+    if g.get("user") is None:
+        return ""
     name = user["photo"] if user is not None and "photo" in user.keys() else None
     return url_for("avatar.get", file=name) if name else ""
 

@@ -39,7 +39,7 @@ SHEET_MODES = {"participant": "Participant", "master": "Rally master", "measure"
 # ---------------------------------------------------------------- loading
 
 def get_route(rid):
-    r = db.one("SELECT r.*, c.name AS club_name, c.slug AS club_slug, u.name AS owner_name "
+    r = db.one("SELECT r.*, c.name AS club_name, c.slug AS club_slug, u.name AS owner_name, u.photo AS owner_photo "
                "FROM routes r LEFT JOIN clubs c ON c.id = r.owner_club_id JOIN users u ON u.id = r.owner_user_id "
                "WHERE r.id = ?", rid)
     if r is None:

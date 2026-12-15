@@ -74,7 +74,8 @@
      per document, in print order, with its copies and settings; Preview opens it in the preview page
      (output.html), with anything that needs fixing listed above it. #}
   {% set doc_icons = {'cover': 'file', 'general_instructions': 'book', 'participant': 'car', 'master': 'clipboard',
-                      'measure': 'ruler', 'info': 'info'} %}
+                      'measure': 'ruler', 'info': 'info', 'photos': 'camera', 'photo_key': 'camera',
+                      'questions': 'clipboard', 'answers': 'check', 'scorecard': 'cards', 'card_stops': 'cards'} %}
   <details class="card fold" id="print"{% if open %} open{% endif %}>
    <summary><h2>Print for the event</h2>{{ lock() }}<span class="peek">{{ docs|selectattr('include')|list|length }} of {{ docs|length }} items selected{% if live %} · copies follow the teams{% endif %}</span></summary>
    <div class="fold-body">
@@ -92,6 +93,7 @@
       {% elif d.kind == 'participant' %}The route instructions, version {{ route.version_number }}
       {% elif d.kind == 'master' %}Perfect times and out times for the organizers
       {% elif d.kind == 'info' %}{% if route.version_extra.strip() %}The route's additional information: question answers and the like{% else %}This route has no additional information{% endif %}
+      {% elif d.kind in paper_about %}Paper backup. {{ paper_about[d.kind] }}
       {% else %}Blank mileage cells for a check run{% endif %}</span>
       {% if d.kind == 'cover' and pedit %}<span class="epl-how">
        {% if d.document_id %}<button class="small" form="up-cover-remove">Remove the PDF, use the written one</button>
@@ -107,7 +109,7 @@
       {% endif %}
      </div>
      <label class="epl-copies"><span>Copies</span><input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}"{{ pro }}></label>
-     <span class="epl-open">{% if d.kind in ('participant', 'master', 'measure', 'info') or (d.kind == 'cover' and not d.document_id) %}<a class="epl-btn" href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">{{ icon('print') }} Preview</a>{% endif %}
+     <span class="epl-open">{% if d.kind in ('participant', 'master', 'measure', 'info') or d.kind in paper_about or (d.kind == 'cover' and not d.document_id) %}<a class="epl-btn" href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">{{ icon('print') }} Preview</a>{% endif %}
       <a class="epl-btn" href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">{{ icon('download') }} PDF</a></span>
      {% if d.kind == 'cover' and not d.document_id %}
      <details class="epl-cover"{% if pedit and not d.cover_text %} open{% endif %}>

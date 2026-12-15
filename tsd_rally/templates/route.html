@@ -9,6 +9,7 @@
 <img class="rt-photo" data-route-photo="large" data-placeholder="{{ url_for('static', filename='route-photo-placeholder.svg') }}"
      src="{{ route_photo(route) or url_for('static', filename='route-photo-placeholder.svg') }}" alt="">
 {% endblock %}
+{% from '_avatar.html' import avatar %}
 {% block main %}
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 {# Reached from an event, this page is for looking the route over: the event's own page makes the
@@ -23,6 +24,8 @@
  <div class="rt-where"><span class="badge {{ route.kind }}">{{ kind_label }}</span>
   {% set region_names = route_regions|map(attribute='name')|join(', ') %}
   {% if region_names or area or route.area_note %}<span>{{ icon('pin') }} {{ region_names or area or route.area_note }}</span>{% endif %}
+  {% set owner = {'name': route.owner_name, 'photo': route.owner_photo, 'email': ''} %}
+  {% if not (g.user and route.owner_user_id == g.user.id) %}<span>{{ avatar(owner, 24) }} Added by {{ route.owner_name }}</span>{% endif %}
   {% if g.user and route.owner_user_id == g.user.id %}<span class="badge ok">You own this route</span>
   {% elif can_edit %}<span class="badge ok">You can edit this route</span>{% endif %}</div>
  <dl class="rt-stats">
@@ -140,7 +143,7 @@
    <h2>Details</h2>
    <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px">
     <dt class="muted">Author</dt><dd style="margin:0">{{ route.author_name or route.owner_name }}</dd>
-    <dt class="muted">Added by</dt><dd style="margin:0">{{ route.owner_name }}</dd>
+    <dt class="muted" style="align-self:center">Added by</dt><dd style="margin:0;display:flex;align-items:center;gap:8px">{{ avatar(owner, 28) }}{{ route.owner_name }}</dd>
     {% if route.difficulty %}<dt class="muted">Difficulty</dt><dd style="margin:0">{{ route.difficulty|capitalize }}</dd>{% endif %}
     {% if route.tags %}<dt class="muted">Tags</dt><dd style="margin:0">{{ route.tags }}</dd>{% endif %}
     <dt class="muted">Contents</dt><dd style="margin:0">{{ counts }}</dd>

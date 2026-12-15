@@ -64,3 +64,19 @@ def test_name_and_member_lists(app, client, make_club):
     bob.post("/account", {"name": " "})
     with app.app_context():
         assert db.one("SELECT name FROM users WHERE email = 'bob@example.com'")["name"] == "Robert Paauwe"
+
+
+def test_owner_picture_on_route_details(app, client):
+    from test_route_management import make_route
+    bob = client().signup("Bob Paauwe", "bob@example.com")
+    rid = make_route(bob, "Foothills Run", "1.00 | Left onto Main St\n")
+    import db
+    with app.app_context():
+        db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
+    page = bob.get(f"/routes/{rid}").get_data(as_text=True)
+    assert re.search(r'Added by</dt><dd[^>]*><span class="av"[^>]*>BP</span>Bob Paauwe', page)
+    url = up(bob, jpeg_with_gps()).get_json()["url"]
+    assert url in bob.get(f"/routes/{rid}").get_data(as_text=True)
+    assert url in client().signup("Cy", "cy@example.com").get(f"/routes/{rid}").get_data(as_text=True)
+    visitor = client().get(f"/routes/{rid}").get_data(as_text=True)
+    assert url not in visitor and ">BP</span> Added by Bob Paauwe" in visitor     # visitors see initials
