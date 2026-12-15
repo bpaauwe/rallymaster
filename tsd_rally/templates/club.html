@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
 {% block title %}{{ club.name }} - CarRallys{% endblock %}
+{% from '_avatar.html' import avatar %}
 {% block main %}
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
  <div class="row" style="gap:16px">
@@ -32,7 +33,7 @@
    <h2>Members</h2>
    <div class="scroll"><table class="list" style="min-width:560px">
     <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th>{% if admin %}<th></th>{% endif %}</tr></thead><tbody>
-    {% for m in members %}<tr><td><strong>{{ m.name }}</strong></td><td class="muted">{{ m.email }}</td>
+    {% for m in members %}<tr><td><span class="av-name">{{ avatar(m, 28) }}<strong>{{ m.name }}</strong></span></td><td class="muted">{{ m.email }}</td>
      <td>{% if admin and (site_admin or m.role != 'admin') %}<form method="post" action="{{ url_for('clubs.members', slug=club.slug) }}" class="row" style="gap:6px">
        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ m.id }}"><input type="hidden" name="action" value="role">
        <label class="vh" for="role-{{ m.id }}">Role for {{ m.name }}</label>

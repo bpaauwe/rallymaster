@@ -192,6 +192,10 @@ def create_app(config=None):
     app.register_blueprint(tsd_live.bp)
     import tsd_report
     app.register_blueprint(tsd_report.bp)
+    import avatar
+    app.register_blueprint(avatar.bp)
+    app.config.setdefault("AVATAR_DIR", os.environ.get("RALLY_AVATARS") or None)
+    app.jinja_env.globals.update(avatar_url=avatar.url, avatar_initials=avatar.initials)
     app.register_blueprint(tsd_results.bp)
     app.jinja_env.globals.update(team_classes=tsd_live.team_classes, czt_hint=tsd_live.czt_hint)
     register_sheet_routes(app)

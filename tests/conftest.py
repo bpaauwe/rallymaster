@@ -16,7 +16,8 @@ def app(tmp_path):
     import app as app_module
     a = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "test.sqlite3"), "SECRET_KEY": "test",
                                "ADMIN_EMAIL": "master@example.com", "ADMIN_PASSWORD": "masterpass1",
-                               "ADMIN_NAME": "Master", "PROOF_DIR": str(tmp_path / "proof")})
+                               "ADMIN_NAME": "Master", "PROOF_DIR": str(tmp_path / "proof"),
+                               "AVATAR_DIR": str(tmp_path / "avatars")})
     return a
 
 

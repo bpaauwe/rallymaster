@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% set nav = 'admin' %}
 {% block title %}Site admin: users - CarRallys{% endblock %}
 {% macro hidden() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% from '_avatar.html' import avatar %}
 {% block main %}
 {% include '_admin_head.html' %}
 
@@ -32,7 +33,7 @@
   <div class="scroll"><table class="list" style="min-width:640px">
    <thead><tr><th>User</th><th>Site role</th><th>Clubs</th><th>Routes</th><th>Last sign-in</th></tr></thead><tbody>
    {% for u in people %}<tr{% if sel and sel.id == u.id %} style="background:var(--accent-bg)"{% endif %}>
-    <td><a href="{{ url_for('admin.users', u=u.id, q=q or None, filter=f if f != 'all' else None) }}"><strong>{{ u.name }}</strong></a><br><span class="tiny muted">{{ u.email }}</span>
+    <td><span class="av-name">{{ avatar(u, 28) }}<a href="{{ url_for('admin.users', u=u.id, q=q or None, filter=f if f != 'all' else None) }}"><strong>{{ u.name }}</strong></a></span><br><span class="tiny muted">{{ u.email }}</span>
      {% if not u.email_verified_at %}<br><span class="badge warn" style="font-size:12px;margin-top:4px">Email not confirmed</span>{% endif %}
      {% if u.disabled_at %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:var(--danger-bg-2);color:var(--danger-ink)">Disabled</span>{% endif %}</td>
     <td>{% if u.master %}<span class="badge" style="background:var(--accent-ink);color:var(--on-fill)">Master</span>{% elif u.is_site_admin %}<span class="badge tsd">Site admin</span>{% else %}<span class="muted small">User</span>{% endif %}</td>

@@ -1,0 +1,4 @@
+{# A member's profile picture (avatar.py), or their initials in a circle. size in px. #}
+{% macro avatar(user, size=32) %}<span class="av" style="width:{{ size }}px;height:{{ size }}px;font-size:{{ (size * 0.4)|round|int }}px" aria-hidden="true">
+ {%- if avatar_url(user) %}<img src="{{ avatar_url(user) }}" alt="" loading="lazy">{% else %}{{ avatar_initials(user) }}{% endif -%}
+</span>{% endmacro %}

@@ -90,10 +90,10 @@ def club(slug):
     admin = perms.is_club_admin(g.user, c["id"])
     members = pending = []
     if role or admin:
-        members = db.all("SELECT u.id, u.name, u.email, m.role, m.joined_at FROM club_members m JOIN users u ON "
+        members = db.all("SELECT u.id, u.name, u.email, u.photo, m.role, m.joined_at FROM club_members m JOIN users u ON "
                          "u.id = m.user_id WHERE m.club_id = ? AND m.status = 'active' ORDER BY u.name", c["id"])
     if admin:
-        pending = db.all("SELECT u.id, u.name, u.email, m.joined_at FROM club_members m JOIN users u ON "
+        pending = db.all("SELECT u.id, u.name, u.email, u.photo, m.joined_at FROM club_members m JOIN users u ON "
                          "u.id = m.user_id WHERE m.club_id = ? AND m.status = 'pending' ORDER BY m.joined_at", c["id"])
     mine = g.user and db.one("SELECT * FROM club_members WHERE club_id = ? AND user_id = ?", c["id"], g.user["id"])
     n_routes = db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_club_id = ?", c["id"])["n"]

@@ -582,6 +582,21 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .mini-map path{fill:none;stroke:var(--navy);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mini-map .mm-start{fill:var(--white);stroke:var(--navy);stroke-width:1.6} .mini-map .mm-end{fill:var(--brand-orange);stroke:var(--white);stroke-width:1.2}
 
+/* ============================================================== Profile pictures and My account (avatar.py, account.html) */
+.av{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;
+ background:var(--navy);color:var(--on-fill);font-weight:700;line-height:1;vertical-align:middle}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.av-name{display:inline-flex;align-items:center;gap:8px}
+.acct{max-width:760px}
+.acct-photo{display:flex;flex-wrap:wrap;align-items:center;gap:18px 26px;padding:6px 0 20px;border-bottom:1px solid var(--line)}
+.acct-big .av{box-shadow:var(--shadow-2)}
+.acct-ctl{flex:1 1 280px} .site .acct-ctl h2{margin:0 0 4px;font-size:18px} .acct-ctl p{margin:0 0 10px}
+.acct-ctl .btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.acct-name{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:18px 0;border-bottom:1px solid var(--line)}
+.acct-name .f{flex:1 1 260px} .site .acct-name input{width:100%}
+.acct-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 24px;margin:18px 0 0}
+.acct-facts dt{font-weight:700;color:var(--heading)} .acct-facts dd{margin:2px 0 0}
+
 /* ============================================================== Checkpoint positions report (tsd_positions.html) */
 .cpr-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .site .cpr-head h3{margin:0;font-size:18px} .cpr-tag{display:inline-block;min-width:2.4em;padding:1px 8px;margin-right:4px;border-radius:999px;background:var(--navy);color:var(--on-fill);font-size:14px;text-align:center}

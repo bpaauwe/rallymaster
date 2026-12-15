@@ -536,6 +536,7 @@ def close(_exc=None):
 # Columns added after the first release: (table, column, definition). A database made by an
 # earlier version gets them added when the app starts.
 ADDED_COLUMNS = [
+    ("users", "photo", "TEXT"),                                    # profile picture (avatar.py)
     ("users", "disabled_at", "TEXT"),
     ("users", "last_login_at", "TEXT"),
     ("events", "master_car", "INTEGER NOT NULL DEFAULT 1"),

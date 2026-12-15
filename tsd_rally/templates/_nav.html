@@ -14,15 +14,14 @@
  </nav>
  <div class="sn-user">
   {% if g.user %}
-  {% set words = g.user.name.split() %}
-  {% set initials = ((words[0][0] ~ (words[-1][0] if words|length > 1 else '')) if words else g.user.email[0])|upper %}
   <div class="sn-acct">
    <button type="button" class="sn-avatar" aria-expanded="false" aria-controls="sn-acct-menu" aria-label="Your account: {{ g.user.name }}" title="{{ g.user.name }}">
-    {# PLACEHOLDER: accounts have no profile picture yet; when they do, show it here instead of the initials #}
-    {% if g.user.photo is defined and g.user.photo %}<img src="{{ g.user.photo }}" alt="">{% else %}<span aria-hidden="true">{{ initials }}</span>{% endif %}
+    {# the profile picture (avatar.py), or the initials #}
+    {% if avatar_url(g.user) %}<img src="{{ avatar_url(g.user) }}" alt="" data-my-avatar>{% else %}<span aria-hidden="true" data-my-avatar>{{ avatar_initials(g.user) }}</span>{% endif %}
    </button>
    <div class="sn-acct-menu" id="sn-acct-menu">
     <div class="sn-acct-who"><b>{{ g.user.name }}</b><span>{{ g.user.email }}</span></div>
+    <a href="{{ url_for('avatar.account') }}"{% if nav == 'account' %} aria-current="page"{% endif %}>My account</a>
     <a class="sn-dup" href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'events') %} aria-current="page"{% endif %}>My Dashboard</a>
     <a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>How it Works</a>
     {% if g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
