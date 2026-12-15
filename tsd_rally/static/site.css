@@ -582,6 +582,15 @@ dialog.rt-map{width:min(60rem,calc(100vw - 24px));max-height:none}
 .mini-map path{fill:none;stroke:var(--navy);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mini-map .mm-start{fill:var(--white);stroke:var(--navy);stroke-width:1.6} .mini-map .mm-end{fill:var(--brand-orange);stroke:var(--white);stroke-width:1.2}
 
+/* ============================================================== Club seats (seats.py: admin_clubs.html, club.html) */
+.seat-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.site .seat-form select,.site .seat-form input{padding:5px 8px;font-size:14px} .site .seat-form input[type=number]{width:4.5em}
+.seat-use{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted)} .seat-use .over{color:var(--attn);font-weight:700}
+.site .lv-table input{padding:5px 8px;font-size:14px;width:100%;min-width:5em}
+.seats-card .seat-bars{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 22px;margin:10px 0 6px}
+.seat-bar b{display:block;color:var(--heading)} .seat-bar .track{height:8px;margin-top:6px;border-radius:999px;background:var(--gray-100);overflow:hidden}
+.seat-bar .fill{height:100%;background:var(--accent)} .seat-bar.full .fill{background:var(--warn)} .seat-bar.over .fill{background:var(--attn)}
+
 /* ============================================================== Profile pictures and My account (avatar.py, account.html) */
 .av{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;
  background:var(--navy);color:var(--on-fill);font-weight:700;line-height:1;vertical-align:middle}

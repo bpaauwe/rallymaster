@@ -88,10 +88,13 @@ def test_club_events_need_a_club_account(app, client, make_club):
     with app.app_context():
         db.run("INSERT INTO club_members (club_id, user_id, role, status, joined_at) VALUES (1, "
                "(SELECT id FROM users WHERE email = 'ned@example.com'), 'organizer', 'active', ?)", db.now())
-    assert ned.get("/events/new").status_code == 302                               # a Free organizer: no events
-    with app.app_context():
-        db.run("UPDATE users SET plan = 'premium' WHERE email = 'ned@example.com'")
+    # an organizer seat brings the role's abilities, whatever the person's own plan (seats.py)
     assert '<option value="1">Example SCC</option>' in ned.get("/events/new").get_data(as_text=True)
+    assert 'value="markers"' in ned.get("/routes/new").get_data(as_text=True)      # the live-only types too
+    with app.app_context():
+        db.run("DELETE FROM club_members WHERE user_id = (SELECT id FROM users WHERE email = 'ned@example.com')")
+    assert ned.get("/events/new").status_code == 302                               # seat gone: Free again
+    assert 'value="markers"' not in ned.get("/routes/new").get_data(as_text=True)
     assert sue.post("/events/new", {"club_id": "1", "route_id": rid, "title": "T"}).status_code == 302
 
 

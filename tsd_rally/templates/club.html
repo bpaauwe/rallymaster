@@ -29,6 +29,15 @@
     <div><button class="primary">Add to the club</button></div>
    </form>
   </section>{% endif %}
+  {% if seats %}<section class="card seats-card" id="seats">
+   <div class="row between base"><h2 style="margin:0">Seats</h2><span class="badge plain">{{ seats.level.name if seats.level else '' }} level</span></div>
+   <div class="seat-bars">{% for r in seats.rows %}
+    <div class="seat-bar{{ ' over' if r.over else ' full' if r.full }}"><b>{{ r.name|capitalize }}s: {{ r.used }} of {{ r.limit if r.limit is not none else 'unlimited' }}</b>
+     {% if r.limit %}<div class="track" aria-hidden="true"><div class="fill" style="width:{{ [100, (100 * r.used / r.limit)|round|int]|min }}%"></div></div>{% endif %}
+     <span class="tiny muted">{% if r.over %}Over the limit: no new {{ r.name }}s until there's room{% elif r.full %}All in use{% elif r.limit is not none %}{{ r.limit - r.used }} free{% endif %}</span></div>{% endfor %}
+   </div>
+   <p class="small muted" style="margin:0">Whoever holds an admin or organizer seat can do everything that role can, including events and live route types, whatever their own plan. {% if seats.extra_admins or seats.extra_organizers %}Includes add-on seats. {% endif %}Ask CarRallys to change the level or add seats.</p>
+  </section>{% endif %}
   <section class="card">
    <h2>Members</h2>
    <div class="scroll"><table class="list" style="min-width:560px">

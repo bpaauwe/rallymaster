@@ -51,11 +51,18 @@ def is_premium(user):
     return plan(user) == "premium"
 
 
+def has_seat(user):
+    """An admin or organizer seat in a Club account gives that role's abilities whatever the person's own
+    plan (seats.py); losing the seat, their own plan applies again."""
+    import seats
+    return seats.holds_seat(user)
+
+
 def kinds_for(user):
-    """The route types this person may create or copy into."""
+    """The route types this person may create or copy into: the live-only ones with Premium or a club seat."""
     if user is None:
         return ("tsd", "drive")             # the editor without an account: paper sheets only
-    return PAPER_KINDS + (PREMIUM_KINDS if is_premium(user) else ())
+    return PAPER_KINDS + (PREMIUM_KINDS if is_premium(user) or has_seat(user) else ())
 
 
 def can_create_kind(user, kind):
@@ -64,7 +71,7 @@ def can_create_kind(user, kind):
 
 def can_print_route(route, user, can_edit):
     """Clue trails and course markers are view only below Premium (they only run live)."""
-    return can_edit or route["kind"] not in PREMIUM_KINDS or is_premium(user)
+    return can_edit or route["kind"] not in PREMIUM_KINDS or is_premium(user) or has_seat(user)
 
 
 def can_copy_route(route, user):
@@ -100,14 +107,14 @@ def personal_club(user, create=False):
 
 
 def event_clubs(user):
-    """Clubs this person can create events for: Club accounts where they're an admin, or an organizer with
-    Premium, and their personal club. Site admins: every Club account they belong to."""
+    """Clubs this person can create events for: Club accounts where they hold an admin or organizer seat
+    (whatever their own plan), and with Premium their personal club."""
     if user is None:
         return []
     rows = db.all("SELECT c.*, m.role FROM clubs c JOIN club_members m ON m.club_id = c.id "
                   "WHERE m.user_id = ? AND m.status = 'active' AND m.role IN ('admin', 'organizer') "
                   "AND c.plan = 'club' ORDER BY c.name", user["id"])
-    out = [c for c in rows if c["role"] == "admin" or is_premium(user)]
+    out = list(rows)
     mine = personal_club(user)
     if mine and is_premium(user):
         out.append(mine)
@@ -115,13 +122,13 @@ def event_clubs(user):
 
 
 def can_create_events(user):
-    """Premium members (for themselves) and the admins and Premium organizers of Club accounts."""
+    """Premium members (for themselves) and the seat holders (admins and organizers) of Club accounts."""
     return is_premium(user) or bool(event_clubs(user))
 
 
 def can_be_organizer(user):
-    """A club's organizers create its events, which is a Premium ability."""
-    return is_premium(user)
+    """Anyone can hold an organizer seat: the seat brings the abilities (seats.py)."""
+    return user is not None
 
 
 PUBLIC_CLUBS_SQL = "personal_user_id IS NULL"     # clubs to list: not the personal ones

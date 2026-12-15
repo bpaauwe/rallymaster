@@ -258,7 +258,75 @@ def club_list():
         "(SELECT group_concat(u.name, ', ') FROM club_members m JOIN users u ON u.id = m.user_id "
         " WHERE m.club_id = c.id AND m.role = 'admin' AND m.status = 'active') AS admins "
         "FROM clubs c WHERE c.personal_user_id IS NULL ORDER BY c.name")
-    return render_template("admin_clubs.html", club_rows=rows, CLUB_PLANS=plans.CLUB_PLANS)
+    import seats
+    rows = [dict(r, seats=seats.summary(r)) for r in rows]
+    return render_template("admin_clubs.html", club_rows=rows, CLUB_PLANS=plans.CLUB_PLANS, levels=seats.levels(),
+                           level_use={r["level"]: r["n"] for r in db.all(
+                               "SELECT level, COUNT(*) AS n FROM clubs WHERE plan = 'club' AND personal_user_id IS NULL GROUP BY level")})
+
+
+@bp.route("/clubs/seats", methods=["POST"])
+@site_admin_required
+def club_seats():
+    """A Club account's level and add-on seats (set here until the site takes payments). Lowering them
+    keeps everyone who has a seat; it only stops new ones past the limit."""
+    import seats
+    f = request.form
+    club = db.one("SELECT * FROM clubs WHERE id = ? AND personal_user_id IS NULL", f.get("club_id", type=int))
+    if club is None or not db.one("SELECT 1 FROM club_levels WHERE key = ?", f.get("level", "")):
+        abort(404)
+    extra = lambda k: max(0, min(999, f.get(k, type=int) or 0))
+    db.update("clubs", "id = ?", [club["id"]], level=f["level"], extra_admins=extra("extra_admins"),
+              extra_organizers=extra("extra_organizers"))
+    s = seats.summary(db.one("SELECT * FROM clubs WHERE id = ?", club["id"]))
+    msg = f"{club['name']}: {s['level']['name'] if s and s['level'] else f['level']} level." if s else f"{club['name']}: saved."
+    over = [r for r in (s["rows"] if s else []) if r["over"]]
+    if over:
+        msg += " " + "; ".join(f"{r['used']} {r['name']}s for {r['limit']} seats" for r in over) + \
+               ": everyone keeps their role, but no new ones until there's room."
+    flash(msg)
+    return redirect(url_for("admin.club_list") + f"#club-{club['id']}")
+
+
+@bp.route("/clubs/levels", methods=["POST"])
+@site_admin_required
+def club_levels():
+    """The Club account levels: save (name, seats, price note, order), add, or delete an unused one.
+    Blank seats mean unlimited."""
+    import re as _re
+    f, action = request.form, request.form.get("action")
+    seats_of = lambda k: None if not (f.get(k) or "").strip() else max(0, min(999, f.get(k, type=int) or 0))
+    if action == "add":
+        name = (f.get("name") or "").strip()[:40]
+        key = _re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:30]
+        if not name or not key:
+            flash("Give the level a name.")
+        elif db.one("SELECT 1 FROM club_levels WHERE key = ? OR name = ?", key, name):
+            flash(f"There's already a {name} level.")
+        else:
+            top = db.one("SELECT COALESCE(MAX(sort), 0) AS s FROM club_levels")["s"]
+            db.insert("club_levels", key=key, name=name, admins=seats_of("admins"), organizers=seats_of("organizers"),
+                      price=(f.get("price") or "").strip()[:60], sort=top + 10)
+            flash(f"Added the {name} level.")
+    elif action in ("save", "delete"):
+        lv = db.one("SELECT * FROM club_levels WHERE key = ?", f.get("key", ""))
+        if lv is None:
+            abort(404)
+        if action == "save":
+            db.update("club_levels", "key = ?", [lv["key"]], name=(f.get("name") or lv["name"]).strip()[:40],
+                      admins=seats_of("admins"), organizers=seats_of("organizers"), price=(f.get("price") or "").strip()[:60],
+                      sort=f.get("sort", type=int) if (f.get("sort") or "").strip().lstrip("-").isdigit() else lv["sort"])
+            flash(f"Saved the {lv['name']} level.")
+        elif db.one("SELECT 1 FROM clubs WHERE level = ?", lv["key"]):
+            flash(f"Clubs are on the {lv['name']} level: move them to another level first.")
+        elif db.one("SELECT COUNT(*) AS n FROM club_levels")["n"] <= 1:
+            flash("Keep at least one level.")
+        else:
+            db.run("DELETE FROM club_levels WHERE key = ?", lv["key"])
+            flash(f"Deleted the {lv['name']} level.")
+    else:
+        abort(400)
+    return redirect(url_for("admin.club_list") + "#levels")
 
 
 @bp.route("/clubs/plan", methods=["POST"])

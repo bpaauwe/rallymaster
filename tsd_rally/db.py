@@ -614,6 +614,8 @@ def init(app):
         activity.migrate(con)
         regions.migrate(con)
         plans.migrate(con)
+        import seats
+        seats.migrate(con)
         stages.migrate(con)
         stopstore.migrate(con)
         con.commit()

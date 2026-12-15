@@ -364,8 +364,10 @@ def register_sheet_routes(app):
 
     @app.route("/about")
     def about():
-        """About CarRallys. PLACEHOLDER text until the page is written."""
-        return render_template("about.html")
+        """About CarRallys. PLACEHOLDER text until the page is written; the Club account levels and their
+        (placeholder) prices come from the database (seats.py)."""
+        import seats
+        return render_template("about.html", club_levels=seats.levels())
 
     @app.route("/favicon.ico")
     def favicon():

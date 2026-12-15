@@ -22,10 +22,17 @@
    <div><h3>Premium</h3><p class="small muted">$x.xx a month</p><ul class="small">
     <li>Everything in Free</li><li>Create and run events, your own or your club's</li>
     <li>Live events on the teams' phones</li><li>Clue trails and course marker rallies</li></ul></div>
-   <div><h3>Club account</h3><p class="small muted">$xxx.xx a year</p><ul class="small">
-    <li>Club admins manage members and their roles</li><li>Club routes and club events</li>
-    <li>Coming later: event registration and payments, schedules, club branding</li></ul></div>
+   <div><h3>Club account</h3><p class="small muted">{{ club_levels[0].price if club_levels else '' }}{% if club_levels|length > 1 %} and up{% endif %}</p><ul class="small">
+    <li>Administrator and organizer seats: whoever holds one can do everything that role can, whatever their own plan</li>
+    <li>Club routes and club events</li><li>Coming later: event registration and payments, schedules, club branding</li></ul></div>
   </div>
+  {% if club_levels %}<h3 style="margin:22px 0 8px">Club account levels</h3>
+  <div class="scroll"><table class="list" style="min-width:420px"><thead><tr><th>Level</th><th>Administrators</th><th>Organizers</th><th>Price</th></tr></thead><tbody>
+   {% for lv in club_levels %}<tr><td><strong>{{ lv.name }}</strong></td><td>{{ lv.admins if lv.admins is not none else 'Unlimited' }}</td>
+    <td>{{ lv.organizers if lv.organizers is not none else 'Unlimited' }}</td><td>{{ lv.price }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="small muted" style="margin:8px 0 0">More seats can be added to any level. Someone given a seat who has no account gets a free one.</p>
+  {% endif %}
  </section>
  <p class="row"><a class="btn primary" href="{{ url_for('library.index') }}">Explore routes</a><a class="btn" href="{{ url_for('tutorial') }}">How it works</a></p>
 </div>

@@ -8,6 +8,7 @@ from flask import Blueprint, Response, abort, flash, g, redirect, render_templat
 import auth
 import db
 import perms
+import seats
 import sheet
 
 bp = Blueprint("clubs", __name__)
@@ -97,7 +98,7 @@ def club(slug):
                          "u.id = m.user_id WHERE m.club_id = ? AND m.status = 'pending' ORDER BY m.joined_at", c["id"])
     mine = g.user and db.one("SELECT * FROM club_members WHERE club_id = ? AND user_id = ?", c["id"], g.user["id"])
     n_routes = db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_club_id = ?", c["id"])["n"]
-    return render_template("club.html", club=c, role=role, admin=admin, organizer=perms.is_organizer(g.user, c["id"]),
+    return render_template("club.html", club=c, role=role, admin=admin, seats=seats.summary(c) if admin else None, organizer=perms.is_organizer(g.user, c["id"]),
                            site_admin=perms.is_site_admin(g.user), member_roles=member_roles(g.user),
                            members=members, pending=pending, mine=mine, n_routes=n_routes, ROLES=ROLES,
                            gis=gi_versions(c["id"]) if role or admin else [], MAX_GI=MAX_GI,
@@ -128,7 +129,10 @@ def invite_or_add(club, name, email, role):
     if not auth.EMAIL_RE.fullmatch(email):
         return "Enter a valid email address."
     user = db.one("SELECT * FROM users WHERE email = ?", email)
-    if user is None:
+    no_seat = seats.check(club, user["id"] if user else None, role)
+    if no_seat:
+        return no_seat
+    if user is None:                       # a free account, invited: the seat brings the role's abilities
         user = auth.create_invited_user(name.strip(), email)
         add_member(club, user, role)
         problem = auth.send_invite(user, club["name"])
@@ -174,7 +178,9 @@ def members(slug):
     if action == "role" and f.get("role") not in member_roles(g.user):
         flash("Only a site admin can make someone a club admin.")
         return redirect(url_for("clubs.club", slug=slug))
-    if action == "approve":
+    if action == "approve" and seats.check(c, uid, m["role"]):
+        flash(seats.check(c, uid, m["role"]))
+    elif action == "approve":
         db.update("club_members", "club_id = ? AND user_id = ?", [c["id"], uid], status="active", joined_at=db.now())
         flash("Member approved.")
     elif action in ("decline", "remove"):
@@ -184,8 +190,11 @@ def members(slug):
             db.run("DELETE FROM club_members WHERE club_id = ? AND user_id = ?", c["id"], uid)
             flash("Request declined." if action == "decline" else "Member removed from the club.")
     elif action == "role" and f.get("role") in ROLES:
+        no_seat = seats.check(c, uid, f["role"])
         if m["role"] == "admin" and f["role"] != "admin" and _admins(c["id"]) <= 1:
             flash("A club needs at least one admin. Make someone else an admin first.")
+        elif no_seat:
+            flash(no_seat)
         else:
             db.update("club_members", "club_id = ? AND user_id = ?", [c["id"], uid], role=f["role"])
             flash("Role changed.")
