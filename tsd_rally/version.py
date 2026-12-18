@@ -14,6 +14,10 @@ capture and photo; card stops; questions; markers with their direction). 1.2.2 f
 Change route type pages, which now say what will change before the copy is made. 1.3.0 adds TSD
 rallies timed and scored by Car Rallys instead of Richta: checkpoint kinds and messages, the Checkpoints
 editor, each team's phone timing its car by GPS, the live board, results by class with ties, throw-outs
-and times set by hand, car zero time with CZT out points, and test runs for pre-run teams.
+and times set by hand, car zero time with CZT out points, and test runs for pre-run teams. 1.3.1
+starts Route details closed when editing a saved route, drops the author from the route library
+listings, offers only TSD rally and Group drive in the editor to people not in a club, renames "Make
+sheets" to "Make routes", removes the editor's Tutorial link, and fixes the stop editors' map, which
+jumped into view as a typed position was saved, so the first tap on Save missed.
 """
-VERSION = "1.3.0"
+VERSION = "1.3.1"
