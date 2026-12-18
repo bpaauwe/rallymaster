@@ -1,10 +1,11 @@
 {# The editor's route mode: Save buttons and the route's details. Every field belongs to the
    editor's #route-form (form="route-form"), so Save sends the route text and details together. #}
+{% from '_region_picker.html' import region_picker %}
 {% set save_url = url_for('library.save_route', rid=route.id) if route else url_for('library.new_route') %}
 <div class="savebar">
  <div>
   {% set back = back_to_event(route.id) if route else None %}
-  <span class="crumb">{% if back %}<a href="{{ back.url }}">&larr; Back to the event: {{ back.title }}</a>{% else %}<a href="{{ url_for('events.dashboard') }}">My routes</a> / {{ 'editing' if route else 'new route' }}{% endif %}</span>
+  <span class="crumb">{% if back %}<a href="{{ back.url }}">&larr; Back to the event: {{ back.title }}</a>{% else %}<a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / {{ 'editing' if route else 'new route' }}{% endif %}</span>
   <strong>{{ r.name or 'New route' }}</strong>
   <span class="state" id="save-state">{% if route %}Saved as version {{ version.number }} · {{ route.updated_at[:16] }} UTC{% else %}Not saved yet{% endif %}</span>
   {% if used_by_events %}<span class="state"> · version {{ version.number }} is used by {{ used_by_events }} event{{ '' if used_by_events == 1 else 's' }}, so saving a change makes a new version</span>{% endif %}
@@ -33,6 +34,9 @@
   <label class="f"><span>Difficulty</span><select name="difficulty" form="route-form"><option value="">Not set</option>{% for d in DIFFICULTIES %}<option value="{{ d }}"{% if r.difficulty == d %} selected{% endif %}>{{ d|capitalize }}</option>{% endfor %}</select></label>
   <label class="f wide"><span>Attribution notes <span style="font-weight:400">(optional)</span></span><input name="attribution_note" form="route-form" value="{{ r.attribution_note }}" placeholder="First run as the 1998 Autumn Classic"><span class="hint" style="margin:0">Co-authors, the original event, where it came from.</span></label>
   <label class="f"><span>Tags</span><input name="tags" form="route-form" value="{{ r.tags }}" placeholder="scenic, twisty, novice-friendly"></label>
+  <div class="f full"><span style="font-weight:600">Route photo</span>
+   {% if route %}{% from '_route_photo.html' import photo_control %}{{ photo_control(route) }}
+   {% else %}<span class="hint" style="margin:0">Save the route first, then add its photo here.</span>{% endif %}</div>
   <label class="f full"><span>Description</span><textarea class="prose" name="description" form="route-form" rows="4" placeholder="What the route is like: roads, scenery, who it suits">{{ r.description }}</textarea>
    <span class="hint" style="margin:0">A blank line starts a paragraph, &ldquo;- &rdquo; starts a bullet, and **bold** and *italic* work. The first lines show in the library.</span></label>
   <label class="f"><span>Distance (miles)</span><input name="distance" form="route-form" inputmode="decimal" value="{{ '%g'|format(r.distance) if r.distance is not none else '' }}" placeholder="{{ '%.2f'|format(worked_out.distance) if worked_out.distance is not none else '' }}">
@@ -48,6 +52,12 @@
     <label class="f"><span>Towns</span><input name="area_towns" form="route-form" value="{{ r.area_towns }}" placeholder="Shingle Springs, Placerville"></label>
     <label class="f wide"><span>Finish address</span><input name="end_address" form="route-form" value="{{ r.end_address }}" placeholder="Place, street address, town"></label>
     <label class="f"><span>Counties</span><input name="area_counties" form="route-form" value="{{ r.area_counties }}" placeholder="El Dorado"></label>
+    <div class="f full rg-field"><span id="rg-label">Regions</span>
+     {{ region_picker(region_tree, route_region_ids, empty='No regions yet', form='route-form') }}
+     {% if route %}<div class="rg-suggest" data-suggest-url="{{ url_for('library.suggest_regions', rid=route.id) }}">
+      <button type="button" class="btn small" data-suggest>Suggest from the route's positions</button>
+      <span class="rg-sugs" data-sugs aria-live="polite"></span></div>{% endif %}
+     <span class="hint" style="margin:0">Where the route runs, for searching: as many as it passes through, as specific as you like.{% if not route %} Once the route is saved, its positions can suggest them.{% endif %}</span></div>
     <label class="f full"><span>Area description</span><input name="area_note" form="route-form" value="{{ r.area_note }}" placeholder="Sierra foothills, south of Hwy 50"><span class="hint" style="margin:0">Searchable, along with the towns, counties and addresses.</span></label>
    </div>
   </fieldset>

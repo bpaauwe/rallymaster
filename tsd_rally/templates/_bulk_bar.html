@@ -1,3 +1,4 @@
+{% from '_region_picker.html' import region_picker %}
 {# Bulk actions on the ticked routes. Needs: bulk_clubs (clubs the routes can be given to),
    bulk_back (where to come back to). The route checkboxes use form="bulk-form" name="route_ids". #}
 <form method="post" action="{{ url_for('bulk.bulk') }}" id="bulk-form" class="bulk-bar"
@@ -7,12 +8,17 @@
  <label class="vh" for="bulk-action">Action</label>
  <select id="bulk-action" name="action">
   <option value="">With the selected routes…</option>
+  <option value="regions">Set regions</option>
   <option value="club">Set the owning club</option>
   <option value="visibility">Set who can see them</option>
   <option value="kind">Change the route type</option>
   {% if g.user.is_site_admin %}<option value="owner">Give them to another owner</option>{% endif %}
   <option value="delete">Delete</option>
  </select>
+ <span data-for="regions" class="bulk-regions"><label class="vh" for="bulk-rmode">How</label>
+  <select id="bulk-rmode" name="region_mode"><option value="add">Add these regions</option><option value="replace">Replace their regions with these</option>
+   <option value="remove">Take these regions off</option></select>
+  {{ region_picker(region_tree(), [], empty='Choose regions') }}</span>
  <span data-for="club"><label class="vh" for="bulk-club">Club</label>
   <select id="bulk-club" name="club_id"><option value="">No club</option>{% for c in bulk_clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></span>
  <span data-for="visibility"><label class="vh" for="bulk-vis">Who can see them</label>
@@ -55,3 +61,4 @@
   sync();
 })();
 </script>
+<script src="{{ url_for('static', filename='region-picker.js') }}" defer></script>

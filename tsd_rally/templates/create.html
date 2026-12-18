@@ -1,0 +1,36 @@
+{% extends 'base.html' %}{% set nav = 'create' %}
+{% from '_icons.html' import icon %}
+{% block title %}Create - CarRallys{% endblock %}
+{% block hero %}
+<section class="hero hero-sm" aria-labelledby="hero-title"><div class="hero-in">
+ <h1 id="hero-title">What would you like to create?</h1>
+ <p>Choose the type of route or activity you want to build.</p>
+</div></section>
+{% endblock %}
+{% block main %}
+{# One card per route type, each starting a new route of that type. The plan badges follow the plans as
+   decided so far (Free: build and print; Premium: run live, plus clue trails and course markers); the
+   card of a type the member's plan doesn't create is shown, not linked (plans.kinds_for). #}
+{% set types = [
+ ('drive', 'nodes', 'Group Drive', 'Plan a driving route for a group.', 'Free'),
+ ('tsd', 'timer', 'TSD Rally', 'Time-speed-distance rally.', 'Free'),
+ ('photo', 'camera', 'Photo Rally', 'Find objects along a route.', 'Free*'),
+ ('hunt', 'clipboard', 'Q&A Rally', 'Answer questions along the route.', 'Free*'),
+ ('poker', 'cards', 'Poker Run', 'Collect cards at designated stops.', 'Free*'),
+ ('trail', 'steps', 'Clue Trail', 'Follow clues to discover locations.', 'Premium'),
+ ('markers', 'flag', 'Course Marker Rally', 'Build a course with designated course markers.', 'Premium'),
+] %}
+<div class="cr-grid">
+ {% for key, ic, title, what, plan in types if key in kind_keys %}
+ {% if key in my_kinds %}<a class="cr-card" href="{{ url_for('library.new_route', kind=key) }}">
+ {% else %}<div class="cr-card locked" aria-disabled="true">{% endif %}
+  {{ icon(ic, 'cr-ic') }}
+  <b>{{ title }}</b>
+  <span class="cr-what">{{ what }}</span>
+  <span class="cr-plan{{ ' premium' if plan == 'Premium' }}">{{ plan }}</span>
+  {% if key not in my_kinds %}<span class="cr-lock">Available with Premium</span>{% endif %}
+ {% if key in my_kinds %}</a>{% else %}</div>{% endif %}
+ {% endfor %}
+</div>
+<p class="cr-note">*Free membership includes the paper version: build the route and its stops and positions, then print the sheets to hand out to participants. Running an event live on the teams' phones is a Premium feature (and so is timing a TSD rally live), as are clue trails and course marker rallies.</p>
+{% endblock %}

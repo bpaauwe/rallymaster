@@ -9,9 +9,9 @@ def test_new_event_page(app, client, make_club):
     dash = bob.get("/dashboard").get_data(as_text=True)
     assert '<a class="btn primary" href="/routes/new">+ New route</a>' in dash
     assert '>New route</a>' not in dash.split('<nav class="sn-links"')[1].split("</nav>")[0]     # not in the top menu
-    assert "Find a route, run it again or copy it and adapt to your own event." in bob.get("/").get_data(as_text=True)
+    home = bob.get("/").get_data(as_text=True)          # the home page: no intro line and no New route button
     anon = client().get("/").get_data(as_text=True)
-    assert "Search our public list of rally routes for free." in anon and "run it again" not in anon
+    assert "run it again" not in home and "Search our public list" not in anon and '+ New route</a>' not in home
     assert '<a class="btn primary" href="/events/new">+ New event</a>' in dash and 'id="new-event"' not in dash
     page = bob.get("/events/new").get_data(as_text=True)
     assert "<h1" in page and "New event" in page and f'<option value="{rid}" data-live="0">Autumn Classic (v1, TSD rally)' in page
@@ -26,23 +26,23 @@ def test_new_event_page(app, client, make_club):
 
 
 def test_only_organizers_get_the_page(app, client, make_club):
-    amy = client().signup("Amy", "amy@example.com")
+    amy = client().signup("Amy", "amy@example.com", plan="free")       # Free, in no club: no events
     r = amy.get("/events/new")
     assert r.status_code == 302 and "+ New event" not in amy.get("/dashboard").get_data(as_text=True)
 
 
 def test_tutorials_have_the_top_menu(app, client):
     page = client().get("/tutorial/markers").get_data(as_text=True)
-    assert '<header class="sn-bar">' in page and 'aria-current="page">Tutorial</a>' in page and "Back to the app" not in page
+    assert '<header class="sn-bar">' in page and 'aria-current="page">How it Works</a>' in page and "Back to the app" not in page
     assert '<a href="/tutorial">&larr; All tutorials</a>' in page
     bob = client().signup("Bob", "bob@example.com")
-    assert '>My routes &amp; events</a>' in bob.get("/tutorial").get_data(as_text=True)
+    assert '>My Dashboard</a>' in bob.get("/tutorial").get_data(as_text=True)
 
 
 def test_the_site_version_shows_only_on_site_admin(app, client, master):
     import version
     for url in ("/admin/users", "/admin/clubs", "/admin/routes"):
-        assert f"Car Rallys version {version.VERSION}" in master.get(url).get_data(as_text=True)
+        assert f"CarRallys version {version.VERSION}" in master.get(url).get_data(as_text=True)
     assert version.VERSION not in master.get("/dashboard").get_data(as_text=True)
     bob = client().signup("Bob", "bob@example.com")
     assert version.VERSION not in bob.get("/dashboard").get_data(as_text=True)

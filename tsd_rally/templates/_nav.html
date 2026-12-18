@@ -1,20 +1,39 @@
 <header class="sn-bar">
- <a class="sn-brand" href="{{ url_for('library.index') }}"><img src="{{ url_for('static', filename='brand-logo.png') }}" alt="Car Rallys" width="149" height="44"></a>
+ <a class="sn-brand" href="{{ url_for('library.index') }}"><img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="CarRallys" width="149" height="44"></a>
+ <button type="button" class="sn-toggle" aria-expanded="false" aria-controls="sn-menu" aria-label="Menu">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="sn-open-ic" d="M4 7h16M4 12h16M4 17h16"/><path class="sn-close-ic" d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <div class="sn-menu" id="sn-menu">
  <nav class="sn-links" aria-label="Main">
-  <a href="{{ url_for('library.index') }}"{% if nav == 'library' %} aria-current="page"{% endif %}>Route library</a>
-  {# Signed in, a new route starts from My routes & events (+ New route), so the route editor sits under it #}
-  {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'editor') %} aria-current="page"{% endif %}>My routes &amp; events</a>
-  {% else %}<a href="{{ url_for('editor') }}"{% if nav == 'editor' %} aria-current="page"{% endif %}>Make routes</a>{% endif %}
-  <a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>Tutorial</a>
-  {% if g.user and g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
+  {# Explore is the route library's list, the same as Browse all routes; the logo goes to the home page #}
+  <a href="{{ url_for('library.index', q='') }}"{% if nav == 'library' and request.args %} aria-current="page"{% endif %}>Explore</a>
+  {# Signed in, Create offers the route types (/create); signed out, it invites them to join #}
+  <a href="{{ url_for('create') if g.user else url_for('auth.login', tab='signup') }}"{% if nav in ('editor', 'create') %} aria-current="page"{% endif %}>Create</a>
+  {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'events') %} aria-current="page"{% endif %}>My Dashboard</a>
+  {% else %}<a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>How it Works</a>{% endif %}
+  <a href="{{ url_for('about') }}"{% if nav == 'about' %} aria-current="page"{% endif %}>About</a>
  </nav>
  <div class="sn-user">
-  {% if g.user %}<span>{{ g.user.name }}</span>
-  <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>
+  {% if g.user %}
+  <div class="sn-acct">
+   <button type="button" class="sn-avatar" aria-expanded="false" aria-controls="sn-acct-menu" aria-label="Your account: {{ g.user.name }}" title="{{ g.user.name }}">
+    {# the profile picture (avatar.py), or the initials #}
+    {% if avatar_url(g.user) %}<img src="{{ avatar_url(g.user) }}" alt="" data-my-avatar>{% else %}<span aria-hidden="true" data-my-avatar>{{ avatar_initials(g.user) }}</span>{% endif %}
+   </button>
+   <div class="sn-acct-menu" id="sn-acct-menu">
+    <div class="sn-acct-who"><b>{{ g.user.name }}</b><span>{{ g.user.email }}</span></div>
+    <a href="{{ url_for('avatar.account') }}"{% if nav == 'account' %} aria-current="page"{% endif %}>My account</a>
+    <a class="sn-dup" href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'events') %} aria-current="page"{% endif %}>My Dashboard</a>
+    <a href="{{ url_for('tutorial') }}"{% if nav == 'tutorial' %} aria-current="page"{% endif %}>How it Works</a>
+    {% if g.user.is_site_admin %}<a href="{{ url_for('admin.users') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>Site admin</a>{% endif %}
+    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sign out</button></form>
+   </div>
+  </div>
   {% else %}<a class="sn-btn" href="{{ url_for('auth.login', next=request.full_path if request.method == 'GET' else None) }}">Sign in</a>
-  <a class="sn-btn sn-primary" href="{{ url_for('auth.login', tab='signup') }}">Create account</a>{% endif %}
+  <a class="sn-btn sn-primary" href="{{ url_for('auth.login', tab='signup') }}">Join Free</a>{% endif %}
+ </div>
  </div>
 </header>
+<script src="{{ url_for('static', filename='nav.js') }}" defer></script>
 {% if g.user and not g.user.email_verified_at %}<div class="sn-verify" role="note">
  <span>Confirm your email address ({{ g.user.email }}) to make routes public. Use the link in the email we sent you.</span>
  <form method="post" action="{{ url_for('auth.resend_verification') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

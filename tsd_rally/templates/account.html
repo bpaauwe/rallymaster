@@ -1,0 +1,32 @@
+{% extends 'base.html' %}{% set nav = 'account' %}
+{% block title %}My account - CarRallys{% endblock %}
+{% from '_avatar.html' import avatar %}
+{# My account (avatar.py): the profile picture and the name other members see. #}
+{% block main %}
+<section class="card acct">
+ <h1>My account</h1>
+ <div class="acct-photo" data-avatar-form data-url="{{ url_for('avatar.photo') }}" data-csrf="{{ csrf_token() }}">
+  <span class="acct-big" data-preview>{{ avatar(g.user, 120) }}</span>
+  <div class="acct-ctl">
+   <h2>Profile picture</h2>
+   <p class="small muted">Shown in the menu and to other members in club member lists. It's cropped square from the middle; location and camera details are removed.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap">
+    <label class="btn">{{ 'Change picture' if g.user.photo else 'Choose a picture' }}<input type="file" accept="image/jpeg,image/png,image/webp" class="vh" data-file aria-label="Profile picture"></label>
+    <button type="button" data-remove{% if not g.user.photo %} hidden{% endif %}>Remove</button>
+   </div>
+   <p class="small" data-status aria-live="polite"></p>
+  </div>
+ </div>
+ <form method="post" class="acct-name">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="f"><span>Name</span><input name="name" value="{{ g.user.name }}" maxlength="80" required autocomplete="name"></label>
+  <button class="primary">Save name</button>
+ </form>
+ <dl class="acct-facts small">
+  <div><dt>Email</dt><dd>{{ g.user.email }}</dd></div>
+  <div><dt>Plan</dt><dd>{{ 'Premium' if g.user.plan == 'premium' else 'Free' }} · <a href="{{ url_for('about') }}#membership">Plans</a></dd></div>
+  <div><dt>Password</dt><dd><a href="{{ url_for('auth.forgot') }}">Change it with an email link</a></dd></div>
+ </dl>
+</section>
+<script src="{{ url_for('static', filename='avatar.js') }}" defer></script>
+{% endblock %}

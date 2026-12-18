@@ -1,4 +1,4 @@
-# Car Rallys
+# CarRallys
 
 A small Flask web app that turns a time-speed-distance (TSD) rally route, typed or pasted as plain text, into printable **participant instructions**, **rally master sheets** and **measure sheets**. Edit the text, regenerate, and every time recalculates. It also makes untimed instruction sheets for **group drives**.
 
@@ -120,7 +120,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `tests/` (repository root) | Tests for accounts, the library, clubs, events, sharing, stops, route conversion, live events and the run page; `tests/js/sw_test.js` tests the service worker with Node (run by pytest when Node is installed) |
 | `trail.py`, `templates/places.html`, `static/place-stop.js` | Clue trails: the Places editor (clue and photo, what's shown when found, how it's found, check question, hint, points, radius, position; the first place is the start, the last the finish) |
 | `trail_play.py`, `templates/play/trail.html`, `static/trail.js` | Clue trails on the day: each team's order, one clue at a time, We've found it (radius and check question), automatic places, the way to the finish, claims held without signal, hints and maps; the event's Clue trail rules (order, points, help costs); the board's trail rows, marking a place found by hand (`templates/trail_team.html`), results and the place summary (`templates/trail_results.html`) |
-| `static/lists.js` | My routes & events: search, filters and the scrolling box for long event and route lists (the filters are remembered per account) |
+| `static/lists.js` | My Dashboard: search, filters and the scrolling box for long event and route lists (the filters are remembered per account) |
 | `version.py` | The site's version (`VERSION`), shown only on the Site admin pages; raise it with each release you deploy |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
 | `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from demo events of each type: `python tsd_rally/tools/screenshots.py` (`--only markers`, `trail`, `area`, `routes`, `drive` or `measure` for one set). It needs Playwright and Pillow. |

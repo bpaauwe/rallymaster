@@ -1,0 +1,20 @@
+{# The region picker (static/region-picker.js): a button that opens continent > country > region >
+   subregion, to tick any number of them. Ticking one takes in everything inside it; ticking something
+   inside a ticked one replaces it with the more specific choice.
+   tree: regions.picker_data(); selected: region ids; form: the form the inputs belong to (the editor's
+   fields sit outside it); submit: search as soon as Done is pressed (the library search). #}
+{% from '_icons.html' import icon %}
+{% macro region_picker(tree, selected, empty='All regions', form=none, submit=false, label='Regions') %}
+<div class="rgp" data-region-picker data-empty="{{ empty }}"{% if submit %} data-submit{% endif %}{% if form %} data-form="{{ form }}"{% endif %}>
+ <script type="application/json" data-tree>{{ tree|tojson }}</script>
+ <button type="button" class="rgp-open" aria-haspopup="dialog" aria-expanded="false">{{ icon('pin') }}<span class="rgp-sum" data-summary>{{ empty }}</span>{{ icon('chevron') }}</button>
+ <span data-inputs hidden>{% for i in selected %}<input type="hidden" name="region" value="{{ i }}"{% if form %} form="{{ form }}"{% endif %}>{% endfor %}</span>
+ {% if form %}<input type="hidden" name="regions_sent" value="1" form="{{ form }}">{% endif %}
+ <div class="rgp-panel" role="dialog" aria-label="Choose {{ label|lower }}" hidden>
+  <div class="rgp-top"><b>Choose {{ label|lower }}</b><span class="rgp-chips" data-chips></span></div>
+  <div class="rgp-cols" data-cols></div>
+  <div class="rgp-foot"><span class="tiny muted">Tick any number. A region takes in everything inside it.</span>
+   <span class="rgp-btns"><button type="button" data-clear>Clear</button><button type="button" class="primary" data-done>{{ 'Search' if submit else 'Done' }}</button></span></div>
+ </div>
+</div>
+{% endmacro %}

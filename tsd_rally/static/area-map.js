@@ -12,9 +12,9 @@
   }
   const map = L.map(box, { scrollWheelZoom: false });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
-  L.rectangle([[s, w], [n, e]], { color: '#64748b', weight: 2, dashArray: '2 5', fill: false, interactive: false }).addTo(map);
+  L.rectangle([[s, w], [n, e]], { color: '#6b7280', weight: 2, dashArray: '2 5', fill: false, interactive: false }).addTo(map);
   const input = document.getElementById('area-margin');
-  const outer = L.rectangle(widen(parseFloat(input.value) * d.per), { color: '#1d4ed8', weight: 3, dashArray: '8 6', fillOpacity: 0.05 }).addTo(map);
+  const outer = L.rectangle(widen(parseFloat(input.value) * d.per), { color: '#1f5f93', weight: 3, dashArray: '8 6', fillOpacity: 0.05 }).addTo(map);
   d.points.forEach(([k, lat, lon]) => L.marker([lat, lon], {
     icon: L.divIcon({ className: 'area-stop', html: k, iconSize: [26, 20] }), title: k, keyboard: false }).addTo(map));
   map.fitBounds(outer.getBounds(), { padding: [12, 12] });

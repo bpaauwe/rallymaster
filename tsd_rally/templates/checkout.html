@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% set nav = '' %}
+{% block title %}{{ 'Premium' if plan == 'premium' else 'Club account' }} - CarRallys{% endblock %}
+{% block main %}
+<section class="card stack" style="gap:14px;padding:28px;max-width:620px;margin:24px auto">
+  <p class="tiny muted" style="margin:0;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Checkout</p>
+  <h1 style="margin:0">{% if plan == 'premium' %}Premium{% else %}Club account{% if level %}: {{ level.name }}{% endif %}{% endif %}</h1>
+  <p class="muted" style="margin:0">{% if plan == 'premium' %}{{ premium_price }}{% elif level %}{{ level.price }} · {{ level.admins if level.admins is not none else 'Unlimited' }} administrator and {{ level.organizers if level.organizers is not none else 'unlimited' }} organizer seats{% endif %}</p>
+  <div class="notice" role="status" style="margin:0">
+   <strong>Not available yet.</strong> CarRallys doesn't take payments yet, so {{ 'Premium' if plan == 'premium' else 'a Club account' }} can't be bought here.
+   {% if already %}Your account already has Premium.{% else %}Your account is on Free for now, and nothing has been charged.{% endif %}
+  </div>
+  {% if plan == 'club' %}<p class="small" style="margin:0">Until then, a site admin can set up a Club account for your club. Their club admins and organizers get their role's abilities whatever their own plan.</p>
+  {% elif not already %}<p class="small" style="margin:0">On Free you can build and print your own group drives, TSD rallies, photo rallies, Q&amp;A rallies and poker runs, and help at your clubs' events.</p>{% endif %}
+  <p class="row" style="margin:4px 0 0"><a class="btn primary" href="{{ next }}">Continue</a><a class="btn" href="{{ url_for('about') }}#membership">Compare plans</a></p>
+</section>
+{% endblock %}

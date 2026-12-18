@@ -1,4 +1,4 @@
-"""Due times for a TSD rally timed by Car Rallys (1.3.0; docs/design/live-events.md, Phase 9).
+"""Due times for a TSD rally timed by CarRallys (1.3.0; docs/design/live-events.md, Phase 9).
 
 The route's perfect times come from tsd.compute(). Each car is then due at each checkpoint at a time of its
 own:

@@ -33,7 +33,7 @@ RESET_MAX_AGE = 2 * 3600
 # post to them (including ones without an account) carry no token.
 # run.mark, run.answer and run.fixes take JSON from a phone's offline queue, possibly long after the
 # page was loaded; each accepts only an application/json body, which a form on another site can't send (run.py).
-CSRF_EXEMPT = {"generate", "pdf", "export_csv", "run.mark", "run.answer", "run.fixes", "run.trail_start", "run.trail_found",
+CSRF_EXEMPT = {"generate", "pdf", "export_csv", "library.print_map", "library.paper_sheet", "library.paper_pdf", "run.mark", "run.answer", "run.fixes", "run.trail_start", "run.trail_found",
                "run.trail_lost", "run.trail_help", "tsd_live.phone_out", "tsd_live.phone_times", "tsd_live.phone_start", "tsd_live.phone_restart"}   # JSON only: no other site can send it
 
 
@@ -91,8 +91,8 @@ def send_invite(user, where):
     them, e.g. 'Example SCC'."""
     token = _serializer("invite").dumps({"uid": user["id"], "ph": user["password_hash"][-16:]})
     link = url_for("auth.welcome", token=token, _external=True)
-    return send_mail(user["email"], "You have a Car Rallys account",
-                     f"Hello {user['name']},\n\nAn account on Car Rallys was made for you ({where}). "
+    return send_mail(user["email"], "You have a CarRallys account",
+                     f"Hello {user['name']},\n\nAn account on CarRallys was made for you ({where}). "
                      f"To choose your password and sign in, open:\n\n{link}\n\nThe link works for 7 days. "
                      "After that, use \"Forgot password\" on the sign-in page.\n", link)
 
@@ -180,7 +180,7 @@ def _serializer(salt):
 def send_verification(user):
     token = _serializer("verify").dumps({"uid": user["id"], "email": user["email"]})
     link = url_for("auth.verify", token=token, _external=True)
-    return send_mail(user["email"], "Confirm your email for Car Rallys",
+    return send_mail(user["email"], "Confirm your email for CarRallys",
               f"Hello {user['name']},\n\nConfirm your email address so you can make routes public:\n\n"
               f"{link}\n\nThe link works for 7 days.\n", link)
 
@@ -188,7 +188,7 @@ def send_verification(user):
 def send_reset(user):
     token = _serializer("reset").dumps({"uid": user["id"], "ph": user["password_hash"][-16:]})
     link = url_for("auth.reset", token=token, _external=True)
-    return send_mail(user["email"], "Reset your Car Rallys password",
+    return send_mail(user["email"], "Reset your CarRallys password",
               f"Hello {user['name']},\n\nSomeone asked to reset the password for this email address. "
               f"To choose a new password, open:\n\n{link}\n\nThe link works for 2 hours. "
               "If you didn't ask for this, ignore this email.\n", link)
@@ -228,7 +228,14 @@ def login():
         throttle.record_failure(email, ip)
         flash("That email and password don't match an account.")
         return render_template("auth/login.html", tab="signin", form=request.form, next=nxt), 401
-    return render_template("auth/login.html", tab=request.args.get("tab", "signin"), form={}, next=nxt)
+    return render_template("auth/login.html", next=nxt,
+                           tab=request.args.get("tab") or ("signup" if request.args.get("plan") else "signin"),
+                           form={k: request.args[k] for k in ("plan", "level") if k in request.args})
+
+
+def _names(clubs):
+    names = [c["name"] for c in clubs]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
 @bp.route("/signup", methods=["POST"])
@@ -246,19 +253,26 @@ def signup():
         problems.append(f"Use a password of at least {MIN_PASSWORD} characters.")
     if not f.get("terms"):
         problems.append("Tick the box to agree that routes you make public can be copied by others.")
-    club = None
-    if f.get("club", "").strip():
-        club = db.one("SELECT * FROM clubs WHERE name = ?", f["club"].strip())
-        if club is None:
-            problems.append("No club has that name. Leave it blank and join a club later, or check the spelling.")
+    import checkout
+    plan, level = checkout.choice(f)
+    if plan == "club" and level is None:
+        problems.append("Choose a level for the Club account.")
+    wanted = list(dict.fromkeys(n.strip() for n in f.getlist("club") if n.strip()))
+    joining = []
+    for n in wanted:
+        c = db.one("SELECT * FROM clubs WHERE name = ? AND personal_user_id IS NULL", n)
+        if c is None:
+            problems.append(f"No club is called {n}. Choose from the list, or join a club later.")
+        else:
+            joining.append(c)
     if problems:
         for p in problems:
             flash(p)
         return render_template("auth/login.html", tab="signup", form=f, next=safe_next(f.get("next"))), 400
     uid = db.insert("users", email=email, name=name, password_hash=generate_password_hash(password),
                     created_at=db.now())
-    if club:
-        db.insert("club_members", club_id=club["id"], user_id=uid, role="member", status="pending",
+    for c in joining:
+        db.insert("club_members", club_id=c["id"], user_id=uid, role="member", status="pending",
                   joined_at=db.now())
     user = db.one("SELECT * FROM users WHERE id = ?", uid)
     _sign_in(user)
@@ -266,7 +280,10 @@ def signup():
     flash(("Welcome! We've sent you an email to confirm your address." if not problem else
            f"Welcome! We couldn't send the email to confirm your address: {problem}. "
            "You can send it again from the notice at the top of the page.") +
-          (f" {club['name']}'s admins will see your request to join." if club else ""))
+          (f" {_names(joining)}'s admins will see your request to join." if len(joining) == 1 else
+           f" The admins of {_names(joining)} will see your requests to join." if joining else ""))
+    if plan in checkout.PAID:            # no payments yet: the checkout page says so; the account is Free
+        return redirect(checkout.url(plan, level["key"] if level else None, safe_next(f.get("next"))))
     return redirect(safe_next(f.get("next")) or url_for("events.dashboard"))
 
 

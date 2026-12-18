@@ -17,26 +17,47 @@ import drive
 import kinds as route_kinds
 import live
 import perms
+import plans
 import routeinfo
 import sheet
 import stages
 import stopstore
+import paper
 import units
 
 bp = Blueprint("events", __name__)
 
-DOC_ORDER = ("cover", "general_instructions", "participant", "master", "measure", "info")
+# Paper photo, Q&A and poker sheets (paper.py) come last: optional backups for an event that runs live.
+DOC_ORDER = ("cover", "general_instructions", "participant", "master", "measure", "info") + tuple(paper.ALL)
 DOC_LABELS = {"cover": "Cover page", "general_instructions": "General instructions",
               "participant": "Participant route sheets", "master": "Rally master sheet", "measure": "Measure sheet",
-              "info": "Additional information"}
+              "info": "Additional information", **paper.ALL}
 SHEET_KINDS = ("participant", "master", "measure", "info")
 # What a share link for an event opens: (label, print list kinds)
 SHARE_SCOPES = {
     "info": ("Cover page and general instructions", ("cover", "general_instructions")),
-    "entrant": ("What entrants need: cover page, general instructions, participant sheets and additional information",
-                ("cover", "general_instructions", "participant", "info")),
+    "entrant": ("What entrants need: cover page, general instructions, participant sheets, additional information, "
+                "and on paper the photo sheet, question sheet and scorecards",
+                ("cover", "general_instructions", "participant", "info", "photos", "questions", "scorecard")),
     "all": ("Everything in the print list, including the rally master and measure sheets", DOC_ORDER),
 }
+
+
+def doc_applies(kind, route_kind):
+    """Whether a print list item belongs on an event with this route type."""
+    if kind == "master":
+        return route_kind == "tsd"
+    if kind in paper.ALL:
+        return kind in paper.modes_for(route_kind)
+    return True
+
+
+def doc_defaults(kind, cars, has_gi=False):
+    """A new print list item's include and copies. The paper sheets start unticked; the photo and
+    question sheets are one per car, and scorecards are two to a page."""
+    include = 0 if kind in ("measure", "info") or kind in paper.ALL or (kind == "general_instructions" and not has_gi) else 1
+    copies = cars if kind in PER_CAR else (cars + 1) // 2 if kind == "scorecard" else 1
+    return include, copies
 
 
 def doc_label(kind, route_kind):
@@ -148,13 +169,14 @@ def save_list_filters():
 def dashboard():
     uid = g.user["id"]
     events = db.all(
-        "SELECT e.*, c.name AS club_name, r.id AS route_id, r.name AS route_name, v.number AS version_number "
+        "SELECT e.*, CASE WHEN c.personal_user_id IS NULL THEN c.name ELSE 'My own' END AS club_name, "
+        "c.personal_user_id, r.id AS route_id, r.name AS route_name, v.number AS version_number "
         "FROM events e JOIN clubs c ON c.id = e.club_id JOIN route_versions v ON v.id = e.route_version_id "
         "JOIN routes r ON r.id = v.route_id "
         "WHERE e.id IN (SELECT event_id FROM event_organizers WHERE user_id = ?) "
         "OR e.club_id IN (SELECT club_id FROM club_members WHERE user_id = ? AND role = 'admin' AND status = 'active') "
         "ORDER BY e.event_date IS NULL, e.event_date DESC", uid, uid)
-    events = [dict(e, role=perms.event_role(e, g.user), stage_label=stages.label(e), stage_badge=stages.BADGES[stages.status(e)],
+    events = [dict(e, role="organizer" if e["personal_user_id"] else perms.event_role(e, g.user), stage_label=stages.label(e), stage_badge=stages.BADGES[stages.status(e)],
                    upcoming=stages.status(e) in ("draft", "open", "active"))
               for e in events if perms.can_view_event(e, g.user)]
     routes = db.all(
@@ -171,7 +193,8 @@ def dashboard():
         r["is_public"] = perms.is_public(r)
     my_clubs = db.all(
         "SELECT c.*, m.role, m.status, (SELECT COUNT(*) FROM club_members x WHERE x.club_id = c.id AND x.status = 'active') AS n_members "
-        "FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? ORDER BY c.name", uid)
+        "FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? AND c.personal_user_id IS NULL "
+        "ORDER BY c.name", uid)
     # Requests waiting for this user: edit access to their routes, and people asking to join their clubs
     route_requests = [q for q in db.all(
         "SELECT q.*, u.name AS user_name, u.email AS user_email, r.name AS route_name, r.owner_user_id, r.owner_club_id "
@@ -182,8 +205,8 @@ def dashboard():
         "SELECT c.name AS club_name, c.slug, COUNT(*) AS n FROM club_members m JOIN clubs c ON c.id = m.club_id "
         "WHERE m.status = 'pending' AND m.club_id IN (SELECT club_id FROM club_members WHERE user_id = ? "
         "AND role = 'admin' AND status = 'active') GROUP BY c.id ORDER BY c.name", uid)
-    org_clubs = perms.organizer_clubs(g.user)
-    all_clubs = db.all("SELECT name FROM clubs ORDER BY name")
+    org_clubs = plans.can_create_events(g.user)
+    all_clubs = db.all("SELECT name FROM clubs WHERE personal_user_id IS NULL ORDER BY name")
     try:
         prefs = json.loads(g.user["prefs"] or "{}")
     except ValueError:
@@ -202,9 +225,10 @@ def dashboard():
                                                  key=lambda kv: list(VIS_FILTER).index(kv[0]) if kv[0] in VIS_FILTER else 9),
                            route_roles_here=sorted({r["my_role"] for r in routes}),
                            event_headers=sort_headers("events", EVENT_SORTS, ek, ed),
-                           bulk_clubs=db.all("SELECT id, name FROM clubs ORDER BY name") if perms.is_site_admin(g.user) else
+                           bulk_clubs=db.all("SELECT id, name FROM clubs WHERE personal_user_id IS NULL ORDER BY name")
+                           if perms.is_site_admin(g.user) else
                            db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? "
-                                  "AND m.status = 'active' ORDER BY c.name", uid),
+                                  "AND m.status = 'active' AND c.personal_user_id IS NULL ORDER BY c.name", uid),
                            bulk_back=url_for("events.dashboard") + "#my-routes",
                            route_headers=sort_headers("routes", ROUTE_SORTS, rk, rd),
                            route_requests=route_requests, join_requests=join_requests, org_clubs=org_clubs,
@@ -284,13 +308,29 @@ def _clean_time(s):
         return "09:00:00"
 
 
-def _new_event_page(form, error=None, status=200):
-    """The New event page: like New route, a page of its own (from My routes & events, or a route's
-    Create an event with ?route=)."""
-    org_clubs = perms.organizer_clubs(g.user)
+def event_owner_choices(user):
+    """[(value, label)] for the New event page's "Run it for": the clubs this person creates events for,
+    and, for a Premium member, their own events ("personal", made on first use: plans.personal_club)."""
+    out = [(str(c["id"]), "My own events" if c["personal_user_id"] else c["name"]) for c in plans.event_clubs(user)]
+    if plans.is_premium(user) and not plans.personal_club(user):
+        out.append(("personal", "My own events"))
+    return out
+
+
+def editable_routes(cols, join=""):
+    """The routes this person can edit (an event's route is edited for each event: its stops, spots and
+    checkpoints), by name: the only ones an event can use."""
     vis_sql, vis_args = perms.visible_sql(g.user)
-    routes = db.all("SELECT r.id, r.name, r.kind, v.number FROM routes r JOIN route_versions v ON "
-                    "v.id = r.current_version_id WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500", *vis_args)
+    rows = db.all(f"SELECT r.*, {cols} FROM routes r {join} WHERE {vis_sql} ORDER BY r.name COLLATE NOCASE LIMIT 1000",
+                  *vis_args)
+    return [r for r in rows if perms.can_edit_route(r, g.user)][:500]
+
+
+def _new_event_page(form, error=None, status=200):
+    """The New event page: like New route, a page of its own (from My Dashboard, or a route's
+    Create an event with ?route=)."""
+    org_clubs = event_owner_choices(g.user)
+    routes = editable_routes("r.id, r.name, r.kind, v.number", "JOIN route_versions v ON v.id = r.current_version_id")
     routes = [dict(r, kind_label=route_kinds.label(r["kind"]), live=live.is_live(r["kind"])) for r in routes]
     return render_template("new_event.html", org_clubs=org_clubs, routes=routes, f=form, error=error), status
 
@@ -298,18 +338,24 @@ def _new_event_page(form, error=None, status=200):
 @bp.route("/events/new", methods=["GET", "POST"])
 @auth.login_required
 def new_event():
-    if not perms.organizer_clubs(g.user):
-        flash("Only a club's organizers and admins create events.")
+    if not plans.can_create_events(g.user):
+        flash("Events need Premium, or a club account where you're an admin or organizer.")
         return redirect(url_for("events.dashboard"))
     if request.method == "GET":
         return _new_event_page({"route_id": request.args.get("route", type=int)})
     f = request.form
-    club_id = f.get("club_id", type=int)
-    if not perms.is_organizer(g.user, club_id):
-        return _new_event_page(f, "Only a club's organizers and admins can create its events.", 403)
+    allowed = dict(event_owner_choices(g.user))
+    if f.get("club_id") not in allowed:
+        return _new_event_page(f, "Choose who the event is for.", 403)
     route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
     if route is None or not perms.can_view_route(route, g.user):
         return _new_event_page(f, "Choose a route for the event.", 400)
+    if not perms.can_edit_route(route, g.user):
+        return _new_event_page(f, f"You can't edit {route['name']}. An event's route is changed for each event "
+                                  "(its stops, spots and checkpoints), so copy the route first and use your copy.", 403)
+    # after the checks, so a refused event doesn't leave a personal club behind
+    club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
+               else int(f.get("club_id")))
     title = f.get("title", "").strip() or route["name"]
     event_date = _clean_date(f.get("event_date"))
     stamp = db.now()
@@ -324,12 +370,12 @@ def new_event():
     default_gi = db.one("SELECT id FROM documents WHERE club_id = ? AND kind = 'general_instructions' AND archived = 0 "
                         "AND is_default = 1", club_id)
     for pos, kind in enumerate(DOC_ORDER):
-        if kind == "master" and route["kind"] != "tsd":
+        if not doc_applies(kind, route["kind"]):
             continue
+        include, copies = doc_defaults(kind, cars, bool(default_gi))
         db.insert("event_documents", event_id=eid, kind=kind, position=pos,
                   document_id=default_gi["id"] if kind == "general_instructions" and default_gi else None,
-                  include=0 if kind in ("measure", "info") or (kind == "general_instructions" and not default_gi) else 1,
-                  copies=cars if kind in PER_CAR else 1)
+                  include=include, copies=copies)
     bump_public_after(route["id"], event_date)
     flash("Event created. Fill in the details and the print list.")
     return redirect(url_for("events.event", eid=eid))
@@ -341,12 +387,17 @@ PER_CAR = stages.PER_CAR
 # ---------------------------------------------------------------- the event page
 
 def ensure_docs(e):
-    """Give an event made before a print list item existed (such as Additional information) its row."""
+    """Give an event made before a print list item existed (such as Additional information or the paper
+    sheets) its row, and drop paper sheets that don't fit the route's type (after a type change)."""
     kind = route_for_version(e["route_version_id"])["kind"]
     have = {d["kind"] for d in db.all("SELECT kind FROM event_documents WHERE event_id = ?", e["id"])}
+    for k in have:
+        if k in paper.ALL and not doc_applies(k, kind):
+            db.run("DELETE FROM event_documents WHERE event_id = ? AND kind = ?", e["id"], k)
     for pos, k in enumerate(DOC_ORDER):
-        if k not in have and not (k == "master" and kind != "tsd"):
-            db.insert("event_documents", event_id=e["id"], kind=k, position=pos, include=0, copies=1)
+        if k not in have and doc_applies(k, kind):
+            copies = doc_defaults(k, e["car_count"] or 1)[1] if k in paper.ALL else 1
+            db.insert("event_documents", event_id=e["id"], kind=k, position=pos, include=0, copies=copies)
 
 
 def edocs(eid):
@@ -371,9 +422,7 @@ def event(eid):
                            (" (this event only)" if gi_row["doc_club_id"] is None else " (replaced at the club)")})
     organizers = db.all("SELECT u.id, u.name, u.email, o.role FROM event_organizers o JOIN users u ON u.id = o.user_id "
                         "WHERE o.event_id = ? ORDER BY o.role DESC, u.name", eid)
-    vis_sql, vis_args = perms.visible_sql(g.user)
-    other_routes = db.all("SELECT r.id, r.name FROM routes r WHERE " + vis_sql + " ORDER BY r.name COLLATE NOCASE LIMIT 500",
-                          *vis_args)
+    other_routes = editable_routes("r.id, r.name")
     st = stages.status(e)
     can_edit = perms.can_edit_event(e, g.user)
     lv = live.event_context(e, route)
@@ -387,7 +436,7 @@ def event(eid):
              "teams_open": stages.teams_open(e), "scoring_editable": stages.scoring_editable(e),
              "uncancel_to": _uncancel_to(e) if st == "cancelled" else None}
     return render_template(
-        "event.html", e=e, club=club, route=route, latest=latest, docs=docs, choices=choices,
+        "event.html", paper_about=paper.ABOUT, e=e, club=club, route=route, latest=latest, docs=docs, choices=choices,
         organizers=organizers, role=perms.event_role(e, g.user), can_edit=can_edit,
         other_routes=other_routes, label=lambda k: doc_label(k, route["kind"]),
         pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
@@ -559,6 +608,9 @@ def change_route(eid):
         route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
         if route is None or not perms.can_view_route(route, g.user):
             abort(404)
+        if not perms.can_edit_route(route, g.user):
+            flash(f"You can't edit {route['name']}: copy it first and use your copy.")
+            return redirect(url_for("events.event", eid=eid))
         vid = route["current_version_id"]
         new_kind, old_kind = route["kind"], route_for_version(e["route_version_id"])["kind"]
         if new_kind != old_kind:
@@ -790,10 +842,22 @@ def cover_model(e, d):
             "footer_left": f"{e['title']} - Cover page", "footer_right": date_text, "logo": event_logo(e, club)}
 
 
+def paper_model(e, route, kind):
+    """One of the paper sheets (paper.py) for the event: its route version, title, date and logo.
+    Names stay off the photo sheet."""
+    club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
+    version = {"id": route["version_id"], "text": route["version_text"]}
+    f = {"title": e["title"], "subtitle": e["subtitle"] or "", "event_date": e["event_date"] or "",
+         "logo": event_logo(e, club) or ""}
+    return paper.model(route, version, kind, f, routeinfo.body(route["version_text"]))
+
+
 def doc_pdf(e, route, d):
     """PDF bytes of one print list item, or None if it has nothing to print."""
     import pdf_output
     k = d["kind"]
+    if k in paper.ALL:
+        return paper.build_pdf(paper_model(e, route, k))
     if k in ("cover", "general_instructions") and d["document_id"]:
         return db.one("SELECT file FROM documents WHERE id = ?", d["document_id"])["file"]
     if k == "general_instructions":
@@ -843,6 +907,9 @@ def doc_print(eid, kind):
         return render_output(sheet_fields(e, route, kind))
     if kind == "cover" and not d["document_id"]:
         return render_output({}, model=cover_model(e, d))
+    if kind in paper.ALL:
+        return render_template("paper_output.html", m=paper_model(e, route, kind), how=paper.HOW, points=paper.POINTS,
+                               autoprint=False, fields={}, pdf_url=url_for("events.doc_file", eid=eid, kind=kind))
     return redirect(url_for("events.doc_file", eid=eid, kind=kind))
 
 

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{{ title }} - Route map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% from '_sheet_screen.html' import screen_style, screen_bar, autoprint_script %}
+{{ screen_style() }}
+{# A route's map to print (library.print_map): the sheets' header, then the map filling the rest of a
+   US Letter page, portrait. On screen it can be moved and zoomed before printing. #}
+<style>
+ body{font-family:Arial,Helvetica,sans-serif;margin:1.5rem;color:#000}
+ .title-area{border-bottom:3px solid #000;margin-bottom:12pt;padding-bottom:.5rem}
+ .title-area h1{margin:0;font-size:26pt} .title-area .title-text{min-width:0}
+ .title-area.has-logo{display:flex;align-items:stretch;gap:1rem} .title-area.has-logo .title-text{flex:1 1 auto}
+ .logo-box{flex:0 0 2in;position:relative}
+ .logo-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:right center}
+ .subtitle{font-size:18pt;margin-top:.25rem} .meta{margin-top:.35rem;font-size:14pt}
+ #map{box-sizing:border-box;width:7.5in;height:7.9in;border:1.5pt solid #000;background:#e8eef3}
+ {% if subtitle %}#map{height:7.5in}{% endif %}
+ .legend{display:flex;flex-wrap:wrap;gap:6pt 18pt;margin-top:8pt;font-size:11pt;align-items:center}
+ .legend span{display:inline-flex;align-items:center;gap:6pt}
+ .dot{width:12pt;height:12pt;border-radius:50%;box-sizing:border-box;display:inline-block}
+ .dot.start{background:#fff;border:3pt solid #0e3a5f} .dot.finish{background:#f26522;border:2pt solid #fff;box-shadow:0 0 0 1pt #0e3a5f}
+ .num,.legend .num{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#0e3a5f;color:#fff;
+  font:bold 11px/1 Arial,Helvetica,sans-serif;border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.4);box-sizing:border-box}
+ .legend .num{display:inline-flex}
+ .credit{margin-left:auto;font-size:9pt;color:#444}
+ .leaflet-div-icon.ri{background:none;border:0}
+ .end{display:block;width:36px;height:36px;border-radius:50%;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.45)}
+ .end.start{background:#fff;border:4px solid #0e3a5f} .end.finish{background:#f26522;border:4px solid #fff}
+ .leaflet-control-attribution{display:none}
+ * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ @page{margin:.5in .5in .75in .5in;
+  @bottom-left{content:"{{ footer_left }}";font:10pt Arial,Helvetica,sans-serif;color:#000}
+  @bottom-right{content:"{{ footer_right }}";font:10pt Arial,Helvetica,sans-serif;color:#000}}
+ @media screen and (max-width:8.6in){.paper{overflow-x:auto}}
+ @media print{body{margin:0} .leaflet-control-zoom{display:none} .title-area,#map{break-inside:avoid}}
+</style></head>
+<body class="screen">
+{{ screen_bar(title ~ ' · Route map') }}
+<p class="sb-tip">Drag and zoom the map to frame it the way you want, then print. To keep a PDF, choose Save as PDF in the print dialog.</p>
+<main class="paper">
+<header class="title-area{% if logo %} has-logo{% endif %}">
+ <div class="title-text"><h1>{{ title }}</h1>
+  {% if subtitle %}<div class="subtitle">{{ subtitle }}</div>{% endif %}
+  <div class="meta">{% if date_text %}{{ date_text }} &middot; {% endif %}Route map</div></div>
+ {% if logo %}<div class="logo-box"><img src="{{ logo }}" alt=""></div>{% endif %}
+</header>
+<div id="map" data-points='{{ points|tojson }}' data-marks='{{ marks|tojson }}'></div>
+<div class="legend">
+ <span><i class="dot start"></i> Start</span><span><i class="dot finish"></i> Finish</span>
+ {% if marks %}<span><i class="num">1</i> Instruction, numbered as on the driver sheet</span>{% endif %}
+ <span class="credit">Map data &copy; OpenStreetMap contributors</span>
+</div>
+</main>
+{{ autoprint_script(wait=true) if autoprint else '' }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var box = document.getElementById('map'), pts = JSON.parse(box.dataset.points), marks = JSON.parse(box.dataset.marks);
+  var map = L.map(box, { zoomSnap: 0.25, attributionControl: true });
+  var tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  var line = L.polyline(pts, { color: '#0e3a5f', weight: 5, opacity: .9 }).addTo(map);
+  marks.forEach(function (m) {
+    L.marker(m.at, { icon: L.divIcon({ className: 'ri', html: '<span class="num">' + m.n + '</span>', iconSize: [20, 20], iconAnchor: [10, 10] }),
+                     title: m.n + '. ' + m.text, keyboard: false }).addTo(map);
+  });
+  // start and finish: rings big enough to show around an instruction number at the same place
+  [['start', pts[0], 'Start'], ['finish', pts[pts.length - 1], 'Finish']].forEach(function (e) {
+    L.marker(e[1], { icon: L.divIcon({ className: 'ri', html: '<i class="end ' + e[0] + '"></i>', iconSize: [36, 36], iconAnchor: [18, 18] }),
+                     title: e[2], keyboard: false, zIndexOffset: -1000 }).addTo(map);
+  });
+  map.fitBounds(line.getBounds(), { padding: [28, 28] });
+  // printing: the map keeps its framing; the page opens the print dialog once the tiles are in
+  var ready = function () { if (window.autoPrint) window.autoPrint(); };
+  tiles.once('load', ready);
+  setTimeout(ready, 8000);                   // tiles that never arrive still let it print
+})();
+</script>
+</body></html>

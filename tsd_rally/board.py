@@ -384,7 +384,7 @@ def _trail_board(e, teams, can_edit, running):
 
 
 def _tsd_board(e, teams, can_edit, running):
-    """A TSD rally timed by Car Rallys: tsd_results.board_part, with the fields every board row has."""
+    """A TSD rally timed by CarRallys: tsd_results.board_part, with the fields every board row has."""
     import tsd_results
     part = tsd_results.board_part(e, teams, can_edit, running, _last_fix_row)
     for r in part["per_team"].values():

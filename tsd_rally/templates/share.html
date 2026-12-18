@@ -1,12 +1,12 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Share {{ name }} - Car Rallys{% endblock %}
+{% block title %}Share {{ name }} - CarRallys{% endblock %}
 {% macro scope_choice(prefix) %}{% if kind == 'event' %}
 <fieldset class="scopes"><legend>What the link opens</legend>
  {% for key, s in scopes.items() %}<label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="scope" value="{{ key }}"{% if key == 'entrant' %} checked{% endif %}> <span>{{ s[0] }}</span></label>{% endfor %}
  <span class="small muted">Only documents ticked in the event's print list are shown.</span>
 </fieldset>{% endif %}{% endmacro %}
 {% block main %}
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My routes and events</a> / <a href="{{ back }}">{{ name }}</a> / Share</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ back }}">{{ name }}</a> / Share</nav>
 <h1 style="margin:10px 0 6px">Share {{ 'the route' if kind == 'route' else 'the event' }} “{{ name }}”</h1>
 <p class="muted" style="margin:0 0 20px;max-width:760px">
 {% if kind == 'route' %}Anyone with a share link can view this route and download all of its sheets and files, without an account{% if not is_public %}, even though the route isn't public{% endif %}.
@@ -26,7 +26,7 @@ Each email gets its own link, and you can turn any link off below.</p>
    <label class="f"><span>Message <span class="muted" style="font-weight:400">(optional)</span></span>
     <textarea name="message" rows="3" maxlength="2000" placeholder="Here's the route for Saturday's drive."></textarea></label>
    {{ scope_choice('send') }}
-   <p class="small muted" style="margin:0">The email comes from Car Rallys, with your name and your address to reply to. {{ left if left > 0 else 0 }} of your 50 emails a day are left.</p>
+   <p class="small muted" style="margin:0">The email comes from CarRallys, with your name and your address to reply to. {{ left if left > 0 else 0 }} of your 50 emails a day are left.</p>
    <div><button class="primary" name="action" value="send"{% if not g.user.email_verified_at %} disabled{% endif %}>Send</button></div>
   </form>
  </section>

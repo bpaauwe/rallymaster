@@ -197,7 +197,7 @@ def home():
                  f"QR code to join {team['name']}") if new else None
     sees = stages.team_sees_route(e, team)
     kind = route_of(e)["kind"]
-    if kind == "tsd":                            # a TSD rally timed by Car Rallys (tsd_live), or switched to Richta
+    if kind == "tsd":                            # a TSD rally timed by CarRallys (tsd_live), or switched to Richta
         import tsd_live
         cls = db.one("SELECT name FROM club_classes WHERE id = ?", team["class_id"]) if team["class_id"] else None
         timing = tsd_live.timing(e)
@@ -399,7 +399,8 @@ def offline_manifest():
     if stages.results_public(e) and (route_of(e)["kind"] in ("photo", "hunt", "poker", "markers", "trail")
                                      or tsd_live.app_timed(e, route_of(e)["kind"])):
         pages.append(url_for("photo.team_results"))
-    assets = [url_for("static", filename=f) for f in ("site.css", "gps.js", "run.js", "track.js", "poker-hand.js", "marker-found.js", "tsd-run.js",
+    import styleurl
+    assets = [styleurl.css_url("site.css")] + [url_for("static", filename=f) for f in ("gps.js", "run.js", "track.js", "poker-hand.js", "marker-found.js", "tsd-run.js",
                                                                  "apple-touch-icon.png")]
     resp = jsonify(ok=True, pages=pages, media=media, assets=assets)
     resp.headers["Cache-Control"] = "no-store"

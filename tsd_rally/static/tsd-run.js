@@ -252,7 +252,7 @@
   }
   function show(c, at) {
     const r = result(c, at), box = $('tsd-hit-in'), dlg = $('tsd-hit');
-    const bg = !r ? '#f1f5f9' : c.kind === 'off' ? '#fff7ed' : c.kind === 'check' ? '#f1f5f9' : r.cls === 'tsd-late' ? '#fef2f2' : r.cls === 'tsd-early' ? '#eff6ff' : '#f0fdf4';
+    const bg = !r ? 'var(--surface-2)' : c.kind === 'off' ? 'var(--attn-bg)' : c.kind === 'check' ? 'var(--surface-2)' : r.cls === 'tsd-late' ? 'var(--danger-bg)' : r.cls === 'tsd-early' ? 'var(--accent-bg)' : 'var(--ok-bg-soft)';
     box.style.background = bg;
     box.replaceChildren();
     const add = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; x.textContent = text; box.append(x); return x; };
@@ -352,7 +352,7 @@
     p.textContent = 'Test run: ' + (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min') + ' ' +
       (shift() >= 0 ? 'after' : 'before') + " the event's time for car " + D.car + ': every out time and checkpoint is moved by that much. ';
     const a = document.createElement('button'); a.type = 'button'; a.textContent = 'Start again';
-    a.style.cssText = 'background:none;border:0;padding:0;color:#2563eb;text-decoration:underline;font:inherit;cursor:pointer';
+    a.style.cssText = 'background:none;border:0;padding:0;color:var(--link);text-decoration:underline;font:inherit;cursor:pointer';
     a.addEventListener('click', startAgain); p.append(a);
     where.append(p);
   }

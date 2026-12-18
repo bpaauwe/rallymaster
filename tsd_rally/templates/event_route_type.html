@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% set nav = 'events' %}
-{% block title %}Change route type - {{ e.title }} - Car Rallys{% endblock %}
+{% block title %}Change route type - {{ e.title }} - CarRallys{% endblock %}
 {% block main %}
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> /
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> /
  <a href="{{ url_for('events.event', eid=e.id) }}#route">{{ e.title }}</a> / change route type</nav>
 <h1 style="margin:10px 0 6px">Change the route type</h1>
 <p class="muted" style="margin:0 0 14px">This event uses <b>{{ route.name }}</b>, a {{ from_label }}. Pick the type the event should be,

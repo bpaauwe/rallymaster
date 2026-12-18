@@ -110,7 +110,7 @@ def test_measure_page(app, client):
     rid = make_route(bob, "Fall Colors Drive", TWO, kind="drive")
     page = bob.get(f"/routes/{rid}/measure").data.decode()
     assert "Start measuring" in page and "measure.js" in page and "tripmeter.js" in page and "<svg" in page
-    assert "My routes &amp; events" not in page and "Breadcrumb" not in page     # a screen of its own
+    assert "My Dashboard</a> /" not in page and "Breadcrumb" not in page     # a screen of its own
     rows = json.loads(__import__("html").unescape(page.split('data-walk="')[1].split('"')[0]))
     assert [r["restart"] for r in rows] == [False, False, False, False, True, False]
     assert f'href="/routes/{rid}/measure"' in bob.get(f"/routes/{rid}/positions").data.decode()

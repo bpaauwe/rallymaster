@@ -1,13 +1,13 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Grading - {{ e.title }} - Car Rallys{% endblock %}
+{% block title %}Grading - {{ e.title }} - CarRallys{% endblock %}
 {% block main %}
 <style>
  .qnav{display:flex;flex-direction:column;gap:4px}
  .qnav a{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink);border:1px solid transparent}
- .qnav a[aria-current]{background:var(--accent-bg);border-color:#bfdbfe;font-weight:600}
- .qnav .n{font-size:13px;color:var(--muted);white-space:nowrap} .qnav .todo{color:#9a3412;font-weight:600;font-size:13px;white-space:nowrap}
+ .qnav a[aria-current]{background:var(--accent-bg);border-color:var(--accent-line);font-weight:600}
+ .qnav .n{font-size:13px;color:var(--muted);white-space:nowrap} .qnav .todo{color:var(--attn);font-weight:600;font-size:13px;white-space:nowrap}
 </style>
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / grading</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / grading</nav>
 {% set active = 'grading' %}{% include '_live_tabs.html' %}
 <div class="row between top" style="margin:10px 0 16px">
  <div><h1>Grading</h1>

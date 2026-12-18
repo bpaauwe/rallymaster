@@ -34,8 +34,8 @@ def club_role(user, club_id):
 
 
 def is_member(user):
-    """Is the user an active member of any club (or a site admin)? Only members get the live route types in
-    the editor: the others need an event, which only clubs run."""
+    """Is the user an active member of any club (or a site admin)? (Which route types someone creates is up to
+    their plan now: plans.py.)"""
     if user is None:
         return False
     if is_site_admin(user):
@@ -52,12 +52,9 @@ def is_organizer(user, club_id):
 
 
 def organizer_clubs(user):
-    """Clubs the user can create events for."""
-    if user is None:
-        return []
-    return db.all("SELECT c.* FROM clubs c JOIN club_members m ON m.club_id = c.id "
-                  "WHERE m.user_id = ? AND m.status = 'active' AND m.role IN ('admin', 'organizer') "
-                  "ORDER BY c.name", user["id"])
+    """Clubs the user can create events for (plans.event_clubs: by plan)."""
+    import plans
+    return plans.event_clubs(user)
 
 
 # ---------------------------------------------------------------- routes
@@ -105,13 +102,24 @@ HELD_STATUSES = ("open", "active")
 
 
 def held_back(route, user):
-    """Is an open or active event holding this route back from this person? Route editors and the
-    holding events' own organizers (and club admins) are never held back."""
+    """Is an event holding this route back from this person: one being set up (draft), open or running?
+    From the moment an event uses a route until it closes, only the route's editors and the holding
+    events' own organizers (and club admins) see it, whatever its visibility: club members and visitors
+    can't study the route, its map or its sheets ahead of the event."""
     if can_edit_route(route, user):
         return False
     events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id "
-                    "WHERE v.route_id = ? AND e.status IN ('open', 'active')", route["id"])
+                    "WHERE v.route_id = ? AND e.status IN ('draft', 'open', 'active')", route["id"])
     return any(not can_edit_event(e, user) for e in events)
+
+
+def runs_route(route, user):
+    """Does the user organize an event that uses this route? (Its sheets and downloads are theirs too.)"""
+    if user is None:
+        return False
+    events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?",
+                    route["id"])
+    return any(can_edit_event(e, user) for e in events)
 
 
 def can_view_route(route, user):
@@ -139,7 +147,7 @@ def visible_sql(user, r="r"):
            f"AND {r}.public_after <= ?))")
     args = [today()]
     held = (f"EXISTS (SELECT 1 FROM events hx JOIN route_versions hv ON hv.id = hx.route_version_id "
-            f"WHERE hv.route_id = {r}.id AND hx.status IN ('open', 'active')")
+            f"WHERE hv.route_id = {r}.id AND hx.status IN ('draft', 'open', 'active')")
     if user is None:
         return f"({sql} AND NOT {held}))", args
     if user["is_site_admin"]:

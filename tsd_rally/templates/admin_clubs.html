@@ -1,19 +1,60 @@
-{% extends 'base.html' %}{% set nav = 'admin' %}
-{% block title %}Site admin: clubs - Car Rallys{% endblock %}
+{% extends 'base.html' %}
+{% from '_region_picker.html' import region_picker %}{% set nav = 'admin' %}
+{% block title %}Site admin: clubs - CarRallys{% endblock %}
 {% block main %}
 {% include '_admin_head.html' %}
-<div class="cols" style="margin-top:18px">
- <section class="card main">
+<section class="card" style="margin-top:18px">
   <h2>Clubs</h2>
-  {% if club_rows %}<div class="scroll"><table class="list" style="min-width:600px">
-   <thead><tr><th>Club</th><th>Admins</th><th>Members</th><th>Routes</th><th>Events</th><th></th></tr></thead><tbody>
-   {% for c in club_rows %}<tr><td><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a>{% if c.region %}<br><span class="tiny muted">{{ c.region }}</span>{% endif %}
-     {% if not c.admins %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:#fee2e2;color:#991b1b">No admin</span>{% endif %}</td>
+  {% if club_rows %}<div class="scroll"><table class="list" style="min-width:900px">
+   <thead><tr><th>Club</th><th>Plan</th><th>Level and seats</th><th>Admins</th><th>Members</th><th>Routes</th><th>Events</th><th></th></tr></thead><tbody>
+   {% for c in club_rows %}<tr id="club-{{ c.id }}"><td><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a>{% set rtext = club_region(c) %}{% if rtext %}<br><span class="tiny muted">{{ rtext }}</span>{% endif %}
+     {% if not c.admins %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:var(--danger-bg-2);color:var(--danger-ink)">No admin</span>{% endif %}</td>
+    <td><form method="post" action="{{ url_for('admin.club_plan') }}" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <input type="hidden" name="club_id" value="{{ c.id }}"><select name="plan" aria-label="Plan for {{ c.name }}" style="padding:5px 8px;font-size:14px">
+     {% for k, l in CLUB_PLANS.items() %}<option value="{{ k }}"{% if c.plan == k %} selected{% endif %}>{{ 'Club account' if k == 'club' else 'No account' }}</option>{% endfor %}</select>
+     <button class="small">Save</button></form></td>
+    <td>{% if c.seats %}<form method="post" action="{{ url_for('admin.club_seats') }}" class="seat-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="club_id" value="{{ c.id }}">
+      <select name="level" aria-label="Level for {{ c.name }}">{% for lv in levels %}<option value="{{ lv.key }}"{% if c.level == lv.key %} selected{% endif %}>{{ lv.name }}{% if lv.hidden %} (hidden){% endif %}</option>{% endfor %}</select>
+      <label class="tiny">+ admins <input type="number" name="extra_admins" min="0" max="999" value="{{ c.extra_admins }}" aria-label="Add-on admin seats for {{ c.name }}"></label>
+      <label class="tiny">+ organizers <input type="number" name="extra_organizers" min="0" max="999" value="{{ c.extra_organizers }}" aria-label="Add-on organizer seats for {{ c.name }}"></label>
+      <button class="small">Save</button>
+      <span class="tiny seat-use">{% for r in c.seats.rows %}<span class="{{ 'over' if r.over }}">{{ r.name|capitalize }}s {{ r.used }} of {{ r.limit if r.limit is not none else '∞' }}</span>{% endfor %}</span></form>
+     {% else %}<span class="tiny muted">No account: no seats</span>{% endif %}</td>
     <td class="small">{{ c.admins or '—' }}</td><td>{{ c.n_members }}</td><td>{{ c.n_routes }}</td><td>{{ c.n_events }}</td>
     <td class="small"><a href="{{ url_for('clubs.club', slug=c.slug) }}">Manage</a></td></tr>{% endfor %}
   </tbody></table></div>
   {% else %}<p class="muted" style="margin:0">No clubs yet. Create the first one here.</p>{% endif %}
-  <p class="tiny muted" style="margin:12px 0 0">"Manage" opens the club's own page, where a site admin can do everything a club admin can, and also make club admins.</p>
+  <p class="tiny muted" style="margin:12px 0 0">Seats: a Club account's level gives its admin and organizer seats, plus any add-ons. Whoever holds a seat can do everything that role can, whatever their own plan. Lowering a club's seats keeps everyone; it only stops new ones past the limit (shown in orange).</p>
+  <p class="tiny muted" style="margin:6px 0 0">"Manage" opens the club's own page, where a site admin can do everything a club admin can, and also make club admins.</p>
+</section>
+<div class="cols" style="margin-top:18px">
+ <section class="card main" id="levels">
+  <h2>Club account levels</h2>
+  <p class="small muted" style="margin:0 0 12px">The seats each level gives, and its price as the About page shows it (a placeholder until the site takes payments). Leave seats blank for unlimited.</p>
+  <div class="scroll"><table class="list lv-table" style="min-width:640px">
+   <thead><tr><th>Level</th><th>Admin seats</th><th>Organizer seats</th><th>Price</th><th>Order</th><th>Offered</th><th>Clubs</th><th></th></tr></thead><tbody>
+   {% for lv in levels %}<tr>
+    <td><input name="name" value="{{ lv.name }}" form="lv-{{ lv.key }}" aria-label="Name of the {{ lv.name }} level" required></td>
+    <td><input type="number" name="admins" min="0" value="{{ lv.admins if lv.admins is not none else '' }}" placeholder="∞" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} admin seats"></td>
+    <td><input type="number" name="organizers" min="0" value="{{ lv.organizers if lv.organizers is not none else '' }}" placeholder="∞" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} organizer seats"></td>
+    <td><input name="price" value="{{ lv.price }}" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} price"></td>
+    <td><input type="number" name="sort" value="{{ lv.sort }}" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} order" style="width:5em"></td>
+    <td><div style="display:flex;align-items:center;gap:8px;padding-top:10px"><input type="checkbox" name="offered" value="1" form="lv-{{ lv.key }}"{% if not lv.hidden %} checked{% endif %} aria-label="Offer the {{ lv.name }} level at sign-up" style="width:auto;margin:0">{% if lv.hidden %}<span class="badge">Hidden</span>{% endif %}</div></td>
+    <td>{{ level_use.get(lv.key, 0) }}</td>
+    <td class="row" style="gap:6px;flex-wrap:nowrap"><form method="post" action="{{ url_for('admin.club_levels') }}" id="lv-{{ lv.key }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="key" value="{{ lv.key }}"><button class="small" name="action" value="save">Save</button>
+      {% if not level_use.get(lv.key) %}<button class="small link danger" name="action" value="delete">Delete</button>{% endif %}</form></td></tr>{% endfor %}
+  </tbody></table></div>
+  <form method="post" action="{{ url_for('admin.club_levels') }}" class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add">
+   <label class="f"><span>New level</span><input name="name" required placeholder="Name"></label>
+   <label class="f"><span>Admin seats</span><input type="number" name="admins" min="0" placeholder="∞" style="width:7em"></label>
+   <label class="f"><span>Organizer seats</span><input type="number" name="organizers" min="0" placeholder="∞" style="width:7em"></label>
+   <label class="f"><span>Price</span><input name="price" placeholder="$xxx a year"></label>
+   <label class="small row" style="gap:6px;padding-bottom:10px"><input type="checkbox" name="offered" value="1" checked> Offered at sign-up</label>
+   <button>Add level</button></form>
+  <p class="tiny muted" style="margin:10px 0 0">Untick Offered to hide a level: it isn't shown on the About page or at sign-up, but you can still put a club on it, to give it more seats without a dearer level, or to let it try new features.</p>
  </section>
  <aside class="side stack">
   <section class="card">
@@ -21,7 +62,8 @@
    <form method="post" action="{{ url_for('admin.new_club') }}" class="stack" style="gap:12px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="f"><span>Club name</span><input name="name" required></label>
-    <label class="f"><span>Region <span class="muted" style="font-weight:400">(optional)</span></span><input name="region"></label>
+    <div class="f" style="display:flex;flex-direction:column;gap:6px"><span style="font-weight:600">Region <span class="muted" style="font-weight:400">(optional)</span></span>
+     {{ region_picker(region_tree(), [], empty='No region yet') }}</div>
     <label class="f"><span>First admin's email <span class="muted" style="font-weight:400">(optional)</span></span><input type="email" name="admin_email" placeholder="Existing or new account"></label>
     <label class="f"><span>Their name <span class="muted" style="font-weight:400">(for a new account)</span></span><input name="admin_name"></label>
     <div><button class="primary">Create club</button></div>
@@ -39,11 +81,12 @@
     <div><button>Make admin</button></div>
    </form>
   </section>{% endif %}
-  <section class="card small" style="background:#f1f5f9;border:0;color:#334155">
+  <section class="card small" style="background:var(--surface-2);border:0;color:var(--ink-2)">
    <h2 style="font-size:16px">How the master account is set up</h2>
    <p style="margin:0 0 8px">When the app starts, <code>RALLY_ADMIN_EMAIL</code> names the master account. If no account has that email yet, one is made with the password in <code>RALLY_ADMIN_PASSWORD</code>, already confirmed and a site admin.</p>
    <p style="margin:0">After the first start, remove <code>RALLY_ADMIN_PASSWORD</code>; it is not used again. If the email names an account that already exists, it is simply made the master.</p>
   </section>
  </aside>
 </div>
+<script src="{{ url_for('static', filename='region-picker.js') }}" defer></script>
 {% endblock %}

@@ -150,7 +150,10 @@ def _build_sheet(f):
             elif r.pause:
                 bits.append("**Pause %g**" % r.pause)
             if r.is_out and r.out_kind in ("tod", "czt"):   # a CZT one at its time from the car zero time
-                bits.append("**Out time %s + car number**" % tsd.fmt_tod(r.out_time))
+                # the measure sheet skips tsd.compute, which sets a CZT out point's time: work it out here
+                at = r.out_time if r.out_time is not None else (
+                    start + r.out_rel if r.out_kind == "czt" and r.out_rel is not None else None)
+                bits.append("**Out time %s + car number**" % tsd.fmt_tod(at) if at is not None else "**Out point**")
             elif r.is_out and r.out_kind == "nextmin":
                 bits.append("**Next minute out**")
             if r.speed is not None:
@@ -183,6 +186,8 @@ def _build_sheet(f):
             head = [{"t": RI_HEADING, "cls": "c"}, {"t": "Mileage"}, {"t": "Instruction"}] + ([{"t": "Notes"}] if master else [])
             rows = []
             for r in seg.rows:
+                if r.is_cp and not master:      # a time check (the only checkpoint allowed here): rally master only
+                    continue
                 cells = [{"t": str(r.num), "cls": "c"}, {"t": _mile_text(r, mode), "cls": "n"},
                          {"lines": r.raw_lines}]
                 if master:
@@ -192,7 +197,10 @@ def _build_sheet(f):
             blocks.append({"type": "table", "head": head, "rows": rows})
             continue
         first = seg.rows[0]
-        shown = seg.rows if mode in ("master", "measure") else [r for r in seg.rows if not r.is_cp]
+        # the measure sheet has the checkpoints, to write in their mileages; a time check has no mileage
+        # (only a position), so like every checkpoint for participants it's on the rally master sheet only
+        shown = (seg.rows if master else [r for r in seg.rows if r.cp_kind != "check"] if mode == "measure"
+                 else [r for r in seg.rows if not r.is_cp])
         if (len(segments) > 1 or seg.label) and headings:
             blocks.append({"type": "heading", "text": seg.heading})
         if first.is_out and master:

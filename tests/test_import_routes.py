@@ -94,7 +94,7 @@ def test_export_then_import(app, client, tmp_path):
     # the imported routes work in the app, and keep their distance and time when edited
     bob = client(); bob.login("bpaauwe@yahoo.com")
     page = client().get(f"/routes/{r1['id']}").data
-    assert b"Driving time" in page and b"1 h 30 min" in page and b"41.40 mi" in page
+    assert b"Driving time" in page and b"1 h 30 min" in page and b"41.4 mi" in page
     assert bob.get(f"/routes/{r1['id']}/download/participant.pdf").data.startswith(b"%PDF-")
     bob.post(f"/routes/{r2['id']}/save", {"title": "Delta Run", "data": "[ROUTE]\n| Left at the levee\n"})
     assert row(app, "SELECT driving_time_s FROM routes WHERE id = ?", r2["id"])["driving_time_s"] == 5400

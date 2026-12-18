@@ -9,11 +9,14 @@ from urllib.parse import urlencode
 from flask import (Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request,
                    url_for)
 
+import activity
+import regions
 import auth
 import convert
 import db
 import kinds
 import perms
+import plans
 import positions
 import routeinfo
 import sheet
@@ -27,13 +30,16 @@ bp = Blueprint("library", __name__)
 DIFFICULTIES = ("novice", "intermediate", "expert")
 VISIBILITIES = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
 PAGE_SIZE = 20
+VISITOR_KINDS = ("drive",)  # the route types the library shows to visitors (not signed in)
+LANDING_ROWS = 6          # routes listed on the start page before "Browse all routes"
+FEATURED = 12             # featured routes in the start page's carousel
 SHEET_MODES = {"participant": "Participant", "master": "Rally master", "measure": "Measure"}
 
 
 # ---------------------------------------------------------------- loading
 
 def get_route(rid):
-    r = db.one("SELECT r.*, c.name AS club_name, c.slug AS club_slug, u.name AS owner_name "
+    r = db.one("SELECT r.*, c.name AS club_name, c.slug AS club_slug, u.name AS owner_name, u.photo AS owner_photo "
                "FROM routes r LEFT JOIN clubs c ON c.id = r.owner_club_id JOIN users u ON u.id = r.owner_user_id "
                "WHERE r.id = ?", rid)
     if r is None:
@@ -123,7 +129,14 @@ def index():
         where.append("(r.area_towns LIKE ? OR r.area_counties LIKE ? OR r.area_note LIKE ? "
                      "OR r.start_address LIKE ? OR r.end_address LIKE ?)")
         args += [f"%{a['area'].strip()}%"] * 5
+    region_ids = regions.ids_from(a.getlist("region"))
+    if region_ids:          # the regions chosen, and anywhere inside them
+        sql, more = regions.search_sql(region_ids)
+        where.append(sql)
+        args += more
     type_keys = [k for k in a.getlist("type") if k in routeinfo.KIND_LABELS]
+    if not g.user:           # visitors see group drives only (VISITOR_KINDS)
+        type_keys = list(VISITOR_KINDS)
     if type_keys:
         where.append("r.kind IN (%s)" % ",".join("?" * len(type_keys)))
         args += type_keys
@@ -146,6 +159,10 @@ def index():
     if a.get("tag", "").strip():
         where.append("(',' || REPLACE(r.tags, ', ', ',') || ',') LIKE ?")
         args.append(f"%,{a['tag'].strip().lower()},%")
+    if a.get("featured"):    # View all featured routes: the list view with only those
+        ids = [r["id"] for r in featured_routes()] or [0]
+        where.append("r.id IN (%s)" % ",".join("?" * len(ids)))
+        args += ids
     scope = a.getlist("scope")
     if g.user and scope:
         cond = []
@@ -164,8 +181,11 @@ def index():
     dist = routeinfo.DISTANCE_SQL
     order = {"name": "r.name COLLATE NOCASE", "shortest": f"{dist} IS NULL, {dist}",
              "longest": f"{dist} DESC"}.get(a.get("sort"), "r.updated_at DESC")
+    if a.get("featured") and not a.get("sort"):     # in the carousel's order (ids are the app's own numbers)
+        order = "CASE r.id " + " ".join(f"WHEN {int(i)} THEN {n}" for n, i in enumerate(ids)) + " END"
     base = ("FROM routes r JOIN route_versions v ON v.id = r.current_version_id JOIN users u ON u.id = r.owner_user_id "
             "LEFT JOIN clubs c ON c.id = r.owner_club_id WHERE " + " AND ".join(where))
+    landing = not a          # the start page as a first-time visitor sees it: no search yet
     total = db.one("SELECT COUNT(*) AS n " + base, *args)["n"]
     try:
         page = max(int(a.get("page", 1)), 1)
@@ -174,15 +194,89 @@ def index():
     rows = db.all(f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, {routeinfo.TIME_SQL} AS eff_time, "
                   "v.n_instructions, v.n_checkpoints, v.n_transit, "
                   "c.name AS club_name, u.name AS owner_name " + base + f" ORDER BY {order} LIMIT ? OFFSET ?",
-                  *args, PAGE_SIZE, (page - 1) * PAGE_SIZE)
-    routes = [dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
-                   counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]))
-              for r in rows]
+                  *args, LANDING_ROWS if landing else PAGE_SIZE, (page - 1) * PAGE_SIZE)
+    routes = [list_row(r) for r in rows]
     pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
     args_wo_page = [(k, v) for k, v in a.items(multi=True) if k != "page"]
-    return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a,
+    if landing:
+        pages = 1
+    return render_template("library.html", routes=routes, total=total, page=page, pages=pages, a=a, landing=landing,
+                           featured=featured_routes() if landing else [], all_kinds=routeinfo.KIND_LABELS,
                            kinds=type_keys, diffs=diffs, times=a.getlist("time"), scope=scope,
+                           region_tree=regions.picker_data(_findable_counts()), region_ids=region_ids,
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
+
+
+def list_row(r):
+    return dict(r, vis_label=visibility_label(r), area=area_text(r), time=routeinfo.fmt_duration(r["eff_time"]),
+                counts=counts_text(r["kind"], r), kind_label=kinds.label(r["kind"]), updated=short_date(r["updated_at"]),
+                regions=regions.text(regions.of_routes([r["id"]]).get(r["id"], [])),
+                mini=mini_map(r))
+
+
+def mini_map(route):
+    """The route's line for the small maps in the route list and on featured cards: {"d": SVG path,
+    "start": [x, y], "end": [x, y]} in a 120 x 72 box, or None when it has no positions (the list then
+    shows the stand-in map). The same line as View Map (route_map_points), without map tiles."""
+    v = db.one("SELECT text FROM route_versions WHERE id = ?", route["current_version_id"])
+    if v is None:
+        return None
+    pts = route_map_points(route, routeinfo.body(visible_text(route, v["text"])))
+    return mini_path(pts) if len(pts) >= 2 else None
+
+
+def mini_path(pts, w=120, h=72, pad=8, most=200):
+    """[[lat, lon], ...] fitted into a w x h box as an SVG path, north up, keeping the route's shape."""
+    import math
+    if len(pts) > most:                              # a measuring drive's track: thin it out
+        step = len(pts) / most
+        pts = [pts[int(i * step)] for i in range(most)] + [pts[-1]]
+    lat0 = sum(p[0] for p in pts) / len(pts)
+    xs = [p[1] * math.cos(math.radians(lat0)) for p in pts]
+    ys = [-p[0] for p in pts]
+    span = max(max(xs) - min(xs), max(ys) - min(ys)) or 1e-9
+    k = min((w - 2 * pad) / (max(xs) - min(xs) or span), (h - 2 * pad) / (max(ys) - min(ys) or span))
+    ox = (w - (max(xs) - min(xs)) * k) / 2 - min(xs) * k
+    oy = (h - (max(ys) - min(ys)) * k) / 2 - min(ys) * k
+    xy = [(round(x * k + ox, 1), round(y * k + oy, 1)) for x, y in zip(xs, ys)]
+    return {"d": "M" + " L".join(f"{x} {y}" for x, y in xy), "start": xy[0], "end": xy[-1]}
+
+
+def short_date(stamp):
+    """'2026-11-30T...' as 'Nov 30, 2026'."""
+    try:
+        d = date.fromisoformat((stamp or "")[:10])
+    except ValueError:
+        return ""
+    return f"{d:%b} {d.day}, {d.year}"
+
+
+def _findable_counts():
+    """{region id: routes this person could find there}, for greying out empty regions in the picker."""
+    vis_sql, vis_args = perms.visible_sql(g.user)
+    if not g.user:
+        vis_sql = f"({vis_sql}) AND r.kind IN ({','.join('?' * len(VISITOR_KINDS))})"
+        vis_args = [*vis_args, *VISITOR_KINDS]
+    return regions.route_counts(vis_sql, vis_args)
+
+
+def featured_routes():
+    """The start page's Featured routes: public routes ranked by how much they've been used in the last
+    90 days (activity.py: prints count most, then copies, then views). Routes nobody has used yet fill
+    the rest, those with a photo first, then the newest. Always public routes, even for a signed-in
+    member, because the section is a showcase for first-time visitors. Visitors get group drives only
+    (VISITOR_KINDS)."""
+    vis_sql, vis_args = perms.visible_sql(None)
+    if not g.user:           # visitors see group drives only
+        vis_sql = f"({vis_sql}) AND r.kind IN ({','.join('?' * len(VISITOR_KINDS))})"
+        vis_args = [*vis_args, *VISITOR_KINDS]
+    score, score_args = activity.score_sql()
+    rows = db.all(f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, {routeinfo.TIME_SQL} AS eff_time, "
+                  f"v.n_instructions, v.n_checkpoints, v.n_transit, NULL AS club_name, {score} AS score "
+                  "FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
+                  f"WHERE {vis_sql} ORDER BY score DESC, r.photo IS NULL, r.created_at DESC, r.id DESC LIMIT ?",
+                  *score_args, *vis_args, FEATURED)
+    return [list_row(r) for r in rows]
 
 
 # ---------------------------------------------------------------- route page
@@ -230,19 +324,167 @@ def route_page(rid):
             copied_from = src
     pending = g.user and db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' "
                                 "AND target_id = ? AND status = 'pending'", g.user["id"], rid)
+    body = routeinfo.body(visible_text(route, version["text"], version["id"]))
+    activity.record(route, "view")
     return render_template(
         "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
+        map_points=route_map_points(route, body),
+        can_print=plans.can_print_route(route, g.user, perms.can_edit_route(route, g.user)),
+        can_copy=plans.can_copy_route(route, g.user), is_premium_kind=route["kind"] in plans.PREMIUM_KINDS,
         copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
+        route_regions=regions.of_route(rid),
         kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
-        copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"]},
-        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=routeinfo.body(visible_text(route, version["text"], version["id"])),
+        copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"] and plans.can_create_kind(g.user, k)},
+        time=routeinfo.fmt_clock(version["perfect_time_s"]), body=body,
         distance=route["distance"] if route["distance"] is not None else version["distance_mi"],
         driving_time=routeinfo.fmt_duration(route["driving_time_s"]),
-        modes=dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
-                   **({"info": "Additional information"} if version["extra_info"].strip() else {})))
+        modes=sheet_modes(route, version))
+
+
+def sheet_modes(route, version):
+    """The sheets the print form offers for a route, the participant (driver) sheet first; then a paper
+    photo, Q&A or poker rally's own sheets (paper.py), which only its editors and organizers get
+    (plans.sheets_for)."""
+    import paper
+    return dict(SHEET_MODES if route["kind"] == "tsd" else {"participant": "Driver sheet", "measure": "Measure"},
+                **({"info": "Additional information"} if version["extra_info"].strip() else {}),
+                **paper.modes_for(route["kind"]))
+
+
+@bp.route("/routes/<int:rid>/print")
+def print_page(rid):
+    """Print a route's sheets, or a map of it: for anyone who can see the route, visitors included. The
+    Print buttons on the home page, the route list and the route page come here. Print Route opens the
+    browser's print dialog straight away (print-options.js)."""
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    version = version_of(route)
+    can_edit = perms.can_edit_route(route, g.user)
+    full = can_edit or perms.runs_route(route, g.user)
+    if not plans.can_print_route(route, g.user, full):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
+    body = routeinfo.body(visible_text(route, version["text"], version["id"]))
+    pts = route_map_points(route, body)
+    return render_template("route_print.html", route=route, version=version, kind_label=kinds.label(route["kind"]),
+                           body=body, modes=plans.sheets_for(route, g.user, full, sheet_modes(route, version)),
+                           can_edit=can_edit, map_ok=len(pts) >= 2, mini=mini_path(pts) if len(pts) >= 2 else None,
+                           area=regions.text([x["name"] for x in regions.of_route(rid)]) or area_text(route) or route["area_note"],
+                           distance=route["distance"] if route["distance"] is not None else version["distance_mi"])
+
+
+@bp.route("/routes/<int:rid>/paper/<mode>", methods=["GET", "POST"])
+def paper_sheet(rid, mode, pdf=False):
+    """A paper photo, Q&A or poker rally's own sheet (paper.py), from the print form: for the route's
+    editors and organizers. Takes the form's title, subtitle, date, logo and show_names; autoprint
+    opens the print dialog once it has loaded."""
+    import paper
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    if mode not in paper.modes_for(route["kind"]):
+        abort(404)
+    if not (perms.can_edit_route(route, g.user) or perms.runs_route(route, g.user)):
+        abort(403)
+    version = version_of(route)
+    body = routeinfo.body(visible_text(route, version["text"], version["id"]))
+    f = request.values
+    m = paper.model(route, version, mode, f, body)
+    activity.record(route, "print")
+    if pdf:
+        try:
+            data = paper.build_pdf(m)
+        except ImportError:
+            return Response("PDF output needs the reportlab package: pip install reportlab", status=501,
+                            mimetype="text/plain")
+        name = routeinfo.file_name(f"{m['title']} {m['label']}")
+        return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'})
+    keep = {k: f.get(k) for k in ("title", "subtitle", "event_date", "logo", "show_names") if f.get(k)}
+    return render_template("paper_output.html", m=m, how=paper.HOW, points=paper.POINTS, autoprint=bool(f.get("autoprint")),
+                           fields=keep, pdf_url=url_for("library.paper_pdf", rid=rid, mode=mode))
+
+
+@bp.route("/routes/<int:rid>/paper/<mode>.pdf", methods=["GET", "POST"])
+def paper_pdf(rid, mode):
+    return paper_sheet(rid, mode, pdf=True)
+
+
+@bp.route("/routes/<int:rid>/regions/suggest")
+@auth.login_required
+def suggest_regions(rid):
+    """Regions for the route from its positions (its measured track, else its instructions' and stops'
+    positions), for Route details: {"ok", "suggestions": [{id, name, path, share}], "note"}. ?have= the
+    regions already ticked, which aren't suggested again."""
+    from flask import jsonify
+    route = get_route(rid)
+    if not perms.can_edit_route(route, g.user):
+        abort(403)
+    v = version_of(route)
+    pts = route_map_points(route, routeinfo.body(visible_text(route, v["text"], v["id"])))
+    if not pts:
+        return jsonify(ok=True, suggestions=[], note="The route has no positions yet: measure it on a phone, "
+                                                    "or add positions to its instructions, to get suggestions.")
+    have = regions.ids_from(request.args.getlist("have"))
+    found = regions.suggest(pts, have)
+    note = "" if found else "Nothing to add: the regions ticked already cover the route's positions."
+    if not found and not have:
+        note = "None of the regions' map boxes take in this route's positions. Choose its regions above."
+    return jsonify(ok=True, suggestions=found, note=note)
+
+
+@bp.route("/routes/<int:rid>/map", methods=["GET", "POST"])
+def print_map(rid):
+    """A route's map to print (map_output.html): its line, start and finish, and for a group drive layout
+    the instructions that have positions, numbered as on the driver sheet. Takes the print form's title,
+    subtitle, date and logo; with autoprint it opens the print dialog once the map has loaded."""
+    route, resp = viewable_route(rid)
+    if resp:
+        return resp
+    full = perms.can_edit_route(route, g.user) or perms.runs_route(route, g.user)
+    if not plans.can_print_route(route, g.user, full):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
+    version = version_of(route)
+    body = routeinfo.body(visible_text(route, version["text"]))
+    pts = route_map_points(route, body)
+    if len(pts) < 2:
+        abort(404)
+    marks = []
+    if kinds.is_drive_layout(route["kind"]):
+        import drive_positions
+        try:
+            marks = [{"n": r["num"], "at": r["where"], "text": r["text"]}
+                     for r in drive_positions.rows(route["kind"], body) if r["where"] and r["num"] is not None]
+        except Exception:       # a route that doesn't parse has its line only
+            marks = []
+    f = request.values
+    activity.record(route, "print")
+    title = (f.get("title") or "").strip() or route["name"]
+    date_text = sheet.pretty_date(f.get("event_date", ""))
+    from app import css_text
+    return render_template("map_output.html", route=route, title=title, subtitle=(f.get("subtitle") or "").strip(),
+                           date_text=date_text, logo=f.get("logo") if sheet.logo_bytes(f.get("logo")) else "",
+                           points=pts, marks=marks, autoprint=bool(f.get("autoprint")),
+                           footer_left=css_text(f"{title} - Route map"), footer_right=css_text(date_text))
+
+
+def route_map_points(route, body):
+    """The route's line for the View Map window: its last measuring drive's track, or else the positions
+    of its instructions (group drive layouts), as [[lat, lon], ...]; [] when it has neither."""
+    import drive_positions
+    pts = drive_positions.track_of(route["id"])
+    if pts:
+        return pts
+    if not kinds.is_drive_layout(route["kind"]):
+        return []
+    try:
+        return [list(r["where"]) for r in drive_positions.rows(route["kind"], body) if r["where"]]
+    except Exception:       # a route that doesn't parse simply has no map
+        return []
 
 
 @bp.route("/routes/<int:rid>/v/<int:number>")
@@ -261,6 +503,11 @@ def download(rid, fmt):
     route, resp = viewable_route(rid)
     if resp:
         return resp
+    # downloads are for the route's editors and the organizers of events that use it; everyone else prints
+    # (plans.py): the participant sheet and additional information, where their plan prints this type
+    full = perms.can_edit_route(route, g.user) or perms.runs_route(route, g.user)
+    if not full and (fmt not in ("participant.pdf", "info.pdf") or not plans.can_print_route(route, g.user, False)):
+        abort(403)
     v = version_of(route, request.args.get("v", type=int))
     v = dict(v, text=visible_text(route, v["text"], v["id"]))
     name = routeinfo.file_name(route["name"])
@@ -287,6 +534,7 @@ def download(rid, fmt):
     m = re.fullmatch(r"(participant|master|measure|info)\.pdf", fmt)
     if m and not (m.group(1) == "master" and route["kind"] != "tsd"):
         from app import pdf_response
+        activity.record(route, "print")
         return pdf_response(sheet.build_sheet(sheet_form(route, v, m.group(1))))
     abort(404)
 
@@ -312,6 +560,11 @@ def open_in_editor(rid):
     route, resp = viewable_route(rid)
     if resp:
         return resp
+    if g.user is None:                       # visitors don't edit: join first (plans.py)
+        return redirect(url_for("auth.login", tab="signup", next=request.path))
+    if not plans.can_copy_route(route, g.user):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
     v = version_of(route)
     ctx = editor_context(kind=route["kind"])
     text = routeinfo.body(visible_text(route, v["text"]))
@@ -347,11 +600,14 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
         "SELECT r.id, r.name, r.kind FROM routes r WHERE " + vis_sql + (" AND r.id != ?" if route else "") +
         " ORDER BY r.name COLLATE NOCASE LIMIT 500", *vis_args, *([route["id"]] if route else []))]
     clubs = db.all("SELECT c.id, c.name FROM clubs c JOIN club_members m ON m.club_id = c.id "
-                   "WHERE m.user_id = ? AND m.status = 'active' ORDER BY c.name", g.user["id"])
+                   "WHERE m.user_id = ? AND m.status = 'active' AND c.personal_user_id IS NULL ORDER BY c.name", g.user["id"])
     editors = db.all("SELECT u.id, u.name, u.email FROM route_editors e JOIN users u ON u.id = e.user_id "
                      "WHERE e.route_id = ? ORDER BY u.name", route["id"]) if route else []
     used = route and db.one("SELECT COUNT(*) AS n FROM events WHERE route_version_id = ?", version["id"])["n"]
     ctx["n_stops"] = len(stopstore.rows(version["id"])) if route else 0
+    ctx["region_tree"] = regions.picker_data()
+    ctx["route_region_ids"] = (regions.ids_from(request.form.getlist("region")) if request.method == "POST"
+                               else [x["id"] for x in regions.of_route(route["id"])] if route else [])
     return render_template(
         "index.html", fixed=True, mode_ctx="route", route=route, version=version, r=v, imports=imports,
         clubs=clubs, editors=editors, used_by_events=used, VISIBILITIES=VISIBILITIES, DIFFICULTIES=DIFFICULTIES,
@@ -365,6 +621,9 @@ def new_route():
     if request.method == "POST":
         return save(None)
     kind = request.args.get("kind") if request.args.get("kind") in routeinfo.KIND_LABELS else "tsd"
+    if not plans.can_create_kind(g.user, kind):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("create"))
     example = EXAMPLES.get(request.args.get("example", ""))
     values = {"data": example["text"], "name": example["title"], "kind": example.get("kind", "tsd")} if example else None
     return editor_page(values=values, kind=values["kind"] if values else kind)
@@ -404,6 +663,8 @@ def save(route):
     kind = route["kind"] if route else f.get("kind", "tsd")
     if kind not in routeinfo.KIND_LABELS:
         kind = "tsd"
+    if route is None and not plans.can_create_kind(g.user, kind):    # a new route: its type is up to the plan
+        abort(403)
     meta, body = routeinfo.split_header(f.get("data", "").replace("\r\n", "\n"))
     name = (f.get("name") or f.get("title") or "").strip() or meta.get("title", "").strip()
     values = {k: f.get(k, "").strip() for k in ("description", "author_name", "attribution_note", "start_address",
@@ -458,6 +719,8 @@ def save(route):
         vid = db.insert("route_versions", route_id=rid, number=1, text=text, extra_info=extra,
                         note=note or "First version", created_by=g.user["id"], created_at=stamp, **st)
         db.update("routes", "id = ?", [rid], current_version_id=vid)
+        if "regions_sent" in f:
+            regions.set_route(rid, f.getlist("region"))
         took_in(vid, found)
         flash("Saved to the library as version 1.")
         return redirect(url_for("library.edit_route", rid=rid))
@@ -469,6 +732,8 @@ def save(route):
         extra = cur["extra_info"]
     changed = text != cur["text"] or extra != cur["extra_info"] or bool(found)
     db.update("routes", "id = ?", [rid], updated_at=stamp, **{k: v for k, v in values.items() if k != "kind"})
+    if "regions_sent" in f:               # the Regions field was on the form (Route details)
+        regions.set_route(rid, f.getlist("region"))
     if f.get("action") == "new_version" or (changed and in_use):
         number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
         vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=extra, note=note,
@@ -505,9 +770,10 @@ def save_copy(route, v, kind, name, body, note):
     stamp = db.now()
     keep = {k: route[k] for k in ("description", "author_name", "attribution_note", "start_address",
                                   "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
-                                  "measured_on", "distance", "driving_time_s")}
+                                  "measured_on", "distance", "driving_time_s", "photo")}
     new = db.insert("routes", name=name, kind=kind, owner_user_id=g.user["id"], visibility="private",
                     copied_from_id=route["id"], created_at=stamp, updated_at=stamp, **keep)
+    regions.copy_route(route["id"], new)
     text = routeinfo.compose(kind, name, body)
     vid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"], note=note,
                     created_by=g.user["id"], created_at=stamp, **routeinfo.stats(kind, text))
@@ -523,10 +789,14 @@ def copy_route(rid):
     route, resp = viewable_route(rid)
     if resp:
         return resp
+    if not plans.can_copy_route(route, g.user):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
     v = version_of(route)
     name = f"{route['name']} (copy)"
     new = save_copy(route, v, route["kind"], name, routeinfo.body(visible_text(route, v["text"])),
                     f"Copied from {route['name']} v{v['number']}")
+    activity.record(route, "copy")
     flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
     return redirect(url_for("library.edit_route", rid=new))
 
@@ -556,6 +826,9 @@ def copy_as(rid, kind):
         return resp
     if kind not in routeinfo.KIND_LABELS or kind == route["kind"]:
         abort(404)
+    if not plans.can_create_kind(g.user, kind):
+        flash(plans.NEED_PREMIUM)
+        return redirect(url_for("library.route_page", rid=rid))
     v = version_of(route)
     body, changes, problems = converted(route, v, kind)
     label = kinds.in_sentence(kind)
@@ -563,6 +836,7 @@ def copy_as(rid, kind):
     if request.method == "POST":
         new = save_copy(route, v, kind, name, body,
                         f"Copied from {route['name']} v{v['number']} as a {label}")
+        activity.record(route, "copy")
         flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
         return redirect(url_for("library.edit_route", rid=new))
     return render_template("copy_as.html", route=route, v=v, kind=kind, label=label, name=name, body=body,
@@ -597,6 +871,8 @@ def delete_route(rid):
     db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", rid)
     db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", rid)
     db.run("DELETE FROM routes WHERE id = ?", rid)
+    import routephoto
+    routephoto.forget(route["photo"])
     flash(f"Deleted \"{route['name']}\".")
     return redirect(url_for("events.dashboard"))
 

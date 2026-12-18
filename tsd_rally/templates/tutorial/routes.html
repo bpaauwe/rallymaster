@@ -3,7 +3,7 @@
 {% block body %}
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Your routes: save, change and share</h1>
-<p>With an account, your routes are kept online, on <b>My routes &amp; events</b>. Each keeps its versions, so you can go back to an earlier one, and you decide who can see it. This tutorial follows a public route from the library: copied, changed, saved, printed and shared.</p>
+<p>With an account, your routes are kept online, on <b>My Dashboard</b>. Each keeps its versions, so you can go back to an earlier one, and you decide who can see it. This tutorial follows a public route from the library: copied, changed, saved, printed and shared.</p>
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#r1">Make a route yours</a></li>
@@ -12,14 +12,14 @@
  <li><a href="#r4">Route details, and who can see it</a></li>
  <li><a href="#r5">Print it</a></li>
  <li><a href="#r6">Export and share</a></li>
- <li><a href="#r7">My routes &amp; events</a></li>
+ <li><a href="#r7">My Dashboard</a></li>
 </ol></nav>
 
 <h2 id="r1">1. Make a route yours</h2>
 <p>There are three ways to start:</p>
 <ul>
  <li><b>Copy to my routes</b> on a route's page in the library makes your own copy, private to you. The author's credit is kept; you can rename it.</li>
- <li><b>+ New route</b> on My routes &amp; events starts an empty one: choose its type, then type or paste the route.</li>
+ <li><b>+ New route</b> on My Dashboard starts an empty one: choose its type, then type or paste the route.</li>
  <li><b>Import</b> in the editor loads a text or CSV file you kept, or the text of another route in the library.</li>
 </ul>
 {{ shot('routes-copy.png', "Copy to my routes on a public route's page") }}
@@ -34,7 +34,7 @@
 {{ shot('routes-versions.png', 'Version history on the route page') }}
 
 <h2 id="r4">4. Route details, and who can see it</h2>
-<p><b>Route details</b> in the editor describe the route itself, whatever event runs it: its name, a description, the author and any credit, where it starts and finishes, the towns and counties it passes through, its difficulty and tags, and when it was last measured. Search in the library matches them.</p>
+<p><b>Route details</b> in the editor describe the route itself, whatever event runs it: its name, a description, the author and any credit, its <b>regions</b>, where it starts and finishes, the towns and counties it passes through, its difficulty and tags, and when it was last measured. Search in the library matches them. Once the route has positions (measured on a phone, or typed in), <b>Suggest from the route's positions</b> offers the regions it runs through.</p>
 <p><b>Who can see it</b>:</p>
 <table class="ref">
  <tr><th>Visibility</th><th>Who can see the route</th></tr>
@@ -54,8 +54,8 @@
 <p><b>Share</b> on the route's page sends the route to someone, even when it's private: <b>Copy link</b>, <b>Share to…</b> (your phone's share sheet), or <b>Email a link or manage links…</b>, which emails up to 10 people at once and lists every link with how often it was opened. Turn a link off and it stops working. Someone with the link can see the route, print it, and open a copy in the editor; they can't change yours.</p>
 {{ shot('routes-share.png', 'Sharing a private route') }}
 
-<h2 id="r7">7. My routes &amp; events</h2>
-<p><b>My routes &amp; events</b> lists your routes, with their type, length, who can see them, your role and when each was last changed. Sort by any column. Once the list is long, it scrolls in its own box, with a search box and filters for the type and visibility. Tick routes to change several at once: their owning club, who can see them or their type, or to delete them.</p>
+<h2 id="r7">7. My Dashboard</h2>
+<p><b>My Dashboard</b> lists your routes, with their type, length, who can see them, your role and when each was last changed. Sort by any column. Once the list is long, it scrolls in its own box, with a search box and filters for the type and visibility. Tick routes to change several at once: their owning club, who can see them or their type, or to delete them.</p>
 {{ shot('routes-dashboard.png', 'My routes') }}
 <div class="note"><p><b>Running an event?</b> Putting a route on a date, with its own print list, helpers and teams, is for club organizers: see the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a> tutorial. Ask your club's admin to make you one.</p></div>
 {% endblock %}

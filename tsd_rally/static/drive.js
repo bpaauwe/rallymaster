@@ -146,7 +146,7 @@
     if (!window.L || map) return;
     map = L.map('dm-map', { zoomControl: false, attributionControl: true });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
-    if (data.track.length > 1) L.polyline(data.track, { color: '#1d4ed8', weight: 6, opacity: 0.5, interactive: false }).addTo(map);
+    if (data.track.length > 1) L.polyline(data.track, { color: '#1f5f93', weight: 6, opacity: 0.5, interactive: false }).addTo(map);
     rows.forEach((r, i) => {
       if (!r.where) { pins.push(null); return; }
       pins.push(L.marker(r.where, { icon: L.divIcon({ className: '', html: '<div class="dm-pin">' + (r.num || '•') + '</div>', iconSize: [22, 22], iconAnchor: [11, 11] }), keyboard: false }).addTo(map));

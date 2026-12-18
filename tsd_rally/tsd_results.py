@@ -1,4 +1,4 @@
-"""Results of a TSD rally timed by Car Rallys (1.3.0; docs/design/live-events.md, Phase 9, step 5).
+"""Results of a TSD rally timed by CarRallys (1.3.0; docs/design/live-events.md, Phase 9, step 5).
 
 Each car's points at each checkpoint come from its time there (tsd_times: from its phone, or set by hand)
 and when it was due (tsd_timing.due_times, from its own out times and checkpoint times):
@@ -156,7 +156,7 @@ def tsd_event(eid, edit=False):
 
 
 def results_view(e, route):
-    """The results page (photo.results hands a TSD event timed by Car Rallys here)."""
+    """The results page (photo.results hands a TSD event timed by CarRallys here)."""
     d = standings(e)
     tabs = [dict(k, key="none" if k["id"] is None else str(k["id"])) for k in d["classes"]] + \
         [{"id": "all", "key": "all", "name": "All cars", "rows": d["all"]}]

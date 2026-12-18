@@ -1,4 +1,4 @@
-"""Car Rallys: the Flask app.
+"""CarRallys: the Flask app.
 
 Pages:
   /                 the route library (search)            library.py
@@ -26,6 +26,7 @@ Settings come from environment variables:
                         (the sign-in throttle counts failures per address)
   RALLY_PHOTOS          folder for photo rally photos (default instance/photos)
   RALLY_PROOF           folder for Q&A proof photos (default instance/proof); deleted after events
+  RALLY_ROUTE_PHOTOS    folder for routes' photos (default instance/route-photos)
   RALLY_PREVIEW_TYPES   live route types to offer before they're finished, for a test site,
                         e.g. "photo" (comma separated; see kinds.py)
 """
@@ -38,6 +39,7 @@ from flask import (Flask, Response, abort, g, jsonify, redirect, render_template
                    url_for)
 from markupsafe import Markup, escape
 
+import activity
 import auth
 import db
 import export
@@ -91,13 +93,14 @@ def create_app(config=None):
         DATABASE=env("RALLY_DATABASE") or os.path.join(app.instance_path, "rally.sqlite3"),
         MAIL_SERVER=env("RALLY_MAIL_SERVER", ""), MAIL_PORT=int(env("RALLY_MAIL_PORT", "587")),
         MAIL_USERNAME=env("RALLY_MAIL_USERNAME", ""), MAIL_PASSWORD=env("RALLY_MAIL_PASSWORD", ""),
-        MAIL_FROM=env("RALLY_MAIL_FROM", "Car Rallys <noreply@localhost>"),
+        MAIL_FROM=env("RALLY_MAIL_FROM", "CarRallys <noreply@localhost>"),
         MAIL_TLS=env("RALLY_MAIL_TLS", "1") == "1",
         MAIL_SHARE_REPLY_TO=env("RALLY_MAIL_SHARE_REPLY_TO", "0") == "1",
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
         PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
         PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""), PHOTO_DIR=env("RALLY_PHOTOS", ""), PROOF_DIR=env("RALLY_PROOF", ""),
+        ROUTE_PHOTO_DIR=env("RALLY_ROUTE_PHOTOS", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
@@ -121,6 +124,8 @@ def create_app(config=None):
     import measuring
     import stop_editor as _se
     app.jinja_env.globals.update(near_picker=_se.near_picker)
+    import styleurl
+    app.jinja_env.globals.update(css_url=styleurl.css_url)
     app.jinja_env.globals.update(measure_kinds=measuring.KINDS, measure_collects={
         "drive": ", and where each one is", "tsd": ", and where the checkpoints and out points are",
         "photo": ", and where the photo spots are", "poker": ", and where the card stops are",
@@ -154,6 +159,13 @@ def create_app(config=None):
     app.before_request(qa.purge_now_and_then)                 # proof photos past their keep time
     import run
     import stop_editor
+    import routephoto
+    app.register_blueprint(routephoto.bp)
+    app.jinja_env.globals.update(route_photo=routephoto.url)
+    import regions as _regions
+    app.jinja_env.globals.update(region_tree=_regions.picker_data, club_region=_regions.club_text)
+    import paper as _paper
+    app.jinja_env.globals.update(paper_info=lambda: _paper.ABOUT)
     app.register_blueprint(auth.bp)
     app.register_blueprint(library.bp)
     app.register_blueprint(events.bp)
@@ -178,7 +190,21 @@ def create_app(config=None):
     import tsd_live
     import tsd_results
     app.register_blueprint(tsd_live.bp)
+    import tsd_report
+    app.register_blueprint(tsd_report.bp)
+    import avatar
+    app.register_blueprint(avatar.bp)
+    app.config.setdefault("AVATAR_DIR", os.environ.get("RALLY_AVATARS") or None)
+    app.jinja_env.globals.update(avatar_url=avatar.url, avatar_initials=avatar.initials)
     app.register_blueprint(tsd_results.bp)
+    import checkout
+    import plans as _plans
+    import seats as _seats
+    app.register_blueprint(checkout.bp)
+    app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,
+                                 offered_levels=lambda: _seats.levels(offered=True), checkout_url=checkout.url,
+                                 signup_clubs=lambda: db.all("SELECT * FROM clubs WHERE " + _plans.PUBLIC_CLUBS_SQL +
+                                                             " ORDER BY name COLLATE NOCASE"))
     app.jinja_env.globals.update(team_classes=tsd_live.team_classes, czt_hint=tsd_live.czt_hint)
     register_sheet_routes(app)
     import importer
@@ -234,7 +260,8 @@ def render_output(f, preview=False, model=None):
         fields = None
     model["footer_left"] = css_text(model["footer_left"])
     model["footer_right"] = css_text(model["footer_right"])
-    return render_template("output.html", preview=preview, fields=fields, **model)
+    return render_template("output.html", preview=preview, fields=fields,
+                           autoprint=not preview and fields is not None and bool(f.get("autoprint")), **model)
 
 
 def pdf_response(model, name=None, inline=False):
@@ -265,13 +292,13 @@ def editor_context(name="", kind=None):
                if k in kinds.KINDS}
     samples[kind] = {"text": ex["text"], "title": ex["title"], "subtitle": ex["subtitle"]}
     import routeinfo
-    import perms
     from flask import g
-    # a visitor who isn't in a club makes TSD rallies and group drives: they work on paper, while the live types
-    # need an event, which only clubs run (a route of a live type keeps its own type, as the template adds it)
-    member = perms.is_member(g.get("user"))
+    # the types this person's plan creates (plans.kinds_for); a route of another type keeps its own type,
+    # as the template adds it
+    import plans
+    allowed = plans.kinds_for(g.get("user"))
     type_options = [{"key": k, "label": l, "layout": kinds.layout(k)} for k, l in routeinfo.KIND_LABELS.items()
-                    if member or k in ("tsd", "drive")]
+                    if k in allowed]
     return dict(sample=ex["text"], today=date.today().isoformat(), form=ex, kind=kind, samples=samples,
                 type_options=type_options, layout=kinds.layout(kind), kind_label=kinds.label(kind))
 
@@ -279,6 +306,10 @@ def editor_context(name="", kind=None):
 def register_sheet_routes(app):
     @app.route("/editor")
     def editor():
+        """The route editor without saving to the library. Visitors view and print only (plans.py), so
+        they're asked to join first, and come back here."""
+        if g.get("user") is None:
+            return redirect(url_for("auth.login", tab="signup", next=request.full_path.rstrip("?")))
         example, kind = request.args.get("example", ""), request.args.get("kind")
         return render_template("index.html", fixed=bool(example or kind), mode_ctx="scratch",
                                **editor_context(example, kind))
@@ -303,32 +334,21 @@ def register_sheet_routes(app):
         }
         return previews, facts
 
-    # The tutorials, in two groups. Who's looking decides which the hub and the guides menu show:
-    # signed out, the route guides anyone can follow; signed in, also Your routes; a club organizer
-    # (or site admin), everything. ?all=1 shows everything to anyone, and every guide opens by address.
-    ROUTE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("tsd", "TSD rally"), ("drive", "Group drive"))
-    EVENT_GUIDES = (("events", "Events"), ("tsdlive", "TSD, timed live"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
-                    ("poker", "Poker run"), ("markers", "Course markers"), ("trail", "Clue trail"))
-    TUTORIALS = tuple(k for k, _ in ROUTE_GUIDES + EVENT_GUIDES)
-
-    def tutorial_audience():
-        import perms
-        if g.user is None:
-            return "visitor"
-        return "organizer" if perms.is_site_admin(g.user) or perms.organizer_clubs(g.user) else "account"
+    # The tutorials (How it Works): Getting started, then a guide per activity (route type), then
+    # managing routes and events. Everyone sees every guide; the plan badges say who can do what.
+    START_GUIDE = (("start", "Getting started"),)
+    ACTIVITY_GUIDES = (("drive", "Group drive"), ("tsd", "TSD rally"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
+                       ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"),
+                       ("tsdlive", "TSD, timed live"))
+    MANAGE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("events", "Events"))
+    TUTORIALS = tuple(k for k, _ in START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES)
 
     def tutorial_menus(guide=None):
-        aud = tutorial_audience()
-        show_all = aud == "organizer" or request.args.get("all") == "1"
-        routes = [x for x in ROUTE_GUIDES if show_all or aud == "account" or x[0] != "routes"]
-        events = list(EVENT_GUIDES) if show_all else [x for x in EVENT_GUIDES if x[0] == guide]
-        return {"audience": aud, "show_all": show_all, "route_guides": routes, "event_guides": events,
-                "guides": routes + events}
+        return {"guides": START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES}
 
     @app.route("/tutorial")
     def tutorial():
-        """The tutorials (templates/tutorial/): routes (find a route, your routes, TSD rally, group drive)
-        and events (events, and each kind of live event), shown by who's looking."""
+        """How it Works: the tutorials (templates/tutorial/)."""
         return render_template("tutorial/index.html", guide=None, previews={}, **tutorial_menus())
 
     @app.route("/tutorial/<guide>")
@@ -339,6 +359,24 @@ def register_sheet_routes(app):
         return render_template(f"tutorial/{guide}.html", guide=guide, ex={k: v["text"] for k, v in EXAMPLES.items()},
                                previews=previews, facts=facts, **tutorial_menus(guide))
 
+    @app.route("/create")
+    def create():
+        """What would you like to create? A card per route type, each starting a new route of that type.
+        Visitors are invited to join first (the menu's and home page's Create links go straight there)."""
+        from flask import g, redirect, url_for
+        if not g.get("user"):
+            return redirect(url_for("auth.login", tab="signup", next="/create"))
+        import routeinfo
+        import plans
+        return render_template("create.html", kind_keys=list(routeinfo.KIND_LABELS), my_kinds=plans.kinds_for(g.user))
+
+    @app.route("/about")
+    def about():
+        """About CarRallys. PLACEHOLDER text until the page is written; the Club account levels and their
+        (placeholder) prices come from the database (seats.py)."""
+        import seats
+        return render_template("about.html", club_levels=seats.levels(offered=True))
+
     @app.route("/favicon.ico")
     def favicon():
         """Browsers ask for /favicon.ico at the site root even when no <link> points there."""
@@ -348,13 +386,20 @@ def register_sheet_routes(app):
     def webmanifest():
         icon = lambda size: {"src": url_for("static", filename=f"android-chrome-{size}x{size}.png"),
                              "sizes": f"{size}x{size}", "type": "image/png"}
-        return jsonify({"name": "Car Rallys", "short_name": "Car Rallys",
-                        "icons": [icon(192), icon(512)], "theme_color": "#ffffff",
+        return jsonify({"name": "CarRallys", "short_name": "CarRallys",
+                        "icons": [icon(192), icon(512)], "theme_color": "#0e3a5f",
                         "background_color": "#ffffff", "display": "browser"})
 
     @app.route("/pdf", methods=["POST"])
     def pdf():
         """The printable sheet as a PDF file (same layout as the print output)."""
+        import paper
+        if request.form.get("mode") in paper.ALL and request.form.get("route_id", "").isdigit():
+            return redirect(url_for("library.paper_pdf", rid=int(request.form["route_id"]), mode=request.form["mode"]), code=307)
+        if request.form.get("mode") == "map":     # a map is saved as a PDF from the print dialog
+            return Response("A map is saved as a PDF from the print dialog: print it and choose Save as PDF.",
+                            status=400, mimetype="text/plain")
+        activity.record_print(request.form.get("route_id"))
         return pdf_response(sheet.build_sheet(request.form))
 
     @app.route("/export", methods=["POST"])
@@ -370,6 +415,13 @@ def register_sheet_routes(app):
 
     @app.route("/generate", methods=["POST"])
     def generate():
+        if request.form.get("mode") == "map" and request.form.get("route_id", "").isdigit():
+            # the map (library.print_map), for a form sent without its script; 307 keeps the POST
+            return redirect(url_for("library.print_map", rid=int(request.form["route_id"])), code=307)
+        import paper
+        if request.form.get("mode") in paper.ALL and request.form.get("route_id", "").isdigit():
+            return redirect(url_for("library.paper_sheet", rid=int(request.form["route_id"]), mode=request.form["mode"]), code=307)
+        activity.record_print(request.form.get("route_id"))
         return render_output(request.form)
 
 

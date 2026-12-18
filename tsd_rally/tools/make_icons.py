@@ -14,7 +14,8 @@ trimmed and centered:
 
 It also makes the top menu's logo, static/brand-logo.png, from brand_logo.png (the pin with "Car
 Rallys" and "Plan · Drive · Explore", on a transparent background): trimmed, at three times the
-height it's shown (44 px), so it stays sharp on high-density screens.
+height it's shown (44 px), so it stays sharp on high-density screens. And static/brand-logo-light.png,
+the same logo for the navy top bar: the navy wordmark and tagline turned white (the pin keeps its colors).
 """
 import io
 import os
@@ -87,7 +88,24 @@ def brand():
     im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(im.width, box[2] + pad), min(im.height, box[3] + pad)))
     im = im.resize((round(im.width * BRAND_H / im.height), BRAND_H), Image.LANCZOS)
     im.save(os.path.join(OUT, "brand-logo.png"), optimize=True)
+    light(im).save(os.path.join(OUT, "brand-logo-light.png"), optimize=True)
     return im.size
+
+
+PIN_W = 98               # the pin's width in brand-logo.png; the wordmark starts after it
+
+
+def light(im):
+    """The logo for a navy background: dark blue pixels right of the pin become white, keeping their alpha."""
+    im = im.copy()
+    px = im.load()
+    scale = im.height / BRAND_H
+    for y in range(im.height):
+        for x in range(round(PIN_W * scale), im.width):
+            r, g, b, a = px[x, y]
+            if a and b >= r and r < 140 and b - r > 10:
+                px[x, y] = (255, 255, 255, a)
+    return im
 
 
 def main():

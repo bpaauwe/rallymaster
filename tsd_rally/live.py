@@ -49,7 +49,7 @@ def is_live(route_kind):
 
 
 def event_is_live(e, route_kind):
-    """Does this event run live from phones: a live route type, or a TSD rally timed by Car Rallys?"""
+    """Does this event run live from phones: a live route type, or a TSD rally timed by CarRallys?"""
     import tsd_live
     return is_live(route_kind) or tsd_live.app_timed(e, route_kind)
 
@@ -252,7 +252,7 @@ def _team_values(f):
 
 
 def _with_class(e, f, values):
-    """A team's class, for a TSD event timed by Car Rallys (tsd_live): kept as it is when the form has none."""
+    """A team's class, for a TSD event timed by CarRallys (tsd_live): kept as it is when the form has none."""
     import tsd_live
     if "class_id" in f:
         values["class_id"] = tsd_live.class_id_from(e, f.get("class_id"))

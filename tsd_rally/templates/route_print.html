@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% set nav = 'library' %}
+{% block title %}Print {{ route.name }} - CarRallys{% endblock %}
+{% from '_icons.html' import icon, mini_map %}
+{% from '_print_options.html' import print_options %}
+{% block hero %}
+<section class="hero hero-sm pr-hero" aria-labelledby="hero-title"><div class="hero-in">
+ <h1 id="hero-title">Print Route</h1>
+ <p>Get a printable copy of this route.</p>
+</div></section>
+{% endblock %}
+{% block main %}
+{# Printing a route, for anyone who can see it (library.print_page): the route at a glance, then the
+   print form. Print Route opens the browser's print dialog straight away. #}
+<section class="card pr-card" aria-labelledby="pr-name">
+ <div class="pr-route">
+  {{ mini_map({'mini': mini}, 'pr-map') }}
+  <div class="pr-about">
+   <h2 id="pr-name">{{ route.name }}</h2>
+   <div class="pr-meta">
+    {% if area %}<span>{{ icon('pin') }} {{ area }}</span>{% endif %}
+    {% if distance is not none %}<span>{{ icon('road') }} {{ '%.0f'|format(distance) if distance >= 10 else '%.1f'|format(distance) }} mi</span>{% endif %}
+    <span>{{ icon('flag') }} {{ kind_label }}</span>
+   </div>
+   {% if route.description %}<p class="pr-desc">{{ route.description|striptags|truncate(220) }}</p>{% endif %}
+  </div>
+ </div>
+ {{ print_options(route, version, body, modes, can_edit=can_edit, direct=true, map_ok=map_ok,
+                  back=url_for('library.route_page', rid=route.id)) }}
+</section>
+<script src="{{ url_for('static', filename='print-options.js') }}" defer></script>
+{% endblock %}

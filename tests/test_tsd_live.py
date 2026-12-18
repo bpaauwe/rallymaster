@@ -1,4 +1,4 @@
-"""Live TSD, step 3: the event's timing (Richta or Car Rallys) and switching, the scoring, club classes,
+"""Live TSD, step 3: the event's timing (Richta or CarRallys) and switching, the scoring, club classes,
 teams' car numbers and classes, and what has to be ready before the event goes active (tsd_live.py)."""
 import json
 
@@ -36,7 +36,7 @@ def test_richta_by_default_and_switching(app, tsd_event):
     assert settings(app)["timing"] == "app"
     set_stage(bob, eid, "open")
     page = bob.get(f"/events/{eid}").data.decode()
-    assert 'id="teams"' in page and "by Car Rallys" in page and "Save scoring" in page
+    assert 'id="teams"' in page and "by CarRallys" in page and "Save scoring" in page
     assert "CP 2 has no position" in page                                                 # what's missing
     bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Map Readers", "car_no": "7"})
     bob.post(f"/events/{eid}/timing", {"action": "switch", "timing": "richta"})

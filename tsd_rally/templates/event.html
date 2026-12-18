@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}{{ e.title }} - Car Rallys{% endblock %}
+{% from '_icons.html' import icon %}
+{% block title %}{{ e.title }} - CarRallys{% endblock %}
 {% set ro = '' if can_edit else ' disabled' %}
 {% set dedit = can_edit and not stage.locked %}{% set dro = '' if dedit else ' disabled' %}
 {% set redit = dedit %}
@@ -69,54 +70,65 @@
 {% endmacro %}
 
 {% macro sec_print(open=false) %}
+  {# The event's print list, in the print page's design (route_print.html, _print_options.html): one row
+     per document, in print order, with its copies and settings; Preview opens it in the preview page
+     (output.html), with anything that needs fixing listed above it. #}
+  {% set doc_icons = {'cover': 'file', 'general_instructions': 'book', 'participant': 'car', 'master': 'clipboard',
+                      'measure': 'ruler', 'info': 'info', 'photos': 'camera', 'photo_key': 'camera',
+                      'questions': 'clipboard', 'answers': 'check', 'scorecard': 'cards', 'card_stops': 'cards'} %}
   <details class="card fold" id="print"{% if open %} open{% endif %}>
    <summary><h2>Print for the event</h2>{{ lock() }}<span class="peek">{{ docs|selectattr('include')|list|length }} of {{ docs|length }} items selected{% if live %} · copies follow the teams{% endif %}</span></summary>
-   <div class="stack fold-body" style="gap:8px">
-   <span class="small muted">Printed in this order, with this event's title, date, logo and start time.</span>
+   <div class="fold-body">
+   <div class="pr-info epl-note">{{ icon('info') }}<p>Printed in this order, each starting on a new page and repeated for its number of copies, with this event's title, date, logo and start time.</p></div>
    <form method="post" action="{{ url_for('events.print_list', eid=e.id) }}" id="print-list">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <ol class="epl">
     {% for d in docs %}
-    <div class="docrow">
-     <input type="checkbox" name="include_{{ d.kind }}" value="1"{% if d.include %} checked{% endif %} aria-label="Include {{ label(d.kind) }}"{{ pro }}>
-     <div class="what"><strong>{{ label(d.kind) }}</strong><br><span class="tiny muted">
+    <li class="epl-row">
+     <label class="epl-pick"><input type="checkbox" name="include_{{ d.kind }}" value="1"{% if d.include %} checked{% endif %} aria-label="Include {{ label(d.kind) }}"{{ pro }}></label>
+     <span class="epl-ic">{{ icon(doc_icons.get(d.kind, 'file')) }}</span>
+     <div class="epl-what"><strong>{{ label(d.kind) }}</strong><span class="small muted">
       {% if d.kind == 'cover' %}{% if d.document_id %}Attached PDF: {{ d.doc_name }}{% else %}Written below: welcome, schedule, contacts and supplemental instructions{% endif %}
       {% elif d.kind == 'general_instructions' %}Definitions and rules entrants read before the start
       {% elif d.kind == 'participant' %}The route instructions, version {{ route.version_number }}
       {% elif d.kind == 'master' %}Perfect times and out times for the organizers
       {% elif d.kind == 'info' %}{% if route.version_extra.strip() %}The route's additional information: question answers and the like{% else %}This route has no additional information{% endif %}
-      {% else %}Blank mileage cells for a check run{% endif %}</span></div>
-     <div class="how">
-      {% if d.kind == 'cover' and pedit %}
+      {% elif d.kind in paper_about %}Paper backup. {{ paper_about[d.kind] }}
+      {% else %}Blank mileage cells for a check run{% endif %}</span>
+      {% if d.kind == 'cover' and pedit %}<span class="epl-how">
        {% if d.document_id %}<button class="small" form="up-cover-remove">Remove the PDF, use the written one</button>
-       {% else %}<input type="file" name="file" accept="application/pdf" form="up-cover" aria-label="Cover page PDF"><button class="small" form="up-cover">Attach a PDF instead</button>{% endif %}
-      {% elif d.kind == 'general_instructions' %}
+       {% else %}<input type="file" name="file" accept="application/pdf" form="up-cover" aria-label="Cover page PDF"><button class="small" form="up-cover">Attach a PDF instead</button>{% endif %}</span>
+      {% elif d.kind == 'general_instructions' %}<span class="epl-how">
        <label class="vh" for="gi-doc">General instructions version</label>
        <select id="gi-doc" name="gi_doc"{{ pro }}><option value="">None</option>
         {% for c in choices %}<option value="{{ c.id }}"{% if c.id == d.document_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
        {% if pedit %}<a class="small" href="{{ url_for('clubs.club', slug=club.slug) }}#gi">Club versions</a>
-       <input type="file" name="file" accept="application/pdf" form="up-gi" aria-label="General instructions PDF for this event"><button class="small" form="up-gi">Upload for this event only</button>{% endif %}
-      {% elif d.kind == 'master' %}
-       <label class="small">Times for car <input type="number" name="master_car" min="0" value="{{ e.master_car }}" style="width:4.5em"{{ pro }}></label>
+       <input type="file" name="file" accept="application/pdf" form="up-gi" aria-label="General instructions PDF for this event"><button class="small" form="up-gi">Upload for this event only</button>{% endif %}</span>
+      {% elif d.kind == 'master' %}<span class="epl-how">
+       <label class="small">Times for car <input type="number" name="master_car" min="0" value="{{ e.master_car }}" style="width:4.5em"{{ pro }}></label></span>
       {% endif %}
      </div>
-     <label class="small" style="width:120px">Copies <input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}" style="width:5em"{{ pro }}></label>
-     <span class="small" style="white-space:nowrap">{% if d.kind in ('participant', 'master', 'measure', 'info') or (d.kind == 'cover' and not d.document_id) %}<a href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">Print</a> · {% endif %}<a href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">PDF</a></span>
-    </div>
-    {% if d.kind == 'cover' and not d.document_id %}
-    <details class="stack" style="padding:12px 0;border-bottom:1px solid #f1f5f9"{% if pedit and not d.cover_text %} open{% endif %}>
-     <summary style="cursor:pointer;font-weight:600">{{ 'Write the cover page' if pedit else 'Cover page text' }}</summary>
-     <div class="stack" style="gap:12px;margin-top:10px">
-      <span class="small muted">The title, subtitle, date and logo come from the event details. A blank line starts a paragraph, "- " starts a bullet, and **bold** and *italic* work.</span>
-      <label class="f"><span>Welcome, schedule and contacts</span><textarea name="cover_text" rows="7" placeholder="Registration 6:00 pm. Drivers' meeting 6:30. First car out 7:01.&#10;&#10;Rallymaster: name, phone"{{ pro }}>{{ d.cover_text }}</textarea></label>
-      <label class="f"><span>Supplemental instructions <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="supplemental_text" rows="4" placeholder="Additions or changes to the general instructions for this event only"{{ pro }}>{{ d.supplemental_text }}</textarea></label>
-     </div>
-    </details>{% endif %}
+     <label class="epl-copies"><span>Copies</span><input type="number" name="copies_{{ d.kind }}" min="1" max="500" value="{{ d.copies }}"{{ pro }}></label>
+     <span class="epl-open">{% if d.kind in ('participant', 'master', 'measure', 'info') or d.kind in paper_about or (d.kind == 'cover' and not d.document_id) %}<a class="epl-btn" href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}" target="_blank">{{ icon('print') }} Preview</a>{% endif %}
+      <a class="epl-btn" href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}" target="_blank">{{ icon('download') }} PDF</a></span>
+     {% if d.kind == 'cover' and not d.document_id %}
+     <details class="epl-cover"{% if pedit and not d.cover_text %} open{% endif %}>
+      <summary>{{ icon('chevron') }} {{ 'Write the cover page' if pedit else 'Cover page text' }}</summary>
+      <div class="stack" style="gap:12px;margin-top:10px">
+       <span class="small muted">The title, subtitle, date and logo come from the event details. A blank line starts a paragraph, "- " starts a bullet, and **bold** and *italic* work.</span>
+       <label class="f"><span>Welcome, schedule and contacts</span><textarea name="cover_text" rows="7" placeholder="Registration 6:00 pm. Drivers' meeting 6:30. First car out 7:01.&#10;&#10;Rallymaster: name, phone"{{ pro }}>{{ d.cover_text }}</textarea></label>
+       <label class="f"><span>Supplemental instructions <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="supplemental_text" rows="4" placeholder="Additions or changes to the general instructions for this event only"{{ pro }}>{{ d.supplemental_text }}</textarea></label>
+      </div>
+     </details>{% endif %}
+    </li>
     {% endfor %}
-    <div class="row" style="margin-top:14px">
-     {% if pedit %}<button class="primary" name="action" value="save">Save print list</button>
-     <button class="dark" name="action" value="packet" formtarget="_blank">Save and download selected as one PDF</button>
-     {% else %}<a class="btn dark" href="{{ url_for('events.packet', eid=e.id) }}" target="_blank">Download selected as one PDF</a>{% endif %}
-     <span class="small muted">Each document starts on a new page, repeated for its number of copies.</span>
+    </ol>
+    <div class="pr-acts">
+     {% if pedit %}<button class="pr-back" name="action" value="save">{{ icon('check') }} Save print list</button>{% endif %}
+     <span class="pr-go">
+      {% if pedit %}<button class="cta pr-print" name="action" value="packet" formtarget="_blank">{{ icon('download') }} <span>Save and download selected as one PDF</span></button>
+      {% else %}<a class="btn cta pr-print" href="{{ url_for('events.packet', eid=e.id) }}" target="_blank">{{ icon('download') }} <span>Download selected as one PDF</span></a>{% endif %}
+     </span>
     </div>
    </form>
    {% if pedit %}
@@ -183,19 +195,19 @@
 
 {% macro sec_timing(open=false) %}
 {% if timing %}{% set tm = timing %}{% set sc = tm.scoring %}<details class="card fold" id="timing"{% if open %} open{% endif %}>
- <summary><h2>Timing and scoring</h2><span class="peek">{{ 'by Car Rallys' if tm.timing == 'app' else 'by Richta' }}</span></summary>
+ <summary><h2>Timing and scoring</h2><span class="peek">{{ 'by CarRallys' if tm.timing == 'app' else 'by Richta' }}</span></summary>
  <div class="stack fold-body" style="gap:12px">
   {% if tm.can_edit and tm.can_switch %}
   <form method="post" action="{{ url_for('tsd_live.save', eid=e.id) }}" class="row" style="gap:10px;flex-wrap:wrap;align-items:center"
-        onsubmit="return confirm(this.timing.value === 'app' ? 'Time this event with Car Rallys? Teams join on their phones, which time each car at the checkpoints.' : 'Time this event with Richta? The phones stop timing; anything they recorded is kept, in case you switch back.')">
+        onsubmit="return confirm(this.timing.value === 'app' ? 'Time this event with CarRallys? Teams join on their phones, which time each car at the checkpoints.' : 'Time this event with Richta? The phones stop timing; anything they recorded is kept, in case you switch back.')">
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="switch">
    <b>Timing</b>
    <label class="row" style="gap:6px"><input type="radio" name="timing" value="richta"{% if tm.timing != 'app' %} checked{% endif %}> Richta</label>
-   <label class="row" style="gap:6px"><input type="radio" name="timing" value="app"{% if tm.timing == 'app' %} checked{% endif %}> Car Rallys</label>
+   <label class="row" style="gap:6px"><input type="radio" name="timing" value="app"{% if tm.timing == 'app' %} checked{% endif %}> CarRallys</label>
    <button class="small">Switch</button>
   </form>
-  {% else %}<p style="margin:0"><b>Timing: {{ 'Car Rallys' if tm.timing == 'app' else 'Richta' }}.</b></p>{% endif %}
-  <p class="small muted" style="margin:0">{% if tm.timing == 'app' %}Each team's phone times its car at the checkpoints by GPS, shows its out times, and works without signal; the live board and results come from the phones.{% else %}Richta does the timing and scoring, as before. Car Rallys can do it instead: each team's phone times its car at the checkpoints.{% endif %}
+  {% else %}<p style="margin:0"><b>Timing: {{ 'CarRallys' if tm.timing == 'app' else 'Richta' }}.</b></p>{% endif %}
+  <p class="small muted" style="margin:0">{% if tm.timing == 'app' %}Each team's phone times its car at the checkpoints by GPS, shows its out times, and works without signal; the live board and results come from the phones.{% else %}Richta does the timing and scoring, as before. CarRallys can do it instead: each team's phone times its car at the checkpoints.{% endif %}
    The sheets print the same either way, and the timing can be switched until the event closes; nothing recorded is lost.</p>
   {% if tm.timing == 'app' %}
   <form method="post" action="{{ url_for('tsd_live.save', eid=e.id) }}" class="stack" style="gap:10px">
@@ -221,15 +233,20 @@
    {% if tm.controls %}
    <div style="overflow-x:auto"><table class="t small"><tr><th></th><th>Where</th><th>Mileage</th><th>Kind</th><th>Out times</th><th>Message</th><th>Position</th></tr>
     {% for c in tm.controls %}<tr><td><b>{{ c.n }}</b></td><td>{{ c.instruction }}</td><td>{{ c.mileage or '—' }}</td><td>{{ c.out_text.split(' (')[0] if c.out_text else c.richta }}</td>
-     <td>{{ c.out_times }}{% if c.czt_fix is not none %}<div style="color:#b45309"><b>A clock time: it doesn't move with the car zero time.</b>
+     <td>{{ c.out_times }}{% if c.czt_fix is not none %}<div style="color:var(--warn)"><b>A clock time: it doesn't move with the car zero time.</b>
       {% if c.czt_fix >= 0 %}It's {{ '%g'|format(c.czt_fix) }} min after it now.{% if tm.can_fix_czt %}
-      <form method="post" action="{{ url_for('tsd_live.make_czt', eid=e.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="line" value="{{ c.line }}"><button style="background:none;border:0;padding:0;color:var(--accent,#2563eb);text-decoration:underline;cursor:pointer;font:inherit">Make it CZT +{{ '%g'|format(c.czt_fix) }}</button></form>{% endif %}
+      <form method="post" action="{{ url_for('tsd_live.make_czt', eid=e.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="line" value="{{ c.line }}"><button style="background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit">Make it CZT +{{ '%g'|format(c.czt_fix) }}</button></form>{% endif %}
       {% else %}It's before the car zero time.{% endif %}</div>{% endif %}</td>
-     <td>{{ c.message }}</td><td>{% if c.where %}<span style="color:#15803d;font-weight:600">✓</span>{% else %}<span style="color:#b45309;font-weight:600">none</span>{% endif %}</td></tr>{% endfor %}</table></div>
+     <td>{{ c.message }}</td><td>{% if c.where %}<span style="color:var(--ok);font-weight:600">✓</span>{% else %}<span style="color:var(--warn);font-weight:600">none</span>{% endif %}</td></tr>{% endfor %}</table></div>
    {% else %}<p class="small muted" style="margin:0">The route has no out points or checkpoints.</p>{% endif %}
    <p class="small" style="margin:6px 0 0">{% if tm.can_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}">Checkpoints (CSV, for Richta)</a>
     {% if tm.timing == 'app' and tm.missing %}<br><span class="muted">Positions are saved as a new version of the route: use that version for the event.</span>{% endif %}</p>
   </div>
+  {% if tm.timing == 'app' and tm.can_edit %}
+   <p class="small" style="margin:0"><a href="{{ url_for('tsd_report.page', eid=e.id) }}"><b>Checkpoint positions report</b></a> &middot;
+    {% if tm.report %}{{ tm.report.times }} time{{ '' if tm.report.times == 1 else 's' }} from {{ tm.report.teams }} team{{ '' if tm.report.teams == 1 else 's' }}{% if tm.report.flagged %}; <b style="color:var(--warn)">{{ tm.report.flagged }} checkpoint{{ '' if tm.report.flagged == 1 else 's' }} to look at</b>{% else %}; every position looks right{% endif %}
+    {% else %}<span class="muted">how close the teams' phones pass each checkpoint, once a pre-run or the event has times</span>{% endif %}</p>
+  {% endif %}
   {% if tm.timing == 'app' %}
    <p class="small muted" style="margin:0">Every team needs a car number{% if tm.classes %} and a class ({{ tm.classes|map(attribute='name')|join(', ') }}){% else %}. Classes, with results of their own, are set on the <a href="{{ url_for('clubs.club', slug=tm.club.slug) }}#classes">club's page</a>{% endif %}.</p>
    {% if tm.blocks %}<div class="notice small" style="margin:0"><b>Before the event can go active:</b><ul style="margin:4px 0 0;padding-left:1.2rem">{% for b in tm.blocks %}<li>{{ b }}</li>{% endfor %}</ul></div>{% endif %}
@@ -297,7 +314,7 @@
 </details>
 {% elif live and live.markers %}{% set mk = live.markers %}{% set mro = '' if mk.editable and can_edit else ' disabled' %}
 <details class="card fold" id="scoring"{% if open %} open{% endif %}>
- <summary><h2>Marker rules</h2><span class="peek">{{ mk.n_on }} on course · {{ mk.n_off }} off course · points shown {{ 'as found' if mk.r.show == 'found' else 'with the results' }}{% if mk.warns %} · <b style="color:#9a3412">{{ mk.warns|length }} warning{{ 's' if mk.warns|length != 1 }}</b>{% endif %}</span></summary>
+ <summary><h2>Marker rules</h2><span class="peek">{{ mk.n_on }} on course · {{ mk.n_off }} off course · points shown {{ 'as found' if mk.r.show == 'found' else 'with the results' }}{% if mk.warns %} · <b style="color:var(--attn)">{{ mk.warns|length }} warning{{ 's' if mk.warns|length != 1 }}</b>{% endif %}</span></summary>
  <div class="stack fold-body" style="gap:12px">
  {% if mk.warns %}<div class="notice warn" role="status">{% for t in mk.warns %}<p style="margin:2px 0">{{ t }}</p>{% endfor %}
   <p class="small" style="margin:6px 0 0"><a href="{{ url_for('markers.markers', rid=route.id, event=e.id) }}">Open the Markers editor</a></p></div>{% endif %}
@@ -383,7 +400,7 @@
     {% else %}{{ 'Yes' if t.prerun else 'No' }}{% endif %}</td>
    {% else %}
    <td>{{ t.reached }}</td>
-   <td>{% if t.seen_min is none %}<span class="muted">never</span>{% elif t.seen_min < 1 %}just now{% else %}<span{% if t.seen_min >= 20 and stage.status == 'active' %} style="color:#9a3412"{% endif %}>{{ t.seen_min }} min ago</span>{% endif %}</td>
+   <td>{% if t.seen_min is none %}<span class="muted">never</span>{% elif t.seen_min < 1 %}just now{% else %}<span{% if t.seen_min >= 20 and stage.status == 'active' %} style="color:var(--attn)"{% endif %}>{{ t.seen_min }} min ago</span>{% endif %}</td>
    {% endif %}
    {% if tedit %}<td><button type="button" class="small" data-open-dialog="team-edit-{{ t.id }}">Edit</button></td>{% endif %}
   </tr>{% endfor %}</tbody></table></div>
@@ -486,37 +503,7 @@
 {% endmacro %}
 
 {% block main %}
-<style>
- .stages{display:flex;margin:0 0 18px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
- .stage{flex:1;padding:10px 16px;font-size:14px;color:var(--muted);border-right:1px solid var(--line)}
- .stage:last-child{border-right:0} .stage b{display:block;font-size:15px;color:var(--ink)}
- .stage.done b::before{content:"\2713  ";color:#16a34a}
- .stage.now{background:var(--accent-bg);box-shadow:inset 0 -3px 0 var(--accent)} .stage.now b{color:var(--accent-ink)}
- .stage.later b{color:var(--muted)}
- @media (max-width:700px){.stage{padding:8px 10px;font-size:12px}.stage span{display:none}}
- .stages.cancelled{opacity:.55}
- .seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
- .site .seg button{border:0;border-right:1px solid var(--line2);border-radius:0;padding:9px 18px;background:#fff}
- .site .seg button:last-of-type{border-right:0} .site .seg button.on{background:var(--accent);color:#fff;font-weight:600}
- .next{border-color:#bfdbfe;background:#f8fbff}
- .lock{font-size:13px;color:var(--muted)} .lock::before{content:"\1F512  "}
- .site button.switch{width:38px;height:22px;padding:0;border-radius:999px;background:#cbd5e1;border:0;position:relative}
- .site button.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
- .site button.switch.on{background:#16a34a} .site button.switch.on::after{left:19px}
- details.fold>summary .summary-action{margin-left:auto}
- .add-team{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
- .add-team h3{margin:0;font-size:16px}
- .add-grid{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:12px}
- .add-grid.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- .add-grid input{width:100%} .add-team .opt{font-weight:400;color:var(--muted)}
- @media (max-width:560px){.add-grid.even{grid-template-columns:1fr}}
- .test-results{margin-top:16px;padding:12px 14px;border:1px solid #fde68a;background:#fffbeb;border-radius:8px}
- .note-box{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:14px}
- .big-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
- .big-links a{display:block;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;text-decoration:none;color:var(--ink)}
- .big-links a:hover{border-color:var(--accent)} .big-links a b{display:block;font-size:17px;color:var(--accent)} .big-links a span{font-size:14px;color:var(--muted)}
-</style>
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / {{ e.title }}</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / {{ e.title }}</nav>
 <div class="row between top" style="margin:10px 0 16px">
  <div class="stack" style="gap:6px">
   <div class="row" style="gap:10px"><h1>{{ e.title }}</h1>
@@ -610,12 +597,6 @@
 </script>
 {% if live and live.area and live.area.shape %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
- .area-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
- .area-map{height:340px;border-radius:12px;border:1px solid var(--line)}
- .area-stop{background:#0f172a;color:#fff;border:2px solid #fff;border-radius:5px;box-shadow:0 1px 3px #0004;font:700 10px/16px Inter,Arial;text-align:center}
- @media (max-width:760px){.area-grid{grid-template-columns:1fr}}
-</style>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{{ url_for('static', filename='area-map.js') }}"></script>
 {% endif %}

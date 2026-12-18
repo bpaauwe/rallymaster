@@ -3,10 +3,10 @@
 {% block title %}Markers - {% if team.car_no %}Car {{ team.car_no }}{% else %}{{ team.name }}{% endif %} - {{ e.title }}{% endblock %}
 {% block main %}
 <style>
- .mk-sign{display:inline-block;min-width:2.6rem;text-align:center;font:800 12px/1 Inter,system-ui,sans-serif;border:1.5px solid #111;border-radius:4px;padding:4px 5px;background:#fde047;color:#111}
- .mk-sign.msg{background:#fef9c3;border-color:#a3a3a3;color:#525252}
- .mk-pts{font-weight:700;font-variant-numeric:tabular-nums} .mk-pts.on{color:#15803d} .mk-pts.off{color:#b91c1c}
- tr.mk-off td:first-child{box-shadow:inset 4px 0 0 #dc2626} tr.mk-not td{color:var(--muted)} tr.mk-not td b{color:var(--ink,#111)}
+ .mk-sign{display:inline-block;min-width:2.6rem;text-align:center;font:800 12px/1 Inter,system-ui,sans-serif;border:1.5px solid var(--card-ink);border-radius:4px;padding:4px 5px;background:var(--marker-sign);color:var(--card-ink)}
+ .mk-sign.msg{background:var(--warn-bg);border-color:var(--faint);color:var(--muted)}
+ .mk-pts{font-weight:700;font-variant-numeric:tabular-nums} .mk-pts.on{color:var(--ok)} .mk-pts.off{color:var(--danger)}
+ tr.mk-off td:first-child{box-shadow:inset 4px 0 0 var(--danger-strong)} tr.mk-not td{color:var(--muted)} tr.mk-not td b{color:var(--ink)}
  .rm summary{cursor:pointer;color:var(--accent);font-size:13px} .rm form{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 </style>
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> /

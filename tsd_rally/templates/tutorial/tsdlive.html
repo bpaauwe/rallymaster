@@ -1,10 +1,10 @@
 {% extends 'tutorial/_base.html' %}
-{% block title %}TSD rally timed by Car Rallys tutorial{% endblock %}
+{% block title %}TSD rally timed by CarRallys tutorial{% endblock %}
 {% block body %}
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
-<h1>TSD rally timed by Car Rallys: from checkpoints to results</h1>
-<p>A TSD rally's sheets are the same however it's timed. What changes is who keeps the time. With <b>Richta</b>, teams time themselves in the Richta app and you score from it. With <b>Car Rallys</b>, each team's phone times its car at every checkpoint by GPS, shows its out times, and sends the times here: you watch the cars on a live board, and the results, by class, are ready when the last car is in.</p>
+<h1>TSD rally timed by CarRallys: from checkpoints to results</h1>
+<p>A TSD rally's sheets are the same however it's timed. What changes is who keeps the time. With <b>Richta</b>, teams time themselves in the Richta app and you score from it. With <b>CarRallys</b>, each team's phone times its car at every checkpoint by GPS, shows its out times, and sends the times here: you watch the cars on a live board, and the results, by class, are ready when the last car is in.</p>
 <p>This tutorial follows the <b>Gold Country Loop</b> example: a time check at the start, a TOD out point, four checkpoints (one of them off course) and a NEXTMIN out point. Every picture on this page is the app itself. Writing the route and printing its sheets are in the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> tutorial; stages, teams and cards are in the <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> and <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> tutorials.</p>
 
 <nav class="toc"><b>Steps</b><ol>
@@ -17,6 +17,7 @@
  <li><a href="#l7">Watch the live board</a></li>
  <li><a href="#l8">Set a time by hand</a></li>
  <li><a href="#l9">Results: classes, ties and throwing out a checkpoint</a></li>
+ <li><a href="#l9b">Check the checkpoint positions</a></li>
  <li><a href="#l10">Closing, switching back to Richta, and privacy</a></li>
 </ol></nav>
 
@@ -60,7 +61,7 @@
 {{ shot('tsdlive-classes.png', "Classes on the club's page") }}
 
 <h2 id="l5">5. Create the event: timing and scoring <span class="stage">Draft</span></h2>
-<p>Create the event from the route as for any event, with its <b>Car zero time</b>: car N leaves at it + N minutes, and every out point written <code>CZT +20</code> counts from it, so moving the start moves them all. An out point written as a clock time (<code>TOD 09:50</code>) doesn't move: the Timing table flags it, and <b>Make it CZT +N</b> rewrites it. The event's <b>Timing and scoring</b> section has the switch: choose <b>Car Rallys</b> and press <b>Switch</b>. Then set the scoring:</p>
+<p>Create the event from the route as for any event, with its <b>Car zero time</b>: car N leaves at it + N minutes, and every out point written <code>CZT +20</code> counts from it, so moving the start moves them all. An out point written as a clock time (<code>TOD 09:50</code>) doesn't move: the Timing table flags it, and <b>Make it CZT +N</b> rewrites it. The event's <b>Timing and scoring</b> section has the switch: choose <b>CarRallys</b> and press <b>Switch</b>. Then set the scoring:</p>
 {{ shot('tsdlive-timing.png', 'Timing and scoring on the event page') }}
 <ul>
  <li><b>Score</b>: points per second (or per 1/100 minute) early or late, and the most a checkpoint can cost (60 unless you change it).</li>
@@ -110,6 +111,10 @@
 </ul>
 {{ shot('tsdlive-results.png', 'Results for one class, with a checkpoint thrown out') }}
 {{ shot('tsdlive-results-all.png', 'All cars') }}
+
+<h2 id="l9b">Check the checkpoint positions</h2>
+<p>A checkpoint pinned a little off the road can be missed by some phones. <b>Checkpoint positions</b>, in the event's Timing section, compares each checkpoint's pin with where the cars actually passed: how many passed, how far off they typically were and the farthest, and a small plot of the passes around the pin. It flags a checkpoint whose cars typically passed more than 80 ft (25 m) away, or that some phones missed (they have times further on), and lists the times set by hand. For a flagged checkpoint it suggests the spot where the cars passed, which the route's editors can save as the checkpoint's adjusted pin for the next event. Look at all teams, or just the pre-run teams before the day.</p>
+{{ shot('tsdlive-positions.png', 'The checkpoint positions report') }}
 
 <h2 id="l10">10. Closing, switching back to Richta, and privacy <span class="stage">Closed</span></h2>
 <p>Press <b>Close the event</b> when the results are right. Each team's phone then shows its place in its class and of all cars, its checkpoints, and the lists.</p>

@@ -1,4 +1,4 @@
-// Long lists on My routes & events (design 1.1.0): each list (a section with data-list) can be searched
+// Long lists on My Dashboard (design 1.1.0): each list (a section with data-list) can be searched
 // and filtered as you type, without asking the server. Past data-box rows, a list scrolls in its own
 // box with its headings in view; "Show all on the page" turns the box off. On a phone (where a box
 // scrolling inside the page fights the page for the swipe) a list shows data-phone rows, with Show more.

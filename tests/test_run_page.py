@@ -183,13 +183,11 @@ def test_preview_types_offer_a_course_marker_rally(tmp_path, client, monkeypatch
     try:
         assert routeinfo.KIND_LABELS == {"tsd": "TSD rally", "drive": "Group drive", "photo": "Photo rally", "hunt": "Q&A rally",
                                          "poker": "Poker run", "markers": "Course marker rally", "trail": "Clue trail"}
-        bob = Client(a).signup("Bob", "bob@example.com")
-        assert b'value="markers"' not in bob.get("/routes/new").data            # not in a club: TSD and group drives
-        with a.app_context():                                                   # a club member gets every type
+        bob = Client(a).signup("Bob", "bob@example.com", plan="free")
+        assert b'value="markers"' not in bob.get("/routes/new").data            # Free: the paper types
+        with a.app_context():                                                   # Premium gets every type
             import db
-            db.run("INSERT INTO clubs (name, slug, created_at) VALUES ('C', 'c', ?)", db.now())
-            db.run("INSERT INTO club_members (club_id, user_id, role, status, joined_at) VALUES (1, "
-                   "(SELECT id FROM users WHERE email = 'bob@example.com'), 'member', 'active', ?)", db.now())
+            db.run("UPDATE users SET plan = 'premium' WHERE email = 'bob@example.com'")
         page = bob.get("/routes/new").data
         assert b'value="markers" data-layout="drive" data-label="Course marker rally"' in page
         rid = make_route(bob, "Marker Run", "[ROUTE]\n0.00 | Start | S\n[STOPS]\nM1 | marker | @S +0.1\n", kind="markers")

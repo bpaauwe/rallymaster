@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" preserveAspectRatio="xMidYMid slice">
+  <!-- PLACEHOLDER until routes carry their own photo: an illustration in the brand colors. -->
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb3d1"/><stop offset="1" stop-color="#e4eef6"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c9a58"/><stop offset="1" stop-color="#55743c"/></linearGradient>
+  </defs>
+  <rect width="320" height="160" fill="url(#s)"/>
+  <path fill="#9fb8cc" d="M0 86 L40 66 L80 78 L130 48 L170 72 L210 56 L260 76 L300 60 L320 68 V160 H0Z"/>
+  <path fill="#fff" opacity=".7" d="M130 48 L141 56 L134 56 L129 61 L124 55 L119 57Z"/>
+  <path fill="#5f819f" d="M0 104 L60 82 L120 100 L180 80 L240 98 L290 84 L320 92 V160 H0Z"/>
+  <path fill="url(#g)" d="M0 124 C80 108 200 104 320 112 V160 H0Z"/>
+  <path fill="#4b5563" d="M120 160 C150 140 190 128 230 120 C246 117 250 114 240 112 L248 112 C264 116 260 122 244 126 C210 134 180 146 170 160Z"/>
+  <path fill="none" stroke="#f26522" stroke-width="2" stroke-dasharray="7 6" d="M145 160 C168 143 200 132 236 123 C252 119 256 115 244 112"/>
+</svg>

@@ -1,20 +1,20 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Results - {{ e.title }} - Car Rallys{% endblock %}
+{% block title %}Results - {{ e.title }} - CarRallys{% endblock %}
 {% block main %}
-{# A TSD rally's results, timed by Car Rallys (tsd_results.results_view): a tab per class and All cars,
+{# A TSD rally's results, timed by CarRallys (tsd_results.results_view): a tab per class and All cars,
    ties shown as ties, thrown-out checkpoints struck through, times set by hand shaded. #}
 <style>
  .tsd-res td,.tsd-res th{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
  .tsd-res td.l,.tsd-res th.l{text-align:left}
- .tsd-res td.z{color:#15803d;font-weight:700} .tsd-res td.hand{background:#fef3c7}
- .tsd-res .thrown{color:#94a3b8;text-decoration:line-through}
+ .tsd-res td.z{color:var(--ok);font-weight:700} .tsd-res td.hand{background:var(--warn-bg)}
+ .tsd-res .thrown{color:var(--faint);text-decoration:line-through}
  .tsd-tabs{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content;max-width:100%;margin:4px 0 12px}
- .tsd-tabs a{padding:8px 14px;font-weight:600;color:#475569;text-decoration:none;border-left:1px solid var(--line)}
- .tsd-tabs a:first-child{border-left:0} .tsd-tabs a[aria-current]{background:#2563eb;color:#fff}
+ .tsd-tabs a{padding:8px 14px;font-weight:600;color:var(--muted);text-decoration:none;border-left:1px solid var(--line)}
+ .tsd-tabs a:first-child{border-left:0} .tsd-tabs a[aria-current]{background:var(--accent);color:var(--on-fill)}
  .tsd-throw{display:grid;grid-template-columns:5rem 1fr auto;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
  .tsd-throw:first-of-type{border-top:0}
 </style>
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My events</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / results</nav>
 {% set active = 'results' %}{% include '_live_tabs.html' %}
 {% set sc = d.scoring %}
 <div class="row between top" style="margin:10px 0 8px">

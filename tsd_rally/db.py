@@ -179,7 +179,7 @@ BEGIN DELETE FROM share_links WHERE kind = 'event' AND target_id = OLD.id; END;
 -- Live events (photo rally, poker run...): the teams that run them from their phones. No accounts:
 -- a phone joins a team with the team's code (from its printed card), or the team signs itself up
 -- with the event's code when the organizer allows it.
--- A club's classes for TSD rallies timed by Car Rallys (equipment, or novice and expert): each team in
+-- A club's classes for TSD rallies timed by CarRallys (equipment, or novice and expert): each team in
 -- such an event has one, and each class has its own results.
 CREATE TABLE IF NOT EXISTS club_classes (
     id INTEGER PRIMARY KEY,
@@ -536,12 +536,14 @@ def close(_exc=None):
 # Columns added after the first release: (table, column, definition). A database made by an
 # earlier version gets them added when the app starts.
 ADDED_COLUMNS = [
+    ("users", "photo", "TEXT"),                                    # profile picture (avatar.py)
     ("users", "disabled_at", "TEXT"),
     ("users", "last_login_at", "TEXT"),
     ("events", "master_car", "INTEGER NOT NULL DEFAULT 1"),
     ("routes", "source_ref", "TEXT"),
     ("route_versions", "extra_info", "TEXT NOT NULL DEFAULT ''"),
     ("routes", "distance", "REAL"),
+    ("routes", "photo", "TEXT"),           # routephoto.py: the file name, or NULL for the stand-in picture
     ("routes", "driving_time_s", "INTEGER"),
     ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"),
     # live events (live.py)
@@ -604,8 +606,16 @@ def init(app):
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
         for sql in ADDED_INDEXES:
             con.execute(sql)
+        import activity
+        import plans
+        import regions
         import stages
         import stopstore
+        activity.migrate(con)
+        regions.migrate(con)
+        plans.migrate(con)
+        import seats
+        seats.migrate(con)
         stages.migrate(con)
         stopstore.migrate(con)
         con.commit()

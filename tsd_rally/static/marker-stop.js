@@ -58,9 +58,9 @@
     if (!show) { if (line) { map.removeLayer(line); map.removeLayer(tip); line = tip = null; } return; }
     const end = dest(at, d, 45), back = dest(at, d + 180, 25);
     if (!line) {
-      line = L.polyline([back, end], { color: '#1d4ed8', weight: 4 }).addTo(map);
+      line = L.polyline([back, end], { color: '#1f5f93', weight: 4 }).addTo(map);
       tip = L.marker(end, { draggable: true, title: 'Drag to set the direction',
-        icon: L.divIcon({ className: 'dir-tip', html: '<span style="display:block;font:800 26px/1 Arial;color:#1d4ed8">&#9650;</span>',
+        icon: L.divIcon({ className: 'dir-tip', html: '<span style="display:block;font:800 26px/1 Arial;color:var(--navy-600)">&#9650;</span>',
                           iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(map);
       tip.on('drag', () => { dirIn.value = Math.round(bearing(at, tip.getLatLng())); setRadio('dir_mode', 'set'); dirChanged(false); });
       tip.on('dragend', drawArrow);

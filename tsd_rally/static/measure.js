@@ -6,7 +6,10 @@
 // direction of travel). A photo spot takes a held capture instead: parked where the photo is taken,
 // the phone averages its GPS readings for up to 30 s (gps.js), and the spot's photo can be taken there
 // too. A stop that already has a position comes up by itself when the car is within NEAR_M of it, so
-// a stop not placed after an instruction still gets asked for. Stops... captures any stop out of order. Everything is kept in localStorage (photos in IndexedDB)
+// a stop not placed after an instruction still gets asked for. A TSD checkpoint, out point or time
+// check with a typed position (auto) is taken by itself as the car passes that position: its mileage
+// there, its position kept (Here still takes it where the car is). A time check (nomile) is a position
+// only, and doesn't start the trip meter. A line typed 0.00 after the start (restart) is 0.000 again. Stops... captures any stop out of order. Everything is kept in localStorage (photos in IndexedDB)
 // (per route and version) until Save version, so it needs no signal on the road and survives the page
 // being closed.
 (function () {
@@ -33,8 +36,9 @@
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full: keep going in memory */ } }
   const miles = () => Math.max(0, (st.meter.meters - st.offset) / M_PER_MI);
   const isLine = x => x && x.type === 'line';
-  // The route starts at the first Here on a line: before that the phone may be at home, miles away
-  const started = () => st.taps.some(t => t.where && isLine(walk.find(x => x.key === t.key)));
+  // The route starts at the first Here on a line with a mileage: before that the phone may be at home,
+  // miles away (a time check, a position only, doesn't start it)
+  const started = () => st.taps.some(t => { const x = walk.find(y => y.key === t.key); return t.where && isLine(x) && !x.nomile; });
   const nextIndex = () => (st.from || 0) + st.taps.length;
   const mileageOf = r => { const v = parseFloat(String(r && r.mileage || '').replace(/^@/, '')); return isFinite(v) ? v : null; };
   // The first Here's mileage: the start line's own (0.000 at the route's start, or where a section is re-measured)
@@ -67,6 +71,7 @@
     if (cap && Date.now() - cap.start <= CAP_MS && c.accuracy <= 50) cap.fixes.push({ lat: c.latitude, lon: c.longitude, acc: c.accuracy });
     const added = TM.step(st.meter, f);
     moving = added > 0 || (typeof c.speed === 'number' && c.speed >= TM.WALK);
+    if (st.started) passTyped(f);
     if (added > 0 && started()) {                      // the route's line starts at the start, not at home
       const last = st.track[st.track.length - 1], pt = [+f.lat.toFixed(6), +f.lon.toFixed(6)];
       if (!last || TM.dist(last, pt) >= 5) st.track.push(pt);
@@ -116,20 +121,63 @@
     }
   }
 
+  // A line with a typed position (auto): the closest the car comes to it, on the stretch between
+  // readings, within AUTO_M; taken once the car is PAST_M farther away than that
+  const AUTO_M = 75, PAST_M = 25;
+  let typed = null;
+  function closest(a, b, q) {          // the point on a-b nearest q: {t (0..1 along a-b), d (meters)}
+    const kx = Math.cos(q[0] * Math.PI / 180) * 111320, ky = 110540;
+    const ax = (a[1] - q[1]) * kx, ay = (a[0] - q[0]) * ky, bx = (b[1] - q[1]) * kx, by = (b[0] - q[0]) * ky;
+    const vx = bx - ax, vy = by - ay, len = vx * vx + vy * vy;
+    const t = len ? Math.max(0, Math.min(1, -(ax * vx + ay * vy) / len)) : 0;
+    return { t, d: Math.hypot(ax + t * vx, ay + t * vy) };
+  }
+  function passTyped(f) {
+    const x = walk[nextIndex()];
+    if (nearStop || !isLine(x) || !x.auto || !x.where || !(f.acc <= TM.MAX_ACC)) { typed = null; return; }
+    const p = [f.lat, f.lon], meters = st.meter.meters;
+    if (!typed || typed.key !== x.key) typed = { key: x.key, best: null, prev: null };
+    let d = TM.dist(p, x.where), m = meters;
+    if (typed.prev) { const c = closest(typed.prev.pt, p, x.where); d = c.d; m = typed.prev.meters + c.t * (meters - typed.prev.meters); }
+    typed.prev = { pt: p, meters };
+    if (d <= AUTO_M && (!typed.best || d < typed.best.d)) typed.best = { d, meters: m };
+    if (typed.best && TM.dist(p, x.where) > typed.best.d + PAST_M) {
+      take(x, typed.best.meters, x.where[0].toFixed(6) + ',' + x.where[1].toFixed(6), true);
+      typed = null;
+      if (navigator.vibrate) { try { navigator.vibrate([60, 80, 60]); } catch (e) { /* fine */ } }
+    }
+  }
+  // Record line x at the meter reading `at` (meters), at position `where`
+  function take(x, at, where, auto) {
+    if (x.nomile) { st.taps.push({ key: x.key, where, mileage: null, offset: st.offset, typed: auto }); return; }
+    if (!started()) {                                // the start: the line's own mileage here, and the line starts here
+      st.offset = at - startMileage(x) * M_PER_MI;
+      st.track = [where.split(',').map(Number)];
+    } else if (x.restart) st.offset = at;           // typed 0.00, or a later section: 0.000 again
+    st.taps.push({ key: x.key, where, mileage: x.note ? null : +Math.max(0, (at - st.offset) / M_PER_MI).toFixed(3),
+                   offset: st.offset, typed: auto });
+  }
+
   function heading(x) {
     if (isLine(x)) {
+      if (x.nomile) return 'Time check \u00b7 position only' + typedAway(x);
       // a checkpoint or out point has its tag (CP 1, Out point) beside this
       let h = x.tag ? (x.tag.startsWith('CP') ? 'Checkpoint \u00b7 ' : '') : (x.note ? 'Note' : 'Instruction ' + x.num) + ' \u00b7 ';
       if (!x.note) h += 'typed ' + (x.mileage || 'none');
       else h = 'Note';
       if (!started()) h += ' \u00b7 sets ' + startMileage(x).toFixed(3);
       else if (x.restart) h += ' \u00b7 restarts at 0.000';
-      return h;
+      return h + typedAway(x);
     }
     let h = x.name + (x.kind === 'question' ? ' \u00b7 optional' : '');
     if (x.nearby && fix) h += ' \u00b7 ' + Math.round(TM.dist([fix.lat, fix.lon], x.where) * 3.28084 / 10) * 10 + ' ft away \u00b7 Skip if not now';
     else if (x.at != null) h += ' \u00b7 at ' + x.at.toFixed(2);
     return h;
+  }
+  function typedAway(x) {          // how far the typed position is
+    if (!x.auto || !x.where || !fix) return '';
+    const ft = TM.dist([fix.lat, fix.lon], x.where) * 3.28084;
+    return ' \u00b7 typed spot ' + (ft >= 2640 ? (ft / 5280).toFixed(1) + ' mi' : Math.round(ft / 10) * 10 + ' ft') + ' away';
   }
   function paint() {
     passCaptured();
@@ -154,7 +202,8 @@
       if (x.tag) { const t = document.createElement('span'); t.className = 'ms-tag'; t.textContent = x.tag; h.append(t); }
       h.append(heading(x));
       $('ms-next-t').textContent = x.type === 'stop' ? (x.title || x.stop) : x.text;
-      $('ms-next-d').textContent = x.type === 'stop' ? x.details : '';
+      $('ms-next-d').textContent = x.type === 'stop' ? x.details
+        : x.auto ? 'Taken by itself as you pass the typed position, which is kept. Here takes it where you are instead.' : '';
       let label = x.label;
       if (x.kind === 'marker' && fix) { const d = direction(); if (d !== null) label += '\n' + 'heading ' + compass(d) + ', ' + d + '\u00b0'; }
       btn.textContent = label;
@@ -184,7 +233,7 @@
     done.replaceChildren();
     const list = st.taps.filter(t => !t.auto).map(t => ({ t, x: walk.find(y => y.key === t.key) }))
       .concat(Object.keys(st.extra).map(k => ({ t: st.extra[k], x: allStops.find(y => y.key === k) })));
-    if (!list.length) { const p = document.createElement('p'); p.style.color = '#64748b'; p.textContent = 'Nothing measured yet.'; done.append(p); }
+    if (!list.length) { const p = document.createElement('p'); p.style.color = 'var(--subtle)'; p.textContent = 'Nothing measured yet.'; done.append(p); }
     list.reverse().forEach(({ t, x }) => {
       if (!x) return;
       const d = document.createElement('div');
@@ -194,7 +243,8 @@
       const tt = document.createElement('span'); tt.className = 't'; tt.textContent = isLine(x) ? x.text : (x.title || x.name);
       const m = document.createElement('span');
       if (!t.where) m.textContent = 'skipped';
-      else if (isLine(x)) m.textContent = t.mileage == null ? 'position' : t.mileage.toFixed(3) + ' (' + (x.mileage || 'none') + ')';
+      else if (isLine(x)) m.textContent = (t.mileage == null ? 'position' : t.mileage.toFixed(3) + ' (' + (x.mileage || 'none') + ')') +
+        (t.typed ? ' \u00b7 at typed spot' : '');
       else m.textContent = (t.dir != null ? ARROWS[Math.round(t.dir / 45) % 8] + ' ' : '') + (t.mileage != null ? t.mileage.toFixed(3) : 'position') +
         (t.samples > 1 ? ' \u00b7 \u00b1' + Math.round(t.acc) + ' m' : '') + (t.photo ? ' \u00b7 photo' : '');
       d.append(mark, nb, tt, m); done.append(d);
@@ -240,11 +290,8 @@
     lastTap = now;
     if (x.kind === 'photo' && $('ms-cap')) { openCapture(x, false); return; }
     if (isLine(x)) {
-      if (!started()) {                                // the start: the line's own mileage here, and the line starts here
-        st.offset = st.meter.meters - startMileage(x) * M_PER_MI;
-        st.track = [[+fix.lat.toFixed(6), +fix.lon.toFixed(6)]];
-      } else if (x.restart) st.offset = st.meter.meters; // a later section: 0.000 again
-      st.taps.push({ key: x.key, where: here_(), mileage: x.note ? null : +miles().toFixed(3), offset: st.offset });
+      typed = null;
+      take(x, st.meter.meters, here_(), false);
     } else {
       st.taps.push({ key: x.key, where: here_(), mileage: started() ? +miles().toFixed(3) : null, offset: st.offset,
                      acc: Math.round(fix.acc * 10) / 10, dir: x.kind === 'marker' ? direction() : null });

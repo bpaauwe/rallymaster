@@ -122,27 +122,29 @@ def test_visibility_and_search(app, client):
     later = make_route(bob, "Future Rally", SIMPLE, visibility="public_after", public_after="2999-01-01")
     past = make_route(bob, "Last Year", SIMPLE, visibility="public_after", public_after="2000-01-01")
     anon = client()
-    page = anon.get("/").data
+    cy = client().signup("Cy", "cy@example.com")     # signed in, no club: sees what anyone may see
+    page = cy.get("/").data
     assert b"Public Loop" in page and b"Last Year" in page
     assert b"Secret Night" not in page and b"Future Rally" not in page
+    assert b"Public Loop" not in anon.get("/?q=").data   # visitors' library: group drives only
     assert anon.get(f"/routes/{pub}").status_code == 200
     assert anon.get(f"/routes/{priv}").status_code == 302
     assert anon.get(f"/routes/{later}").status_code == 302
     sue = client().signup("Sue", "sue@example.com")
     assert sue.get(f"/routes/{priv}").status_code == 404
-    assert b"Public Loop" in anon.get("/?area=dorado").data
-    assert b"Public Loop" not in anon.get("/?area=placer").data
-    assert b"Public Loop" in anon.get("/?q=County+Rd").data          # words in the route text
+    assert b"Public Loop" in cy.get("/?area=dorado").data
+    assert b"Public Loop" not in cy.get("/?area=placer").data
+    assert b"Public Loop" in cy.get("/?q=County+Rd").data          # words in the route text
     # the route type filter, sent with the rest of the filter form, stays on the library
     form = "q=&sort=&area=&min_mi=&max_mi=&tag="
-    r = anon.get("/?" + form + "&type=drive")
+    r = cy.get("/?" + form + "&type=drive")
     assert r.status_code == 200 and b"Route library" in r.data and b"Public Loop" not in r.data
-    r = anon.get("/?" + form + "&type=tsd")
+    r = cy.get("/?" + form + "&type=tsd")
     assert r.status_code == 200 and b"Public Loop" in r.data
-    assert anon.get("/?type=drive").status_code == 200
+    assert cy.get("/?type=drive").status_code == 200
     # older links into the editor still work
-    assert anon.get("/?kind=drive").headers["Location"].endswith("/editor?kind=drive")
-    assert anon.get("/?example=simple").headers["Location"].endswith("/editor?example=simple")
+    assert cy.get("/?kind=drive").headers["Location"].endswith("/editor?kind=drive")
+    assert cy.get("/?example=simple").headers["Location"].endswith("/editor?example=simple")
     assert b"Secret Night" in bob.get("/?scope=mine").data
 
 
@@ -155,7 +157,11 @@ def test_unverified_cannot_publish(app, client):
 def test_downloads(app, client):
     c = client().signup("Bob", "bob@example.com")
     rid = make_route(c, visibility="public")
-    anon = client()
+    anon = client()                                     # visitors: the participant sheet only (plans.py)
+    assert anon.get(f"/routes/{rid}/download/participant.pdf").data.startswith(PDF)
+    for fmt in ("txt", "csv", "sheet", "master.pdf", "measure.pdf", "checkpoints"):
+        assert anon.get(f"/routes/{rid}/download/{fmt}").status_code == 403, fmt
+    anon = c                                            # the route's owner gets everything
     txt = anon.get(f"/routes/{rid}/download/txt")
     assert txt.data.decode().startswith("Type: TSD rally\nTitle: Autumn Classic")
     csv_text = anon.get(f"/routes/{rid}/download/csv").data.decode("utf-8-sig")
@@ -174,7 +180,7 @@ def test_csv_download_reloads_to_same_route(app, client):
     import routeinfo
     c = client().signup("Bob", "bob@example.com")
     rid = make_route(c, visibility="public")
-    rows = list(csv.reader(io.StringIO(client().get(f"/routes/{rid}/download/csv").data.decode("utf-8-sig"))))
+    rows = list(csv.reader(io.StringIO(c.get(f"/routes/{rid}/download/csv").data.decode("utf-8-sig"))))
     lines = []
     for cells in rows[3:]:
         while cells and cells[-1] == "":
@@ -220,7 +226,8 @@ def test_copy_keeps_author_and_link(app, client):
     new = int(re.search(r"/routes/(\d+)/edit", r.headers["Location"]).group(1))
     c = row(app, "SELECT * FROM routes WHERE id = ?", new)
     assert c["author_name"] == "J. Founder" and c["copied_from_id"] == rid and c["visibility"] == "private"
-    assert b"J. Founder" in client().get(f"/routes/{rid}").data and b"Added to the library by Bob" in client().get(f"/routes/{rid}").data
+    page = bob.get(f"/routes/{rid}").data                           # the author shows in its editors' Details
+    assert b"J. Founder" in page and b"J. Founder" not in client().get(f"/routes/{rid}").data
 
 
 def test_edit_requests_and_editors(app, client):
@@ -422,8 +429,9 @@ def test_pages_render(app, client, event_setup):
                 "/tutorial"):
         assert bob.get(url).status_code == 200, url
     anon = client()
-    for url in ("/", "/editor", "/login", "/login?tab=signup", "/forgot", f"/clubs/{slug}"):
+    for url in ("/", "/login", "/login?tab=signup", "/forgot", f"/clubs/{slug}"):
         assert anon.get(url).status_code == 200, url
+    assert anon.get("/editor").status_code == 302              # the editor is for members
 
 
 def test_save_from_scratch_editor(app, client):
@@ -471,12 +479,12 @@ def test_relay_without_tls_or_login(app, client, monkeypatch):
 
     monkeypatch.setattr(auth.smtplib, "SMTP", FakeSMTP)
     app.config.update(MAIL_SERVER="localhost", MAIL_PORT=25, MAIL_TLS=False, MAIL_USERNAME="",
-                      MAIL_FROM="Car Rallys <noreply@example.org>")
+                      MAIL_FROM="CarRallys <noreply@example.org>")
     c = client()
     r = c.post("/signup", {"name": "Bob", "email": "bob@example.com", "password": "password123", "terms": "1"},
                follow_redirects=True)
     assert b"We&#39;ve sent you an email" in r.data
-    assert calls == [("connect", "localhost", 25), ("send", "Car Rallys <noreply@example.org>", "bob@example.com")]
+    assert calls == [("connect", "localhost", 25), ("send", "CarRallys <noreply@example.org>", "bob@example.com")]
     # spam filters expect these; a message without them looks hand-made
     assert sent[0]["Date"] and sent[0]["Message-ID"].endswith("@example.org>") and sent[0]["Reply-To"] is None
 
@@ -496,7 +504,9 @@ def test_description_markup_and_additional_information(app, client):
     assert v["extra_info"] == INFO
     page = client().get(f"/routes/{rid}").data
     assert b"<strong>scenic</strong>" in page and b"<li>Lunch stop</li>" in page     # description formatted
-    assert b"Additional information" in page and b"<em>Seven</em> cows" in page
+    assert b"<em>Seven</em> cows" not in page                       # visitors: the description only
+    assert b"Additional information" in bob.get(f"/routes/{rid}").data and b"<em>Seven</em> cows" in bob.get(f"/routes/{rid}").data
+    assert b'value="info"' in client().get(f"/routes/{rid}/print").data      # it prints as its own sheet
     assert "A scenic drive. · Lunch stop · Two regroups" in client().get("/").data.decode()   # library: plain summary
     # the sheet: on the route page, from the editor's form, and as a PDF
     r = client().post("/generate", {"mode": "info", "title": "Quiz Drive", "extra_info": INFO}, csrf=False)
@@ -546,7 +556,8 @@ def test_distance_and_driving_time_in_route_details(app, client):
     page = bob.get(f"/routes/{rid}/edit").data
     assert b'inputmode="decimal" value="23.4"' in page and b'value="1:15"' in page
     lib = client().get("/").data
-    assert b"23.4" in lib and b"1 h 15 min" in lib
+    assert b"23 mi" in lib                                          # the list rounds to whole miles
+    assert b"1 h 15 min" in client().get(f"/routes/{rid}").data     # the time is on the route page
     assert b"Loop" in client().get("/?min_mi=20&max_mi=25").data and b"Loop" not in client().get("/?max_mi=10").data
     assert b"Loop" in client().get("/?time=1to2").data
     # bad input is reported and left blank

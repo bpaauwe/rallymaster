@@ -187,7 +187,7 @@ def clear_tests(eid, delete_teams):
 
 
 # print list items printed once per car; their copies follow the event's number of cars
-PER_CAR = ("participant", "cover", "general_instructions")
+PER_CAR = ("participant", "cover", "general_instructions", "photos", "questions")
 
 
 def set_car_count(eid, old, new):

@@ -29,7 +29,7 @@
 </ul>
 
 <h2 id="q2">2. Write the route</h2>
-<p>On <b>My routes &amp; events</b>, choose <b>+ New route</b>, then <b>Q&amp;A rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Give the lines a question will be near a label in their last field (<code>MILL</code>, <code>BRIDGE</code>), or let the Questions page add one for you (step 3). Save the route.</p>
+<p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Q&amp;A rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Give the lines a question will be near a label in their last field (<code>MILL</code>, <code>BRIDGE</code>), or let the Questions page add one for you (step 3). Save the route.</p>
 {{ shot('qa-editor.png', 'The example in the editor') }}
 <p><a class="btn" href="{{ url_for('editor', example='qa') }}" target="_blank">Open this Q&amp;A rally in the app</a></p>
 
@@ -88,7 +88,9 @@
 <div class="phones">{{ phone('measure-along.png', 'Where: Along the way') }}</div>
 
 <h2 id="q4">4. Create the event and add teams <span class="stage">Draft</span> <span class="stage">Open</span></h2>
-<p>On <b>My routes &amp; events</b>, choose <b>+ New event</b>, pick the club and the route. A new event is a <b>draft</b>, which only its organizers see. Set the date and choose what to print, then press <b>Open the event</b>.</p>
+<p>On <b>My Dashboard</b>, choose <b>+ New event</b>, pick the club and the route. A new event is a <b>draft</b>, which only its organizers see. Set the date and choose what to print, then press <b>Open the event</b>.</p>
+<p><b>On paper too.</b> The route's print page, and the event's print list, also have a <b>question sheet</b> (every question numbered, with a line for the answer, or boxes for multiple choice) and an <b>answer key</b> with each question's accepted answers and points. Use them for a rally run on paper, or as spares on the day.</p>
+{{ shot('qa-paper-sheet.png', 'The paper question sheet') }}
 <p>An open event leads with its teams. Add each team with its car number and print a card per team with <b>Print team cards</b>, or turn on <b>Self sign-up</b> under Live settings so teams add themselves. Phones can join now, but they see only the event's name and date until the event is active.</p>
 
 <h2 id="q5">5. Try the questions with a pre-run team</h2>

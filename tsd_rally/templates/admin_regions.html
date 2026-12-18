@@ -1,0 +1,44 @@
+{% extends 'base.html' %}{% set nav = 'admin' %}
+{% block title %}Regions - Site admin - CarRallys{% endblock %}
+{% macro hidden() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{# The regions routes are tagged with (regions.py, admin.region_list): open a region to rename it, change
+   its order or map box, add one inside it, or delete it. #}
+{% macro node(n) %}
+<li id="rg-{{ n.id }}"><details{% if n.id in opened %} open{% endif %}>
+ <summary><span class="rga-name">{{ n.name }}</span><span class="badge plain">{{ LEVELS[n.level - 1] }}</span>
+  <span class="small muted">{{ counts.get(n.id, 0) }} route{{ '' if counts.get(n.id, 0) == 1 else 's' }}{% if n.children %} · {{ n.children|length }} inside{% endif %}{% if not n.box and not n.children %} · no map box{% endif %}</span></summary>
+ <div class="rga-body">
+  <form method="post" action="{{ url_for('admin.region_change') }}" class="rga-edit">{{ hidden() }}
+   <input type="hidden" name="action" value="save"><input type="hidden" name="id" value="{{ n.id }}">
+   <label class="f"><span>Name</span><input name="name" value="{{ n.name }}" required></label>
+   <label class="f rga-sort"><span>Order</span><input name="sort" value="{{ n.sort }}" inputmode="numeric"></label>
+   <label class="f rga-box"><span>Map box <i>(south, west, north, east)</i></span><input name="box" value="{{ n.box }}" placeholder="none"></label>
+   <button>Save</button></form>
+  <div class="rga-acts">
+   {% if n.level < MAX_DEPTH %}<form method="post" action="{{ url_for('admin.region_change') }}" class="rga-add">{{ hidden() }}
+    <input type="hidden" name="action" value="add"><input type="hidden" name="parent_id" value="{{ n.id }}">
+    <label class="f"><span>Add a {{ LEVELS[n.level]|lower }} in {{ n.name }}</span><input name="name" placeholder="Name" required></label>
+    <label class="f rga-box"><span>Map box <i>(optional)</i></span><input name="box" placeholder="south, west, north, east"></label>
+    <button>Add</button></form>{% endif %}
+   <form method="post" action="{{ url_for('admin.region_change') }}" class="rga-del"
+         onsubmit="return confirm('Delete {{ n.name|e }}{{ ' and everything inside it' if n.children else '' }}? Routes that list it lose it. This can\'t be undone.')">{{ hidden() }}
+    <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ n.id }}">
+    <button class="danger">Delete{{ ' with what’s inside' if n.children else '' }}</button></form>
+  </div>
+  {% if n.children %}<ul class="rga-tree">{% for c in n.children %}{{ node(c) }}{% endfor %}</ul>{% endif %}
+ </div>
+</details></li>
+{% endmacro %}
+{% block main %}
+{% include '_admin_head.html' %}
+<section class="card">
+ <div class="row between base"><h2>Regions <span class="lt-count">{{ total }}</span></h2>
+  <span class="small muted">Continent › country › region › subregion</span></div>
+ <p class="small muted" style="margin:4px 0 14px">Route editors tick these in Route details, and the route library searches by them. Open a region to rename it, change its order (lower comes first), set its map box or add one inside it. A <b>map box</b> is optional: it's used only to suggest regions from a route's positions, and each position goes to the smallest box it's in.</p>
+ <ul class="rga-tree rga-top">{% for n in tree %}{{ node(n) }}{% endfor %}</ul>
+ <form method="post" action="{{ url_for('admin.region_change') }}" class="rga-add rga-new">{{ hidden() }}
+  <input type="hidden" name="action" value="add">
+  <label class="f"><span>Add a continent</span><input name="name" placeholder="Europe" required></label>
+  <button>Add</button></form>
+</section>
+{% endblock %}
