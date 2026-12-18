@@ -1,6 +1,8 @@
 # Courses and events: design
 
-Status: design agreed Dec 18, 2026 (in conversation with Bob). Branch `course-event-split`. Phase 1 is ready to build. The questions still open are at the end.
+Status: design agreed Dec 18, 2026 (in conversation with Bob). Branch `course-event-split`. Phase 1 is ready to build. Decisions are listed at the end.
+
+On the site, the roads are called a **course** (more descriptive than "route"). The code and tables keep `route` until phase 2 renames them.
 
 ## Why
 
@@ -32,6 +34,7 @@ Make it easier for car club members to **put on events**, starting with the Sacr
 - Where it starts and finishes, and the [BEFORE] and [AFTER] text that describes those places.
 - The odometer check: a measured stretch of road that an event may choose to use.
 - Name, description, credits (author, attribution), photos, regions, towns and counties, distance, driving time, difficulty, tags, when it was measured, and its measured track.
+- **Additional information** about the roads, if any (notes for anyone driving it). An event can have its own too.
 - **No type.** The same course can carry a TSD rally one year and a photo rally the next.
 - **Visibility: private or public.** The owner or a site admin changes it. Courses aren't shared with clubs.
 - **A public course is locked.** It changes only when the real world does (a road realigned, a 4-way stop that became a roundabout). Such a change makes a new **revision** with a short reason ("Hwy 49 roundabout, Mar 2027"). Events keep the revision they used; later events, and drafts, are offered the new one.
@@ -46,7 +49,7 @@ Make it easier for car club members to **put on events**, starting with the Sacr
   - TSD rally: speeds, pauses, out points, transit zones, checkpoints (with their positions, kinds and messages), suffixes and general notes, and whether to use the course's odometer check.
   - Photo rally: photo spots. Q&A rally: questions. Poker run: card stops. Course marker rally: markers. Clue trail: places and clues.
   - Group drive: notes such as a regroup stop.
-- **Secrets:** answer keys, spot and checkpoint positions, the rally master sheet, additional information such as answers.
+- **Secrets:** answer keys, spot and checkpoint positions, the rally master sheet, the event's own additional information (answers and the like).
 - **Running details:** title, subtitle, date, start time and car zero time, sign-in, menu and lunch, contacts, cover page, general instructions, logo, print list, teams and classes, scoring settings (per event, starting from the type's defaults), live settings and results.
 - **Course optional.** Clue trails (teams find their own way) and other live-only types can run with just a start place and their stops. These are Premium only, since they need the phones.
 - **Lineage:** "Based on Foothills Photo Rally, Oct 2025" when it was started from another event, so reruns show as a line.
@@ -84,7 +87,7 @@ Events are **private**, **shared with clubs**, or **public**.
 | Visitors | — | — | details, never secrets |
 | The teams that ran it | their results | their results | their results |
 
-- **Results are never public.**
+- **Results are never public.** Teams see theirs on their team page (through their join code); no account needed.
 - **Before an event runs**, everyone but its organizers sees only its **announcement**: title, date, type, description, start place and club. Materials (participant sheets, map, layer) open up once it closes, to whoever may see its details. This replaces today's rule that hides a whole route while an event uses it.
 - **Secrets** reach a signed-in member through "Run this event again" (into their own new event) or on a closed public event. Someone could copy the keys before another running; accepted, since a rerun can change its secrets.
 
@@ -110,29 +113,33 @@ Events are **private**, **shared with clubs**, or **public**.
 
 ## Phases
 
-### Phase 1: each event gets its own copy
+### Phase 1: an event's own copy, when it needs one
 
-The small first step. It fixes Joe's reprint and lets events differ without touching anyone else's route, and fits the final model (the copy becomes the event's layer in phase 2).
+The small first step. It fixes Joe's reprint and lets events differ without touching anyone else's route, without making copies nobody needs. It fits the final model: in phase 2 the copy's layer becomes the event's.
 
-- **New event:** creating an event copies the route's current version, with its stops and positions, into a route owned by the event (`routes.event_id`; `copied_from_id` points at the source). The event uses the copy's version. Editing the route from the event edits the copy: the editor, stop editors, checkpoints and measuring all work as now.
-- **Hidden from the library:** event copies never show in Explore, My routes, Featured or counts. Their visibility is the event's: its organizers (and the holding club's admins) see and edit them.
-- **Source changes:** when the source route gets a newer version, the event page offers it, as today's "newer version" note does, with what changed. Taking it replaces the copy's text with the newer version's, keeping the event's own stop positions where the stop keys match.
-- **Change route:** switching an event to another route makes a new copy and drops the old one.
-- **Existing events:** each gets its own copy of the version it uses, with that version's stops and positions. Drafts on the source (`stop_drafts`, `tsd_cp_drafts`) stay with the source.
-- **Rule from Dec 14 kept:** an organizer still needs to be able to edit the source to make an event on it, until phase 4 lets anyone run a public course.
-- **Kept until phase 3:** the held-back rule, since the source route still holds the same stops.
+- **A private route is used directly.** An event on a private route (typically one built for that event) uses the route itself: editing it from the event edits the route, as today.
+- **A published route is used as it is, until it needs a change.** Once a route is public or shared with a club, its current version is what was published. An event on it points at that version and needs no copy. The first change made from the event (the route editor, a stop editor, checkpoints, measuring) first copies the version, with its stops and positions, into a route owned by the event (`routes.event_id`; `copied_from_id` points at the source), and the change goes to the copy. From then on the event uses its copy.
+- **Publishing a route an event is using:** the event keeps using the version it has; its next change makes its copy, as above. Nothing is copied at the moment of publishing.
+- **Copies are hidden:** event copies never show in Explore, My routes, Featured or counts. Their visibility is the event's: its organizers (and the holding club's admins) see and edit them.
+- **Source changes:** when the source route gets a newer version, the event page offers it, as today's "newer version" note does, with what changed. Taking it moves the event to the newer version, or, for an event with a copy, replaces the copy's text with the newer version's, keeping the event's own stop positions where the stop keys match.
+- **Change route:** switching an event to another route drops its copy, if it had one.
+- **Existing events:** nothing to move. Each keeps pointing at its version; one on a published route gets a copy on its first change.
+- **Organizers need only see the route.** The Dec 14 rule (an organizer must be able to edit an event's route) existed so that each event's changes stayed its own. With copies made on the first change, an organizer can make an event on any route they can see; a change makes their copy and never touches the source.
+- **Kept until phase 3:** the held-back rule, since a private route used directly still holds the event's stops.
 
 ### Phase 2: split course from event
 
 - Tables for courses, revisions and lines (with hidden ids); the event's layer as rows keyed by line id; stops keyed by event.
 - The course editor (roads only) and an event editor per type (the TSD layer on the course's lines; the stop editors as now, but on the event).
 - A course revision carries through: a new mileage at a roundabout changes every event's times and sheets.
-- Combined text import and export, so existing files and the anonymous editor keep working.
+- Combined text import and export, so existing route files and route-o-matic exports still load.
+- **Retire the scratch editor** (`/editor`). It's no longer open to visitors (they're sent to sign up) and members make routes with the standard tools; its only remaining use is the tutorials' "Open this … in the app" buttons. Those become "Make me a copy of this example": a private course and a draft event of the example, owned by the member.
 - The data move described above.
 
 ### Phase 3: library of courses, event visibility
 
 - Explore lists courses, each with its events; club pages list their events.
+- **Featured counts the events run on a course**, alongside its views, prints and copies (today: print 3, copy 2, view 1, over 90 days). Suggested: an event run on the course counts 5, including events on derived courses toward the original. Revisit after 30 days of real use, with the other weights.
 - Event visibility (private, shared with clubs, public), announcements before an event runs, who sees results and secrets.
 - Locked public courses and real-world revisions with a reason.
 - Remove the held-back rule, "My club" and "Public after the event" route visibility, and the hide-during-event code.
@@ -143,11 +150,15 @@ The small first step. It fixes Joe's reprint and lets events differ without touc
 - Paper events for Free members (no live phones).
 - Derived courses and variations in the library.
 
+## Decided (Dec 18, 2026)
+
+1. **An event uses a private route directly**, and gets its own copy only when it changes a route that's public or shared with a club (phase 1).
+2. **"Course" on the site**, for the roads.
+3. **Teams' results:** the team page is enough.
+4. **Additional information:** both a course and an event can have it.
+5. **Featured:** count the events run on a course (phase 3).
+6. **The scratch editor** (`/editor`): retired in phase 2; the tutorials' buttons make the member a copy of the example instead.
+
 ## Open questions
 
-1. **Phase 1, the organizer's own route.** When the organizer owns the route they're making an event on (a route built for this event), should the event still take a copy, so later edits happen on the event's copy and the source stays as it was, with a "Save these changes back to the route" for its editors? Or should the event use the source directly until it's published?
-2. **Names on the site.** "Course" and "Event" everywhere (Explore lists courses; My Dashboard has My courses and My events)? Or keep "route" for the course?
-3. **Teams' results.** Teams don't have accounts; their results come through their team page (join code). Enough, or should a team member with an account see them on My Dashboard?
-4. **Additional information** (answers and the like): always the event's, or can a course carry general notes too?
-5. **Featured and activity counts:** count a course's views, prints and copies plus the events run on it?
-6. **The anonymous editor** (`/editor`): keeps one combined text (course and layer together), saved as a course plus a draft event when someone signs in?
+1. **Event weight in Featured:** 5 per event run on the course, over the same 90 days? To revisit after real use.
