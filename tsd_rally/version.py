@@ -18,6 +18,12 @@ and times set by hand, car zero time with CZT out points, and test runs for pre-
 starts Route details closed when editing a saved route, drops the author from the route library
 listings, offers only TSD rally and Group drive in the editor to people not in a club, renames "Make
 sheets" to "Make routes", removes the editor's Tutorial link, and fixes the stop editors' map, which
-jumped into view as a typed position was saved, so the first tap on Save missed.
+jumped into view as a typed position was saved, so the first tap on Save missed. 1.4.0 is the site
+redesign: the new look and CarRallys branding, a new home page with Featured routes chosen by how much
+they're used, Explore with regions, route pages with photos, the Create page, a new print page (map
+sheet, Download PDF, printing straight to the print dialog), My Dashboard, plans (Free, Premium and
+Club accounts with levels and seats, chosen at sign-up), profile pictures and My account, paper
+photo, Q&A and poker rally sheets, the checkpoint positions report for TSD events, and every
+tutorial retaken.
 """
-VERSION = "1.3.1"
+VERSION = "1.4.0"
