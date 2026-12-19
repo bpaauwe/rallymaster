@@ -209,6 +209,8 @@ def create_app(config=None):
     register_sheet_routes(app)
     import importer
     app.cli.add_command(importer.import_routes)
+    import course
+    app.cli.add_command(course.check_courses)
     return app
 
 

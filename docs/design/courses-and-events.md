@@ -130,12 +130,23 @@ The small first step. It fixes Joe's reprint and lets events differ without touc
 
 ### Phase 2: split course from event
 
-- Tables for courses, revisions and lines (with hidden ids); the event's layer as rows keyed by line id; stops keyed by event.
-- The course editor (roads only) and an event editor per type (the TSD layer on the course's lines; the stop editors as now, but on the event).
-- A course revision carries through: a new mileage at a roundabout changes every event's times and sheets.
-- Combined text import and export, so existing route files and route-o-matic exports still load.
-- **Retire the scratch editor** (`/editor`). It's no longer open to visitors (they're sent to sign up) and members make routes with the standard tools; its only remaining use is the tutorials' "Open this … in the app" buttons. Those become "Make me a copy of this example": a private course and a draft event of the example, owned by the member.
-- The data move described above.
+Everything that reads a route today (sheets, PDFs, the spreadsheet, timing, the phones, drive mode) reads one combined text. So phase 2 keeps the course and the layer apart underneath, and **composes the combined text when it's needed**: nothing downstream changes while the data splits.
+
+**Steps**
+
+1. **Split and compose** (built Dec 18: `course.py`, `tests/test_course_split.py`). `split(text, kind)` gives the course text, its line ids and the layer; `compose()` puts them back. Every example route comes back meaning exactly the same (same header, same rows, same warnings).
+   - **Course text** is a group drive's format (`[BEFORE]`, `[ODOMETER CHECK]`, `[ROUTE]`, `[AFTER]`; `mileage | instruction | label | where`; `NOTE | text`), so any course can be driven as a group drive.
+   - **A TSD rally's course:** its instructions and out points (as the places they are), with mileages and positions; the odometer check.
+   - **A TSD rally's layer:** each line's speed, pause, suffix, general, message, out time and hidden mileage (@); and, in order, everything that isn't a course line: file headers (Title:, Date:...), section headers ([RALLY], [TRANSIT: Lunch stop]), NOTE lines, checkpoint and time check lines, comments. A deleted course line's notes move to the next line.
+   - **Group drives and the live types** are already course text; their stops are kept apart (route_stops). Their layer is empty for now.
+   - **`flask --app app check-courses`** splits and composes every saved route version and lists any that don't come back the same. It changes nothing. Run it on a copy of the real database before step 3.
+2. **Line ids kept across revisions.** Saving a course matches its lines to the previous revision's (by instruction text and mileage), so a line keeps its id when other lines are added, moved or deleted, and the layer stays attached.
+3. **Store them apart.** Tables for course revisions and their lines, and layers. Saving a route writes a course revision and a layer; `route_versions.text` stays as the composed text, so everything that reads it keeps working. Existing versions are split on the first start.
+4. **Events' layers.** Phase 1's event copies become an event's own layer on the source's course revision, and a course revision offered to an event carries its layer across by line id.
+5. **Editors.** A course editor (the roads: instructions, mileages, positions, measuring) and the layer editors (a TSD layer on the course's lines; the stop editors as now). Editing the whole route as text stays, for people who write routes that way, and saves both.
+6. **Retire the scratch editor** (`/editor`). It's no longer open to visitors (they're sent to sign up) and members make routes with the standard tools; its only remaining use is the tutorials' "Open this … in the app" buttons. Those become "Make me a copy of this example": a private course and a draft event of the example, owned by the member.
+
+Combined text import and export stay, so existing route files and route-o-matic exports still load.
 
 ### Phase 3: library of courses, event visibility
 
@@ -163,3 +174,5 @@ The small first step. It fixes Joe's reprint and lets events differ without touc
 ## Open questions
 
 1. **Event weight in Featured:** 5 per event run on the course, over the same 90 days? To revisit after real use.
+2. **Library routes with a layer and no event** (a public TSD or photo rally nobody has run here yet): in phase 2 they keep their layer as the route's own, published with it, so they stay "almost complete events" that Joe can run. Phase 3 or 4 turns them into public events on their courses.
+3. **File headers** (Title:, Subtitle:, Date:, Start time:) go with the layer, since they belong to a running. Right?
