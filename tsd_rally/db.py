@@ -620,6 +620,8 @@ def init(app):
         eventroute.migrate(con)
         stages.migrate(con)
         stopstore.migrate(con)
+        import course
+        course.migrate(con)             # after anything that rewrites version text
         con.commit()
         close()
 
@@ -642,9 +644,16 @@ def run(sql, *args):
 def insert(table, **values):
     cols = ", ".join(values)
     marks = ", ".join("?" for _ in values)
-    return run(f"INSERT INTO {table} ({cols}) VALUES ({marks})", *values.values())
+    new = run(f"INSERT INTO {table} ({cols}) VALUES ({marks})", *values.values())
+    if table == "route_versions":                 # keep its course and layer (course.py) in step
+        import course
+        course.store(get(), new)
+    return new
 
 
 def update(table, where, where_args, **values):
     sets = ", ".join(f"{k} = ?" for k in values)
     run(f"UPDATE {table} SET {sets} WHERE {where}", *values.values(), *where_args)
+    if table == "route_versions" and "text" in values and where.strip() == "id = ?":
+        import course
+        course.store(get(), where_args[0])

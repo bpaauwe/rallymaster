@@ -152,3 +152,13 @@ def test_own_event_still_holds_back_its_club_route(app, client, make_club):
     assert sue.get(f"/routes/{rid}").status_code == 200
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Club Day", "event_date": "2030-12-06"})
     assert sue.get(f"/routes/{rid}").status_code in (403, 404)
+
+
+def test_an_event_copy_shares_the_source_course(app, client, published):
+    """The copy's lines have the source's ids: the event's layer can lie on the source's course."""
+    bob, ann, rid, eid = published
+    src = row(app, "SELECT v.* FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", rid)
+    ann.post(f"/events/{eid}/route/own-copy")
+    copy = event_route(app, eid)
+    cv = row(app, "SELECT * FROM route_versions WHERE id = ?", copy["vid"])
+    assert cv["course_revision_id"] == src["course_revision_id"]

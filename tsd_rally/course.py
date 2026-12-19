@@ -267,12 +267,17 @@ def check_version(text, kind):
 
 
 def check_all():
-    """[(route id, route name, version number, problem)] for every saved route version."""
+    """[(route id, route name, version number, problem)] for every saved route version: its text
+    splits and composes back the same, and so does the course and layer stored for it."""
     import db
     bad = []
-    for v in db.all("SELECT v.number, v.text, r.id, r.name, r.kind FROM route_versions v "
-                    "JOIN routes r ON r.id = v.route_id ORDER BY r.id, v.number"):
+    for v in db.all("SELECT v.id AS vid, v.number, v.text, v.course_revision_id, r.id, r.name, r.kind "
+                    "FROM route_versions v JOIN routes r ON r.id = v.route_id ORDER BY r.id, v.number"):
         problem = check_version(v["text"], v["kind"])
+        if problem is None and v["course_revision_id"] is not None:
+            c, uids, layer = stored(v["vid"])
+            if model(compose(c, uids, layer, v["kind"]), v["kind"]) != model(v["text"], v["kind"]):
+                problem = "the stored course and layer compose to something different"
         if problem:
             bad.append((v["id"], v["name"], v["number"], problem))
     return bad
@@ -293,3 +298,139 @@ def check_courses():
     for rid, name, number, problem in bad:
         click.echo(f"Route {rid} \"{name}\" version {number}: {problem}")
     click.echo(f"{n - len(bad)} of {n} route versions split and compose back the same.")
+
+
+# ---------------------------------------------------------------- line ids across revisions
+
+def _key(c):
+    """What identifies a course line from one revision to the next: its words, not its mileage (a
+    re-measured mileage is the same line)."""
+    return ("note:" if c["note"] else "") + re.sub(r"\s+", " ", c["text"]).strip().lower()
+
+
+def _similar(a, b):
+    import difflib
+    return difflib.SequenceMatcher(None, _key(a), _key(b)).ratio()
+
+
+def carry(old_text, old_uids, new_text, new_uids=None):
+    """Ids for a new revision's lines, kept from the old revision where a line is the same line:
+    unchanged words (whatever its mileage), or, among lines replaced in the same place, words that
+    are mostly the same (a typo fixed, a road renamed). Lines added get new ids (or `new_uids`')."""
+    import difflib
+    old, new = course_lines(old_text), course_lines(new_text)
+    fresh = list(new_uids) if new_uids else [new_uid() for _ in new]
+    out = list(fresh)
+    sm = difflib.SequenceMatcher(None, [_key(c) for c in old], [_key(c) for c in new], autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                out[j1 + k] = old_uids[i1 + k]
+        elif tag == "replace":
+            taken = set()
+            for j in range(j1, j2):                       # each new line takes the most similar old one
+                best, score = None, 0.6
+                for i in range(i1, i2):
+                    if i not in taken and _similar(old[i], new[j]) > score:
+                        best, score = i, _similar(old[i], new[j])
+                if best is not None:
+                    taken.add(best)
+                    out[j] = old_uids[best]
+    return out
+
+
+def relabel(uids, layer, mapping):
+    """The same split with its line ids renamed (mapping: id -> id)."""
+    if not mapping:
+        return uids, layer
+    new = dict(layer)
+    if "lines" in layer:
+        new["lines"] = {mapping.get(u, u): v for u, v in layer["lines"].items()}
+    if "extras" in layer:
+        new["extras"] = [[mapping.get(a, a) if a else a, raw] for a, raw in layer["extras"]]
+    if "order" in layer:
+        new["order"] = [mapping.get(u, u) for u in layer["order"]]
+    return [mapping.get(u, u) for u in uids], new
+
+
+def resplit(text, kind, old_text=None, old_uids=None):
+    """split(), with the course's line ids kept from the previous revision (its course text and ids)."""
+    c, uids, layer = split(text, kind)
+    if old_text is None or not old_uids:
+        return c, uids, layer
+    kept = carry(old_text, old_uids, c, uids)
+    uids2, layer = relabel(uids, layer, dict(zip(uids, kept)))
+    return c, uids2, layer
+
+
+# ---------------------------------------------------------------- stored apart (phase 2, step 3)
+#
+# Each route version keeps its course revision (course_revisions: the course text and its line ids)
+# and its layer (route_versions.layer_json). route_versions.text stays the composed text, which
+# everything still reads. A version whose course is unchanged shares the previous revision. Kept in
+# step by db.insert / db.update on route_versions, and filled in for older versions on start.
+
+def migrate(con):
+    con.execute("""CREATE TABLE IF NOT EXISTS course_revisions (
+        id INTEGER PRIMARY KEY,
+        route_id INTEGER NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+        text TEXT NOT NULL,
+        uids_json TEXT NOT NULL,
+        created_at TEXT NOT NULL)""")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_course_revisions_route ON course_revisions(route_id)")
+    have = {r[1] for r in con.execute("PRAGMA table_info(route_versions)")}
+    if "course_revision_id" not in have:
+        con.execute("ALTER TABLE route_versions ADD COLUMN course_revision_id INTEGER REFERENCES course_revisions(id)")
+    if "layer_json" not in have:
+        con.execute("ALTER TABLE route_versions ADD COLUMN layer_json TEXT")
+    todo = con.execute("SELECT v.id FROM route_versions v JOIN routes r ON r.id = v.route_id "
+                       "WHERE v.course_revision_id IS NULL ORDER BY v.route_id, v.number").fetchall()
+    for (vid,) in todo:
+        store(con, vid, commit=False)
+    con.commit()
+
+
+def _one(con, sql, *args):
+    return con.execute(sql, args).fetchone()
+
+
+def _previous(con, v, route):
+    """The version a version's course carries its line ids from: the route's previous version, or for
+    an event's own copy (eventroute.py) its source version, so the copy's lines have the source's ids."""
+    prev = _one(con, "SELECT * FROM route_versions WHERE route_id = ? AND number < ? AND course_revision_id "
+                     "IS NOT NULL ORDER BY number DESC LIMIT 1", v["route_id"], v["number"])
+    if prev is None and route["event_id"] is not None and route["source_version_id"]:
+        prev = _one(con, "SELECT * FROM route_versions WHERE id = ? AND course_revision_id IS NOT NULL",
+                    route["source_version_id"])
+    return prev
+
+
+def store(con, vid, commit=True):
+    """Split a version's text into its course revision and layer, and save them."""
+    import json
+    v = _one(con, "SELECT * FROM route_versions WHERE id = ?", vid)
+    route = _one(con, "SELECT * FROM routes WHERE id = ?", v["route_id"])
+    prev = _previous(con, v, route)
+    rev = _one(con, "SELECT * FROM course_revisions WHERE id = ?", prev["course_revision_id"]) if prev else None
+    old_text, old_uids = (rev["text"], json.loads(rev["uids_json"])) if rev else (None, None)
+    c, uids, layer = resplit(v["text"], route["kind"], old_text, old_uids)
+    if rev is not None and rev["text"] == c and old_uids == uids:
+        rid = rev["id"]                                        # the course didn't change
+    else:
+        owner = rev["route_id"] if rev is not None and route["event_id"] is not None else route["id"]
+        rid = con.execute("INSERT INTO course_revisions (route_id, text, uids_json, created_at) VALUES (?, ?, ?, ?)",
+                          (owner, c, json.dumps(uids), v["created_at"])).lastrowid
+    con.execute("UPDATE route_versions SET course_revision_id = ?, layer_json = ? WHERE id = ?",
+                (rid, json.dumps(layer), vid))
+    if commit:
+        con.commit()
+    return rid
+
+
+def stored(vid):
+    """(course text, uids, layer) as stored for a version."""
+    import json
+    import db
+    v = db.one("SELECT v.layer_json, c.text, c.uids_json FROM route_versions v "
+               "JOIN course_revisions c ON c.id = v.course_revision_id WHERE v.id = ?", vid)
+    return v["text"], json.loads(v["uids_json"]), json.loads(v["layer_json"])

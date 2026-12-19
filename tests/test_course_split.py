@@ -102,3 +102,79 @@ def test_the_check_says_what_differs():
 ])
 def test_unusual_tsd_texts_round_trip(text):
     assert course.check_version(text, "tsd") is None
+
+
+def test_line_ids_are_kept_across_revisions():
+    text = examples.EXAMPLES["sample"]["text"]
+    c1, u1, l1 = course.split(text, "tsd")
+    texts = [c["text"] for c in course.course_lines(c1)]
+    # re-measured, a line inserted, a line deleted, a typo fixed
+    new = (text.replace("7.80 | Left at Y", "7.85 | Left at Y")
+               .replace("9.50 | Straight at 4-way.", "9.10 | Right at the church\n9.50 | Straight at 4-way.")
+               .replace("15.00 | Left at light\n", "")
+               .replace("Right at T onto County Rd 5", "Right at T onto County Road 5"))
+    c2, u2, l2 = course.resplit(new, "tsd", c1, u1)
+    t2 = [c["text"] for c in course.course_lines(c2)]
+    same = lambda a, b: u1[texts.index(a)] == u2[t2.index(b)]
+    assert same("Left at Y", "Left at Y")
+    assert same("Right at T onto County Rd 5", "Right at T onto County Road 5")
+    assert u2[t2.index("Right at the church")] not in u1
+    assert "Left at light" not in t2 and len(set(u2)) == len(u2)
+    # the layer follows: speeds and NEXTMIN still on their lines
+    assert l2["lines"][u2[t2.index("Left at Y")]]["rest"][:2] == ["25", "NEXTMIN"]
+    assert tsd_model(course.compose(c2, u2, l2, "tsd")) == tsd_model(new)
+
+
+def test_moved_lines_and_repeated_words():
+    old = "[ROUTE]\n1.00 | Left at stop\n2.00 | Right at stop\n3.00 | Left at stop\n"
+    c1, u1, _ = course.split(old, "drive")
+    new = "[ROUTE]\n1.00 | Left at stop\n2.50 | Straight at light\n3.00 | Right at stop\n4.00 | Left at stop\n"
+    u2 = course.carry(c1, u1, new)
+    assert u2[0] == u1[0] and u2[2] == u1[1] and u2[3] == u1[2] and u2[1] not in u1
+
+
+def test_versions_keep_their_course_and_layer(app, client):
+    """Each saved version stores its course revision and layer; a version that changes only the layer
+    shares the course revision; a re-measured line keeps its id."""
+    import json
+    from test_route_management import make_route, row
+    bob = client().signup("Bob", "bob@example.com")
+    text = examples.EXAMPLES["sample"]["text"]
+    rid = make_route(bob, "Sample", text, kind="tsd")
+
+    def save(t):
+        bob.post(f"/routes/{rid}/save", {"title": "Sample", "data": t, "action": "new_version"})
+        return row(app, "SELECT * FROM route_versions WHERE route_id = ? ORDER BY number DESC", rid)
+
+    v1 = row(app, "SELECT * FROM route_versions WHERE route_id = ?", rid)
+    v2 = save(text.replace("7.80 | Left at Y | 25", "7.80 | Left at Y | 30"))         # layer only
+    v3 = save(text.replace("7.80 | Left at Y | 25", "7.85 | Left at Y | 30"))         # re-measured
+    assert v1["course_revision_id"] and v2["course_revision_id"] == v1["course_revision_id"]
+    assert v3["course_revision_id"] != v2["course_revision_id"]
+    with app.app_context():
+        c1, u1, _ = course.stored(v1["id"])
+        c3, u3, l3 = course.stored(v3["id"])
+    t1 = [c["text"] for c in course.course_lines(c1)]
+    t3 = [c["text"] for c in course.course_lines(c3)]
+    assert u1[t1.index("Left at Y")] == u3[t3.index("Left at Y")]
+    assert l3["lines"][u3[t3.index("Left at Y")]]["rest"][0] == "30"
+    with app.app_context():
+        assert course.check_all() == []
+    assert json.loads(v1["layer_json"])["kind"] == "tsd"
+
+
+def test_backfill_on_start(app):
+    """Versions saved before this change get their course and layer when the app starts."""
+    import db
+    with app.app_context():
+        db.run("INSERT INTO users (email, name, password_hash, created_at) VALUES ('x@example.com', 'X', 'x', ?)", db.now())
+        uid = db.one("SELECT id FROM users")["id"]
+        rid = db.run("INSERT INTO routes (name, kind, owner_user_id, visibility, created_at, updated_at) "
+                     "VALUES ('Old', 'tsd', ?, 'private', ?, ?)", uid, db.now(), db.now())
+        vid = db.run("INSERT INTO route_versions (route_id, number, text, created_at) VALUES (?, 1, ?, ?)",
+                     rid, examples.EXAMPLES["simple"]["text"], db.now())
+        assert db.one("SELECT course_revision_id FROM route_versions WHERE id = ?", vid)["course_revision_id"] is None
+        con = db.get()
+        course.migrate(con)
+        assert db.one("SELECT course_revision_id FROM route_versions WHERE id = ?", vid)["course_revision_id"]
+        assert course.check_all() == []
