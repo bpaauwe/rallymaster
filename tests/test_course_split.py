@@ -178,3 +178,19 @@ def test_backfill_on_start(app):
         course.migrate(con)
         assert db.one("SELECT course_revision_id FROM route_versions WHERE id = ?", vid)["course_revision_id"]
         assert course.check_all() == []
+
+
+def test_the_course_page(app, client):
+    from test_route_management import make_route, row
+    bob = client().signup("Bob", "bob@example.com")
+    text = examples.EXAMPLES["sample"]["text"]
+    rid = make_route(bob, "Sample", text, kind="tsd")
+    page = bob.get(f"/routes/{rid}/course").get_data(as_text=True)
+    assert "[ODOMETER CHECK]" in page and "7.80 | Left at Y" in page and "NEXTMIN" not in page
+    assert f"/routes/{rid}/course" in bob.get(f"/routes/{rid}").get_data(as_text=True)
+    with app.app_context():
+        c, _, _ = course.stored(row(app, "SELECT current_version_id AS v FROM routes WHERE id = ?", rid)["v"])
+    bob.post(f"/routes/{rid}/course", {"course": c.replace("7.80 | Left at Y", "7.85 | Left at Y"), "note": "Re-measured"})
+    now = row(app, "SELECT v.text, v.note FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", rid)
+    assert "7.85 | Left at Y | 25 | NEXTMIN" in now["text"] and now["note"] == "Re-measured"
+    assert tsd_model(now["text"]) != tsd_model(text) and "CP 1" in now["text"]

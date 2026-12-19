@@ -35,6 +35,13 @@ def editable(rid, kinds=KINDS):
         abort(403)
     if route["kind"] not in kinds:
         abort(404)
+    if route["event_id"] is not None:
+        # an event's own copy: its mileages and positions are its source's course (course.py)
+        from flask import flash, redirect, url_for
+        from werkzeug.exceptions import HTTPException
+        flash("This is an event's copy: its mileages and instruction positions come from the route it was made "
+              "from. Measure that route, and the event is offered the new course.")
+        raise HTTPException(response=redirect(url_for("library.route_page", rid=rid)))
     return route
 
 

@@ -712,6 +712,18 @@ def save(route):
     for err in stop_errors[:5]:
         flash(f"[STOPS] {err}. That line was kept in the route text.")
     text = routeinfo.compose(kind, name, body)
+    if route is not None and route["event_id"] is not None:
+        # an event's own copy changes only its layer: the course is its source's (course.py)
+        import course
+        changed_course = course.course_change(version_of(route)["text"], text, kind)
+        if changed_course:
+            flash(f"This is an event's copy, so its instructions, mileages and positions come from the route "
+                  f"it was made from, and only what the event lays on them can change here "
+                  f"({'speeds, pauses, sections, checkpoints and notes' if kind == 'tsd' else 'its stops, in the stop editors'}). "
+                  f"Not saved: {changed_course}.")
+            return editor_page(route, version_of(route), dict(values, data=body, extra_info=f.get("extra_info", ""),
+                                                              driving_time=f.get("driving_time", "")),
+                               kind=kind, status=400)
     st = routeinfo.stats(kind, text)
     note = f.get("note", "").strip()
     extra = f.get("extra_info", "").replace("\r\n", "\n").strip("\n")
@@ -936,3 +948,43 @@ def decide_request(qid):
               decided_by=g.user["id"], decided_at=db.now())
     flash("Request allowed." if allow else "Request declined.")
     return redirect(url_for("events.dashboard"))
+
+
+# ---------------------------------------------------------------- the course alone (course.py)
+
+@bp.route("/routes/<int:rid>/course", methods=["GET", "POST"])
+@auth.login_required
+def course_view(rid):
+    """A TSD rally's course on its own (the roads: instructions, mileages, positions), in a group drive's
+    format; saving it keeps the rally's layer (speeds, sections, checkpoints, notes) on its lines. An
+    event's own copy shows it read-only: its course is its source's."""
+    import course
+    route = get_route(rid)
+    if not perms.can_view_route(route, g.user) or route["kind"] not in course.TSD_KINDS:
+        abort(404)
+    cur = version_of(route)
+    c_text, uids, layer = course.stored(cur["id"])
+    can_edit = perms.can_edit_route(route, g.user) and route["event_id"] is None
+    typed = c_text
+    if request.method == "POST":
+        if not can_edit:
+            abort(403)
+        typed = request.form.get("course", "").replace("\r\n", "\n")
+        new_uids = course.carry(c_text, uids, typed)
+        text = course.compose(typed, new_uids, layer, route["kind"])
+        if text.strip() == cur["text"].strip():
+            flash("Nothing changed.")
+            return redirect(url_for("library.course_view", rid=rid))
+        stamp = db.now()
+        number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
+        vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=cur["extra_info"],
+                        note=(request.form.get("note") or "").strip() or "Course changed",
+                        created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
+        positions.copy_forward(cur["id"], vid)
+        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp)
+        flash(f"Saved as version {number}: the new course, with the rally's speeds, sections, checkpoints and "
+              f"notes kept on their lines.")
+        return redirect(url_for("library.course_view", rid=rid))
+    n = len(course.course_lines(c_text))
+    return render_template("route_course.html", route=route, version=cur, course_text=typed, can_edit=can_edit,
+                           n_lines=n, n_layer=len(layer.get("extras", [])))

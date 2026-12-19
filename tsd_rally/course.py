@@ -434,3 +434,25 @@ def stored(vid):
     v = db.one("SELECT v.layer_json, c.text, c.uids_json FROM route_versions v "
                "JOIN course_revisions c ON c.id = v.course_revision_id WHERE v.id = ?", vid)
     return v["text"], json.loads(v["uids_json"]), json.loads(v["layer_json"])
+
+
+# ---------------------------------------------------------------- what an event's copy may change
+
+def course_change(old_text, new_text, kind):
+    """None if two route texts have the same course (instructions, mileages, where), else the first
+    difference in words. An event's own copy may change only its layer (docs/design phase 2, step 5)."""
+    old = course_lines(split(old_text, kind)[0])
+    new = course_lines(split(new_text, kind)[0])
+    look = lambda c: (c["section"], c["note"], c["mileage"], re.sub(r"\s+", " ", c["text"]).strip(), c["where"])
+    for i, (a, b) in enumerate(zip(old, new)):
+        if look(a) != look(b):
+            was = f"{a['mileage']} {a['text']}".strip()
+            now = f"{b['mileage']} {b['text']}".strip()
+            if a["where"] != b["where"] and look(a)[:4] == look(b)[:4]:
+                return f"the position of \"{was}\""
+            return f"\"{was}\" became \"{now}\""
+    if len(new) > len(old):
+        return f"\"{(new[len(old)]['mileage'] + ' ' + new[len(old)]['text']).strip()}\" was added"
+    if len(old) > len(new):
+        return f"\"{(old[len(new)]['mileage'] + ' ' + old[len(new)]['text']).strip()}\" was removed"
+    return None

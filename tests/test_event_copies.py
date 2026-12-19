@@ -60,11 +60,14 @@ def test_making_the_event_its_own_copy(app, client, published):
     # Ann edits the copy, not Bob's route
     assert ann.get(f"/routes/{er['id']}/edit").status_code == 200
     assert ann.get(f"/routes/{rid}/edit").status_code in (302, 403, 404)
-    ann.post(f"/routes/{er['id']}/save", {"title": "Foothills Photo Rally", "data": BODY.replace("Main St", "Elm St"),
-                                          "action": "new_version", "visibility": "public"})
-    assert "Elm St" in row(app, "SELECT text FROM route_versions WHERE id = (SELECT current_version_id FROM routes "
-                                "WHERE id = ?)", er["id"])["text"]
-    assert "Elm St" not in row(app, "SELECT text FROM route_versions WHERE route_id = ? ORDER BY id DESC", rid)["text"]
+    # the copy's instructions are the source's course: changing them is refused, with the way to go
+    r = ann.post(f"/routes/{er['id']}/save", {"title": "Foothills Photo Rally", "data": BODY.replace("Main St", "Elm St"),
+                                              "action": "new_version", "visibility": "public"})
+    assert r.status_code == 400 and "only what the event lays on them can change here" in r.get_data(as_text=True)
+    assert "Elm St" not in row(app, "SELECT text FROM route_versions WHERE id = (SELECT current_version_id FROM routes "
+                                    "WHERE id = ?)", er["id"])["text"]
+    r = ann.get(f"/routes/{er['id']}/measure")
+    assert r.status_code == 302                                          # measuring is the source's course
     assert row(app, "SELECT visibility FROM routes WHERE id = ?", er["id"])["visibility"] == "private"  # never published
     page = ann.get(f"/events/{eid}").get_data(as_text=True)
     assert "its own copy" in page and f"/routes/{er['id']}/edit" in page
