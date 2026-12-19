@@ -58,9 +58,9 @@
      <button class="small primary" name="action" value="latest">Use version {{ latest.number }}</button></form>{% endif %}</div>{% endif %}
    {% if own_copy %}<p class="small" style="margin:0">This event has <b>its own copy</b>{% if source %} of <a href="{{ url_for('library.route_page', rid=source.id) }}">{{ source.name }}</a>{% endif %}: changes made here are this event's only.</p>
    {% if source_update %}<div class="notice row between">
-    <span><strong>{{ source.name }} has a newer version ({{ source_update.number }})</strong>{% if source_update.note %} · "{{ source_update.note }}"{% endif %} · {{ source_update.created_at[:10] }}</span>
+    <span><strong>{{ source.name }} has changed its course (version {{ source_update.number }})</strong>{% if source_update.note %} · "{{ source_update.note }}"{% endif %} · {{ source_update.created_at[:10] }}<br><span class="tiny muted">Taking it changes this event's instructions and mileages to match; the event's own {% if route.kind == 'tsd' %}speeds, sections, checkpoints and notes{% else %}stops and their positions{% endif %} stay as they are.</span></span>
     {% if can_edit and not stage.locked %}<form method="post" action="{{ url_for('events.take_source_update', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-     <button class="small primary" title="The event's copy takes the newer text and stops, keeping this event's stop positions">Use version {{ source_update.number }}</button></form>{% endif %}</div>{% endif %}
+     <button class="small primary">Use the new course</button></form>{% endif %}</div>{% endif %}
    {% elif as_published and can_edit %}<div class="notice stack" style="gap:8px">
     <span>This event uses <b>{{ route.name }}</b> as it was published{% if route.visibility == 'private' %} (you can't edit it){% endif %}. To change anything for this event (its {% if route.kind == 'tsd' %}checkpoints{% elif route.kind == 'drive' %}instructions{% else %}stops{% endif %}, instructions or positions), make the event its own copy. {{ route.name }} itself isn't changed.</span>
     {% if not stage.locked %}<form method="post" action="{{ url_for('events.own_copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small primary">Make this event's own copy</button></form>{% endif %}</div>

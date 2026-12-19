@@ -11,7 +11,7 @@ copy): the version, with its stops and positions, is copied into a route that be
 - is seen and edited by the event's organizers (and its club's admins), never shared or published;
 - remembers its source (copied_from_id) and the source version it was made from (source_version_id),
   so the event page can offer the source's newer versions (Use version N: the copy takes the newer
-  text and stops, keeping the event's own stop positions where the stop keys match);
+  course, keeping its own layer and stops: take_source_update);
 - is deleted with its event, and dropped when the event switches to another route.
 """
 from flask import g
@@ -97,39 +97,41 @@ def source_of(route):
 
 
 def source_update(route):
-    """The source's newer version, for an event's copy, or None."""
+    """The source's newer version, for an event's copy, when its **course** has changed since the copy
+    was made (a change to the source's own layer, such as its speeds, is nothing for the event), or None."""
     src = source_of(route)
     if src is None or not src["current_version_id"] or src["current_version_id"] == route["source_version_id"]:
         return None
     newer = db.one("SELECT * FROM route_versions WHERE id = ?", src["current_version_id"])
-    base = db.one("SELECT number FROM route_versions WHERE id = ?", route["source_version_id"])
+    base = db.one("SELECT number, course_revision_id FROM route_versions WHERE id = ?", route["source_version_id"])
     if base is not None and newer["number"] <= base["number"]:
+        return None
+    if base is not None and base["course_revision_id"] == newer["course_revision_id"]:
         return None
     return newer
 
 
 def take_source_update(route, user):
-    """Give the event's copy the source's newer version as a new version: its text and stops, with the
-    event's own stop positions kept where the stop keys match. Returns the new version's id."""
+    """Give the event's copy the source's newer **course**, keeping everything the event laid on it: a
+    TSD rally's speeds, pauses, sections, checkpoints and notes stay on their lines (matched by line id,
+    course.py), and the event's stops, with their positions, stay as they are. Changes the source made to
+    its own layer (its speeds, its stops) don't come across. Returns the new version's id."""
+    import course
     newer = source_update(route)
     cur = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
+    src_course, src_uids, _ = course.stored(newer["id"])
+    _, _, own_layer = course.stored(cur["id"])
+    text = course.compose(src_course, src_uids, own_layer, route["kind"])
     stamp = db.now()
     number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", route["id"])["n"] + 1
     src = source_of(route)
-    nvid = db.insert("route_versions", route_id=route["id"], number=number, text=newer["text"],
-                     extra_info=newer["extra_info"], distance_mi=newer["distance_mi"],
-                     perfect_time_s=newer["perfect_time_s"], n_instructions=newer["n_instructions"],
-                     n_checkpoints=newer["n_checkpoints"], n_transit=newer["n_transit"],
-                     text_before_stops=newer["text_before_stops"],
-                     note=f"{src['name']} v{newer['number']}, with this event's stop positions",
-                     created_by=user["id"], created_at=stamp)
+    import routeinfo
+    st = routeinfo.stats(route["kind"], text)
+    nvid = db.insert("route_versions", route_id=route["id"], number=number, text=text, extra_info=cur["extra_info"],
+                     note=f"The course of {src['name']} v{newer['number']}, with this event's own layer",
+                     created_by=user["id"], created_at=stamp, **st)
     import positions
-    positions.copy_forward(newer["id"], nvid)
-    for s in db.all("SELECT * FROM route_stops WHERE route_version_id = ?", cur["id"]):
-        if s["lat"] is None and s["adj_lat"] is None:
-            continue
-        db.run(f"UPDATE route_stops SET {', '.join(c + ' = ?' for c in POSITION_COLS)} "
-               "WHERE route_version_id = ? AND stop_key = ?", *[s[c] for c in POSITION_COLS], nvid, s["stop_key"])
+    positions.copy_forward(cur["id"], nvid)            # the event's own stops and positions
     db.update("routes", "id = ?", [route["id"]], current_version_id=nvid, source_version_id=newer["id"],
               updated_at=stamp)
     return nvid

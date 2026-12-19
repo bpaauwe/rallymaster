@@ -94,13 +94,13 @@ def test_the_source_s_newer_version(app, client, published):
                                      "action": "new_version", "note": "Road name", "visibility": "public"})
     n = row(app, "SELECT number FROM route_versions WHERE id = (SELECT current_version_id FROM routes WHERE id = ?)", rid)["number"]
     page = ann.get(f"/events/{eid}").get_data(as_text=True)
-    assert f"has a newer version ({n})" in page and f"Use version {n}" in page
+    assert f"has changed its course (version {n})" in page and "Use the new course" in page
     ann.post(f"/events/{eid}/route/source-update")
     now = event_route(app, eid)
     assert now["id"] == copy["id"] and "Carson Road" in row(app, "SELECT text FROM route_versions WHERE id = ?", now["vid"])["text"]
     spot = row(app, "SELECT lat, lon FROM route_stops WHERE route_version_id = ? AND stop_key = 'P2'", now["vid"])
     assert (spot["lat"], spot["lon"]) == (38.70, -120.70)                # the event's own position kept
-    assert "has a newer version" not in ann.get(f"/events/{eid}").get_data(as_text=True)
+    assert "has changed its course" not in ann.get(f"/events/{eid}").get_data(as_text=True)
 
 
 def test_a_private_route_is_used_directly(app, client, make_club):
@@ -162,3 +162,46 @@ def test_an_event_copy_shares_the_source_course(app, client, published):
     copy = event_route(app, eid)
     cv = row(app, "SELECT * FROM route_versions WHERE id = ?", copy["vid"])
     assert cv["course_revision_id"] == src["course_revision_id"]
+
+
+def test_a_tsd_event_keeps_its_layer_when_the_course_changes(app, client):
+    """Bob re-measures his public TSD rally; Ann's event, with its own speeds and checkpoint, takes the
+    new mileages and keeps its own speeds and checkpoint."""
+    import examples
+    text = examples.EXAMPLES["sample"]["text"]
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Sample TSD", text, kind="tsd", visibility="public")
+    ann = client().signup("Ann", "ann@example.com")
+    premium(app, "ann@example.com")
+    ann.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Ann's TSD", "event_date": "2030-12-06"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    ann.post(f"/events/{eid}/route/own-copy")
+    copy = event_route(app, eid)
+    mine = text.replace("7.80 | Left at Y | 25 | NEXTMIN", "7.80 | Left at Y | 28 | NEXTMIN") \
+               .replace("22.00 | Checkpoint 2 | | | | CP 2 - hidden", "21.50 | Checkpoint 2 | | | | CP 2 - hidden")
+    ann.post(f"/routes/{copy['id']}/save", {"title": "Sample TSD", "data": mine, "action": "new_version"})
+    # Bob re-measures two lines and changes a speed of his own
+    bobs = text.replace("7.80 | Left at Y", "7.85 | Left at Y").replace("18.50 | Right at stop sign", "18.40 | Right at stop sign") \
+               .replace("3.45 | Right at T onto County Rd 5 | 35", "3.45 | Right at T onto County Rd 5 | 40")
+    bob.post(f"/routes/{rid}/save", {"title": "Sample TSD", "data": bobs, "action": "new_version", "visibility": "public"})
+    ann.post(f"/events/{eid}/route/source-update")
+    now = row(app, "SELECT text FROM route_versions WHERE id = ?", event_route(app, eid)["vid"])["text"]
+    assert "7.85 | Left at Y | 28 | NEXTMIN" in now                 # Bob's mileage, Ann's speed
+    assert "18.40 | Right at stop sign" in now                       # Bob's mileage
+    assert "21.50 | Checkpoint 2 | | | | CP 2 - hidden" in now        # Ann's checkpoint
+    assert "County Rd 5 | 35" in now                                 # Bob's own speed change isn't Ann's
+
+
+def test_a_change_to_the_source_s_own_layer_is_not_offered(app, client):
+    import examples
+    text = examples.EXAMPLES["sample"]["text"]
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Sample TSD", text, kind="tsd", visibility="public")
+    ann = client().signup("Ann", "ann@example.com")
+    premium(app, "ann@example.com")
+    ann.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Ann's TSD", "event_date": "2030-12-06"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    ann.post(f"/events/{eid}/route/own-copy")
+    bob.post(f"/routes/{rid}/save", {"title": "Sample TSD", "data": text.replace("| 35", "| 40"),
+                                     "action": "new_version", "visibility": "public"})
+    assert "has changed its course" not in ann.get(f"/events/{eid}").get_data(as_text=True)
