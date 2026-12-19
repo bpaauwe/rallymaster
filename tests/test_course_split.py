@@ -80,3 +80,25 @@ def test_check_courses_command(app, client):
         assert course.check_all() == []
     out = app.test_cli_runner().invoke(args=["check-courses"]).output
     assert f"{len(examples.EXAMPLES)} of {len(examples.EXAMPLES)} route versions split and compose back the same." in out
+
+
+def test_a_line_with_a_mistake_still_round_trips():
+    """A bad line gives the same warning either way (its quoted text spaced differently doesn't count)."""
+    text = "[RALLY]\n1.00|One|30\nx.y  |  Bad mileage\n2.00 | Two\n"
+    assert course.check_version(text, "tsd") is None
+
+
+def test_the_check_says_what_differs():
+    text = "[RALLY]\n1.00 | One | 30\n2.00 | Two\n"
+    assert "speed 30.0 became 31.0" in course.difference(text, text.replace("| 30", "| 31"))
+
+
+@pytest.mark.parametrize("text", [
+    "[RALLY]\nJust some words\n1.00 | One\n",                                          # a line TSD can't read
+    "[BEFORE]\nMeet at Raley's\n\n[ROUTE]\n1.00 | Left on Main\n[AFTER]\nLunch\n",     # a group drive made TSD
+    "[RALLY]\r\n1.00 | One | 30\r\nnote | Watch out\r\n",                              # CRLF, lower-case NOTE
+    "1.00 | One | 30\n[TRANSIT]\n2.00 | Two\nOUTPOINT | 3.00 | Out | +5 | 30\n",       # lines before a header
+    "[RALLY]\n1.00 | One | 30\n2.00 | CP here | | | | @CP 2\n",                         # legacy @ on general
+])
+def test_unusual_tsd_texts_round_trip(text):
+    assert course.check_version(text, "tsd") is None

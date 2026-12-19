@@ -139,7 +139,8 @@ Everything that reads a route today (sheets, PDFs, the spreadsheet, timing, the 
    - **A TSD rally's course:** its instructions and out points (as the places they are), with mileages and positions; the odometer check.
    - **A TSD rally's layer:** each line's speed, pause, suffix, general, message, out time and hidden mileage (@); and, in order, everything that isn't a course line: file headers (Title:, Date:...), section headers ([RALLY], [TRANSIT: Lunch stop]), NOTE lines, checkpoint and time check lines, comments. A deleted course line's notes move to the next line.
    - **Group drives and the live types** are already course text; their stops are kept apart (route_stops). Their layer is empty for now.
-   - **`flask --app app check-courses`** splits and composes every saved route version and lists any that don't come back the same. It changes nothing. Run it on a copy of the real database before step 3.
+   - **`flask --app app check-courses`** splits and composes every saved route version and lists any that don't come back the same, with the first row that differs and its line. It changes nothing. Run it on a copy of the real database before step 3.
+   - **A TSD line the parser can't read** (free text with no mileage, such as a group drive's [BEFORE] text in a route switched to TSD) stays in the layer as written, and gives the same warning.
 2. **Line ids kept across revisions.** Saving a course matches its lines to the previous revision's (by instruction text and mileage), so a line keeps its id when other lines are added, moved or deleted, and the layer stays attached.
 3. **Store them apart.** Tables for course revisions and their lines, and layers. Saving a route writes a course revision and a layer; `route_versions.text` stays as the composed text, so everything that reads it keeps working. Existing versions are split on the first start.
 4. **Events' layers.** Phase 1's event copies become an event's own layer on the source's course revision, and a course revision offered to an event carries its layer across by line id.
@@ -170,9 +171,10 @@ Combined text import and export stay, so existing route files and route-o-matic 
 4. **Additional information:** both a course and an event can have it.
 5. **Featured:** count the events run on a course (phase 3).
 6. **The scratch editor** (`/editor`): retired in phase 2; the tutorials' buttons make the member a copy of the example instead.
+7. **Library routes with a layer and no event** (Dec 19; a public TSD or photo rally nobody has run here yet): in phase 2 they keep their layer as the route's own, published with it, so they stay "almost complete events" Joe can run. Phase 3 or 4 turns them into public events on their courses.
+8. **File headers** (Dec 19; Title:, Subtitle:, Date:, Start time:) go with the layer: they belong to one running.
 
 ## Open questions
 
 1. **Event weight in Featured:** 5 per event run on the course, over the same 90 days? To revisit after real use.
-2. **Library routes with a layer and no event** (a public TSD or photo rally nobody has run here yet): in phase 2 they keep their layer as the route's own, published with it, so they stay "almost complete events" that Joe can run. Phase 3 or 4 turns them into public events on their courses.
-3. **File headers** (Title:, Subtitle:, Date:, Start time:) go with the layer, since they belong to a running. Right?
+

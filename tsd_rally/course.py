@@ -141,6 +141,11 @@ def split(text, kind):
             if _is_cp(parts[5]):                  # checkpoints and time checks are the event's
                 pending.append(raw.rstrip())
                 continue
+            try:
+                tsd._mile(parts[0])
+            except ValueError:                    # a line TSD can't read (only a warning): kept as written
+                pending.append(raw.rstrip())
+                continue
             mile, text_, rest, where, out = parts[0], parts[1], parts[2:6] + [parts[7]], parts[6], False
             sect = section
         hide = mile.startswith("@")
@@ -199,25 +204,63 @@ def compose(course_text, uids, layer, kind):
 
 # ---------------------------------------------------------------- checking real routes
 
-def model(text, kind):
-    """What a route's text means, to compare: a TSD route's header and parsed rows (without line numbers),
-    or for other types the course's lines."""
-    if kind not in TSD_KINDS:
-        return course_lines(text)
+def _norm_error(e):
+    """A warning without its line number or the quoted line (which a composed text spaces differently)."""
+    return re.sub(r"\s*->\s*'.*'$", "", re.sub(r"Line \d+", "Line", e))
+
+
+def _parsed(text):
     import dataclasses
     meta, body = tsd.extract_header(text)
     segments, errors = tsd.parse_input(body)
-    rows = [[{k: v for k, v in dataclasses.asdict(r).items() if k != "line_no"} for r in s.rows] for s in segments]
-    return (meta, [(s.kind, s.label, s.has_out, s.ends_route) for s in segments], rows,
-            [re.sub(r"Line \d+", "Line", e) for e in errors])
+    rows = [(r.line_no, {k: v for k, v in dataclasses.asdict(r).items() if k != "line_no"})
+            for s in segments for r in s.rows]
+    return meta, [(s.kind, s.label, s.has_out, s.ends_route) for s in segments], rows, [_norm_error(e) for e in errors]
+
+
+def model(text, kind):
+    """What a route's text means, to compare: a TSD route's header, sections, rows (without line numbers)
+    and warnings, or for other types the course's lines."""
+    if kind not in TSD_KINDS:
+        return course_lines(text)
+    meta, segs, rows, errors = _parsed(text)
+    return meta, segs, [r for _, r in rows], errors
+
+
+def difference(text, composed):
+    """The first thing that differs between a TSD route's text and its composed text, in words."""
+    a, b = _parsed(text), _parsed(composed)
+    lines_a, lines_b = text.splitlines(), composed.splitlines()
+    if a[0] != b[0]:
+        return f"header {a[0]} became {b[0]}"
+    if a[1] != b[1]:
+        return f"sections {a[1]} became {b[1]}"
+    for i, ((na, ra), (nb, rb)) in enumerate(zip(a[2], b[2])):
+        if ra != rb:
+            keys = [k for k in ra if ra[k] != rb.get(k)]
+            what = ", ".join(f"{k} {ra[k]!r} became {rb.get(k)!r}" for k in keys[:4])
+            return (f"row {i + 1}: {what}\n    line {na}: {lines_a[na - 1].strip()}\n"
+                    f"    composed: {lines_b[nb - 1].strip()}")
+    if len(a[2]) != len(b[2]):
+        extra = a[2][len(b[2]):] or b[2][len(a[2]):]
+        n = extra[0][0]
+        src = lines_a if len(a[2]) > len(b[2]) else lines_b
+        return (f"{len(a[2])} rows became {len(b[2])}; first unmatched: "
+                f"{'line' if src is lines_a else 'composed line'} {n}: {src[n - 1].strip()}")
+    if a[3] != b[3]:
+        gone = [e for e in a[3] if e not in b[3]][:2]
+        new = [e for e in b[3] if e not in a[3]][:2]
+        return f"warnings differ: {gone} became {new}"
+    return "composes to something different"
 
 
 def check_version(text, kind):
     """None if the version's text splits and composes back to the same thing, else what differs."""
     try:
         c, uids, layer = split(text, kind)
-        if model(compose(c, uids, layer, kind), kind) != model(text, kind):
-            return "composes to something different"
+        composed = compose(c, uids, layer, kind)
+        if model(composed, kind) != model(text, kind):
+            return difference(text, composed) if kind in TSD_KINDS else "the course's lines differ"
     except Exception as e:                                # noqa: BLE001 - report, don't stop the check
         return f"{type(e).__name__}: {e}"
     return None
