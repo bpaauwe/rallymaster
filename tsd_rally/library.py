@@ -334,7 +334,7 @@ def route_page(rid):
         copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
-        organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
+        organizer_clubs=perms.organizer_clubs(g.user) or (g.user is not None and plans.can_create_events(g.user)), vis_label=visibility_label(route), area=area_text(route),
         route_regions=regions.of_route(rid),
         kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
         copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"] and plans.can_create_kind(g.user, k)},
@@ -689,7 +689,9 @@ def save(route):
                            dict(values, data=body, extra_info=f.get("extra_info", ""),
                                 driving_time=f.get("driving_time", "")), kind=kind, status=400)
 
-    if route is None or perms.can_manage_route(route, g.user):
+    if route is not None and route["event_id"] is not None:
+        pass                                 # an event's own copy: always private, owned with its event
+    elif route is None or perms.can_manage_route(route, g.user):
         vis = f.get("visibility") if f.get("visibility") in VISIBILITIES else "private"
         club_id = f.get("owner_club_id", type=int)
         if club_id and perms.club_role(g.user, club_id) is None and not (route and route["owner_club_id"] == club_id):

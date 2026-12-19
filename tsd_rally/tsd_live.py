@@ -137,7 +137,7 @@ def context(e, route, can_edit):
             "can_switch": st not in ("closed", "cancelled"), "classes": classes(e["club_id"]),
             "club": db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]),
             "blocks": active_blocks(e) if timing(e) == "app" and st in ("draft", "open") else [],
-            "can_fix_czt": can_edit and st in ("draft", "open") and perms.can_edit_route(route, g.user)
+            "can_fix_czt": can_edit and st in ("draft", "open") and __import__("eventroute").can_edit_for_event(e, route)
                            and e["route_version_id"] == route["current_version_id"],
             "report": _report_summary(e) if can_edit and timing(e) == "app" else None}
 
@@ -225,7 +225,7 @@ def make_czt(eid):
     if not perms.can_view_event(e, g.user) or route["kind"] != "tsd":
         abort(404)
     back = redirect(url_for("events.event", eid=eid) + "#timing")
-    if not perms.can_edit_event(e, g.user) or not perms.can_edit_route(route, g.user):
+    if not __import__("eventroute").can_edit_for_event(e, route):
         abort(403)
     if stages.status(e) not in ("draft", "open"):
         flash("The route can't change once the event is active.")

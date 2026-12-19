@@ -70,10 +70,21 @@ def is_route_editor(route, user):
                                  route["id"], user["id"]) is not None
 
 
+def _event_of_copy(route):
+    """The event an event's own copy of a route belongs to (eventroute.py), or None."""
+    if "event_id" not in route.keys() or route["event_id"] is None:
+        return None
+    return db.one("SELECT * FROM events WHERE id = ?", route["event_id"])
+
+
 def can_manage_route(route, user):
-    """Change who can see and edit it: the owner, the owning club's organizers, site admins."""
+    """Change who can see and edit it: the owner, the owning club's organizers, site admins. An event's
+    own copy: the event's organizers (and its club's admins)."""
     if user is None:
         return False
+    if "event_id" in route.keys() and route["event_id"] is not None:
+        e = _event_of_copy(route)
+        return bool(user["is_site_admin"]) or (e is not None and can_edit_event(e, user))
     return (route["owner_user_id"] == user["id"] or bool(user["is_site_admin"])
             or is_organizer(user, route["owner_club_id"]))
 
@@ -94,7 +105,10 @@ def share_scopes(kind, target_id):
 
 
 def can_share_route(route, user):
-    """Share by link: whoever manages it, or any editor once the route is public anyway."""
+    """Share by link: whoever manages it, or any editor once the route is public anyway. Never an
+    event's own copy: the event is what's shared."""
+    if "event_id" in route.keys() and route["event_id"] is not None:
+        return False
     return can_manage_route(route, user) or (is_public(route) and can_edit_route(route, user))
 
 
@@ -105,12 +119,20 @@ def held_back(route, user):
     """Is an event holding this route back from this person: one being set up (draft), open or running?
     From the moment an event uses a route until it closes, only the route's editors and the holding
     events' own organizers (and club admins) see it, whatever its visibility: club members and visitors
-    can't study the route, its map or its sheets ahead of the event."""
+    can't study the route, its map or its sheets ahead of the event.
+
+    Only an event made by someone who can edit the route holds it (their own route, built for the
+    event). An event on someone else's published route uses it as published and doesn't hide it.
+    (Replaced by event announcements in phase 3 of docs/design/courses-and-events.md.)"""
     if can_edit_route(route, user):
         return False
     events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id "
                     "WHERE v.route_id = ? AND e.status IN ('draft', 'open', 'active')", route["id"])
-    return any(not can_edit_event(e, user) for e in events)
+    for e in events:
+        maker = db.one("SELECT * FROM users WHERE id = ?", e["created_by"])
+        if maker is not None and can_edit_route(route, maker) and not can_edit_event(e, user):
+            return True
+    return False
 
 
 def runs_route(route, user):
@@ -123,6 +145,10 @@ def runs_route(route, user):
 
 
 def can_view_route(route, user):
+    e = _event_of_copy(route)
+    if e is not None or ("event_id" in route.keys() and route["event_id"] is not None):
+        # an event's own copy: whoever may see the event's content
+        return user is not None and (bool(user["is_site_admin"]) or (e is not None and can_see_event_content(e, user)))
     if held_back(route, user):
         return False
     if is_public(route):
@@ -146,12 +172,18 @@ def visible_sql(user, r="r"):
     sql = (f"({r}.visibility = 'public' OR ({r}.visibility = 'public_after' AND {r}.public_after IS NOT NULL "
            f"AND {r}.public_after <= ?))")
     args = [today()]
+    # held back by an event made by someone who can edit the route (see held_back)
     held = (f"EXISTS (SELECT 1 FROM events hx JOIN route_versions hv ON hv.id = hx.route_version_id "
-            f"WHERE hv.route_id = {r}.id AND hx.status IN ('draft', 'open', 'active')")
+            f"WHERE hv.route_id = {r}.id AND hx.status IN ('draft', 'open', 'active') "
+            f"AND (hx.created_by = {r}.owner_user_id "
+            f"OR EXISTS (SELECT 1 FROM route_editors he WHERE he.route_id = {r}.id AND he.user_id = hx.created_by) "
+            f"OR EXISTS (SELECT 1 FROM club_members hm WHERE hm.club_id = {r}.owner_club_id AND hm.user_id = hx.created_by "
+            f"AND hm.status = 'active' AND hm.role IN ('admin', 'organizer')))")
+    listed = f"{r}.event_id IS NULL"          # events' own copies are never listed
     if user is None:
-        return f"({sql} AND NOT {held}))", args
+        return f"({listed} AND {sql} AND NOT {held}))", args
     if user["is_site_admin"]:
-        return "1 = 1", []
+        return listed, []
     uid = user["id"]
     # held back unless every holding event is one this user organizes (or whose club they administer)
     held_from_me = (held + " AND NOT EXISTS (SELECT 1 FROM event_organizers ho WHERE ho.event_id = hx.id "
@@ -163,7 +195,7 @@ def visible_sql(user, r="r"):
               f"AND m.status = 'active' AND m.role IN ('admin', 'organizer'))")
     member = (f"EXISTS (SELECT 1 FROM club_members cm WHERE cm.club_id = {r}.owner_club_id AND cm.user_id = ? "
               f"AND cm.status = 'active' AND {r}.visibility = 'club')")
-    sql = f"(({editor}) OR (({sql} OR {member}) AND NOT {held_from_me}))"
+    sql = f"({listed} AND (({editor}) OR (({sql} OR {member}) AND NOT {held_from_me})))"
     return sql, [uid, uid, uid] + args + [uid, uid, uid]
 
 

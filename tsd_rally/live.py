@@ -177,7 +177,7 @@ def event_context(e, route):
             "area": __import__("area").context(e, perms.can_edit_event(e, g.user)),
             "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt", "poker", "markers", "trail")
                                                                      or __import__("tsd_live").app_timed(e, route["kind"]), "qa_pending": qa_pending,
-            "can_edit_route": perms.can_edit_route(route, g.user),
+            "can_edit_route": __import__("eventroute").can_edit_for_event(e, route),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.phase_help(route["kind"]),
             "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,
             "code": event_code(e) if e["self_signup"] != "off" else "",

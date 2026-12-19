@@ -616,6 +616,8 @@ def init(app):
         plans.migrate(con)
         import seats
         seats.migrate(con)
+        import eventroute
+        eventroute.migrate(con)
         stages.migrate(con)
         stopstore.migrate(con)
         con.commit()

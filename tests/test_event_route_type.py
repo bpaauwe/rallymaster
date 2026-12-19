@@ -67,7 +67,7 @@ def test_only_a_route_manager_changes_it(app, client, make_club):
     ann = client().signup("Ann", "ann@example.com")
     bob.post(f"/events/{eid}/organizers", {"email": "ann@example.com", "role": "organizer"})
     page = ann.get(f"/events/{eid}/route-type?kind=photo").data.decode()
-    assert "Only the route&#39;s owner or managers can change its type" in page
+    assert "The event uses this route as it was published, so its type isn&#39;t changed here" in page
     ann.post(f"/events/{eid}/route-type", {"kind": "photo", "action": "change"})
     assert row(app, "SELECT kind FROM routes WHERE id = ?", rid)["kind"] == "drive"
     ann.post(f"/events/{eid}/route-type", {"kind": "photo", "action": "copy"})

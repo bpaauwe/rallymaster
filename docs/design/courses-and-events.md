@@ -1,6 +1,6 @@
 # Courses and events: design
 
-Status: design agreed Dec 18, 2026 (in conversation with Bob). Branch `course-event-split`. Phase 1 is ready to build. Decisions are listed at the end.
+Status: design agreed Dec 18, 2026 (in conversation with Bob). Branch `course-event-split`. **Phase 1 built Dec 18** (`eventroute.py`, `tests/test_event_copies.py`). Decisions are listed at the end.
 
 On the site, the roads are called a **course** (more descriptive than "route"). The code and tables keep `route` until phase 2 renames them.
 
@@ -118,14 +118,15 @@ Events are **private**, **shared with clubs**, or **public**.
 The small first step. It fixes Joe's reprint and lets events differ without touching anyone else's route, without making copies nobody needs. It fits the final model: in phase 2 the copy's layer becomes the event's.
 
 - **A private route is used directly.** An event on a private route (typically one built for that event) uses the route itself: editing it from the event edits the route, as today.
-- **A published route is used as it is, until it needs a change.** Once a route is public or shared with a club, its current version is what was published. An event on it points at that version and needs no copy. The first change made from the event (the route editor, a stop editor, checkpoints, measuring) first copies the version, with its stops and positions, into a route owned by the event (`routes.event_id`; `copied_from_id` points at the source), and the change goes to the copy. From then on the event uses its copy.
+- **A published route is used as it is, until it needs a change.** Once a route is public or shared with a club, its current version is what was published. An event on it points at that version and needs no copy. The event page says so, hides the route's editing links, and offers **Make this event's own copy**: that copies the version, with its stops, positions and measured track, into a route owned by the event (`routes.event_id`; `copied_from_id` and `source_version_id` point at the source), and the event moves to it. From then on the editors work on the copy. (Built as an explicit button rather than on the first save, so the organizer knows which route a change goes to.) The same applies to a private route the organizer can't edit.
 - **Publishing a route an event is using:** the event keeps using the version it has; its next change makes its copy, as above. Nothing is copied at the moment of publishing.
 - **Copies are hidden:** event copies never show in Explore, My routes, Featured or counts. Their visibility is the event's: its organizers (and the holding club's admins) see and edit them.
 - **Source changes:** when the source route gets a newer version, the event page offers it, as today's "newer version" note does, with what changed. Taking it moves the event to the newer version, or, for an event with a copy, replaces the copy's text with the newer version's, keeping the event's own stop positions where the stop keys match.
 - **Change route:** switching an event to another route drops its copy, if it had one.
 - **Existing events:** nothing to move. Each keeps pointing at its version; one on a published route gets a copy on its first change.
 - **Organizers need only see the route.** The Dec 14 rule (an organizer must be able to edit an event's route) existed so that each event's changes stayed its own. With copies made on the first change, an organizer can make an event on any route they can see; a change makes their copy and never touches the source.
-- **Kept until phase 3:** the held-back rule, since a private route used directly still holds the event's stops.
+- **Kept until phase 3, narrowed:** the held-back rule, since a private route used directly still holds the event's stops. Only an event made by someone who can edit the route holds it back; an event on someone else's published route doesn't hide that route from anyone.
+- **Create an event** is on every route page for anyone who can make events, not only the route's editors.
 
 ### Phase 2: split course from event
 

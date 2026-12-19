@@ -62,7 +62,11 @@
    </div>
   </fieldset>
 
-  {% if can_manage %}
+  {% if can_manage and r.event_id %}
+  <fieldset class="wide"><legend>Who can see it</legend>
+   <p class="hint" style="margin:0">This is an event's own copy: the event's organizers see and change it, and it's never listed or shared.</p>
+  </fieldset>
+  {% elif can_manage %}
   <fieldset class="wide"><legend>Who can see it</legend>
    {% set hints = {'private': 'only you and the editors you add', 'club': 'also the members of the owning club',
                    'public_after': 'private until the date, then public, so entrants cannot study it first',

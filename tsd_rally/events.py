@@ -22,6 +22,7 @@ import routeinfo
 import sheet
 import stages
 import stopstore
+import eventroute
 import paper
 import units
 
@@ -183,7 +184,7 @@ def dashboard():
         f"SELECT r.*, {routeinfo.DISTANCE_SQL} AS eff_distance, v.number AS version_number, c.name AS club_name, "
         "CASE WHEN r.owner_user_id = ? THEN 'Owner' ELSE 'Editor' END AS my_role "
         "FROM routes r JOIN route_versions v ON v.id = r.current_version_id LEFT JOIN clubs c ON c.id = r.owner_club_id "
-        "WHERE r.owner_user_id = ? OR r.id IN (SELECT route_id FROM route_editors WHERE user_id = ?) "
+        "WHERE r.event_id IS NULL AND (r.owner_user_id = ? OR r.id IN (SELECT route_id FROM route_editors WHERE user_id = ?)) "
         "ORDER BY r.updated_at DESC", uid, uid, uid)
     routes = [dict(r, kind_label=route_kinds.label(r["kind"])) for r in routes]
     from library import visibility_label
@@ -286,7 +287,7 @@ def bump_public_after(route_id, event_date):
     if not event_date:
         return
     r = db.one("SELECT * FROM routes WHERE id = ?", route_id)
-    if r["visibility"] != "public_after":
+    if r["visibility"] != "public_after" or not perms.can_edit_route(r, g.user):   # only its own editors' events
         return
     day_after = (date.fromisoformat(event_date) + timedelta(days=1)).isoformat()
     if not r["public_after"] or r["public_after"] < day_after:
@@ -331,6 +332,12 @@ def _new_event_page(form, error=None, status=200):
     Create an event with ?route=)."""
     org_clubs = event_owner_choices(g.user)
     routes = editable_routes("r.id, r.name, r.kind, v.number", "JOIN route_versions v ON v.id = r.current_version_id")
+    picked = db.one("SELECT r.id, r.name, r.kind, v.number FROM routes r JOIN route_versions v ON v.id = r.current_version_id "
+                    "WHERE r.id = ?", form.get("route_id", type=int) if hasattr(form, "getlist") else form.get("route_id"))
+    if picked and not any(r["id"] == picked["id"] for r in routes):
+        full = db.one("SELECT * FROM routes WHERE id = ?", picked["id"])
+        if perms.can_view_route(full, g.user) and not eventroute.is_copy(full):
+            routes = [picked] + list(routes)        # a route seen in the library (Create an event)
     routes = [dict(r, kind_label=route_kinds.label(r["kind"]), live=live.is_live(r["kind"])) for r in routes]
     return render_template("new_event.html", org_clubs=org_clubs, routes=routes, f=form, error=error), status
 
@@ -350,9 +357,10 @@ def new_event():
     route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
     if route is None or not perms.can_view_route(route, g.user):
         return _new_event_page(f, "Choose a route for the event.", 400)
-    if not perms.can_edit_route(route, g.user):
-        return _new_event_page(f, f"You can't edit {route['name']}. An event's route is changed for each event "
-                                  "(its stops, spots and checkpoints), so copy the route first and use your copy.", 403)
+    if eventroute.is_copy(route):
+        return _new_event_page(f, "Choose a route for the event.", 400)
+    # Any route the organizer can see: a published one (or one they can't edit) is used as published, and
+    # changes for the event go to the event's own copy (eventroute.py).
     # after the checks, so a refused event doesn't leave a personal club behind
     club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
                else int(f.get("club_id")))
@@ -443,6 +451,9 @@ def event(eid):
         kind_label=route_kinds.label(route["kind"]), live=lv, stage=stage, n_teams=n_teams,
         units_label=units.SYSTEMS, unit=live.units_of(e), drive=__import__("drive_mode").context(e, can_edit),
         timing=__import__("tsd_live").context(e, route, can_edit),
+        route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
+        own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
+        source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,
         results=_results_summary(e, route) if lv and st == "closed" else None)
 
 
@@ -541,6 +552,10 @@ def copy(eid):
     db.insert("event_organizers", event_id=new, user_id=g.user["id"], role="organizer")
     for o in db.all("SELECT * FROM event_organizers WHERE event_id = ? AND user_id != ?", eid, g.user["id"]):
         db.insert("event_organizers", event_id=new, user_id=o["user_id"], role=o["role"])
+    full = db.one("SELECT * FROM routes WHERE id = ?", route["id"])
+    if eventroute.is_copy(full):            # the new event gets its own copy of this event's copy
+        eventroute.make_copy(db.one("SELECT * FROM events WHERE id = ?", new), g.user, e["route_version_id"],
+                             full["copied_from_id"], full["source_version_id"])
     for d in db.all("SELECT * FROM event_documents WHERE event_id = ?", eid):
         row = {k: d[k] for k in d.keys() if k != "event_id"}
         if live.event_is_live(e, route["kind"]) and row["kind"] in stages.PER_CAR:
@@ -606,11 +621,8 @@ def change_route(eid):
         flash("The event now uses the latest version of the route.")
     else:
         route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
-        if route is None or not perms.can_view_route(route, g.user):
+        if route is None or not perms.can_view_route(route, g.user) or eventroute.is_copy(route):
             abort(404)
-        if not perms.can_edit_route(route, g.user):
-            flash(f"You can't edit {route['name']}: copy it first and use your copy.")
-            return redirect(url_for("events.event", eid=eid))
         vid = route["current_version_id"]
         new_kind, old_kind = route["kind"], route_for_version(e["route_version_id"])["kind"]
         if new_kind != old_kind:
@@ -618,8 +630,43 @@ def change_route(eid):
                   f"or use Change route type.")
             return redirect(url_for("events.event", eid=eid) + "#route")
         flash(f"The event now uses \"{route['name']}\".")
+    old = route_for_version(e["route_version_id"])["id"]
     _switch_to(e, vid)
+    if old != route["id"]:
+        eventroute.drop(old)                # the event's own copy of the route it used before
     bump_public_after(route["id"], e["event_date"])
+    return redirect(url_for("events.event", eid=eid) + "#route")
+
+
+@bp.route("/events/<int:eid>/route/own-copy", methods=["POST"])
+@auth.login_required
+def own_copy(eid):
+    """Make the event its own copy of the route it uses as published, to change it for this event."""
+    e = editable_event(eid)
+    route = route_for_version(e["route_version_id"])
+    if stages.setup_locked(e):
+        flash("The route is locked once the event is active.")
+    elif eventroute.uses_as_published(e, route):
+        eventroute.make_copy(e, g.user)
+        flash(f"This event now has its own copy of \"{route['name']}\". Changes you make from here are this "
+              f"event's only; \"{route['name']}\" itself isn't changed.")
+    return redirect(url_for("events.event", eid=eid) + "#route")
+
+
+@bp.route("/events/<int:eid>/route/source-update", methods=["POST"])
+@auth.login_required
+def take_source_update(eid):
+    """Bring the source's newer version into the event's own copy, keeping the event's stop positions."""
+    e = editable_event(eid)
+    route = db.one("SELECT * FROM routes WHERE id = ?", route_for_version(e["route_version_id"])["id"])
+    if stages.setup_locked(e):
+        flash("The route is locked once the event is active.")
+    elif route["event_id"] == e["id"] and eventroute.source_update(route) is not None:
+        newer = eventroute.source_update(route)
+        vid = eventroute.take_source_update(route, g.user)
+        _switch_to(e, vid)
+        flash(f"The event's copy now has version {newer['number']} of \"{eventroute.source_of(route)['name']}\", "
+              "with this event's stop positions kept.")
     return redirect(url_for("events.event", eid=eid) + "#route")
 
 
@@ -654,6 +701,9 @@ def type_change_blocks(e, route, kind):
     if n_teams and not live.is_live(kind):
         return (f"The event has {n_teams} team{'s' if n_teams != 1 else ''}, and a "
                 f"{route_kinds.in_sentence(kind)} doesn't run from phones. Remove the teams first."), None
+    if not eventroute.can_edit_for_event(e, route):
+        return None, ("The event uses this route as it was published, so its type isn't changed here; "
+                      "you can make a copy.")
     if not perms.can_manage_route(route, g.user):
         return None, "Only the route's owner or managers can change its type; you can make a copy."
     others = db.one("SELECT COUNT(DISTINCT e.id) n FROM events e JOIN route_versions v ON v.id = e.route_version_id "
@@ -805,7 +855,9 @@ def delete(eid):
     db.run("DELETE FROM documents WHERE club_id IS NULL AND id IN (SELECT document_id FROM event_documents "
            "WHERE event_id = ?) AND id NOT IN (SELECT document_id FROM event_documents WHERE event_id != ? "
            "AND document_id IS NOT NULL)", eid, eid)
+    route_id = route_for_version(e["route_version_id"])["id"]
     db.run("DELETE FROM events WHERE id = ?", eid)
+    eventroute.drop(route_id)
     flash(f"Deleted the event \"{e['title']}\".")
     return redirect(url_for("events.dashboard"))
 
