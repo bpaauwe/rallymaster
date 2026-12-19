@@ -988,3 +988,50 @@ def course_view(rid):
     n = len(course.course_lines(c_text))
     return render_template("route_course.html", route=route, version=cur, course_text=typed, can_edit=can_edit,
                            n_lines=n, n_layer=len(layer.get("extras", [])))
+
+
+@bp.route("/routes/<int:rid>/table", methods=["GET", "POST"])
+@auth.login_required
+def table_view(rid):
+    """A TSD rally as a table: a row per instruction, out point, checkpoint, note or section, with
+    buttons to add, move and delete rows. Saved as the same route text (course.table_text), so the
+    times are worked out from it as always. In an event's own copy, the course's rows (instructions and
+    out points: their mileages, words and positions) are fixed."""
+    import json
+    import course
+    import tsd
+    route = editable_route(rid)
+    if route["kind"] not in course.TSD_KINDS:
+        abort(404)
+    cur = version_of(route)
+    locked = route["event_id"] is not None
+    if request.method == "POST":
+        try:
+            rows = json.loads(request.form.get("rows", "[]"))
+        except ValueError:
+            abort(400)
+        body = course.table_text(rows if isinstance(rows, list) else [])
+        text = routeinfo.compose(route["kind"], route["name"], body)
+        if locked:
+            changed = course.course_change(cur["text"], text, route["kind"])
+            if changed:
+                flash(f"This is an event's copy: its instructions, mileages and positions come from the route it "
+                      f"was made from. Not saved: {changed}.")
+                return redirect(url_for("library.table_view", rid=rid))
+        if text.strip() == cur["text"].strip():
+            flash("Nothing changed.")
+            return redirect(url_for("library.table_view", rid=rid))
+        stamp = db.now()
+        number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
+        vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=cur["extra_info"],
+                        note=(request.form.get("note") or "").strip() or "Edited in the table",
+                        created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
+        positions.copy_forward(cur["id"], vid)
+        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp)
+        _, errors = tsd.parse_input(tsd.extract_header(text)[1])
+        flash(f"Saved as version {number}.")
+        for e in errors[:5]:
+            flash(e)
+        return redirect(url_for("library.table_view", rid=rid))
+    return render_template("route_table.html", route=route, version=cur, locked=locked,
+                           rows=course.table_rows(routeinfo.body(cur["text"])))

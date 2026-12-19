@@ -51,6 +51,11 @@ def _is_cp(general):
     return bool(tsd.CP_RE.search(g) or tsd.TIME_CHECK_RE.search(g))
 
 
+def _join(fields):
+    """Fields joined as people type them: "8.40 | Checkpoint 1 | | | | CP 1"."""
+    return re.sub(r"\| {2}(?=\|)", "| ", " | ".join(fields))
+
+
 def _trim(fields):
     while fields and fields[-1] == "":
         fields = fields[:-1]
@@ -91,7 +96,7 @@ def course_lines(course_text):
 def _course_line(c):
     if c["note"]:
         return f"NOTE | {c['text']}"
-    return " | ".join(_trim([c["mileage"], c["text"], c["label"], c["where"]]) or [""])
+    return _join(_trim([c["mileage"], c["text"], c["label"], c["where"]]) or [""])
 
 
 def _course_text(lines):
@@ -197,7 +202,7 @@ def compose(course_text, uids, layer, kind):
             fields = ["OUTPOINT", mile, c["text"]] + rest[:4] + [c["where"], rest[4]]
         else:
             fields = [mile, c["text"]] + rest[:4] + [c["where"], rest[4]]
-        out.append(" | ".join(_trim(fields)))
+        out.append(_join(_trim(fields)))
     out.extend(by_anchor.get(None, []))
     return "\n".join(out) + "\n"
 
@@ -456,3 +461,86 @@ def course_change(old_text, new_text, kind):
     if len(old) > len(new):
         return f"\"{(old[len(new)]['mileage'] + ' ' + old[len(new)]['text']).strip()}\" was removed"
     return None
+
+
+# ---------------------------------------------------------------- the TSD table editor
+
+ROW_FIELDS = ("mileage", "text", "speed", "pause", "suffix", "general", "position", "message", "outtime")
+
+
+def table_rows(text):
+    """A TSD route's text as rows for the table editor, in order. type: line (an instruction), out (an
+    out point), cp (a checkpoint or time check), note, section ([RALLY], [TRANSIT: Lunch stop]...),
+    header (Title:, Date:...), comment, or raw (a line the parser can't read, kept as written). Blank
+    lines are left out."""
+    rows = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("#"):
+            rows.append({"type": "comment", "raw": line})
+            continue
+        if _is_header(line):
+            rows.append({"type": "header", "raw": line})
+            continue
+        m = SECTION_RE.match(line)
+        if m:
+            rows.append({"type": "section", "raw": m.group(1).strip()})
+            continue
+        parts = [p.strip() for p in line.split("|")]
+        head = parts[0].upper()
+        if head == "NOTE":
+            parts += [""] * (3 - len(parts))
+            rows.append({"type": "note", "text": parts[1], "general": " | ".join(p for p in parts[2:] if p)})
+            continue
+        if head == "OUTPOINT":
+            parts += [""] * (9 - len(parts))
+            rows.append({"type": "out", "hide": parts[1].startswith("@"), "mileage": parts[1].lstrip("@").strip(),
+                         "text": parts[2], "outtime": parts[3], "speed": parts[4], "suffix": parts[5],
+                         "general": parts[6], "position": parts[7], "message": parts[8]})
+            continue
+        parts += [""] * (8 - len(parts))
+        try:
+            tsd._mile(parts[0])
+        except ValueError:
+            rows.append({"type": "raw", "raw": line})
+            continue
+        rows.append({"type": "cp" if _is_cp(parts[5]) else "line", "hide": parts[0].startswith("@"),
+                     "mileage": parts[0].lstrip("@").strip(), "text": parts[1], "speed": parts[2],
+                     "pause": parts[3], "suffix": parts[4], "general": parts[5], "position": parts[6],
+                     "message": parts[7]})
+    return rows
+
+
+def _cell(v):
+    """A field's text with nothing in it that would break the line (| and line breaks)."""
+    return re.sub(r"\s*[\r\n]+\s*", " ", str(v or "")).replace("|", "/").strip()
+
+
+def table_text(rows):
+    """Route text for the table editor's rows (table_rows' inverse)."""
+    out = []
+    for r in rows:
+        t = r.get("type")
+        if t in ("comment", "header", "raw"):          # kept as written (only line breaks taken out)
+            raw = re.sub(r"\s*[\r\n]+\s*", " ", str(r.get("raw") or "")).strip()
+            if raw:
+                out.append(raw)
+        elif t == "section":
+            name = _cell(r.get("raw")).strip("[]")
+            if name:
+                out.append(f"[{name}]")
+        elif t == "note":
+            out.append(_join(_trim(["NOTE", _cell(r.get("text")), _cell(r.get("general"))])))
+        elif t == "out":
+            mile = ("@" if r.get("hide") else "") + _cell(r.get("mileage"))
+            out.append(_join(_trim(["OUTPOINT", mile] + [_cell(r.get(k)) for k in
+                                         ("text", "outtime", "speed", "suffix", "general", "position", "message")])))
+        elif t in ("line", "cp"):
+            mile = ("@" if r.get("hide") else "") + _cell(r.get("mileage"))
+            fields = _trim([mile] + [_cell(r.get(k)) for k in
+                                     ("text", "speed", "pause", "suffix", "general", "position", "message")])
+            if fields:
+                out.append(_join(fields))
+    return "\n".join(out) + "\n"

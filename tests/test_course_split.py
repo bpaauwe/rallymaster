@@ -194,3 +194,70 @@ def test_the_course_page(app, client):
     now = row(app, "SELECT v.text, v.note FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", rid)
     assert "7.85 | Left at Y | 25 | NEXTMIN" in now["text"] and now["note"] == "Re-measured"
     assert tsd_model(now["text"]) != tsd_model(text) and "CP 1" in now["text"]
+
+
+@pytest.mark.parametrize("name", TSD)
+def test_table_rows_round_trip(name):
+    text = examples.EXAMPLES[name]["text"]
+    assert tsd_model(course.table_text(course.table_rows(text))) == tsd_model(text)
+
+
+def test_table_rows_kinds():
+    rows = course.table_rows(examples.EXAMPLES["sample"]["text"])
+    types = {r["type"] for r in rows}
+    assert {"line", "out", "cp", "note", "section"} <= types
+    out = next(r for r in rows if r["type"] == "out")
+    assert out["outtime"].startswith("TOD") and out["text"] == "Out point: Joe's Diner parking lot"
+    # a pipe or a line break typed in a cell can't break the line
+    assert course.table_text([{"type": "line", "mileage": "1.00", "text": "Left | at\nstop", "speed": "30"}]) \
+        == "1.00 | Left / at stop | 30\n"
+
+
+def test_the_table_editor(app, client):
+    import json
+    from test_route_management import make_route, row
+    bob = client().signup("Bob", "bob@example.com")
+    text = examples.EXAMPLES["sample"]["text"]
+    rid = make_route(bob, "Sample", text, kind="tsd")
+    page = bob.get(f"/routes/{rid}/table").get_data(as_text=True)
+    assert 'id="tt-data"' in page and "Left at Y" in page and f"/routes/{rid}/table" in bob.get(f"/routes/{rid}").get_data(as_text=True)
+    rows = course.table_rows(text)
+    i = next(k for k, r in enumerate(rows) if r.get("text") == "Left at Y")
+    rows.insert(i + 1, {"type": "line", "mileage": "7.95", "text": "Straight at the church"})     # add a line
+    del rows[next(k for k, r in enumerate(rows) if r.get("text") == "Left at light")]           # delete one
+    rows[i]["speed"] = "28"
+    bob.post(f"/routes/{rid}/table", {"rows": json.dumps(rows), "note": "Church"})
+    v = row(app, "SELECT v.* FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", rid)
+    assert v["number"] == 2 and v["note"] == "Church"
+    assert "7.80 | Left at Y | 28 | NEXTMIN" in v["text"] and "7.95 | Straight at the church" in v["text"]
+    assert "Left at light" not in v["text"] and "Title: Sample" in v["text"]
+    with app.app_context():
+        assert course.check_all() == []
+
+
+def test_the_table_in_an_event_copy(app, client):
+    import json
+    from test_route_management import make_route, row
+    from test_event_copies import premium, event_route
+    bob = client().signup("Bob", "bob@example.com")
+    text = examples.EXAMPLES["sample"]["text"]
+    rid = make_route(bob, "Sample", text, kind="tsd", visibility="public")
+    ann = client().signup("Ann", "ann@example.com")
+    premium(app, "ann@example.com")
+    ann.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Ann's TSD", "event_date": "2030-12-06"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    ann.post(f"/events/{eid}/route/own-copy")
+    cid = event_route(app, eid)["id"]
+    assert 'data-locked="1"' in ann.get(f"/routes/{cid}/table").get_data(as_text=True)
+    import routeinfo
+    rows = course.table_rows(routeinfo.body(row(app, "SELECT v.text FROM routes r JOIN route_versions v "
+                                                            "ON v.id = r.current_version_id WHERE r.id = ?", cid)["text"]))
+    i = next(k for k, r in enumerate(rows) if r.get("text") == "Left at Y")
+    rows[i]["speed"] = "28"                                                    # the layer: fine
+    rows.insert(i + 1, {"type": "cp", "mileage": "7.90", "text": "Checkpoint 9", "general": "CP 9"})
+    ann.post(f"/routes/{cid}/table", {"rows": json.dumps(rows)})
+    t = row(app, "SELECT v.text FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", cid)["text"]
+    assert "Left at Y | 28" in t and "7.90 | Checkpoint 9 | | | | CP 9" in t
+    rows[i]["mileage"] = "7.70"                                                # the course: refused
+    r = ann.post(f"/routes/{cid}/table", {"rows": json.dumps(rows)}, follow_redirects=True)
+    assert "Not saved" in r.get_data(as_text=True)
