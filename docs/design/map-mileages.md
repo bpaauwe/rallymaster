@@ -138,6 +138,29 @@ reading **a piece at a time**:
    - Tests: `tests/test_mapmiles.py` (the prototype's reading and grid tests, the file, building).
 2. **The tool**: the editor button, choosing the start, the preview page with its map and table, choosing
    what to take, filling the editor.
+
+   **Built Dec 21** (`mapmiles/views.py`, `templates/map_mileages.html`, `static/map-mileages.js`):
+   - **The button** sits above the editor's text box for Premium members and seat holders (others see it
+     greyed out with the Premium note), on new courses and saved ones, when a road map is installed; not on
+     an event's own copy. It sends the editor's whole form, saved or not, and every field rides along
+     (hidden) through the tool's pages, so nothing typed is lost.
+   - **The start:** the first line's position if it has one, else a click on the map (with a place search,
+     as on the Positions page); the pin can be dragged and the course followed again. A start outside the
+     map's area is refused with a message, as is a course that takes over 25 s.
+   - **The preview:** the grade ("Every turn followed", "A few lines to check", "Needs work"), turns
+     followed, the roads driven and a pin per line on the map (orange where there's a note), and a table
+     of lines with the course's mileage beside the map's, the notes, and a **tick box per line**. Lines
+     with a note start unticked (not the note for several turns in one line), so a doubtful figure is only
+     used if the editor ticks it. Choices: only lines with no mileage (the default when any line has one)
+     or every line; positions too (a TSD checkpoint keeps its radius and direction).
+   - **Mileages start again** where the course's do: a TSD rally's out point after its odometer check,
+     a later group drive [ROUTE] section, or a 0.00 typed after the start; and where the map picked up
+     again after a stretch it couldn't follow.
+   - **Back in the editor:** the text with the chosen figures, "Unsaved changes", a notice of how many
+     mileages and positions came in, and the version note "Mileages from the map (road data: OpenStreetMap)"
+     filled in. Saving works as always (a public course's lock takes that note).
+   - The TSD Table editor has no button yet: run the tool from the text editor.
+   - Tests: `tests/test_mapmiles_tool.py`.
 3. **Estimated mileages** on the course, editor and event pages, cleared by measuring.
 4. **Tutorial** sections (Your courses, TSD rally, group drive) and pictures.
 

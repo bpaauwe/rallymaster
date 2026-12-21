@@ -266,6 +266,12 @@
  {% if route and n_stops %}<p class="notice small" id="stops-note" style="margin:0 0 8px">This course's {{ n_stops }} {{ 'question' if r.kind == 'hunt' else 'stop' }}{{ 's' if n_stops != 1 }} {{ 'are' if n_stops != 1 else 'is' }} kept apart from its text{% if stop_editor(r.kind) %}: see <a href="{{ url_for(stop_editor(r.kind).endpoint, rid=route.id) }}">{{ stop_editor(r.kind).title }}</a>{% endif %}.
   To add or change {{ 'questions' if r.kind == 'hunt' else 'stops' }} here, type or paste <code>[STOPS]</code> lines: when you save, they're merged in by key, and any you leave out stay as they are. Export includes them.</p>{% endif %}
  {% if copied_from %}<p class="notice small" id="copied-note" style="margin:0 0 8px">A copy of <a href="{{ url_for('library.route_page', rid=copied_from.id) }}">{{ copied_from.name }}</a>{% if copied_from.author_name %} by {{ copied_from.author_name }}{% endif %}. Change it and print it here; the course in the library stays as it is. To keep your version, <b>Export</b> it as a file{% if g.user %}, or press <b>Save to the library</b> to keep it online as a new course of your own{% else %}, or sign up to keep your courses online{% endif %}.</p>{% endif %}
+ {% if from_map %}<p class="notice small" id="from-map-note" role="status" style="margin:0 0 8px"><b>Mileages from the map</b> are in the text below: {{ from_map.miles }} mileage{{ 's' if from_map.miles != 1 }}{% if from_map.where %} and {{ from_map.where }} position{{ 's' if from_map.where != 1 }}{% endif %}, not saved yet. Check them, then <b>Save</b>. They follow the roads on the map, not a car's odometer: drive and measure the course before an event.</p>{% endif %}
+ {% if map_tool %}<div class="row" style="margin:0 0 8px;gap:10px;align-items:center">
+  {% if map_tool.ok %}<button type="submit" class="btn" form="route-form" formaction="{{ url_for('mapmiles.tool', rid=route.id if route else None) }}" formmethod="post" formtarget="_self" data-save title="Follow the instructions on a road map, for a first mileage and position on each line">Mileages from the map</button>
+  <span class="hint" style="margin:0">A first mileage and position for each line, from the map, before anyone drives it. You see them first.</span>
+  {% else %}<span class="btn" aria-disabled="true" style="opacity:.6">Mileages from the map</span><span class="hint" style="margin:0">{{ map_tool.why }} <a href="{{ url_for('about') }}#membership">Plans</a></span>{% endif %}
+ </div>{% endif %}
  <textarea name="data" id="data" spellcheck="false">{{ sample }}</textarea>
  {% if mode_ctx == 'route' %}<details class="acc" id="extra-box"{% if extra_info %} open{% endif %}>
   <summary>Additional information <span style="font-weight:400;opacity:.75;font-size:14px">· question answers and anything else, printed as its own sheet</span></summary>
@@ -697,6 +703,7 @@ if (ROUTE_MODE) {
   // Warn before leaving with unsaved changes
   let dirty = false;
   const state = document.getElementById('save-state');
+  {% if from_map %}setTimeout(() => window.markDirty && window.markDirty(), 0);   // back from the map: the text isn't saved{% endif %}
   function markDirty() { if (!dirty && state) { state.textContent = 'Unsaved changes'; state.classList.add('dirty'); } dirty = true; }
   window.markDirty = markDirty;
   box.addEventListener('input', markDirty);

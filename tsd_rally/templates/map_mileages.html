@@ -1,0 +1,90 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Mileages from the map - {{ name }} - CarRallys{% endblock %}
+{% block main %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+ .mm-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+ #mm-map{height:560px;border-radius:12px;border:1px solid var(--line)}
+ .mm-list{max-height:620px;overflow:auto;padding:0}
+ table.mm{width:100%;border-collapse:collapse;font-size:14px}
+ table.mm th{position:sticky;top:0;background:var(--card);text-align:left;font-size:12px;color:var(--muted);padding:8px;border-bottom:1px solid var(--line)}
+ table.mm td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+ table.mm td.n{font-weight:700;width:2rem} table.mm td.mi{width:4.2rem;font-variant-numeric:tabular-nums;text-align:right}
+ table.mm td.cur{color:var(--muted)} table.mm td.map{font-weight:600}
+ table.mm tr.flag td{background:var(--orange-50)} table.mm .notes{color:var(--orange-700);font-size:12px;margin-top:3px}
+ table.mm tr.sel td{background:var(--accent-bg)} table.mm tr[data-line]{cursor:pointer}
+ .mm-pin{background:var(--navy-950);color:var(--on-fill);border:2px solid var(--white);border-radius:50%;box-shadow:var(--shadow-pin);font:700 10px/18px Inter,Arial;text-align:center}
+ .mm-pin.flag{background:var(--orange-600)} .mm-pin.sel{background:var(--accent)}
+ .mm-start{background:var(--cta);color:var(--on-fill);border:2px solid var(--white);border-radius:6px;box-shadow:var(--shadow-pin);font:700 10px/18px Inter,Arial;text-align:center}
+ .mm-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+ .mm-bar input[type=search]{flex:1 1 240px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font:inherit}
+ .mm-results{display:flex;flex-direction:column;gap:2px;margin:-4px 0 10px} .mm-results button{text-align:left;font-size:13px}
+ .mm-grade{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+ @media (max-width:900px){.mm-grid{grid-template-columns:1fr} #mm-map{height:420px}}
+</style>
+{# Every field of the editor's form rides along, so going back to the editor loses nothing #}
+{% macro carry() %}{% for k, v in carried %}<textarea name="{{ k }}" hidden>{{ v }}</textarea>{% endfor %}{% endmacro %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ back }}">{{ name }}</a> / Mileages from the map</nav>
+<h1 style="margin:10px 0 6px">Mileages from the map</h1>
+<p class="muted" style="margin:0 0 16px;max-width:64rem">The course's instructions followed on a road map, for a first mileage and position on each line before anyone drives it. Nothing changes until you choose <b>Use these</b>, and even then the editor shows them first, unsaved. They follow the roads' centrelines, not a car's odometer: drive and measure the course before an event.</p>
+{% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+
+<form method="post" action="{{ url_for('mapmiles.tool', rid=route.id if route else None) }}" id="mm-start-form" class="card stack" style="gap:10px;margin-bottom:16px">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ carry() }}
+ <input type="hidden" name="map_step" value="start">
+ <input type="hidden" name="start" id="mm-start" value="{{ '%.5f,%.5f'|format(start[0], start[1]) if start else '' }}">
+ <div class="row between" style="gap:12px;flex-wrap:wrap;align-items:center">
+  <div><b>Where it starts</b> <span class="muted small" id="mm-start-text">{% if start %}{{ '%.5f, %.5f'|format(start[0], start[1]) }}: drag the start pin, or click the map, to move it{% else %}Click the map at the start: the parking lot or the corner the first instruction leaves from{% endif %}</span></div>
+  <button class="{{ 'btn' if result else 'primary' }}" id="mm-run"{% if not start %} disabled{% endif %}>{{ 'Follow again from this start' if result else 'Follow the instructions' }}</button>
+ </div>
+ {% if not result %}<span class="small muted">Knowing the start makes the biggest difference: the map follows the first turn from there.{% if first %} The pin is on the first line's position.{% endif %}</span>{% endif %}
+</form>
+
+{% if result %}
+<section class="card stack" style="gap:8px;margin-bottom:16px">
+ <div class="mm-grade">
+  <strong style="font-size:18px">{{ {'A': 'Every turn followed', 'B': 'A few lines to check', 'C': 'Needs work'}[result.grade] }}</strong>
+  <span class="muted">{{ result.followed }} of {{ result.turns }} turn{{ 's' if result.turns != 1 }} followed · {{ rows|selectattr('map_mileage')|list|length }} of {{ rows|length }} line{{ 's' if rows|length != 1 }} with a mileage · {{ '%.1f'|format(result.seconds) }} s</span>
+ </div>
+ <span class="small muted">Lines in orange have a note: the map guessed, matched a similar road name, or couldn't follow that part. Lines it couldn't follow keep what they have.</span>
+</section>
+{% endif %}
+
+<div class="mm-grid">
+ <div>
+  <div class="mm-bar"><input type="search" id="mm-search" placeholder="Search for a place or address" aria-label="Search for a place" value="{{ start_address if not start else '' }}"></div>
+  <div class="mm-results" id="mm-results"></div>
+  <div id="mm-map" data-area="{{ area|tojson|forceescape }}" data-start="{{ (start or first or None)|tojson|forceescape }}"
+       data-path="{{ (result.path if result else [])|tojson|forceescape }}"
+       data-rows="{{ (rows or [])|tojson|forceescape }}"></div>
+  <p class="small muted">Road data and search &copy; OpenStreetMap contributors. The map covers Northern California for now.</p>
+ </div>
+ {% if result %}
+ <div class="stack" style="gap:14px">
+  <form method="post" action="{{ url_for('mapmiles.use', rid=route.id if route else None) }}" class="card stack" style="gap:10px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ carry() }}
+   <textarea name="results" hidden>{{ results_json }}</textarea>
+   {% for r in rows if r.take %}<input type="hidden" name="take" value="{{ r.line }}" data-take="{{ r.line }}">{% endfor %}
+   <b>Use these</b>
+   <label class="row" style="gap:8px"><input type="radio" name="fill" value="blank"{% if any_mileage %} checked{% endif %}> Only on lines with no mileage{% if not any_mileage %} <span class="muted small">(none has one)</span>{% endif %}</label>
+   <label class="row" style="gap:8px"><input type="radio" name="fill" value="all"{% if not any_mileage %} checked{% endif %}> On every line the map followed, replacing the mileages there</label>
+   <label class="row" style="gap:8px"><input type="checkbox" name="positions" value="1" checked> Positions too (the same way){% if kind == 'tsd' %} <span class="muted small">checkpoint radius and direction are kept</span>{% endif %}</label>
+   <div class="row" style="gap:8px"><button class="primary">Use these in the editor</button><a class="btn" href="{{ back }}">Cancel</a></div>
+   <span class="small muted">Only the ticked lines below are used. Lines with a note start unticked: tick one when the map's figure looks right. The editor shows the course with them, not yet saved; <b>Save</b> there keeps them, noted as mileages from the map.</span>
+  </form>
+  <section class="card mm-list" aria-label="Lines">
+   <table class="mm"><thead><tr><th><span class="vh">Use</span></th><th>#</th><th>Instruction</th><th style="text-align:right">Now</th><th style="text-align:right">Map</th></tr></thead><tbody>
+   {% for r in rows %}<tr data-line="{{ r.line }}"{% if r.notes %} class="flag"{% endif %}>
+    <td style="width:1.6rem">{% if r.map_mileage or r.map_where %}<input type="checkbox" data-pick="{{ r.line }}"{% if r.take %} checked{% endif %} aria-label="Use the map's figures for line {{ r.num or r.line }}">{% endif %}</td>
+    <td class="n">{{ r.num or '' }}</td>
+    <td>{% if r.note %}NOTE: {% endif %}{{ r.text }}{% for n in r.notes %}<div class="notes">{{ n }}</div>{% endfor %}</td>
+    <td class="mi cur">{{ r.mileage }}</td><td class="mi map">{{ r.map_mileage or '' }}</td>
+   </tr>{% endfor %}
+   </tbody></table>
+  </section>
+ </div>
+ {% endif %}
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='map-mileages.js') }}"></script>
+{% endblock %}

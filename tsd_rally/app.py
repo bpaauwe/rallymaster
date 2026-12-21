@@ -203,6 +203,8 @@ def create_app(config=None):
     import plans as _plans
     import seats as _seats
     app.register_blueprint(checkout.bp)
+    import mapmiles.views
+    app.register_blueprint(mapmiles.views.bp)
     app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,
                                  offered_levels=lambda: _seats.levels(offered=True), checkout_url=checkout.url,
                                  signup_clubs=lambda: db.all("SELECT * FROM clubs WHERE " + _plans.PUBLIC_CLUBS_SQL +

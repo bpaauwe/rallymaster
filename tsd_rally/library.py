@@ -663,6 +663,10 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
                          "time": routeinfo.fmt_hm(version["perfect_time_s"]) if version else ""}
     ctx["driving_time"] = (values or {}).get("driving_time", routeinfo.fmt_hm(v.get("driving_time_s")))
     ctx["kind"] = v.get("kind", "tsd")
+    ctx["version_note"] = (values or {}).get("note", "")
+    ctx["from_map"] = (values or {}).get("from_map")
+    import mapmiles.views
+    ctx["map_tool"] = mapmiles.views.editor_button(route, g.user)
     ctx["layout"], ctx["kind_label"] = kinds.layout(ctx["kind"]), kinds.label(ctx["kind"])
     vis_sql, vis_args = perms.visible_sql(g.user)
     imports = [dict(r, layout=kinds.layout(r["kind"]), label=kinds.in_sentence(r["kind"])) for r in db.all(
@@ -725,6 +729,24 @@ def _tags(s):
 @auth.login_required
 def save_route(rid):
     return save(editable_route(rid))
+
+
+def form_values(f, kind):
+    """The editor's details as its form sent them, for showing the editor again unsaved (Mileages from the
+    map hands the form back): as save() reads them, without checking or saying anything."""
+    values = {k: f.get(k, "").strip() for k in ("description", "author_name", "attribution_note", "start_address",
+                                                  "end_address", "area_towns", "area_counties", "area_note")}
+    values.update(name=(f.get("name") or f.get("title") or "").strip(), kind=kind,
+                  difficulty=f.get("difficulty") if f.get("difficulty") in DIFFICULTIES else "",
+                  tags=f.get("tags", "").strip(), measured_on=_date_or_none(f.get("measured_on")))
+    try:
+        values["distance"] = float(f["distance"]) if f.get("distance", "").strip() else None
+    except ValueError:
+        values["distance"] = None
+    if "visibility" in f:
+        values.update(visibility=f.get("visibility") if f.get("visibility") in VISIBILITIES else "private",
+                      owner_club_id=f.get("owner_club_id", type=int), public_after=_date_or_none(f.get("public_after")))
+    return values
 
 
 def save(route):
