@@ -459,7 +459,7 @@ def event(eid):
         kind_label=route_kinds.label(route["kind"]), live=lv, stage=stage, n_teams=n_teams,
         units_label=units.SYSTEMS, unit=live.units_of(e), drive=__import__("drive_mode").context(e, can_edit),
         timing=__import__("tsd_live").context(e, route, can_edit),
-        aud=audience_context(e),
+        aud=audience_context(e), publishable=_publishable(e, route),
         route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
         own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
         source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,
@@ -647,6 +647,18 @@ def change_route(eid):
     return redirect(url_for("events.event", eid=eid) + "#route")
 
 
+def _publishable(e, route):
+    """The course to offer Make the course public for, once the event has run: the course the event used
+    (or its copy's source), if it isn't public yet and the user manages it."""
+    if e["status"] != "closed":
+        return None
+    r = db.one("SELECT * FROM routes WHERE id = ?", route["id"])
+    course = db.one("SELECT * FROM routes WHERE id = ?", r["copied_from_id"]) if r["event_id"] else r
+    if course is None or perms.is_public(course) or not perms.can_manage_route(course, g.user):
+        return None
+    return course
+
+
 def audience_context(e):
     """The Who can see it section: the setting, the clubs it's shared with, and the clubs to choose from
     (the event's own club and the organizer's clubs)."""
@@ -715,6 +727,23 @@ def public_event(e):
                            pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
                            course=course if course is not None and perms.can_view_route(course, g.user) else None,
                            results=audience.can_see_results(e) and live.is_live(route["kind"]))
+
+
+@bp.route("/events/<int:eid>/publish-course", methods=["POST"])
+@auth.login_required
+def publish_course(eid):
+    """Once an event has run, make the course it used public (its owner's step, phase 3)."""
+    e = editable_event(eid)
+    r = db.one("SELECT * FROM routes WHERE id = ?", route_for_version(e["route_version_id"])["id"])
+    course = db.one("SELECT * FROM routes WHERE id = ?", r["copied_from_id"]) if r["event_id"] else r
+    if e["status"] != "closed" or course is None or not perms.can_manage_route(course, g.user):
+        abort(403)
+    if not g.user["email_verified_at"]:
+        flash("Confirm your email address before making a course public.")
+    else:
+        db.update("routes", "id = ?", [course["id"]], visibility="public", public_after=None, updated_at=db.now())
+        flash(f"\"{course['name']}\" is public now: anyone can find it, and see that this event ran on it.")
+    return redirect(url_for("events.event", eid=eid) + "#route")
 
 
 @bp.route("/events/<int:eid>/route/own-copy", methods=["POST"])

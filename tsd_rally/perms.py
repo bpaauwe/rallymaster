@@ -116,22 +116,10 @@ HELD_STATUSES = ("open", "active")
 
 
 def held_back(route, user):
-    """Is an event holding this route back from this person: one being set up (draft), open or running?
-    From the moment an event uses a route until it closes, only the route's editors and the holding
-    events' own organizers (and club admins) see it, whatever its visibility: club members and visitors
-    can't study the route, its map or its sheets ahead of the event.
-
-    Only an event made by someone who can edit the route holds it (their own route, built for the
-    event). An event on someone else's published route uses it as published and doesn't hide it.
-    (Replaced by event announcements in phase 3 of docs/design/courses-and-events.md.)"""
-    if can_edit_route(route, user):
-        return False
-    events = db.all("SELECT e.* FROM events e JOIN route_versions v ON v.id = e.route_version_id "
-                    "WHERE v.route_id = ? AND e.status IN ('draft', 'open', 'active')", route["id"])
-    for e in events:
-        maker = db.one("SELECT * FROM users WHERE id = ?", e["created_by"])
-        if maker is not None and can_edit_route(route, maker) and not can_edit_event(e, user):
-            return True
+    """Routes used to be held back from everyone else while an event used them. Since phase 3 of
+    docs/design/courses-and-events.md, an event's audience sees only its announcement until it runs,
+    and a course built for an event stays private until its owner publishes it, so nothing is held
+    back: kept so callers needn't change."""
     return False
 
 
@@ -172,31 +160,20 @@ def visible_sql(user, r="r"):
     sql = (f"({r}.visibility = 'public' OR ({r}.visibility = 'public_after' AND {r}.public_after IS NOT NULL "
            f"AND {r}.public_after <= ?))")
     args = [today()]
-    # held back by an event made by someone who can edit the route (see held_back)
-    held = (f"EXISTS (SELECT 1 FROM events hx JOIN route_versions hv ON hv.id = hx.route_version_id "
-            f"WHERE hv.route_id = {r}.id AND hx.status IN ('draft', 'open', 'active') "
-            f"AND (hx.created_by = {r}.owner_user_id "
-            f"OR EXISTS (SELECT 1 FROM route_editors he WHERE he.route_id = {r}.id AND he.user_id = hx.created_by) "
-            f"OR EXISTS (SELECT 1 FROM club_members hm WHERE hm.club_id = {r}.owner_club_id AND hm.user_id = hx.created_by "
-            f"AND hm.status = 'active' AND hm.role IN ('admin', 'organizer')))")
     listed = f"{r}.event_id IS NULL"          # events' own copies are never listed
     if user is None:
-        return f"({listed} AND {sql} AND NOT {held}))", args
+        return f"({listed} AND {sql})", args
     if user["is_site_admin"]:
         return listed, []
     uid = user["id"]
-    # held back unless every holding event is one this user organizes (or whose club they administer)
-    held_from_me = (held + " AND NOT EXISTS (SELECT 1 FROM event_organizers ho WHERE ho.event_id = hx.id "
-                    "AND ho.user_id = ? AND ho.role = 'organizer') AND NOT EXISTS (SELECT 1 FROM club_members ha "
-                    "WHERE ha.club_id = hx.club_id AND ha.user_id = ? AND ha.role = 'admin' AND ha.status = 'active'))")
     editor = (f"{r}.owner_user_id = ? "
               f"OR EXISTS (SELECT 1 FROM route_editors e WHERE e.route_id = {r}.id AND e.user_id = ?) "
               f"OR EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = {r}.owner_club_id AND m.user_id = ? "
               f"AND m.status = 'active' AND m.role IN ('admin', 'organizer'))")
     member = (f"EXISTS (SELECT 1 FROM club_members cm WHERE cm.club_id = {r}.owner_club_id AND cm.user_id = ? "
               f"AND cm.status = 'active' AND {r}.visibility = 'club')")
-    sql = f"({listed} AND (({editor}) OR (({sql} OR {member}) AND NOT {held_from_me})))"
-    return sql, [uid, uid, uid] + args + [uid, uid, uid]
+    sql = f"({listed} AND (({editor}) OR {sql} OR {member}))"
+    return sql, [uid, uid, uid] + args + [uid]
 
 
 # ---------------------------------------------------------------- events

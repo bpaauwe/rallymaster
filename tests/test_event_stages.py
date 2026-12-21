@@ -207,29 +207,18 @@ def test_helpers(app, client, rally):
     assert "Print for the event" in sue.get(f"/events/{eid}").data.decode()
 
 
-def test_an_event_holds_its_route_back(app, client, rally):
+def test_an_event_no_longer_holds_its_route_back(app, client, rally):
+    """Phase 3: an event's audience sees only its announcement until it runs, and a course built for an
+    event stays private until its owner publishes it, so a public course isn't hidden during an event."""
     bob, rid, eid = rally
-    member = client().signup("Max", "max@example.com")
     import db
     with app.app_context():
-        mid = db.one("SELECT id FROM users WHERE email = 'max@example.com'")["id"]
-        db.run("INSERT INTO club_members (club_id, user_id, role, status, joined_at) VALUES (1, ?, 'member', 'active', ?)",
-               mid, db.now())
-    # held back from the moment the event exists: a draft is when organizers set the checkpoints
-    assert member.get(f"/routes/{rid}").status_code in (403, 404)
-    assert b"Foothills Photo Rally" not in member.get("/?q=Foothills").data
-    set_stage(bob, eid, "open")
-    assert member.get(f"/routes/{rid}").status_code in (403, 404)
-    assert b"Foothills Photo Rally" not in member.get("/?q=Foothills").data
-    assert bob.get(f"/routes/{rid}").status_code == 200                  # the route's owner still can
-    # another organizer of the event sees it, though not a route editor
-    ann = client().signup("Ann", "ann@example.com")
-    bob.post(f"/events/{eid}/organizers", {"email": "ann@example.com", "role": "organizer"})
-    assert ann.get(f"/routes/{rid}").status_code == 200
-    set_stage(bob, eid, "active", "running")
-    assert member.get(f"/routes/{rid}").status_code in (403, 404)
-    set_stage(bob, eid, "closed")
-    assert member.get(f"/routes/{rid}").status_code == 200               # its own visibility again
+        db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
+    member = client().signup("Max", "max@example.com")
+    for st in ("draft", "open"):
+        set_stage(bob, eid, st)
+        assert member.get(f"/routes/{rid}").status_code == 200
+        assert b"Foothills Photo Rally" in member.get("/?q=Foothills").data
 
 
 def test_copy_to_a_new_event(app, client, rally):

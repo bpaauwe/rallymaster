@@ -140,23 +140,6 @@ def test_copying_changing_and_deleting_events(app, client, published):
     assert row(app, "SELECT 1 AS x FROM routes WHERE id = ?", rid) is not None
 
 
-def test_own_event_still_holds_back_its_club_route(app, client, make_club):
-    """Bob's own event on his club route still hides it from club members until it closes."""
-    bob = client().signup("Bob", "bob@example.com")
-    rid = make_route(bob, "Club Rally", BODY, kind="photo")
-    make_club("Example SCC", "bob@example.com")
-    import db
-    with app.app_context():
-        db.run("UPDATE routes SET owner_club_id = 1, visibility = 'club' WHERE id = ?", rid)
-    sue = client().signup("Sue", "sue@example.com")
-    with app.app_context():
-        db.run("INSERT INTO club_members (club_id, user_id, role, status, joined_at) VALUES (1, "
-               "(SELECT id FROM users WHERE email = 'sue@example.com'), 'member', 'active', ?)", db.now())
-    assert sue.get(f"/routes/{rid}").status_code == 200
-    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Club Day", "event_date": "2030-12-06"})
-    assert sue.get(f"/routes/{rid}").status_code in (403, 404)
-
-
 def test_an_event_copy_shares_the_source_course(app, client, published):
     """The copy's lines have the source's ids: the event's layer can lie on the source's course."""
     bob, ann, rid, eid = published
@@ -186,7 +169,8 @@ def test_a_tsd_event_keeps_its_layer_when_the_course_changes(app, client):
     # Bob re-measures two lines and changes a speed of his own
     bobs = text.replace("7.80 | Left at Y", "7.85 | Left at Y").replace("18.50 | Right at stop sign", "18.40 | Right at stop sign") \
                .replace("3.45 | Right at T onto County Rd 5 | 35", "3.45 | Right at T onto County Rd 5 | 40")
-    bob.post(f"/routes/{rid}/save", {"title": "Sample TSD", "data": bobs, "action": "new_version", "visibility": "public"})
+    bob.post(f"/routes/{rid}/save", {"title": "Sample TSD", "data": bobs, "action": "new_version", "visibility": "public",
+                                     "note": "Re-measured after the repaving"})
     ann.post(f"/events/{eid}/route/source-update")
     now = row(app, "SELECT text FROM route_versions WHERE id = ?", event_route(app, eid)["vid"])["text"]
     assert "7.85 | Left at Y | 28 | NEXTMIN" in now                 # Bob's mileage, Ann's speed

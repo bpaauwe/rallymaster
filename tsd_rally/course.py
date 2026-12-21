@@ -441,6 +441,23 @@ def stored(vid):
     return v["text"], json.loads(v["uids_json"]), json.loads(v["layer_json"])
 
 
+# ---------------------------------------------------------------- a public course is locked
+
+def needs_reason(route, old_text, new_text, note):
+    """A message if a change would alter a **public** course's roads without saying what changed on the
+    road, else None. A public course changes only when the real world does (phase 3); its own layer
+    (speeds, stops) can still change freely. The note goes with the version, and events using the
+    course see it when offered the new course."""
+    import perms
+    if route is None or route["event_id"] is not None or not perms.is_public(route) or (note or "").strip():
+        return None
+    changed = course_change(old_text, new_text, route["kind"])
+    if changed is None:
+        return None
+    return (f"This course is public, so its roads change only when the real world does. Say what changed on "
+            f"the road (such as \"Hwy 49 roundabout\") in What changed, and save again. Not saved: {changed}.")
+
+
 # ---------------------------------------------------------------- what an event's copy may change
 
 def course_change(old_text, new_text, kind):

@@ -26,12 +26,12 @@ def test_club_visibility_and_delete(app, client, make_club):
     assert row(app, "SELECT COUNT(*) n FROM routes WHERE owner_club_id = 1")["n"] == 2
     r = bulk(bob, ids(app, "A"), "club", club_id="2")                       # not a member
     assert b"only give routes to a club you belong to" in r.data
-    r = bulk(bob, ids(app, "A", "B", "C"), "visibility", visibility="club")
-    assert b"2 routes have their visibility set" in r.data and b"C (it has no owning club)" in r.data
+    r = bulk(bob, ids(app, "A", "B", "C"), "visibility", visibility="club")         # no longer offered
+    assert row(app, "SELECT COUNT(*) n FROM routes WHERE visibility = 'club'")["n"] == 0
     r = bulk(bob, ids(app, "A", "C"), "visibility", visibility="public_after", public_after="2030-01-01")
     assert dict(row(app, "SELECT visibility, public_after FROM routes WHERE name = 'A'")) == \
         {"visibility": "public_after", "public_after": "2030-01-01"}
-    bulk(bob, ids(app, "B"), "club", club_id="")                              # no club: club-only becomes private
+    bulk(bob, ids(app, "B"), "club", club_id="")                              # no owning club any more
     assert dict(row(app, "SELECT owner_club_id, visibility FROM routes WHERE name = 'B'")) == \
         {"owner_club_id": None, "visibility": "private"}
     bob.post("/events/new", {"club_id": 1, "route_id": ids(app, "A")[0]})

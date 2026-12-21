@@ -278,13 +278,12 @@ def test_club_roles_and_club_routes(app, client, make_club):
     sue = client().signup("Sue", "sue@example.com")
     sue.post(f"/clubs/{slug}/join")
     sue_id = row(app, "SELECT id FROM users WHERE name = 'Sue'")["id"]
+    # "My club" is no longer offered (phase 3: club sharing is on events): a club-owned course is private
     rid = make_route(bob, "Club Night", SIMPLE, visibility="club", owner_club_id="1")
-    assert sue.get(f"/routes/{rid}").status_code == 404                       # pending: not yet a member
+    assert row(app, "SELECT visibility FROM routes WHERE id = ?", rid)["visibility"] == "private"
     assert sue.post(f"/clubs/{slug}/members", {"user_id": sue_id, "action": "approve"}).status_code == 403
     bob.post(f"/clubs/{slug}/members", {"user_id": sue_id, "action": "approve"})
-    assert sue.get(f"/routes/{rid}").status_code == 200                       # member: sees club routes
-    assert sue.get(f"/routes/{rid}/edit").status_code == 403                  # but can't edit them
-    assert b"Club Night" in sue.get("/").data
+    assert sue.get(f"/routes/{rid}").status_code == 404                       # a member doesn't see a private course
     assert b"Club Night" not in client().get("/").data
     bob.post(f"/clubs/{slug}/members", {"user_id": sue_id, "action": "role", "role": "organizer"})
     assert sue.get(f"/routes/{rid}/edit").status_code == 200                  # organizer: edits club routes
@@ -561,7 +560,7 @@ def test_distance_and_driving_time_in_route_details(app, client):
     assert b"Loop" in client().get("/?min_mi=20&max_mi=25").data and b"Loop" not in client().get("/?max_mi=10").data
     assert b"Loop" in client().get("/?time=1to2").data
     # bad input is reported and left blank
-    r = bob.post(f"/routes/{rid}/save", {"title": "Loop", "data": "[ROUTE]\n| Left\n", "distance": "far", "driving_time": "soon"},
+    r = bob.post(f"/routes/{rid}/save", {"title": "Loop", "data": "[ROUTE]\n| Left at the oak\n| Right at the barn\n", "distance": "far", "driving_time": "soon"},
                  follow_redirects=True)
     assert b"isn&#39;t a number of miles" in r.data and b"couldn&#39;t be read" in r.data
     assert dict(row(app, "SELECT distance, driving_time_s FROM routes")) == {"distance": None, "driving_time_s": None}

@@ -68,13 +68,14 @@
   </fieldset>
   {% elif can_manage %}
   <fieldset class="wide"><legend>Who can see it</legend>
-   {% set hints = {'private': 'only you and the editors you add', 'club': 'also the members of the owning club',
-                   'public_after': 'private until the date, then public, so entrants cannot study it first',
+   {% set hints = {'private': 'only you and the editors you add',
+                   'public_after': 'private until the date, then public by itself, so entrants cannot study it first',
                    'public': 'anyone, signed in or not, can find, view and download it'} %}
    {% for k, label in VISIBILITIES.items() %}
    <label class="opt"><input type="radio" name="visibility" value="{{ k }}" form="route-form"{% if r.visibility == k %} checked{% endif %}> <b>{{ label }}</b> <span style="opacity:.75">{{ hints[k] }}</span></label>{% endfor %}
    <label class="opt" style="margin-left:1.6rem">Public on <input type="date" name="public_after" form="route-form" value="{{ r.public_after or '' }}">
-    <span style="opacity:.75">(for Public after the event; each event using the route moves it to the day after)</span></label>
+    <span style="opacity:.75">(for Public on a date; each of your events on it moves it to the day after)</span></label>
+   <p class="hint" style="margin:.3rem 0 0">To share a course with a club, share an event on it with the club (the event's Who can see it).</p>
    {% if not verified %}<p class="hint" style="margin:.3rem 0 0">Confirm your email address to make a route public.</p>{% endif %}
   </fieldset>
   <div class="stack" style="display:flex;flex-direction:column;gap:.7rem">

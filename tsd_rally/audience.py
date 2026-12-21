@@ -30,6 +30,12 @@ def migrate(con):
         con.execute("ALTER TABLE events ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private'")
     if "announcement" not in have:
         con.execute("ALTER TABLE events ADD COLUMN announcement TEXT")
+    # courses are private or public (phase 3): a "Public on a date" course whose date has passed is public;
+    # "My club" is no longer offered (none were in use), and any left become private
+    from datetime import date
+    con.execute("UPDATE routes SET visibility = 'public', public_after = NULL WHERE visibility = 'public_after' "
+                "AND public_after IS NOT NULL AND public_after <= ?", (date.today().isoformat(),))
+    con.execute("UPDATE routes SET visibility = 'private' WHERE visibility = 'club'")
     con.execute("""CREATE TABLE IF NOT EXISTS event_clubs (
         event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
         club_id INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,

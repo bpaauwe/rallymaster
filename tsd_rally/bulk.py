@@ -101,7 +101,7 @@ def bulk():
     vis = f.get("visibility")
     public_after = None
     if action == "visibility":
-        if vis not in ("private", "club", "public_after", "public"):
+        if vis not in ("private", "public_after", "public"):
             flash("Choose who can see the routes.")
             return redirect(back)
         if vis in ("public", "public_after") and not g.user["email_verified_at"]:

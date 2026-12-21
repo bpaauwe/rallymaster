@@ -28,7 +28,9 @@ from examples import EXAMPLES
 bp = Blueprint("library", __name__)
 
 DIFFICULTIES = ("novice", "intermediate", "expert")
-VISIBILITIES = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
+# Courses are private or public (docs/design/courses-and-events.md, phase 3); "public_after" is private
+# until a date, then public. "club" (My club) is no longer offered: club sharing is on events.
+VISIBILITIES = {"private": "Private", "public_after": "Public on a date", "public": "Public"}
 PAGE_SIZE = 20
 VISITOR_KINDS = ("drive",)  # the route types the library shows to visitors (not signed in)
 LANDING_ROWS = 6          # routes listed on the start page before "Browse all routes"
@@ -86,8 +88,8 @@ def visibility_label(r):
     if r["visibility"] == "public_after":
         if perms.is_public(r):
             return "Public"
-        return f"Public after {r['public_after']}" if r["public_after"] else "Public after the event"
-    return VISIBILITIES.get(r["visibility"], r["visibility"])
+        return f"Goes public on {r['public_after']}" if r["public_after"] else "Private until a date is set"
+    return VISIBILITIES.get(r["visibility"], {"club": "My club"}.get(r["visibility"], r["visibility"]))
 
 
 def area_text(r):
@@ -732,9 +734,8 @@ def save(route):
             flash("Choose an owning club for a club-only route. It is saved as Private for now.")
             vis = "private"
         if vis in ("public", "public_after") and not g.user["email_verified_at"]:
-            flash("Confirm your email address before making a route public. It is saved as "
-                  + ("My club" if club_id else "Private") + " for now.")
-            vis = "club" if club_id else "private"
+            flash("Confirm your email address before making a route public. It is saved as Private for now.")
+            vis = "private"
         values.update(visibility=vis, owner_club_id=club_id,
                       public_after=_date_or_none(f.get("public_after")) if vis == "public_after" else None)
 
@@ -753,6 +754,14 @@ def save(route):
                   f"it was made from, and only what the event lays on them can change here "
                   f"({'speeds, pauses, sections, checkpoints and notes' if kind == 'tsd' else 'its stops, in the stop editors'}). "
                   f"Not saved: {changed_course}.")
+            return editor_page(route, version_of(route), dict(values, data=body, extra_info=f.get("extra_info", ""),
+                                                              driving_time=f.get("driving_time", "")),
+                               kind=kind, status=400)
+    if route is not None:
+        import course
+        reason = course.needs_reason(route, version_of(route)["text"], text, f.get("note"))
+        if reason:
+            flash(reason)
             return editor_page(route, version_of(route), dict(values, data=body, extra_info=f.get("extra_info", ""),
                                                               driving_time=f.get("driving_time", "")),
                                kind=kind, status=400)
@@ -1004,6 +1013,11 @@ def course_view(rid):
         typed = request.form.get("course", "").replace("\r\n", "\n")
         new_uids = course.carry(c_text, uids, typed)
         text = course.compose(typed, new_uids, layer, route["kind"])
+        reason = course.needs_reason(route, cur["text"], text, request.form.get("note"))
+        if reason:
+            flash(reason)
+            return render_template("route_course.html", route=route, version=cur, course_text=typed, can_edit=can_edit,
+                                   n_lines=len(course.course_lines(typed)), n_layer=len(layer.get("extras", []))), 400
         if text.strip() == cur["text"].strip():
             flash("Nothing changed.")
             return redirect(url_for("library.course_view", rid=rid))
@@ -1050,6 +1064,10 @@ def table_view(rid):
                 flash(f"This is an event's copy: its instructions, mileages and positions come from the route it "
                       f"was made from. Not saved: {changed}.")
                 return redirect(url_for("library.table_view", rid=rid))
+        reason = course.needs_reason(route, cur["text"], text, request.form.get("note"))
+        if reason:
+            flash(reason)
+            return redirect(url_for("library.table_view", rid=rid))
         if text.strip() == cur["text"].strip():
             flash("Nothing changed.")
             return redirect(url_for("library.table_view", rid=rid))
