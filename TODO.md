@@ -4,7 +4,6 @@ Notes on things to consider doing
 - Fancy start page.
 - Name
 
-- New website look/feel based on branding.
 - New event type: monte carlo rally
 
 - Event registration. On-line registration for events. This needs a lot
@@ -13,15 +12,6 @@ Notes on things to consider doing
 
 - Need to do optimizations for mobile browsers. An example is to use a
   hamberger menu when the screen width is narrow.
-
-- Account management. User profile, profile picture. That sort of thing.
-
-- Create subscription plans with specific capabilities for each plan:
-  1. No plan (view public routes, maybe view-in-editor, print?)
-  2. Free plan (individual member, create routes, save routes, make routes
-     public, copy public routes, print routes, can join clubs?)
-  3. Low cost organizer plan (create events, run events, can join clubs?)
-  4. club plan (maintain club specific routes and events)
 
 - Another large feature would be to add mileages and positions to routes
   that don't have them.  Create an instruction interpeter that reads a
@@ -58,6 +48,17 @@ to look into moving, probably to a VPS server to host this.
 - Subscriptions / how to monitize this
 
 -----------------------------------------------------------------------------
+1.4.0
+- New website look/feel based on branding.
+
+- Account management. User profile, profile picture. That sort of thing.
+
+- Create subscription plans with specific capabilities for each plan:
+  1. No plan (view public routes, maybe view-in-editor, print?)
+  2. Free plan (individual member, create routes, save routes, make routes
+     public, copy public routes, print routes, can join clubs?)
+  3. Low cost organizer plan (create events, run events, can join clubs?)
+  4. club plan (maintain club specific routes and events)
 
 1.3.1
 - When opening a route to edit, should the route details be collapsed?
