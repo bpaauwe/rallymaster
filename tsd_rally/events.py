@@ -377,7 +377,7 @@ def _new_event_page(form, error=None, status=200):
                            paper_clubs=paper_clubs), status
 
 
-def create_event(f, route, kind, paper_flag, values=None):
+def create_event(f, route, kind, paper_flag, values=None, version_id=None):
     """A new draft event on the route's current version, from the New event or Run this course form f
     (club_id, title, event_date, start_time, car_count), for an event of type `kind`. Returns its id."""
     # after the checks, so a refused event doesn't leave a personal club behind
@@ -389,7 +389,7 @@ def create_event(f, route, kind, paper_flag, values=None):
     club = db.one("SELECT * FROM clubs WHERE id = ?", club_id)
     is_live = live.is_live(kind) and not paper_flag
     cars = 1 if is_live else max(f.get("car_count", type=int) or 1, 1)        # a live event's follows its teams
-    eid = db.insert("events", club_id=club_id, route_version_id=route["current_version_id"], title=title, paper=paper_flag,
+    eid = db.insert("events", club_id=club_id, route_version_id=version_id or route["current_version_id"], title=title, paper=paper_flag,
                     event_date=event_date, start_time=_clean_time(f.get("start_time")), status="draft",
                     live_status="viewing", car_count=cars, logo_source="club" if club["logo"] else "none",
                     created_by=g.user["id"], created_at=stamp, updated_at=stamp, **(values or {}))
@@ -500,7 +500,7 @@ def event(eid):
         units_label=units.SYSTEMS, unit=live.units_of(e), drive=__import__("drive_mode").context(e, can_edit),
         timing=__import__("tsd_live").context(e, route, can_edit),
         aud=audience_context(e), publishable=_publishable(e, route),
-        run_on=run_on_context(e, route, club, can_edit),
+        run_on=run_on_context(e, route, club, can_edit), based_on=lineage(e),
         route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
         own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
         source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,
@@ -597,6 +597,8 @@ def copy(eid):
     route = route_for_version(e["route_version_id"])
     if live.event_is_live(e, route["kind"]):
         values["car_count"] = 1
+    values["based_on_event_id"] = eid
+    values["allow_rerun"] = 0
     new = db.insert("events", **values, title=f"{e['title']} (copy)", status="draft", live_status="viewing",
                     created_by=g.user["id"], created_at=stamp, updated_at=stamp)
     db.insert("event_organizers", event_id=new, user_id=g.user["id"], role="organizer")
@@ -611,7 +613,8 @@ def copy(eid):
         if live.event_is_live(e, route["kind"]) and row["kind"] in stages.PER_CAR:
             row["copies"] = 1
         db.insert("event_documents", event_id=new, **row)
-    flash("Copied to a new draft event. Set its date, then open it when you're ready.")
+    flash("A new draft of this event, to run it again: the same course, layer, rules and print list, and no teams. "
+          "Set its date, then open it when you're ready.")
     return redirect(url_for("events.event", eid=new))
 
 
@@ -783,7 +786,7 @@ def audience_settings(eid):
         flash("Choose at least one club to share the event with. It's private for now.")
         vis = "private"
     db.update("events", "id = ?", [eid], visibility=vis, announcement=(f.get("announcement") or "").strip() or None,
-              updated_at=db.now())
+              allow_rerun=1 if f.get("allow_rerun") and vis != "private" else 0, updated_at=db.now())
     db.run("DELETE FROM event_clubs WHERE event_id = ?", eid)
     for cid in (picked if vis == "clubs" else []):
         db.insert("event_clubs", event_id=eid, club_id=cid)
@@ -819,6 +822,7 @@ def public_event(e):
                            level=level, docs=docs, kind_label=route_kinds.label(route["kind"]),
                            pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
                            course=course if course is not None and perms.can_view_route(course, g.user) else None,
+                           based_on=lineage(e), can_rerun=can_rerun(e),
                            results=audience.can_see_results(e) and live.is_live(route["kind"]))
 
 
@@ -1256,3 +1260,93 @@ def run_course(rid):
     else:
         flash("Event created. Fill in the details and the print list.")
     return redirect(url_for("events.event", eid=eid))
+
+
+# ---------------------------------------------------------------- Run this event again (phase 4)
+
+def can_rerun(e, user=None):
+    """May this person start a new event from this one? Its organizers (Copy, keeping everything), and once
+    it has closed, anyone who can see it when its organizer allows it (allow_rerun)."""
+    user = g.get("user") if user is None else user
+    if user is None:
+        return False
+    if perms.can_edit_event(e, user):
+        return True
+    return bool(e["allow_rerun"]) and e["status"] == "closed" and audience.level(e, user) in ("details", "secrets")
+
+
+def lineage(e):
+    """{title, when, url} for "Based on Foothills Photo Rally, Oct 2025", or None. url only for someone who
+    may open the earlier event."""
+    if not e["based_on_event_id"]:
+        return None
+    old = db.one("SELECT * FROM events WHERE id = ?", e["based_on_event_id"])
+    if old is None:
+        return None
+    when = ""
+    if old["event_date"]:
+        import datetime
+        try:
+            when = datetime.date.fromisoformat(old["event_date"]).strftime("%b %Y")
+        except ValueError:
+            when = ""
+    seen = perms.can_view_event(old, g.user) or audience.level(old) is not None
+    return {"title": old["title"], "when": when, "url": url_for("events.event", eid=old["id"]) if seen else None}
+
+
+RERUN_SETTINGS_DROP = ("thrown_out",)          # a TSD event's thrown-out checkpoints were that running's
+
+
+def _rerun_page(e, route, form, error=None, status=200):
+    org_clubs = event_owner_choices(g.user)
+    return render_template("rerun_event.html", e=e, route=route, f=form, error=error, org_clubs=org_clubs,
+                           paper_clubs=[v for v, _ in org_clubs if owner_paper_only(g.user, v)],
+                           kind_label=route_kinds.label(route["kind"]), live=live.is_live(route["kind"]),
+                           choose=route["kind"] in plans.PHONE_OPTIONAL,
+                           live_only=route["kind"] in plans.PREMIUM_KINDS,
+                           club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])), status
+
+
+@bp.route("/events/<int:eid>/rerun", methods=["GET", "POST"])
+@auth.login_required
+def rerun(eid):
+    """Run this event again, for someone who isn't its organizer: a new event of their own with its course,
+    layer, secrets and settings, and none of its running details (date, times, cover page, general
+    instructions, logo, organizers), teams or results."""
+    e = db.one("SELECT * FROM events WHERE id = ?", eid)
+    if e is None or not can_rerun(e):
+        abort(404)
+    if perms.can_edit_event(e, g.user):
+        return redirect(url_for("events.event", eid=eid))      # organizers copy it from the event page
+    route = route_for_version(e["route_version_id"])
+    if request.method == "GET":
+        n_teams = db.one("SELECT COUNT(*) n FROM teams WHERE event_id = ?", eid)["n"]
+        cars = (n_teams or 20) if live.event_is_live(e, route["kind"]) else e["car_count"]   # a live event's: its teams
+        return _rerun_page(e, route, {"title": e["title"], "car_count": cars,
+                                      "run_on": "paper" if live.is_paper(e) else "phones"})
+    f = request.form
+    if f.get("club_id") not in dict(event_owner_choices(g.user)):
+        return _rerun_page(e, route, f, "Choose who the event is for.", 403)
+    paper_flag, why = paper_choice(route["kind"], owner_paper_only(g.user, f.get("club_id")), f.get("run_on"))
+    if why:
+        return _rerun_page(e, route, f, why, 403)
+    s = live.settings(e)
+    if isinstance(s.get("tsd"), dict):
+        s["tsd"] = {k: v for k, v in s["tsd"].items() if k not in RERUN_SETTINGS_DROP}
+    new = create_event(f, route, route["kind"], paper_flag, version_id=e["route_version_id"],
+                       values={"settings_json": json.dumps(s), "time_resolution": e["time_resolution"],
+                               "based_on_event_id": eid})
+    full = db.one("SELECT * FROM routes WHERE id = ?", route["id"])
+    if eventroute.is_copy(full):
+        src, src_v = full["copied_from_id"], full["source_version_id"]
+    else:
+        src, src_v = full["id"], e["route_version_id"]
+    eventroute.make_copy(db.one("SELECT * FROM events WHERE id = ?", new), g.user, e["route_version_id"], src, src_v)
+    old = {d["kind"]: d for d in db.all("SELECT * FROM event_documents WHERE event_id = ?", eid)}
+    for d in db.all("SELECT * FROM event_documents WHERE event_id = ?", new):
+        if d["kind"] in old and d["kind"] not in ("cover", "general_instructions"):
+            db.run("UPDATE event_documents SET include = ? WHERE event_id = ? AND kind = ?",
+                   old[d["kind"]]["include"], new, d["kind"])
+    flash(f"Your own event from {e['title']}: its course, {route_kinds.in_sentence(route['kind'])} and settings, "
+          "in a copy of your own. Set its date and details, then open it when you're ready.")
+    return redirect(url_for("events.event", eid=new))

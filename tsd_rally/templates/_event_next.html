@@ -18,8 +18,8 @@
   <form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" onsubmit="return confirm('{% if live and live.poker and live.poker.open_ties %}{{ live.poker.open_ties }} exact tie{{ "s haven\\u2019t" if live.poker.open_ties != 1 else " hasn\\u2019t" }} been drawn off yet, so {{ "they" if live.poker.open_ties != 1 else "it" }} will show as a shared place. {% endif %}Close the event? It becomes read-only{{ ", and teams see the final results" if live else "" }}.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary" name="action" value="forward">Close the event</button></form>
  {% elif st == 'closed' %}
   <h2 style="margin:0">This event is over</h2>
-  <p class="small" style="margin:0">Run it again with <b>Copy to a new event</b>: the same course, rules and print list, as a new draft with no teams.</p>
-  <form method="post" action="{{ url_for('events.copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Copy to a new event</button></form>
+  <p class="small" style="margin:0"><b>Run this event again</b> makes a new draft with the same course, layer, rules and print list, and no teams.{% if aud.vis != 'private' and not e.allow_rerun %} To let others who can see it run it again too, tick that in <a href="#audience">Who can see it</a>.{% endif %}</p>
+  <form method="post" action="{{ url_for('events.copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Run this event again</button></form>
  {% else %}
   <h2 style="margin:0">This event is cancelled</h2>
   <p class="small" style="margin:0">Teams can't join{{ ' or answer' if live and live.kind == 'hunt' else ' or mark' }}. You can restore it, or copy it to a new event.</p>
