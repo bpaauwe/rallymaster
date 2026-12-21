@@ -45,6 +45,9 @@ SHARE_SCOPES = {
 }
 
 
+PAPER_FOR_TEAMS = ("photos", "questions", "scorecard")      # the paper sheets teams get (not the keys)
+
+
 def doc_applies(kind, route_kind):
     """Whether a print list item belongs on an event with this route type."""
     if kind == "master":
@@ -54,10 +57,14 @@ def doc_applies(kind, route_kind):
     return True
 
 
-def doc_defaults(kind, cars, has_gi=False):
-    """A new print list item's include and copies. The paper sheets start unticked; the photo and
-    question sheets are one per car, and scorecards are two to a page."""
-    include = 0 if kind in ("measure", "info") or kind in paper.ALL or (kind == "general_instructions" and not has_gi) else 1
+def doc_defaults(kind, cars, has_gi=False, on_paper=False):
+    """A new print list item's include and copies. The paper sheets start unticked, but ticked for an
+    event on paper (their keys stay unticked); the photo and question sheets are one per car, and
+    scorecards are two to a page."""
+    if kind in paper.ALL:
+        include = 1 if on_paper and kind in PAPER_FOR_TEAMS else 0
+    else:
+        include = 0 if kind in ("measure", "info") or (kind == "general_instructions" and not has_gi) else 1
     copies = cars if kind in PER_CAR else (cars + 1) // 2 if kind == "scorecard" else 1
     return include, copies
 
@@ -90,7 +97,7 @@ ROUTE_SORTS = {
     "updated": ("Updated", lambda r: r["updated_at"]),
 }
 SORT_DEFAULTS = {"events": ("date", "desc"), "routes": ("updated", "desc")}
-VIS_FILTER = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
+VIS_FILTER = {"private": "Private", "public_after": "Public on a date", "public": "Public"}
 
 
 def table_sort(table, keys, prefs):
@@ -315,11 +322,32 @@ def _clean_time(s):
 
 def event_owner_choices(user):
     """[(value, label)] for the New event page's "Run it for": the clubs this person creates events for,
-    and, for a Premium member, their own events ("personal", made on first use: plans.personal_club)."""
+    and their own events ("personal", made on first use: plans.personal_club; on paper on Free)."""
     out = [(str(c["id"]), "My own events" if c["personal_user_id"] else c["name"]) for c in plans.event_clubs(user)]
-    if plans.is_premium(user) and not plans.personal_club(user):
+    if not plans.personal_club(user):
         out.append(("personal", "My own events"))
     return out
+
+
+def owner_paper_only(user, club_value):
+    """Must an event for "Run it for" = club_value run on paper? (A Free member's own events.)"""
+    if club_value == "personal":
+        return not plans.is_premium(user)
+    club = db.one("SELECT * FROM clubs WHERE id = ?", int(club_value)) if str(club_value).isdigit() else None
+    return plans.paper_only(club)
+
+
+def paper_choice(kind, paper_only, asked):
+    """(paper flag, error) for a new event of this type: paper_only for a Free member's own events; else
+    the photo, Q&A and poker types choose (asked: 'paper' or 'phones')."""
+    if paper_only:
+        if kind not in plans.PAPER_EVENT_KINDS:
+            return None, ("Clue trails and course marker rallies run on the teams' phones, so they need Premium "
+                          "or a club account's event.")
+        return 1, None
+    if kind in plans.PHONE_OPTIONAL:
+        return (1 if asked == "paper" else 0), None
+    return 0, None
 
 
 def editable_routes(cols, join=""):
@@ -342,16 +370,18 @@ def _new_event_page(form, error=None, status=200):
         full = db.one("SELECT * FROM routes WHERE id = ?", picked["id"])
         if perms.can_view_route(full, g.user) and not eventroute.is_copy(full):
             routes = [picked] + list(routes)        # a route seen in the library (Create an event)
-    routes = [dict(r, kind_label=route_kinds.label(r["kind"]), live=live.is_live(r["kind"])) for r in routes]
-    return render_template("new_event.html", org_clubs=org_clubs, routes=routes, f=form, error=error), status
+    routes = [dict(r, kind_label=route_kinds.label(r["kind"]), live=live.is_live(r["kind"]),
+                   choose=r["kind"] in plans.PHONE_OPTIONAL) for r in routes]
+    paper_clubs = [v for v, _ in org_clubs if owner_paper_only(g.user, v)]
+    return render_template("new_event.html", org_clubs=org_clubs, routes=routes, f=form, error=error,
+                           paper_clubs=paper_clubs), status
 
 
 @bp.route("/events/new", methods=["GET", "POST"])
 @auth.login_required
 def new_event():
     if not plans.can_create_events(g.user):
-        flash("Events need Premium, or a club account where you're an admin or organizer.")
-        return redirect(url_for("events.dashboard"))
+        return redirect(url_for("auth.login", next=request.full_path))
     if request.method == "GET":
         return _new_event_page({"route_id": request.args.get("route", type=int)})
     f = request.form
@@ -365,6 +395,9 @@ def new_event():
         return _new_event_page(f, "Choose a course for the event.", 400)
     # Any route the organizer can see: a published one (or one they can't edit) is used as published, and
     # changes for the event go to the event's own copy (eventroute.py).
+    paper_flag, why = paper_choice(route["kind"], owner_paper_only(g.user, f.get("club_id")), f.get("run_on"))
+    if why:
+        return _new_event_page(f, why, 403)
     # after the checks, so a refused event doesn't leave a personal club behind
     club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
                else int(f.get("club_id")))
@@ -372,9 +405,9 @@ def new_event():
     event_date = _clean_date(f.get("event_date"))
     stamp = db.now()
     club = db.one("SELECT * FROM clubs WHERE id = ?", club_id)
-    is_live = live.is_live(route["kind"])
+    is_live = live.is_live(route["kind"]) and not paper_flag
     cars = 1 if is_live else max(f.get("car_count", type=int) or 1, 1)        # a live event's follows its teams
-    eid = db.insert("events", club_id=club_id, route_version_id=route["current_version_id"], title=title,
+    eid = db.insert("events", club_id=club_id, route_version_id=route["current_version_id"], title=title, paper=paper_flag,
                     event_date=event_date, start_time=_clean_time(f.get("start_time")), status="draft",
                     live_status="viewing", car_count=cars, logo_source="club" if club["logo"] else "none",
                     created_by=g.user["id"], created_at=stamp, updated_at=stamp)
@@ -384,7 +417,7 @@ def new_event():
     for pos, kind in enumerate(DOC_ORDER):
         if not doc_applies(kind, route["kind"]):
             continue
-        include, copies = doc_defaults(kind, cars, bool(default_gi))
+        include, copies = doc_defaults(kind, cars, bool(default_gi), paper_flag)
         db.insert("event_documents", event_id=eid, kind=kind, position=pos,
                   document_id=default_gi["id"] if kind == "general_instructions" and default_gi else None,
                   include=include, copies=copies)
@@ -460,6 +493,7 @@ def event(eid):
         units_label=units.SYSTEMS, unit=live.units_of(e), drive=__import__("drive_mode").context(e, can_edit),
         timing=__import__("tsd_live").context(e, route, can_edit),
         aud=audience_context(e), publishable=_publishable(e, route),
+        run_on=run_on_context(e, route, club, can_edit),
         route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
         own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
         source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,
@@ -614,6 +648,58 @@ def details(eid):
             note = f" Copies of {moved} print list item{'s' if moved != 1 else ''} changed to {cars}."
     flash("Event details saved." + note)
     return redirect(url_for("events.event", eid=eid) + "#details")
+
+
+def run_on_context(e, route, club, can_edit):
+    """The event details' "Runs on": paper or the teams' phones, for the types that choose."""
+    paper_now = live.is_paper(e)
+    # photo, Q&A and poker choose; a TSD rally or group drive on paper can come off it (a TSD rally then
+    # chooses its timing); clue trails and course markers are always on phones
+    switchable = route["kind"] in plans.PHONE_OPTIONAL or (paper_now and route["kind"] in plans.PAPER_EVENT_KINDS)
+    if not switchable and not paper_now:
+        return None
+    n_teams = db.one("SELECT COUNT(*) n FROM teams WHERE event_id = ?", e["id"])["n"]
+    why = None
+    if stages.status(e) not in ("draft", "open"):
+        why = "It can't change once the event is active."
+    elif paper_now and plans.paper_only(club):
+        why = plans.NEED_PREMIUM_LIVE
+    elif not paper_now and n_teams:
+        why = f"Teams have joined on their phones ({n_teams}). Remove them to run it on paper."
+    return {"paper": paper_now, "why": why, "can_switch": can_edit and why is None and switchable,
+            "phones_label": "The teams' phones" if live.is_live(route["kind"]) or route["kind"] == "tsd" else "Not on paper"}
+
+
+@bp.route("/events/<int:eid>/run-on", methods=["POST"])
+@auth.login_required
+def run_on(eid):
+    """Switch an event between the teams' phones and paper (photo, Q&A and poker), before it's active."""
+    e = editable_event(eid)
+    route = route_for_version(e["route_version_id"])
+    club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
+    back = redirect(url_for("events.event", eid=eid) + "#details")
+    ctx = run_on_context(e, route, club, True)
+    to_paper = request.form.get("run_on") == "paper"
+    if ctx is None or not ctx["can_switch"]:
+        flash((ctx or {}).get("why") or "This event's type doesn't choose between phones and paper.")
+        return back
+    if to_paper == ctx["paper"]:
+        return back
+    if to_paper:
+        db.update("events", "id = ?", [eid], paper=1, self_signup="off", updated_at=db.now())
+        db.run(f"UPDATE event_documents SET include = 1 WHERE event_id = ? AND kind IN "
+               f"({', '.join('?' * len(PAPER_FOR_TEAMS))})", eid, *PAPER_FOR_TEAMS)
+        flash("The event runs on paper now: teams get the printed sheets, ticked in the print list. "
+              "Set the number of cars in the details.")
+    else:
+        db.update("events", "id = ?", [eid], paper=0, updated_at=db.now())
+        if live.is_live(route["kind"]):
+            stages.set_car_count(eid, e["car_count"], 1)   # a live event's number of cars follows its teams
+            flash("The event runs on the teams' phones now. Add teams, or turn on self sign-up, in Live settings.")
+        else:
+            flash("The event isn't limited to paper any more." + (" Choose its timing in Timing and scoring."
+                                                                  if route["kind"] == "tsd" else ""))
+    return back
 
 
 @bp.route("/events/<int:eid>/route", methods=["POST"])
@@ -805,6 +891,8 @@ def type_change_blocks(e, route, kind):
     in place); None where it can."""
     if stages.setup_locked(e):
         return "The course is locked once the event is active.", None
+    if live.is_paper(e) and kind not in plans.PAPER_EVENT_KINDS:
+        return (f"This event runs on paper, and a {route_kinds.in_sentence(kind)} runs on the teams' phones."), None
     n_teams = db.one("SELECT COUNT(*) n FROM teams WHERE event_id = ?", e["id"])["n"]
     if n_teams and not live.is_live(kind):
         return (f"The event has {n_teams} team{'s' if n_teams != 1 else ''}, and a "

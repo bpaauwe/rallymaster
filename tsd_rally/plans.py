@@ -4,13 +4,14 @@ Accounts (users.plan):
   free     - view any public route and print its participant sheets; create and edit their own routes of the
              paper types (PAPER_KINDS) with all their stops and positions, and print them for a paper event;
              copy public routes of those types; measure on a phone; join clubs (club routes, sharing, helper).
-             No events and no live phone events. Clue trails and course markers are view only.
+             Their own events on paper (events.paper: no teams' phones). Clue trails and course markers are
+             view only.
   premium  - all of Free, plus events (their own, through a personal club, and a club's as its organizer),
              live phone events, and clue trails and course marker routes.
 Clubs (clubs.plan):
   club     - a Club account: runs club events (its admins, and its organizers who are Premium).
   none     - routes and members only, no events.
-  personal - a Premium member's own events (clubs.personal_user_id), hidden from club lists.
+  personal - a member's own events (clubs.personal_user_id), hidden from club lists: on paper on Free.
 Visitors (not signed in) see group drives in the library and print participant sheets; nothing else.
 
 Site admins set plans (admin.py). When the plan columns are first added, existing club admins, organizers
@@ -90,8 +91,9 @@ def sheets_for(route, user, can_edit, modes):
 # ---------------------------------------------------------------- clubs and events
 
 def personal_club(user, create=False):
-    """A Premium member's own events live in a club of their own (plan 'personal'), so they work like any
-    club's events. Made the first time they create an event for themselves."""
+    """A member's own events live in a club of their own (plan 'personal'), so they work like any club's
+    events: live with Premium, on paper on Free (paper_only). Made the first time they create an event for
+    themselves."""
     c = db.one("SELECT * FROM clubs WHERE personal_user_id = ?", user["id"])
     if c or not create:
         return c
@@ -109,7 +111,7 @@ def personal_club(user, create=False):
 
 def event_clubs(user):
     """Clubs this person can create events for: Club accounts where they hold an admin or organizer seat
-    (whatever their own plan), and with Premium their personal club."""
+    (whatever their own plan), and their personal club (on Free, for paper events)."""
     if user is None:
         return []
     rows = db.all("SELECT c.*, m.role FROM clubs c JOIN club_members m ON m.club_id = c.id "
@@ -117,14 +119,28 @@ def event_clubs(user):
                   "AND c.plan = 'club' ORDER BY c.name", user["id"])
     out = list(rows)
     mine = personal_club(user)
-    if mine and is_premium(user):
+    if mine:
         out.append(mine)
     return out
 
 
 def can_create_events(user):
-    """Premium members (for themselves) and the seat holders (admins and organizers) of Club accounts."""
-    return is_premium(user) or bool(event_clubs(user))
+    """Any member: their own events (on paper on Free, live with Premium), and the seat holders (admins
+    and organizers) of Club accounts for the club."""
+    return user is not None
+
+
+PAPER_EVENT_KINDS = PAPER_KINDS                    # types an event can run on paper
+PHONE_OPTIONAL = ("photo", "hunt", "poker")        # types that choose: on the teams' phones, or on paper
+NEED_PREMIUM_LIVE = ("Your own events run on paper on Free. Running on the teams' phones needs Premium, "
+                     "or a club account's event.")
+
+
+def paper_only(club):
+    """Must this club's events run on paper? A Free member's own events (their personal club)."""
+    if club is None or not club["personal_user_id"]:
+        return False
+    return not is_premium(db.one("SELECT * FROM users WHERE id = ?", club["personal_user_id"]))
 
 
 def can_be_organizer(user):

@@ -7,7 +7,7 @@
  <div class="card prose">
   <p>CarRallys helps car clubs put on rallies. Type or paste a course, and it makes the participant, rally master and measure sheets, as printable pages or PDFs. Change a line and everything else follows.</p>
   <p>It also runs events from the teams' phones: photo rallies, Q&amp;A rallies, poker runs, course marker rallies, clue trails and TSD rallies it times and scores itself. Clubs keep their courses in a shared library, with every version, ready to run again.</p>
-  <p>Anyone can browse the public group drives and print their sheets. Join free to build and print your own courses, and go Premium to run events live.</p>
+  <p>Anyone can browse the public group drives and print their sheets. Join free to build your own courses and print them for your own events, and go Premium to run events live.</p>
  </div>
  <section class="card" id="membership" aria-labelledby="mem-h">
   <h2 id="mem-h">Membership</h2>
@@ -17,11 +17,11 @@
     <li>Browse the public group drives</li><li>Print a course's participant sheets</li></ul></div>
    <div><h3>Free</h3><p class="small muted">Join free</p><ul class="small">
     <li>Every public course, of any type</li><li>Build group drives, TSD rallies, photo rallies, Q&amp;A rallies and poker runs, with their stops and checkpoints</li>
-    <li>Print them for a paper event; time TSD rallies with Richta</li><li>Copy public courses and make your own public</li>
+    <li>Your own paper events: cover page, print list, PDFs and share links; time TSD rallies with Richta</li><li>Copy public courses and make your own public</li>
     <li>Measure courses on your phone</li><li>Join clubs: club courses, sharing, helping at events</li></ul>
     {% if not g.user %}<p class="plan-go"><a class="btn small" href="{{ url_for('auth.login', tab='signup', plan='free') }}">Join free</a></p>{% endif %}</div>
    <div><h3>Premium</h3><p class="small muted">{{ premium_price }}</p><ul class="small">
-    <li>Everything in Free</li><li>Create and run events, your own or your club's</li>
+    <li>Everything in Free</li><li>Run your own events live, and your club's</li>
     <li>Live events on the teams' phones</li><li>Clue trails and course marker rallies</li></ul>
     <p class="plan-go">{% if not g.user %}<a class="btn small primary" href="{{ url_for('auth.login', tab='signup', plan='premium') }}">Join with Premium</a>
     {% elif g.user.plan == 'premium' or g.user.is_site_admin %}<span class="badge ok">Your plan</span>

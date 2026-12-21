@@ -26,6 +26,8 @@ MIN_WAITS = (0, 15, 30, 45, 60)
 
 def timing(e):
     """'app' when CarRallys times the event, else 'richta' (every TSD event before 1.3.0)."""
+    if live.is_paper(e):                  # on paper: timed with Richta (or by hand)
+        return "richta"
     return "app" if live.settings(e).get("timing") == "app" else "richta"
 
 
@@ -134,7 +136,7 @@ def context(e, route, can_edit):
     st = stages.status(e)
     return {"timing": timing(e), "scoring": scoring(e), "units": UNITS, "show": SHOW, "min_waits": MIN_WAITS,
             "controls": cs, "missing": [c for c in cs if not c["where"]], "can_edit": can_edit,
-            "can_switch": st not in ("closed", "cancelled"), "classes": classes(e["club_id"]),
+            "can_switch": st not in ("closed", "cancelled"), "paper": live.is_paper(e), "classes": classes(e["club_id"]),
             "club": db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]),
             "blocks": active_blocks(e) if timing(e) == "app" and st in ("draft", "open") else [],
             "can_fix_czt": can_edit and st in ("draft", "open") and __import__("eventroute").can_edit_for_event(e, route)
@@ -272,6 +274,11 @@ def save(eid):
     s = live.settings(e)
     if f.get("action") == "switch":
         to = "app" if f.get("timing") == "app" else "richta"
+        if to == "app" and live.is_paper(e):
+            flash("This event runs on paper, so it's timed with Richta. " + __import__("plans").NEED_PREMIUM_LIVE
+                  if __import__("plans").paper_only(db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]))
+                  else "This event runs on paper, so it's timed with Richta.")
+            return back
         if to == timing(e):
             return back
         s["timing"] = to

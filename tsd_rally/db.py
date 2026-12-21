@@ -553,6 +553,7 @@ ADDED_COLUMNS = [
     ("events", "join_code", "TEXT"),                               # the event's code, for self sign-up
     ("events", "self_signup", "TEXT NOT NULL DEFAULT 'off'"),      # off | until_live | open
     ("events", "settings_json", "TEXT NOT NULL DEFAULT '{}'"),     # units, and each event type's options
+    ("events", "paper", "INTEGER NOT NULL DEFAULT 0"),             # 1: run on paper, no teams' phones (plans.py)
     # the live board (board.py)
     ("teams", "joined_at", "TEXT"),                                # when a phone first joined the team
     ("teams", "last_seen_at", "TEXT"),                             # a phone's last visit or mark

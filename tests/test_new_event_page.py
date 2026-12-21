@@ -14,8 +14,8 @@ def test_new_event_page(app, client, make_club):
     assert "run it again" not in home and "Search our public list" not in anon and '+ New course</a>' not in home
     assert '<a class="btn primary" href="/events/new">+ New event</a>' in dash and 'id="new-event"' not in dash
     page = bob.get("/events/new").get_data(as_text=True)
-    assert "<h1" in page and "New event" in page and f'<option value="{rid}" data-live="0">Autumn Classic (v1, TSD rally)' in page
-    assert f'<option value="{rid}" data-live="0" selected>' in bob.get(f"/events/new?route={rid}").get_data(as_text=True)
+    assert "<h1" in page and "New event" in page and f'<option value="{rid}" data-live="0" data-choose="0">Autumn Classic (v1, TSD rally)' in page
+    assert f'<option value="{rid}" data-live="0" data-choose="0" selected>' in bob.get(f"/events/new?route={rid}").get_data(as_text=True)
     assert f'href="/events/new?route={rid}">Create an event</a>' in bob.get(f"/routes/{rid}").get_data(as_text=True)
     r = bob.post("/events/new", {"club_id": 1, "route_id": "", "title": "Kept", "event_date": "2027-10-02"})
     assert r.status_code == 400 and "Choose a course for the event." in r.get_data(as_text=True)
@@ -25,10 +25,12 @@ def test_new_event_page(app, client, make_club):
     assert row(app, "SELECT title FROM events")["title"] == "Autumn Classic"
 
 
-def test_only_organizers_get_the_page(app, client, make_club):
-    amy = client().signup("Amy", "amy@example.com", plan="free")       # Free, in no club: no events
-    r = amy.get("/events/new")
-    assert r.status_code == 302 and "+ New event" not in amy.get("/dashboard").get_data(as_text=True)
+def test_every_member_gets_the_page(app, client, make_club):
+    amy = client().signup("Amy", "amy@example.com", plan="free")       # Free, in no club: her own, on paper
+    page = amy.get("/events/new").get_data(as_text=True)
+    assert '<option value="personal">My own events</option>' in page and "run on paper on Free" in page
+    assert "+ New event" in amy.get("/dashboard").get_data(as_text=True)
+    assert client().get("/events/new").status_code == 302                   # visitors sign in first
 
 
 def test_tutorials_have_the_top_menu(app, client):

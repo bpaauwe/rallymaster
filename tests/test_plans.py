@@ -52,10 +52,18 @@ def test_print_page_offers_others_the_participant_sheet(app, client):
     assert 'value="master"' in mine and 'value="measure"' in mine
 
 
-def test_free_members_have_no_events(app, client, make_club):
+def test_free_members_run_their_own_events_on_paper(app, client, make_club):
     amy = client().signup("Amy", "amy@example.com", plan="free")
-    assert amy.get("/events/new").status_code == 302
-    assert 'id="my-events"' not in amy.get("/dashboard").get_data(as_text=True)
+    page = amy.get("/events/new").get_data(as_text=True)
+    assert '<option value="personal">My own events</option>' in page and 'data-paper="personal"' in page
+    assert 'id="my-events"' in amy.get("/dashboard").get_data(as_text=True)
+    rid = make_route(amy, "Fall Colors", DRIVE, kind="drive")
+    r = amy.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Colors", "car_count": "12"})
+    assert r.status_code == 302
+    e = row(app, "SELECT * FROM events")
+    assert e["paper"] == 1 and e["car_count"] == 12
+    page = amy.get(f"/events/{e['id']}").get_data(as_text=True)
+    assert "Runs on" in page and "Premium" in page and 'id="drive"' not in page    # no drive mode on paper
 
 
 def test_premium_members_run_their_own_events(app, client):
@@ -81,7 +89,7 @@ def test_club_events_need_a_club_account(app, client, make_club):
     import db
     with app.app_context():
         db.run("UPDATE clubs SET plan = 'none'")
-    assert sue.get("/events/new").status_code == 302                               # no account: no events
+    assert "Example SCC</option>" not in sue.get("/events/new").get_data(as_text=True)   # no account: no club events
     with app.app_context():
         db.run("UPDATE clubs SET plan = 'club'")
     ned = client().signup("Ned", "ned@example.com", plan="free")
@@ -93,7 +101,7 @@ def test_club_events_need_a_club_account(app, client, make_club):
     assert 'value="markers"' in ned.get("/routes/new").get_data(as_text=True)      # the live-only types too
     with app.app_context():
         db.run("DELETE FROM club_members WHERE user_id = (SELECT id FROM users WHERE email = 'ned@example.com')")
-    assert ned.get("/events/new").status_code == 302                               # seat gone: Free again
+    assert "Example SCC</option>" not in ned.get("/events/new").get_data(as_text=True)   # seat gone: Free again
     assert 'value="markers"' not in ned.get("/routes/new").get_data(as_text=True)
     assert sue.post("/events/new", {"club_id": "1", "route_id": rid, "title": "T"}).status_code == 302
 

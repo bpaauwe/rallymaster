@@ -49,9 +49,16 @@ def is_live(route_kind):
 
 
 def event_is_live(e, route_kind):
-    """Does this event run live from phones: a live route type, or a TSD rally timed by CarRallys?"""
+    """Does this event run live from phones: a live route type, or a TSD rally timed by CarRallys? Never
+    an event on paper (events.paper)."""
     import tsd_live
+    if is_paper(e):
+        return False
     return is_live(route_kind) or tsd_live.app_timed(e, route_kind)
+
+
+def is_paper(e):
+    return bool("paper" in e.keys() and e["paper"])
 
 
 def settings(e):
@@ -91,7 +98,7 @@ def event_code(e):
 
 
 def can_join(e):
-    return stages.can_join(e)
+    return stages.can_join(e) and not is_paper(e)
 
 
 def signup_open(e):

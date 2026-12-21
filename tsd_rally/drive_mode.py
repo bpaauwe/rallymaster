@@ -63,6 +63,9 @@ def working(e):
     """(works, why not): the link opens drive mode while the event is open or active, and for
     KEEP_DAYS after its date."""
     import stages
+    import live
+    if live.is_paper(e):
+        return False, "The event runs on paper."
     st = stages.status(e)
     if st in ("open", "active"):
         return True, ""
@@ -87,7 +90,8 @@ def link(e):
 
 def context(e, can_edit):
     """The Drive mode section on a group drive event's page, or None for any other kind."""
-    if route_kind(e) != "drive":
+    import live
+    if route_kind(e) != "drive" or live.is_paper(e):      # drive mode is on phones: not for an event on paper
         return None
     v = db.one("SELECT text FROM route_versions WHERE id = ?", e["route_version_id"])
     data = route_data(e, v["text"])

@@ -14,7 +14,7 @@
 <div class="stack">
 
  {% set fe = filters.events %}
- {# Free members get no events (plans.py) unless they help at one #}
+ {# every member can make events: their own (on paper on Free), and their club's with a seat (plans.py) #}
  {% if events or org_clubs %}<section class="card" id="my-events" data-list="events" data-box="{{ box.events }}" data-phone="6"{% if fe.all_rows %} data-all-rows{% endif %}>
   <h2>My events{% if events %} <span class="lt-count" data-count>{{ events|length }}</span>{% endif %}</h2>
   {% if events|length > box.events %}<div class="lt-tools" role="search" aria-label="Find an event">

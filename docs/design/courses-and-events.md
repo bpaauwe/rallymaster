@@ -174,9 +174,15 @@ Combined text import and export stay, so existing route files and route-o-matic 
 
 ### Phase 4: running and rerunning
 
-- **Run this course** and **Run this event again** for any signed-in member.
-- Paper events for Free members (no live phones).
-- Derived courses and variations in the library.
+Decided with Bob (Dec 21): Run this course offers both starting points; others rerun an event only when its organizer allows it; a paper event is for printing and sharing; variations are grouped under their original in Explore.
+
+1. **Paper events.** An event can run **on paper**: no teams, phones, stages of play or results, just its details, cover page, general instructions, print list, PDFs and share links (as a group drive or a Richta-timed TSD rally works today). A Free member's own events ("My own events") are always on paper, for the paper types (group drive, TSD rally timed with Richta, photo rally, Q&A rally, poker run). A Premium member or a club's organizer chooses **On the teams' phones** or **On paper** for a type that can run live. Built Dec 21: `events.paper`; **Run it on** on the New event page and **Runs on** in the event's details (until teams join, before the event is active); a paper event's photo sheet, question sheet or scorecards start ticked in the print list (not the keys); no Live settings, board, joining or drive mode; a paper TSD rally is timed with Richta. Clue trails and course markers can't run on paper. Free members get **+ New event** and My events.
+2. **Run this course** (on a course's page, for anyone who can make events). Two starting points:
+   - **As published:** the course with its own layer, as **Create an event** does today (its speeds, checkpoints, spots, questions).
+   - **Just the roads:** choose the event's type (any type the member's plan allows); the event gets its own copy of the roads with an empty layer, ready for its speeds and checkpoints, spots or questions. The copy shares the course's revision, so **Use the new course** still works.
+3. **Run this event again.** The event's organizers, as **Copy to a new event** does today, renamed. Others only when the organizer ticks **Let others run this event again** (in Who can see it, for an event shared with clubs or public), and only once it has closed. They get its layer, secrets (answer keys, positions) and settings on its course, in their own event, with the running details left empty: date, times, cover page, general instructions, logo, organizers. Teams and results stay with the old event. The new event shows **Based on Foothills Photo Rally, Oct 2025** (`events.based_on_event_id`).
+4. **Derived courses.** **Copy Course** makes a derived course, credited **Based on Gold Country Loop by Bob**. Once public, it is grouped under its original in Explore (**+2 variations** on the original's card), and the original's page lists its variations. A variation whose original is private or deleted shows on its own. From an event's own copy, **Change the roads** makes a derived course for the organizer and moves the event onto it, keeping its layer.
+5. **Tutorials and pictures** for all of the above.
 
 ## Decided (Dec 18, 2026)
 
