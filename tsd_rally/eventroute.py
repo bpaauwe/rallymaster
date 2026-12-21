@@ -20,7 +20,8 @@ import db
 import perms
 
 COPY_COLS = ("description", "author_name", "attribution_note", "start_address", "end_address", "area_towns",
-             "area_counties", "area_note", "difficulty", "tags", "measured_on", "distance", "driving_time_s", "photo")
+             "area_counties", "area_note", "difficulty", "tags", "measured_on", "distance", "driving_time_s", "photo",
+             "mileages_from_map")
 POSITION_COLS = ("lat", "lon", "accuracy_m", "samples", "spread_m", "adj_lat", "adj_lon", "photo", "note")
 
 
@@ -246,6 +247,7 @@ def take_source_update(route, user):
     import positions
     positions.copy_forward(cur["id"], nvid)            # the event's own stops and positions
     db.update("routes", "id = ?", [route["id"]], current_version_id=nvid, source_version_id=newer["id"],
+              measured_on=src["measured_on"], mileages_from_map=src["mileages_from_map"],   # the new roads' own
               updated_at=stamp)
     return nvid
 

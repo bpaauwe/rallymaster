@@ -501,6 +501,7 @@ def event(eid):
         timing=__import__("tsd_live").context(e, route, can_edit),
         aud=audience_context(e), publishable=_publishable(e, route),
         run_on=run_on_context(e, route, club, can_edit), based_on=lineage(e),
+        estimated=__import__("library")._estimated_label(route),
         route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
         own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
         source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,

@@ -20,6 +20,27 @@ TIME_LIMIT = 25.0           # seconds for one course: under the host's request t
 MULTI_TURN_NOTE = "this line has {n} turns; the mileage and position are its first one's"
 
 
+def estimated(route):
+    """The date a course's mileages came from the map, while it hasn't been measured since (its Last
+    measured date, set in Course details or by a measuring drive from the start), else None."""
+    if route is None or "mileages_from_map" not in route.keys() or not route["mileages_from_map"]:
+        return None
+    measured = route["measured_on"] if "measured_on" in route.keys() else None
+    if measured and measured >= route["mileages_from_map"]:
+        return None
+    return route["mileages_from_map"]
+
+
+def estimated_text(day):
+    """'Dec 21, 2026' for a stored date."""
+    import datetime
+    try:
+        d = datetime.date.fromisoformat(day)
+    except (TypeError, ValueError):
+        return day or ""
+    return f"{d:%b} {d.day}, {d.year}"
+
+
 def map_path():
     from flask import current_app
     return current_app.config.get("ROAD_MAP") or os.path.join(current_app.instance_path, "maps", "norcal.sqlite")

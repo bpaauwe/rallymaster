@@ -220,6 +220,12 @@ def index():
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
 
 
+def _estimated_label(route):
+    import mapmiles
+    day = mapmiles.estimated(route)
+    return mapmiles.estimated_text(day) if day else None
+
+
 def pub_sql(a):
     """SQL (and its args) for: route alias `a` is public now."""
     return f"({a}.visibility = 'public' OR ({a}.visibility = 'public_after' AND {a}.public_after <= ?))", [perms.today()]
@@ -369,7 +375,8 @@ def route_page(rid):
         map_points=route_map_points(route, body),
         can_print=plans.can_print_route(route, g.user, perms.can_edit_route(route, g.user)),
         can_copy=plans.can_copy_route(route, g.user), is_premium_kind=route["kind"] in plans.PREMIUM_KINDS,
-        copied_from=copied_from, variations=variations(rid), pending=pending, preview=preview_rows(route, version),
+        copied_from=copied_from, variations=variations(rid), pending=pending,
+        estimated=_estimated_label(route), preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user) or (g.user is not None and plans.can_create_events(g.user)), vis_label=visibility_label(route), area=area_text(route),
@@ -667,6 +674,8 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
     ctx["from_map"] = (values or {}).get("from_map")
     import mapmiles.views
     ctx["map_tool"] = mapmiles.views.editor_button(route, g.user)
+    import mapmiles as _mm
+    ctx["estimated"] = _mm.estimated_text(_mm.estimated(route)) if _mm.estimated(route) else None
     ctx["layout"], ctx["kind_label"] = kinds.layout(ctx["kind"]), kinds.label(ctx["kind"])
     vis_sql, vis_args = perms.visible_sql(g.user)
     imports = [dict(r, layout=kinds.layout(r["kind"]), label=kinds.in_sentence(r["kind"])) for r in db.all(
@@ -763,6 +772,8 @@ def save(route):
     values.update(name=name, kind=kind, difficulty=f.get("difficulty") if f.get("difficulty") in DIFFICULTIES else "",
                   tags=_tags(f.get("tags")), measured_on=_date_or_none(f.get("measured_on")))
     values["author_name"] = values["author_name"] or g.user["name"]
+    if f.get("from_map") == "1":            # back from Mileages from the map: the mileages are estimates
+        values["mileages_from_map"] = perms.today()
     if "distance" in f:
         try:
             miles = float(f["distance"]) if f["distance"].strip() else None
@@ -883,7 +894,7 @@ def save_copy(route, v, kind, name, body, note):
     stamp = db.now()
     keep = {k: route[k] for k in ("description", "author_name", "attribution_note", "start_address",
                                   "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
-                                  "measured_on", "distance", "driving_time_s", "photo")}
+                                  "measured_on", "distance", "driving_time_s", "photo", "mileages_from_map")}
     new = db.insert("routes", name=name, kind=kind, owner_user_id=g.user["id"], visibility="private",
                     copied_from_id=route["id"], created_at=stamp, updated_at=stamp, **keep)
     regions.copy_route(route["id"], new)

@@ -165,3 +165,83 @@ def test_only_the_ticked_lines(app, bob):
                                                          take=["3", "5"])).get_data(as_text=True)
     text = html.unescape(back.split('id="data"')[1].split("</textarea>")[0])
     assert "| STRAIGHT at Bee Rd.\n" in text and "1.24 | RIGHT on Carbondale Rd. | | " in text   # 4 unticked; '| |'
+
+
+# ---------------------------------------------------------------- phase 3: estimated, not measured
+
+def save_from_map(bob, rid):
+    """Run the tool on the saved course, use every figure, and save what comes back to the editor."""
+    form = dict(editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True)), start=START)
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    back = bob.post(f"/map-mileages/use?rid={rid}", dict(form, results=results_of(page), fill="all",
+                                                         take=["3", "4", "5"])).get_data(as_text=True)
+    assert 'name="from_map" value="1"' in back
+    saved = editor_form(back)
+    saved["action"] = "save"
+    assert bob.post(f"/routes/{rid}/save", saved).status_code == 302
+
+
+def test_saved_mileages_from_the_map_are_marked(app, client, bob):
+    import perms
+    rid = make_route(bob, "Grid", COURSE, kind="drive", visibility="public")
+    assert 'id="estimated-note"' not in bob.get(f"/routes/{rid}").get_data(as_text=True)
+    save_from_map(bob, rid)
+    r = row(app, "SELECT * FROM routes WHERE id = ?", rid)
+    with app.app_context():
+        assert r["mileages_from_map"] == perms.today()
+    assert "0.62 | STRAIGHT at Bee Rd." in row(app, "SELECT text FROM route_versions WHERE id = ?", r["current_version_id"])["text"]
+    import db
+    with app.app_context():
+        db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
+    for who in (bob, client()):
+        page = who.get(f"/routes/{rid}").get_data(as_text=True)
+        assert 'id="estimated-note"' in page and "Drive and measure the course before an event." in page
+    assert "setting <b>Last measured</b>" in bob.get(f"/routes/{rid}").get_data(as_text=True)          # editors: how
+    assert "setting <b>Last measured</b>" not in client().get(f"/routes/{rid}").get_data(as_text=True)
+    assert 'id="estimated-note"' in bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
+
+
+def test_measuring_clears_the_mark(app, bob):
+    rid = make_route(bob, "Grid", COURSE, kind="drive")
+    save_from_map(bob, rid)
+    import db
+    with app.app_context():
+        db.run("UPDATE routes SET measured_on = '2020-01-01' WHERE id = ?", rid)      # measured before: still marked
+    assert 'id="estimated-note"' in bob.get(f"/routes/{rid}").get_data(as_text=True)
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    import perms
+    with app.app_context():
+        today = perms.today()
+    bob.post(f"/routes/{rid}/save", dict(form, measured_on=today, action="save"))       # Last measured, set by hand
+    assert 'id="estimated-note"' not in bob.get(f"/routes/{rid}").get_data(as_text=True)
+
+
+def test_a_measuring_drive_from_the_start_clears_it(app, bob):
+    from test_drive_positions import post_measure
+    from test_measuring import walk_of
+    rid = make_route(bob, "Grid", COURSE, kind="drive")
+    save_from_map(bob, rid)
+    walk = walk_of(bob, rid)[0]
+    vid = row(app, "SELECT current_version_id v FROM routes WHERE id = ?", rid)["v"]
+    key = {x["text"]: x["key"] for x in walk}
+    taps = {key["LEFT out of lot onto A St."]: {"where": "0,0", "mileage": 0},
+            key["STRAIGHT at Bee Rd."]: {"where": "0.009,0", "mileage": 0.64}}
+    r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": [], "from_start": False})
+    assert r.status_code == 200
+    assert 'id="estimated-note"' in bob.get(f"/routes/{rid}").get_data(as_text=True)    # part of it: still marked
+    vid = row(app, "SELECT current_version_id v FROM routes WHERE id = ?", rid)["v"]
+    r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": [], "from_start": True})
+    assert r.status_code == 200
+    assert 'id="estimated-note"' not in bob.get(f"/routes/{rid}").get_data(as_text=True)
+
+
+def test_events_say_so(app, bob):
+    rid = make_route(bob, "Grid", COURSE, kind="drive")
+    save_from_map(bob, rid)
+    bob.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Grid Day"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    page = bob.get(f"/events/{eid}").get_data(as_text=True)
+    assert "The course's mileages are from the map" in page and "this rally's times" not in page
+    bob.post(f"/routes/{rid}/copy")
+    copy = row(app, "SELECT * FROM routes WHERE copied_from_id = ? AND event_id IS NULL", rid)
+    assert copy["mileages_from_map"]                                                   # a copy keeps the mark

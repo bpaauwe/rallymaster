@@ -160,8 +160,24 @@ reading **a piece at a time**:
      mileages and positions came in, and the version note "Mileages from the map (road data: OpenStreetMap)"
      filled in. Saving works as always (a public course's lock takes that note).
    - The TSD Table editor has no button yet: run the tool from the text editor.
+
+   **Gaps for later** (Dec 21):
+   - The TSD Table editor gets the button too.
+   - The start map opens on the whole map area, not near the course (its start address or regions).
+   - **Placing lines the map couldn't follow** (Bob): in the preview, pick a line with no position and
+     click the map where it is, so it gets a position (and, where the planner can measure to it, a
+     mileage).
    - Tests: `tests/test_mapmiles_tool.py`.
 3. **Estimated mileages** on the course, editor and event pages, cleared by measuring.
+
+   **Built Dec 21:** `routes.mileages_from_map`, the date a course was saved with figures from the tool
+   (the editor carries a hidden `from_map` back from **Use these**). `mapmiles.estimated(route)` holds
+   while the course's **Last measured** date is missing or earlier; setting it in Course details, or a
+   measuring drive from the course's start (which now sets Last measured to the day), clears it. A
+   measuring drive over part of the course doesn't. Shown on the course page (for everyone; editors also
+   see how to clear it), in the editor, and in an event's Course section (every type; a TSD rally adds that
+   its times depend on them). Copies and derived courses keep the date; an event's own copy takes the
+   course's own when it takes a newer course.
 4. **Tutorial** sections (Your courses, TSD rally, group drive) and pictures.
 
 ## Decided (Dec 21, with Bob)
