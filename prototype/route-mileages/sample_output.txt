@@ -1,0 +1,21 @@
+0.00|Start at the El Dorado Hills McDonalds, 4312 Town Center Blvd.|38.64975,-121.06820
+0.00|Left out of McDonalds parking lot to Town Center Blvd.|38.64964,-121.06713
+0.05|Left to Latrobe Rd.|38.65040,-121.06731
+0.15|Right at the signal onto Latrobe Rd.  Continue on Latrobe Rd. under the freeway.  It will become El Dorado Hills Blvd.|38.64996,-121.06891
+0.88|Take the right lane turn off onto Serrano Parkway.  We will regroup on Serrano Pkwy. if necessary.|38.66018,-121.07183
+0.88|Continue on Serrano Pkwy. to Silva Valley Pkwy.|38.66018,-121.07183
+2.08|Left on Silva Valley Pkwy. to Green Valley Rd.|38.67010,-121.06361
+5.01|Right on Green Valley Rd.|38.71037,-121.07548
+13.30|Take Green Valley Rd. to N. Shingle Rd.  Right on N. Shingle Rd.|38.71548,-120.93797
+17.27|N. Shingle to Ponderosa Rd.  Left on Ponderosa Rd.  Cross over the freeway|38.66400,-120.93833
+17.45|Take a left onto Mother Lode Dr.|38.66158,-120.93712
+17.51|Left into the Gold Harvest Market parking lot for a brief pit stop.|38.66192,-120.93620
+17.51|Right out of parking lot back onto Mother Lode Dr.|38.66192,-120.93620
+17.56|Left onto S. Shingle Rd. to Latrobe Rd.|38.66158,-120.93712
+25.77|Cross Latrobe Rd.|38.55770,-120.98255
+26.20|Stay on S. Shingle Rd. to Miller Hill School parking lot (right turn).|38.55508,-120.98903
+26.20|Left out of parking lot back onto S. Shingle Springs Rd. to Latrobe Rd.|38.55508,-120.98903
+26.63|Cross Latrobe Rd. and continue north on S. Shingle Rd. to Durock Rd.|38.55770,-120.98255
+34.79|Left onto Durock Rd. to Cameron Park Dr.|38.66104,-120.93687
+36.96|Right on Coach Ln. (at the signal)|38.65814,-120.96905
+37.05|Right into the Denny's parking lot.|38.65816,-120.96731
