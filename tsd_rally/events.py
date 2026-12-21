@@ -77,12 +77,12 @@ EVENT_SORTS = {
     "title": ("Event", lambda e: e["title"].lower()),
     "date": ("Date", lambda e: e["event_date"]),
     "club": ("Club", lambda e: e["club_name"].lower()),
-    "route": ("Route", lambda e: e["route_name"].lower()),
+    "route": ("Course", lambda e: e["route_name"].lower()),
     "role": ("Your role", lambda e: e["role"]),
     "status": ("Status", lambda e: STATUS_ORDER.get(e["status"], 9)),
 }
 ROUTE_SORTS = {
-    "name": ("Route", lambda r: r["name"].lower()),
+    "name": ("Course", lambda r: r["name"].lower()),
     "type": ("Type", lambda r: r["kind_label"]),
     "miles": ("Miles", lambda r: r["eff_distance"]),
     "visibility": ("Visibility", lambda r: r["vis_label"]),

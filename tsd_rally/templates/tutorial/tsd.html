@@ -47,7 +47,7 @@
 
 <h2 id="s4">4. Generate the participant instructions</h2>
 <p>Choose <b>Participant</b> and click <b>Generate printable output</b>. The sheet opens in a new browser tab.</p>
-{{ preview('simple_participant','Participant sheet for the simple route') }}
+{{ preview('simple_participant','Participant sheet for the simple course') }}
 <ul>
  <li><b>RI #</b> is the course instruction number, then the <b>Mileage</b> and the <b>Instruction</b>.</li>
  <li>The speed you entered is added to the end of the instruction as <b>CAST 30</b> (change average speed to).</li>
@@ -57,7 +57,7 @@
 
 <h2 id="s5">5. Generate the rally master instructions</h2>
 <p>Open <b>Rally master settings</b> under the Output row and check the <b>Car zero time</b> (09:30:00 here). Because this course has no out point, the times count from it. Choose <b>Rally master</b> and click <b>Generate printable output</b>.</p>
-{{ preview('simple_master','Rally master sheet for the simple route', 360) }}
+{{ preview('simple_master','Rally master sheet for the simple course', 360) }}
 <table class="ref">
  <tr><th>Column</th><th>What it shows</th></tr>
  <tr><td>Leg</td><td>Distance from the previous instruction.</td></tr>
@@ -85,7 +85,7 @@
  <tr><td><code>\n</code> in an instruction</td><td>Starts a new line (use it twice for a blank line).</td></tr>
  <tr><td><code>@4.20</code> (before a mileage)</td><td>Shows that mileage only on the rally master sheet.</td></tr>
 </table>
-{{ preview('extras_participant','Participant sheet for the route with extras', 400) }}
+{{ preview('extras_participant','Participant sheet for the course with extras', 400) }}
 <p class="tip">The Help section on the main page has the full reference for every field and marker.</p>
 {{ try_it('extras') }}
 
@@ -135,8 +135,8 @@
 </table>
 <p>You can also put <code>NEXTMIN</code> in the <b>pause</b> field of an ordinary rally line for a next-minute out partway through a leg.</p>
 <p>The rally master sheet needs a clock time to count from. The <b>Car zero time</b> and <b>Car number</b> under <b>Rally master settings</b> supply it: car N leaves at car zero time + N minutes. For example with <code>CZT +20</code>, a car zero time of 09:30 and car number 1, the sheet is worked out from 09:51:00 (and the same with <code>TOD 09:50</code>). An event has its own car zero time, used for its sheets and, when CarRallys times it, the phones. For <code>NEXTMIN</code> you can add the arrival time to assume after the word (<code>NEXTMIN 10:12:50</code>); without it the sheet uses the time the car left the previous timed section.</p>
-{{ preview('sample_master','Rally master sheet for the sample route', 520) }}
-{{ preview('sample_participant','Participant sheet for the sample route', 520) }}
+{{ preview('sample_master','Rally master sheet for the sample course', 520) }}
+{{ preview('sample_participant','Participant sheet for the sample course', 520) }}
 <div class="richta"><span class="tag">Richta</span>
  <p>The out point types and checkpoints in this app map to Richta checkpoint types like this:</p>
  <table class="ref">

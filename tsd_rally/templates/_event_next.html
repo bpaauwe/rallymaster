@@ -29,7 +29,7 @@
  {% if stage.back %}
   {% if stage.back_problem %}<p class="tiny muted" style="margin:0">Back to {{ stage.back }} isn't available: {{ stage.back_problem }}</p>
   {% else %}<form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" onsubmit="return confirm(this.dataset.msg)"
-   data-msg="{{ {'open': 'Move the event back to draft? Helpers and teams lose access until it is open again.', 'active': 'Move the event back to open? Setup unlocks, and only pre-run teams can see the route.', 'closed': 'Reopen the event for scoring? Teams stop seeing the results until you close it again.'}[st] }}">
+   data-msg="{{ {'open': 'Move the event back to draft? Helpers and teams lose access until it is open again.', 'active': 'Move the event back to open? Setup unlocks, and only pre-run teams can see the course.', 'closed': 'Reopen the event for scoring? Teams stop seeing the results until you close it again.'}[st] }}">
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    <p class="tiny muted" style="margin:0">{% if st == 'closed' %}Need to fix a result? {% endif %}<button class="link tiny" name="action" value="back">{{ {'open': 'Back to draft', 'active': 'Back to open', 'closed': 'Reopen for scoring'}[st] }}</button>{% if st == 'closed' %}: teams stop seeing results until you close it again.{% endif %}</p></form>{% endif %}
  {% endif %}

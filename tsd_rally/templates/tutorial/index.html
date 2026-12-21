@@ -20,7 +20,7 @@
 {% set activities = [
  ('drive', 'nodes', 'Group Drives', 'Free', 'Turn-by-turn instructions for a drive together.'),
  ('tsd', 'timer', 'TSD Rallies', 'Free', 'Timing, instructions and scoring, on paper with Richta.'),
- ('photo', 'camera', 'Photo Rallies', 'Free*', 'Find objects along a route.'),
+ ('photo', 'camera', 'Photo Rallies', 'Free*', 'Find objects along a course.'),
  ('qa', 'clipboard', 'Q&A Rallies', 'Free*', 'Questions and answers along the way.'),
  ('poker', 'cards', 'Poker Runs', 'Free*', 'Collect cards at designated stops.'),
  ('trail', 'steps', 'Clue Trails', 'Premium', 'Follow clues to discover locations.'),
@@ -28,9 +28,9 @@
  ('tsdlive', 'phone', 'TSD Rallies, Timed Live', 'Premium', 'Phones time each car at the checkpoints; results by class.'),
 ] %}
 {% set managing = [
- ('find', 'search', 'Find a Route', '', 'Search the route library and print a route.'),
- ('routes', 'pencil', 'Your Routes', 'Free', 'Save, change, copy and share your own routes.'),
- ('events', 'calendar', 'Events', 'Premium', 'Put a route on a date: teams, helpers, sharing and stages.'),
+ ('find', 'search', 'Find a Course', '', 'Search the course library and print a course.'),
+ ('routes', 'pencil', 'Your Courses', 'Free', 'Save, change, copy and share your own courses.'),
+ ('events', 'calendar', 'Events', 'Premium', 'Put a course on a date: teams, helpers, sharing and stages.'),
 ] %}
 {% macro deck(items) %}<div class="hw-grid">{% for key, ic, title, plan, what in items %}
  <a class="hw-card" href="{{ url_for('tutorial_guide', guide=key) }}">

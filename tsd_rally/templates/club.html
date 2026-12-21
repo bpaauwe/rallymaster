@@ -98,7 +98,7 @@
   <section class="card" style="font-size:15px">
    <h2>What each role can do</h2>
    <table class="list" style="font-size:14px"><thead><tr><th></th><th>Member</th><th>Organizer</th><th>Admin</th></tr></thead><tbody>
-    {% for what, m, o, a in [("See the club's club-only routes", 'Yes', 'Yes', 'Yes'), ('Create routes', 'Yes', 'Yes', 'Yes'), ('Create club events', 'No', 'Yes', 'Yes'), ('Edit club-owned routes', 'No', 'Yes', 'Yes'), ('Upload general instructions', 'No', 'Yes', 'Yes'), ('See and edit all club events', 'No', 'No', 'Yes'), ('Add members, make organizers', 'No', 'No', 'Yes'), ('Make club admins, create clubs', 'No', 'No', 'No')] %}
+    {% for what, m, o, a in [("See the club's club-only courses", 'Yes', 'Yes', 'Yes'), ('Create courses', 'Yes', 'Yes', 'Yes'), ('Create club events', 'No', 'Yes', 'Yes'), ('Edit club-owned courses', 'No', 'Yes', 'Yes'), ('Upload general instructions', 'No', 'Yes', 'Yes'), ('See and edit all club events', 'No', 'No', 'Yes'), ('Add members, make organizers', 'No', 'No', 'Yes'), ('Make club admins, create clubs', 'No', 'No', 'No')] %}
     <tr><td>{{ what }}</td><td>{{ m }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</tbody></table>
    <p class="tiny muted" style="margin:12px 0 0">Separately, every course has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
   </section>

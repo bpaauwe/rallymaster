@@ -98,7 +98,7 @@
     {% for d in DIFFICULTIES %}<label><input type="checkbox" name="difficulty" value="{{ d }}"{% if d in diffs %} checked{% endif %}> {{ d|capitalize }}</label>{% endfor %}
    </fieldset>
    {% if g.user %}<fieldset><legend>Who can see it</legend>
-    {% for k, label in [('public', 'Public routes'), ('club', "My clubs' routes"), ('mine', 'My own routes')] %}
+    {% for k, label in [('public', 'Public courses'), ('club', "My clubs' courses"), ('mine', 'My own courses')] %}
     <label><input type="checkbox" name="scope" value="{{ k }}"{% if k in scope %} checked{% endif %}> {{ label }}</label>{% endfor %}
     <span class="tiny muted">None ticked: everything you can see.</span>
    </fieldset>{% endif %}

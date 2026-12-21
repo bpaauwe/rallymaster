@@ -32,7 +32,7 @@ def test_every_guide_opens_and_its_menu(client):
         assert "/editor?" not in page.replace("next=/editor?", "") and "Join free to try this in the app" in page
         assert "Building a course needs a free account." in page
     page = c.get("/tutorial/find").data.decode()
-    assert "Open in the editor" not in page and "Copy Route" in page and "find-copy.png" in page
+    assert "Open in the editor" not in page and "Copy Course" in page and "find-copy.png" in page
     start = c.get("/tutorial/start").data.decode()
     assert "Getting Started with CarRallys" in start and 'href="/about#membership"' in start
 

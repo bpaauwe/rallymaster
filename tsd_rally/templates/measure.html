@@ -84,8 +84,8 @@
   {% set collect = {'tsd': "Checkpoints and out points get their own button, which also saves where they are, for setting up checkpoints in Richta. One that already has a position is taken by itself as you pass it, keeping that position. A time check is a position only, with no mileage.",
                     'photo': "Each photo spot gets its own button as you come to it, to save where it is.",
                     'poker': "Each card stop gets its own button as you come to it, to save where it is.",
-                    'hunt': "Questions placed on the route come up as you reach them: tap to save where each one is, or Skip.",
-                    'markers': "Each marker on the route gets its own button as you come to it: it saves where it is and your direction of travel. Markers on a trap are placed on the Markers page."} %}
+                    'hunt': "Questions placed on the course come up as you reach them: tap to save where each one is, or Skip.",
+                    'markers': "Each marker on the course gets its own button as you come to it: it saves where it is and your direction of travel. Markers on a trap are placed on the Markers page."} %}
   {% if collect[route.kind] %}<p>{{ collect[route.kind] }}{% if stops %} <b>Stops…</b> lists them all, to capture any one as you reach it.{% endif %}</p>{% endif %}
   <p class="small">You can start this at home: nothing counts until you tap <b>Here</b> at the first instruction you measure, which sets its mileage (0.000 at the course's start; a time check doesn't start it), and the course's line on the map starts there too. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
   <label class="ms-from"><span>Start at</span><select id="ms-from" aria-label="The instruction to start measuring at"></select></label>

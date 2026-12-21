@@ -15,9 +15,9 @@
   'participant': 'The participant sheet has every instruction with its mileage, speed and out points, for the driver and navigator.' if tsd
                  else 'The driver sheet has turn-by-turn instructions with their mileages.',
   'master': 'The rally master sheet adds the perfect times at every checkpoint for the car and car zero time under More options.',
-  'measure': 'The measure sheet leaves room to write in mileages while you drive the route to measure it.',
-  'info': 'The route’s additional information on a page of its own.',
-  'map': 'The map shows the route with its start, finish and the places its instructions are' ~ (', numbered as on the driver sheet' if not tsd else '') ~ '. To keep a PDF of it, choose Save as PDF in the print dialog.'} %}
+  'measure': 'The measure sheet leaves room to write in mileages while you drive the course to measure it.',
+  'info': 'The course’s additional information on a page of its own.',
+  'map': 'The map shows the course with its start, finish and the places its instructions are' ~ (', numbered as on the driver sheet' if not tsd else '') ~ '. To keep a PDF of it, choose Save as PDF in the print dialog.'} %}
 <form class="pr-form" method="post" action="{{ url_for('generate') }}" target="{{ 'pr-frame' if direct else '_blank' }}"
       data-print-form{% if direct %} data-direct{% endif %} data-map-url="{{ url_for('library.print_map', rid=route.id) }}">
  <textarea name="data" hidden>{{ body }}</textarea>
@@ -25,7 +25,7 @@
  <input type="hidden" name="kind" value="{{ route.kind }}"><input type="hidden" name="route_id" value="{{ route.id }}">
  {% if direct %}<input type="hidden" name="autoprint" value="1">{% endif %}
  <div class="pr-head"><span class="pr-badge">{{ icon('print') }}</span>
-  <div><h2>Print Options</h2><p>Choose your preferences, then {{ 'click Print Route' if direct else 'preview the sheet and print it from there' }}.</p></div>
+  <div><h2>Print Options</h2><p>Choose your preferences, then {{ 'click Print Course' if direct else 'preview the sheet and print it from there' }}.</p></div>
   {% if not direct %}<span class="small muted pr-ver">From version {{ version.number }}</span>{% endif %}</div>
 
  <div class="pr-fields">
@@ -70,7 +70,7 @@
   {% if back %}<a class="btn pr-back" href="{{ back }}">{{ icon('arrow-left') }} View Course Details</a>{% endif %}
   <span class="pr-go">
    <button class="pr-pdf" formaction="{{ url_for('pdf') }}" formtarget="_self" data-pdf>{{ icon('download') }} Download PDF</button>
-   <button class="cta pr-print" data-print>{{ icon('print') }} <span>{{ 'Print Route' if direct else 'Preview' }}</span></button>
+   <button class="cta pr-print" data-print>{{ icon('print') }} <span>{{ 'Print Course' if direct else 'Preview' }}</span></button>
   </span>
  </div>
  <p class="tiny muted pr-note">{% if direct %}For your own run of this course. Nothing here is saved{% if g.user %}; create an event to keep it{% endif %}.{% else %}Preview opens the sheet in a new tab, with anything that needs fixing listed above it; print it from there.{% endif %}</p>
