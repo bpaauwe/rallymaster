@@ -79,6 +79,12 @@ over the library.
    as usual. Saving makes a new version with the note "Mileages from the map (OpenStreetMap)". A public
    course still needs its note for a change to the roads (phase 3).
 
+**Lines with several turns** keep one mileage (their first turn's) and get a note in the preview; the
+tool doesn't split them.
+
+**Who:** Premium members, and club account seat holders (decided). The button shows for others with the
+Premium note.
+
 ### Estimated, not measured
 
 Map mileages follow road centrelines and won't match a car's odometer. A TSD rally's times depend on
@@ -118,12 +124,15 @@ reading **a piece at a time**:
 3. **Estimated mileages** on the course, editor and event pages, cleared by measuring.
 4. **Tutorial** sections (Your courses, TSD rally, group drive) and pictures.
 
-## Open questions
+## Decided (Dec 21, with Bob)
 
-1. **Lines with several turns.** The prototype splits "Left on A Rd. to B Rd. Right on B Rd." into one
-   piece per turn, each with its own mileage. In the editor a line has one mileage. Give the line the
-   mileage of its first turn, or offer to split it into a line per turn?
-2. **Who gets it.** Any member who can edit the course (Free included), or Premium only?
-3. **Map area.** Start with Northern California (the current map), or wider from the start?
-4. **Hosting.** Is the GoDaddy plan's memory and request time limit known? The design assumes a few
-   hundred MB and about 30 s at most.
+1. **A tool for one course**, run by its editor; not a batch run over the library.
+2. **Lines with several turns aren't split.** A line takes the mileage and position of its first turn,
+   and the preview flags it: "this line has 3 turns; the mileage is the first one's". Few courses have
+   such lines.
+3. **Premium only for now** (and club account seat holders, who get Premium's abilities). Others see the
+   button with the Premium note, as for clue trails.
+4. **Northern California first:** the current map's area.
+5. **Hosting limits** aren't known; the design assumes a few hundred MB and about 30 s a request. The
+   lazy map is built so a course reads only what it drives through, and the tool says so plainly if a
+   course takes too long.
