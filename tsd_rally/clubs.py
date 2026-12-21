@@ -99,7 +99,8 @@ def club(slug):
                          "u.id = m.user_id WHERE m.club_id = ? AND m.status = 'pending' ORDER BY m.joined_at", c["id"])
     mine = g.user and db.one("SELECT * FROM club_members WHERE club_id = ? AND user_id = ?", c["id"], g.user["id"])
     n_routes = db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_club_id = ? AND event_id IS NULL", c["id"])["n"]
-    return render_template("club.html", club=c, role=role, admin=admin, club_region_ids=[r["id"] for r in regions.of_club(c["id"])], seats=seats.summary(c) if admin else None, organizer=perms.is_organizer(g.user, c["id"]),
+    import audience
+    return render_template("club.html", club=c, role=role, admin=admin, club_events=audience.for_club(c["id"]), club_region_ids=[r["id"] for r in regions.of_club(c["id"])], seats=seats.summary(c) if admin else None, organizer=perms.is_organizer(g.user, c["id"]),
                            site_admin=perms.is_site_admin(g.user), member_roles=member_roles(g.user),
                            members=members, pending=pending, mine=mine, n_routes=n_routes, ROLES=ROLES,
                            gis=gi_versions(c["id"]) if role or admin else [], MAX_GI=MAX_GI,

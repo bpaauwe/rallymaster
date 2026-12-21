@@ -163,15 +163,18 @@
     <button class="small">Add editor</button></form>
    {% if not events %}<form method="post" action="{{ url_for('library.delete_route', rid=route.id) }}" onsubmit="return confirm('Delete this route and all its versions?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link danger small">Delete this route</button></form>{% endif %}
   </section>{% endif %}
-  {% if events %}<section class="card">
-   <h2>Your events using this route</h2>
-   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
-    {% for e in events %}<li><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a><br><span class="small muted">{{ e.event_date or 'No date' }} · {{ e.club_name }} · {{ e.status|capitalize }} · v{{ e.version_number }}</span></li>{% endfor %}
-   </ul>
-   <p class="tiny muted" style="margin:10px 0 0">Only events you can see are listed. Events are never shown publicly.</p>
-  </section>{% endif %}
  </aside>
 </div>
 {% endif %}
+{% if run_on %}<div style="margin-top:22px;max-width:860px">
+  {% if run_on %}<section class="card" id="events-run">
+   <h2>Events run on it</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+    {% for e in run_on %}<li>{% if e.title %}<a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a>{% else %}<span>An event</span>{% endif %}<br>
+     <span class="small muted">{{ e.date or 'Date to be set' }} · {{ e.club or 'a personal event' }}{% if e.status in ('draft', 'open', 'active') %} · coming up{% endif %}</span></li>{% endfor %}
+   </ul>
+   <p class="tiny muted" style="margin:10px 0 0">Each event's date and club. An event's name opens for those it's shared with.</p>
+  </section>{% endif %}
+</div>{% endif %}
 <script src="{{ url_for('static', filename='route-map.js') }}"></script>
 {% endblock %}

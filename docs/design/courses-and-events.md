@@ -160,11 +160,13 @@ Combined text import and export stay, so existing route files and route-o-matic 
 
 ### Phase 3: library of courses, event visibility
 
-- Explore lists courses, each with its events; club pages list their events.
-- **Featured counts the events run on a course**, alongside its views, prints and copies (today: print 3, copy 2, view 1, over 90 days). Suggested: an event run on the course counts 5, including events on derived courses toward the original. Revisit after 30 days of real use, with the other weights.
-- Event visibility (private, shared with clubs, public), announcements before an event runs, who sees results and secrets.
-- Locked public courses and real-world revisions with a reason.
-- Remove the held-back rule, "My club" and "Public after the event" route visibility, and the hide-during-event code.
+**Steps**
+
+1. **Event visibility** (built Dec 20: `audience.py`). An event's **Who can see it** section: private (organizers, helpers, share links), shared with clubs (any of the event's own club and the organizer's clubs), or public, and an optional **announcement**. Before an event closes, its audience sees only the announcement (title, date, type, club, the announcement, where it starts); a draft isn't announced; a cancelled one says so. Once it closes: the participant documents; for a public event, signed-in members see the rest of the print list too (rally master sheet, answer keys), visitors never. Results: organizers and helpers as before, the shared clubs' admins once it has closed, and teams on their team page. The event page opens for visitors when the event is public.
+2. **Lists** (built Dec 20). A course's page shows **Events run on it** to anyone who can see the course: each event's date and club, and its name and a link for those who may see it (drafts left out). A club's page lists the events it holds or that are shared with it, for whoever may see them.
+3. **Featured counts events** (built Dec 20: `activity.EVENT_WEIGHT = 5`). Each event announced, running or run on a route, or on an event's copy of it, dated within the 90-day window or later, counts 5, alongside its views (1), copies (2) and prints (3).
+4. **Courses are private or public, and locked once public**, with real-world revisions and their reasons. Existing "My club" and "Public after the event" routes move over, and the held-back rule and its code go: see the open questions.
+5. **"Course" on the site** (Explore, route pages, My Dashboard, tutorials).
 
 ### Phase 4: running and rerunning
 
@@ -185,5 +187,5 @@ Combined text import and export stay, so existing route files and route-o-matic 
 
 ## Open questions
 
-1. **Event weight in Featured:** 5 per event run on the course, over the same 90 days? To revisit after real use.
+1. **Event weight in Featured:** 5 per event (built). To revisit after real use.
 

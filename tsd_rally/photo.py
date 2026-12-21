@@ -328,7 +328,7 @@ def rules_context(e):
 @bp.route("/events/<int:eid>/results")
 @auth.login_required
 def results(eid):
-    e, route = live.organizer_event(eid, edit=False)
+    e, route = live.results_event(eid)
     if route["kind"] == "hunt":                 # a Q&A rally's results live in qa_views
         import qa_views
         return qa_views.results(e, route)
@@ -343,9 +343,12 @@ def results(eid):
         return trail.results_view(e, route)
     if route["kind"] == "tsd":                  # a TSD rally timed by CarRallys: tsd_results.py
         import tsd_results
-        tsd_results.tsd_event(eid)
+        import tsd_live
+        if not tsd_live.app_timed(e, route["kind"]):
+            abort(404)
         return tsd_results.results_view(e, route)
-    e, _ = photo_event(eid)
+    if route["kind"] != "photo":
+        abort(404)
     d = compute(e)
     u = live.units_of(e)
     return render_template("photo_results.html", e=e, d=d, fmt=lambda m: units.fmt_distance(m, u), compass=compass,
@@ -396,7 +399,7 @@ def set_pin(eid):
 @bp.route("/events/<int:eid>/results.csv")
 @auth.login_required
 def results_csv(eid):
-    e, route = live.organizer_event(eid, edit=False)
+    e, route = live.results_event(eid)
     if route["kind"] == "hunt":
         import qa_views
         return qa_views.results_csv(e, route)
@@ -411,9 +414,12 @@ def results_csv(eid):
         return trail.results_csv(e)
     if route["kind"] == "tsd":
         import tsd_results
-        tsd_results.tsd_event(eid)
+        import tsd_live
+        if not tsd_live.app_timed(e, route["kind"]):
+            abort(404)
         return tsd_results.results_csv(e)
-    e, _ = photo_event(eid)
+    if route["kind"] != "photo":
+        abort(404)
     d = compute(e)
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\r\n")

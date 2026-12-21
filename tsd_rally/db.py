@@ -622,6 +622,8 @@ def init(app):
         stopstore.migrate(con)
         import course
         course.migrate(con)             # after anything that rewrites version text
+        import audience
+        audience.migrate(con)
         con.commit()
         close()
 

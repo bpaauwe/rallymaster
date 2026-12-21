@@ -80,3 +80,21 @@ def test_site_admin_route_list_shows_counts(app, client, master):
     used = master.get("/admin/routes?sort=used").get_data(as_text=True)
     assert used.index("Zephyr Run") < used.index("Aardvark Loop") and 'value="used" selected' in used
     assert quiet
+
+
+def test_events_count_toward_featured(app, client, make_club):
+    """An event run on a route counts 5 toward Featured, like five views; drafts don't count."""
+    import activity
+    import db
+    from conftest import set_stage
+    bob = client().signup("Bob", "bob@example.com")
+    make_club("Example SCC", "bob@example.com")
+    rid = make_route(bob, "Busy Run", "1.00 | Left on Main\n", kind="drive", visibility="public")
+    bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Run", "event_date": "2099-01-01"})
+    eid = row(app, "SELECT id FROM events")["id"]
+    sql, args = activity.score_sql()
+    with app.app_context():
+        score = lambda: db.one(f"SELECT {sql} AS s FROM routes r WHERE r.id = ?", *args, rid)["s"]
+        assert score() == 0                                   # a draft isn't counted
+        set_stage(client(), eid, "open")
+        assert score() == activity.EVENT_WEIGHT

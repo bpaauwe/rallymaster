@@ -19,6 +19,8 @@ import perms
 ACTIONS = ("view", "print", "copy")
 WEIGHTS = {"print": 3, "copy": 2, "view": 1}    # printing the sheets means someone's about to drive it
 WINDOW_DAYS = 90                                # featured routes rank by the last 90 days
+EVENT_WEIGHT = 5                                # an event run on the route (or on an event's copy of it),
+                                                # announced or run, dated within the window or later
 KEEP_DAYS = 400                                 # older rows are removed now and then
 
 SCHEMA = """
@@ -88,10 +90,16 @@ def record_print(route_id):
 
 
 def score_sql():
-    """SQL for a route's activity score over the window, for `r.id`, plus its arguments."""
+    """SQL for a route's activity score over the window, for `r.id`, plus its arguments: its views,
+    prints and copies, and the events run on it (docs/design/courses-and-events.md, phase 3)."""
     weight = " ".join(f"WHEN '{a}' THEN {w}" for a, w in WEIGHTS.items())
-    return (f"(SELECT COALESCE(SUM(CASE a.action {weight} ELSE 0 END), 0) FROM route_activity a "
-            "WHERE a.route_id = r.id AND a.day >= ?)", [today(-WINDOW_DAYS)])
+    since = today(-WINDOW_DAYS)
+    return (f"((SELECT COALESCE(SUM(CASE a.action {weight} ELSE 0 END), 0) FROM route_activity a "
+            "WHERE a.route_id = r.id AND a.day >= ?) + "
+            f"{EVENT_WEIGHT} * (SELECT COUNT(DISTINCT ev.id) FROM events ev "
+            "JOIN route_versions ev_v ON ev_v.id = ev.route_version_id JOIN routes ev_r ON ev_r.id = ev_v.route_id "
+            "WHERE (ev_r.id = r.id OR (ev_r.copied_from_id = r.id AND ev_r.event_id IS NOT NULL)) "
+            "AND ev.status IN ('open', 'active', 'closed') AND COALESCE(ev.event_date, '') >= ?))", [since, since])
 
 
 def counts(rid):

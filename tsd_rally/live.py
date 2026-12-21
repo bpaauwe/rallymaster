@@ -142,6 +142,18 @@ def organizer_event(eid, edit=True, content=True):
     return e, route
 
 
+def results_event(eid):
+    """The event, for its results: its organizers and helpers (as organizer_event), and once it has
+    closed, the admins of the clubs it's shared with (audience.py)."""
+    import audience
+    e, route = event_and_route(eid)
+    if not audience.can_see_results(e, g.user):
+        abort(403 if perms.can_view_event(e, g.user) else 404)     # a helper before the event is active: 403
+    if not event_is_live(e, route["kind"]):
+        abort(404)
+    return e, route
+
+
 def teams_of(eid):
     return db.all("SELECT * FROM teams WHERE event_id = ? ORDER BY car_no IS NULL, car_no, name COLLATE NOCASE", eid)
 

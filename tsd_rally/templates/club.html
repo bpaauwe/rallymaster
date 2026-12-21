@@ -32,6 +32,13 @@
     <div><button class="primary">Add to the club</button></div>
    </form>
   </section>{% endif %}
+  {% if club_events %}<section class="card" id="club-events">
+   <h2 style="margin:0 0 10px">Events</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+    {% for ev in club_events %}<li class="row between"><span><a href="{{ url_for('events.event', eid=ev.id) }}">{{ ev.title }}</a><br><span class="small muted">{{ ev.event_date or 'Date to be set' }}{% if ev.club_id != club.id %} · shared with the club{% endif %}</span></span>
+     <span class="badge {{ 'ok' if ev.status == 'closed' else 'plain' }}">{{ {'draft': 'Draft', 'open': 'Coming up', 'active': 'Running', 'closed': 'Run', 'cancelled': 'Cancelled'}[ev.status] }}</span></li>{% endfor %}
+   </ul>
+  </section>{% endif %}
   {% if seats %}<section class="card seats-card" id="seats">
    <div class="row between base"><h2 style="margin:0">Seats</h2><span class="badge plain">{{ seats.level.name if seats.level else '' }} level</span></div>
    <div class="seat-bars">{% for r in seats.rows %}

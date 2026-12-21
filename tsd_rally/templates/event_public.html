@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{ e.title }} - CarRallys{% endblock %}
+{% block main %}
+<section class="card stack" style="max-width:860px;gap:14px">
+ <div class="row between top">
+  <div class="stack" style="gap:6px">
+   <p class="tiny muted" style="margin:0;text-transform:uppercase;letter-spacing:.06em;font-weight:700">{{ kind_label }}{% if e.status == 'cancelled' %} · cancelled{% elif level == 'announcement' %} · coming up{% else %} · run{% endif %}</p>
+   <h1 style="margin:0">{{ e.title }}</h1>
+   {% if e.subtitle %}<span style="font-size:18px">{{ e.subtitle }}</span>{% endif %}
+   <span class="muted">{{ pretty_date or 'Date to be announced' }}{% if club %} · <a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a>{% endif %}</span>
+   {% if route.start_address %}<span class="muted">Starts at {{ route.start_address }}</span>{% endif %}
+   {% if course %}<span class="muted">Course: <a href="{{ url_for('library.route_page', rid=course.id) }}">{{ course.name }}</a></span>{% endif %}
+  </div>
+  {% if logo %}<img src="{{ logo }}" alt="" style="max-width:160px;max-height:90px">{% endif %}
+ </div>
+ {% if e.announcement %}<p style="margin:0;white-space:pre-line">{{ e.announcement }}</p>{% endif %}
+ {% if level == 'announcement' %}
+ <p class="notice" style="margin:0">{% if e.status == 'cancelled' %}This event was cancelled.{% else %}Its documents are shared here once the event has run.{% endif %}</p>
+ {% else %}
+ <h2 style="margin:6px 0 0">Documents</h2>
+ {% if docs %}<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+  {% for d in docs %}<li class="row between"><strong>{{ d.label }}</strong>
+   <span class="row" style="gap:8px"><a class="btn small" href="{{ url_for('events.doc_file', eid=e.id, kind=d.kind) }}">PDF</a>
+   {% if d.printable %}<a class="btn small" href="{{ url_for('events.doc_print', eid=e.id, kind=d.kind) }}">Print page</a>{% endif %}</span></li>{% endfor %}
+ </ul>
+ {% else %}<p class="muted" style="margin:0">No documents were shared.</p>{% endif %}
+ {% if level == 'details' and not g.user %}<p class="small muted" style="margin:0"><a href="{{ url_for('auth.login', tab='signup', next=request.path) }}">Join free</a> to see the rally master sheet and answer keys of public events that have run.</p>{% endif %}
+ {% if results %}<p style="margin:0"><a class="btn primary" href="{{ url_for('photo.results', eid=e.id) }}">Results</a></p>{% endif %}
+ {% endif %}
+</section>
+{% endblock %}

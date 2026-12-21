@@ -22,6 +22,7 @@ import routeinfo
 import sheet
 import stages
 import stopstore
+import audience
 import eventroute
 import paper
 import units
@@ -258,7 +259,10 @@ def doc_event(eid, kind=None):
         abort(404)
     if perms.can_see_event_content(e, g.user):
         return e, None, None
-    kinds = shared_kinds(eid)
+    seen = audience.doc_kinds(e)
+    if seen is None:                       # a closed public event, for a signed-in member: everything
+        return e, None, None
+    kinds = shared_kinds(eid) | seen
     if not kinds:
         if g.user is None:
             flash("Sign in to continue.")
@@ -415,8 +419,12 @@ def edocs(eid):
 
 
 @bp.route("/events/<int:eid>")
-@auth.login_required
 def event(eid):
+    e = db.one("SELECT * FROM events WHERE id = ?", eid)
+    if e is not None and not perms.can_view_event(e, g.user) and audience.level(e):
+        return public_event(e)            # its announcement, or once closed its documents (audience.py)
+    if g.user is None:                    # anyone else signs in first
+        return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
     e = get_event(eid)
     ensure_docs(e)
     club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
@@ -451,6 +459,7 @@ def event(eid):
         kind_label=route_kinds.label(route["kind"]), live=lv, stage=stage, n_teams=n_teams,
         units_label=units.SYSTEMS, unit=live.units_of(e), drive=__import__("drive_mode").context(e, can_edit),
         timing=__import__("tsd_live").context(e, route, can_edit),
+        aud=audience_context(e),
         route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
         own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
         source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,
@@ -636,6 +645,76 @@ def change_route(eid):
         eventroute.drop(old)                # the event's own copy of the route it used before
     bump_public_after(route["id"], e["event_date"])
     return redirect(url_for("events.event", eid=eid) + "#route")
+
+
+def audience_context(e):
+    """The Who can see it section: the setting, the clubs it's shared with, and the clubs to choose from
+    (the event's own club and the organizer's clubs)."""
+    shared = audience.shared_clubs(e["id"])
+    choices = {c["id"]: c for c in shared}
+    own = db.one("SELECT * FROM clubs WHERE id = ? AND personal_user_id IS NULL", e["club_id"])
+    if own:
+        choices.setdefault(own["id"], own)
+    if g.user:
+        for c in db.all("SELECT c.* FROM clubs c JOIN club_members m ON m.club_id = c.id WHERE m.user_id = ? "
+                        "AND m.status = 'active' AND c.personal_user_id IS NULL", g.user["id"]):
+            choices.setdefault(c["id"], c)
+    vis = e["visibility"] or "private"
+    return {"vis": vis, "label": audience.VISIBILITIES.get(vis, vis), "shared": shared,
+            "shared_ids": {c["id"] for c in shared},
+            "choices": sorted(choices.values(), key=lambda c: c["name"].lower())}
+
+
+@bp.route("/events/<int:eid>/audience", methods=["POST"])
+@auth.login_required
+def audience_settings(eid):
+    """Private, shared with clubs, or public; which clubs; the announcement."""
+    e = editable_event(eid)
+    f = request.form
+    vis = f.get("visibility") if f.get("visibility") in audience.VISIBILITIES else "private"
+    allowed = {c["id"] for c in audience_context(e)["choices"]}
+    picked = [int(c) for c in f.getlist("club") if c.isdigit() and int(c) in allowed]
+    if vis == "clubs" and not picked:
+        flash("Choose at least one club to share the event with. It's private for now.")
+        vis = "private"
+    db.update("events", "id = ?", [eid], visibility=vis, announcement=(f.get("announcement") or "").strip() or None,
+              updated_at=db.now())
+    db.run("DELETE FROM event_clubs WHERE event_id = ?", eid)
+    for cid in (picked if vis == "clubs" else []):
+        db.insert("event_clubs", event_id=eid, club_id=cid)
+    flash({"private": "The event is private.", "public": "The event is public: anyone sees its announcement, and "
+           "once it closes, its documents.", "clubs": "The event is shared with "
+           + ", ".join(c["name"] for c in audience.shared_clubs(eid)) + "."}[vis])
+    return redirect(url_for("events.event", eid=eid) + "#audience")
+
+
+def public_event(e):
+    """An event for someone in its audience (audience.py): the announcement, and once it closes the
+    documents they may open, and the results link for the shared clubs' admins."""
+    club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
+    route = route_for_version(e["route_version_id"])
+    level = audience.level(e)
+    docs = []
+    if level in ("details", "secrets"):
+        ensure_docs(e)
+        kinds = audience.doc_kinds(e)
+        for d in edocs(e["id"]):
+            k = d["kind"]
+            if not d["include"] or (kinds is not None and k not in kinds):
+                continue
+            if k == "general_instructions" and not d["document_id"]:
+                continue
+            if k == "info" and not (route["version_extra"] or "").strip():
+                continue
+            docs.append({"kind": k, "label": doc_label(k, route["kind"]),
+                         "printable": k in SHEET_KINDS or (k == "cover" and not d["document_id"])})
+    full = db.one("SELECT * FROM routes WHERE id = ?", route["id"])
+    course = db.one("SELECT * FROM routes WHERE id = ?", full["copied_from_id"]) if full["event_id"] else full
+    return render_template("event_public.html", e=e, club=None if club["personal_user_id"] else club, route=route,
+                           level=level, docs=docs, kind_label=route_kinds.label(route["kind"]),
+                           pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
+                           course=course if course is not None and perms.can_view_route(course, g.user) else None,
+                           results=audience.can_see_results(e) and live.is_live(route["kind"]))
 
 
 @bp.route("/events/<int:eid>/route/own-copy", methods=["POST"])

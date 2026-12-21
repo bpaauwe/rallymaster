@@ -328,6 +328,7 @@ def route_page(rid):
     activity.record(route, "view")
     return render_template(
         "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
+        run_on=_run_on(rid),
         map_points=route_map_points(route, body),
         can_print=plans.can_print_route(route, g.user, perms.can_edit_route(route, g.user)),
         can_copy=plans.can_copy_route(route, g.user), is_premium_kind=route["kind"] in plans.PREMIUM_KINDS,
@@ -556,6 +557,22 @@ def open_in_editor(rid):
     """The old "Open in the editor" (a copy in the scratch editor), kept for links: the route's page,
     where Copy Route makes a copy of your own (phase 2, step 6)."""
     return redirect(url_for("library.route_page", rid=rid))
+
+
+def _run_on(rid):
+    """The events run on a route (audience.for_route), for anyone who can see the route: each one's
+    date and club, and its title and a link for those who may see the event."""
+    import audience
+    out = []
+    for e in audience.for_route(rid):
+        mine = perms.can_view_event(e, g.user)
+        if e["status"] == "draft" and not mine:
+            continue                            # a draft isn't announced
+        open_ = mine or audience.level(e) is not None
+        out.append({"id": e["id"], "date": e["event_date"], "status": e["status"],
+                    "club": None if e["personal_user_id"] else e["club_name"],
+                    "title": e["title"] if open_ else None})
+    return out
 
 
 def copy_example(name, user):
