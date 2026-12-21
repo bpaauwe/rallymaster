@@ -553,6 +553,9 @@ ADDED_COLUMNS = [
     ("events", "join_code", "TEXT"),                               # the event's code, for self sign-up
     ("events", "self_signup", "TEXT NOT NULL DEFAULT 'off'"),      # off | until_live | open
     ("events", "settings_json", "TEXT NOT NULL DEFAULT '{}'"),     # units, and each event type's options
+    ("events", "paper", "INTEGER NOT NULL DEFAULT 0"),             # 1: run on paper, no teams' phones (plans.py)
+    ("events", "allow_rerun", "INTEGER NOT NULL DEFAULT 0"),       # others may Run this event again once it closes
+    ("events", "based_on_event_id", "INTEGER"),                    # Run this event again: the event it came from
     # the live board (board.py)
     ("teams", "joined_at", "TEXT"),                                # when a phone first joined the team
     ("teams", "last_seen_at", "TEXT"),                             # a phone's last visit or mark
@@ -616,8 +619,14 @@ def init(app):
         plans.migrate(con)
         import seats
         seats.migrate(con)
+        import eventroute
+        eventroute.migrate(con)
         stages.migrate(con)
         stopstore.migrate(con)
+        import course
+        course.migrate(con)             # after anything that rewrites version text
+        import audience
+        audience.migrate(con)
         con.commit()
         close()
 
@@ -640,9 +649,16 @@ def run(sql, *args):
 def insert(table, **values):
     cols = ", ".join(values)
     marks = ", ".join("?" for _ in values)
-    return run(f"INSERT INTO {table} ({cols}) VALUES ({marks})", *values.values())
+    new = run(f"INSERT INTO {table} ({cols}) VALUES ({marks})", *values.values())
+    if table == "route_versions":                 # keep its course and layer (course.py) in step
+        import course
+        course.store(get(), new)
+    return new
 
 
 def update(table, where, where_args, **values):
     sets = ", ".join(f"{k} = ?" for k in values)
     run(f"UPDATE {table} SET {sets} WHERE {where}", *values.values(), *where_args)
+    if table == "route_versions" and "text" in values and where.strip() == "id = ?":
+        import course
+        course.store(get(), where_args[0])

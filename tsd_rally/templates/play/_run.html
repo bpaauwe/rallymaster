@@ -1,5 +1,5 @@
 {# Shared by the run pages: the offline-queue banner, the offline status line, and the scripts. #}
-{% macro top(cfg) %}{% if cfg.area %}<div id="area-warn" class="area-warn" role="alert" hidden><b>You're outside the event area</b><span>Turn around and head back toward the route.</span></div>{% endif %}{% if cfg.track_url %}<div id="track-bar" class="track-bar" role="status" hidden><span class="dot" aria-hidden="true"></span><span data-track-text>Tracking on · keep this screen on</span></div>{% endif %}
+{% macro top(cfg) %}{% if cfg.area %}<div id="area-warn" class="area-warn" role="alert" hidden><b>You're outside the event area</b><span>Turn around and head back toward the course.</span></div>{% endif %}{% if cfg.track_url %}<div id="track-bar" class="track-bar" role="status" hidden><span class="dot" aria-hidden="true"></span><span data-track-text>Tracking on · keep this screen on</span></div>{% endif %}
 <div id="queue-banner" class="flash" role="status" hidden></div>{% endmacro %}
 {% macro bottom(cfg) %}
 <p id="offline-status" class="note" role="status"></p>

@@ -31,7 +31,7 @@
 <div class="cols">
  <section class="card main" style="padding:8px 8px 4px" aria-label="Users">
   <div class="scroll"><table class="list" style="min-width:640px">
-   <thead><tr><th>User</th><th>Site role</th><th>Clubs</th><th>Routes</th><th>Last sign-in</th></tr></thead><tbody>
+   <thead><tr><th>User</th><th>Site role</th><th>Clubs</th><th>Courses</th><th>Last sign-in</th></tr></thead><tbody>
    {% for u in people %}<tr{% if sel and sel.id == u.id %} style="background:var(--accent-bg)"{% endif %}>
     <td><span class="av-name">{{ avatar(u, 28) }}<a href="{{ url_for('admin.users', u=u.id, q=q or None, filter=f if f != 'all' else None) }}"><strong>{{ u.name }}</strong></a></span><br><span class="tiny muted">{{ u.email }}</span>
      {% if not u.email_verified_at %}<br><span class="badge warn" style="font-size:12px;margin-top:4px">Email not confirmed</span>{% endif %}
@@ -54,15 +54,15 @@
   {% else %}
   <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px 14px">{{ hidden() }}
    <strong>Site role</strong>
-   <label><input type="radio" name="site_role" value="user"{% if not sel.is_site_admin %} checked{% endif %}{% if not i_am_master %} disabled{% endif %}> User <span class="muted small">· clubs and routes only</span></label>
-   <label><input type="radio" name="site_role" value="admin"{% if sel.is_site_admin %} checked{% endif %}{% if not i_am_master %} disabled{% endif %}> Site admin <span class="muted small">· this page, clubs, every route</span></label>
+   <label><input type="radio" name="site_role" value="user"{% if not sel.is_site_admin %} checked{% endif %}{% if not i_am_master %} disabled{% endif %}> User <span class="muted small">· clubs and courses only</span></label>
+   <label><input type="radio" name="site_role" value="admin"{% if sel.is_site_admin %} checked{% endif %}{% if not i_am_master %} disabled{% endif %}> Site admin <span class="muted small">· this page, clubs, every course</span></label>
    {% if i_am_master %}<div><button class="small" name="action" value="site_role">Save site role</button></div>
    {% else %}<span class="tiny muted">Only the master account can make or remove site admins.</span>{% endif %}
   </form>
   <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px 14px">{{ hidden() }}
    <strong>Plan</strong>
    {% for k, l in PLANS.items() %}<label><input type="radio" name="plan" value="{{ k }}"{% if (sel.plan or 'free') == k %} checked{% endif %}> {{ l }}
-    <span class="muted small">· {{ 'routes and paper events' if k == 'free' else 'events, live phone events, clue trails and course markers' }}</span></label>{% endfor %}
+    <span class="muted small">· {{ 'courses and paper events' if k == 'free' else 'events, live phone events, clue trails and course markers' }}</span></label>{% endfor %}
    {% if sel.is_site_admin %}<span class="tiny muted">A site admin can do everything Premium can, whatever this says.</span>{% endif %}
    <div><button class="small" name="action" value="plan">Save plan</button></div>
   </form>
@@ -93,18 +93,18 @@
     {% if not sel.master and sel.id != g.user.id %}{% if sel.disabled_at %}<button class="small" name="action" value="enable">Enable account</button>
     {% else %}<button class="small danger" name="action" value="disable">Disable account</button>{% endif %}{% endif %}
    </div>
-   <span class="tiny muted">A disabled account can't sign in. Its routes and events stay as they are.</span>
+   <span class="tiny muted">A disabled account can't sign in. Its courses and events stay as they are.</span>
   </form>
 
   {% if not sel.master and sel.id != g.user.id %}
   <form method="post" action="{{ url_for('admin.user_action', uid=sel.id) }}" class="stack" style="gap:8px;padding-top:12px;border-top:1px solid var(--line-soft)"
         onsubmit="return confirm('Delete the account {{ sel.email }}? This can\'t be undone.')">{{ hidden() }}
    <strong style="color:var(--danger-ink)">Delete account</strong>
-   <span class="small muted">{{ sel.n_routes }} route{{ '' if sel.n_routes == 1 else 's' }} owned. For a real person, give their routes to someone; for spam or a bot, delete everything they made.</span>
-   <div class="row" style="gap:6px"><label class="vh" for="routes-to">Their routes</label>
-    <select id="routes-to" name="routes" style="flex:1 1 200px"><option value="me">Move their routes to me</option><option value="club">Move their routes to their club's admin</option><option value="delete">Delete their routes and uploads too (spam)</option></select>
+   <span class="small muted">{{ sel.n_routes }} course{{ '' if sel.n_routes == 1 else 's' }} owned. For a real person, give their courses to someone; for spam or a bot, delete everything they made.</span>
+   <div class="row" style="gap:6px"><label class="vh" for="routes-to">Their courses</label>
+    <select id="routes-to" name="routes" style="flex:1 1 200px"><option value="me">Move their courses to me</option><option value="club">Move their courses to their club's admin</option><option value="delete">Delete their courses and uploads too (spam)</option></select>
     <button class="small" name="action" value="delete" style="background:var(--danger-ink);border-color:var(--danger-ink);color:var(--on-fill)">Delete</button></div>
-   <span class="tiny muted">Routes that an event uses are never deleted; they move to you.</span>
+   <span class="tiny muted">Courses that an event uses are never deleted; they move to you.</span>
   </form>{% endif %}
   {% endif %}
  </aside>

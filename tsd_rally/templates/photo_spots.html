@@ -10,7 +10,7 @@
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 {{ route_crumbs(route, 'photo spots', 'se-crumbs') }}
 <div class="se-head">
- {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the course</span></div>{% endif %}
  <h1>Photo spots</h1>
  <p class="muted small">Version {{ route.version_number }} · {{ rows|length }} spot{{ 's' if rows|length != 1 }} · each team gets them in its own order.
   Open a spot on your phone at the place itself to take its photo and capture where it is.</p>

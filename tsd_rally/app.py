@@ -35,7 +35,7 @@ import re
 import secrets
 from datetime import date, timedelta
 
-from flask import (Flask, Response, abort, g, jsonify, redirect, render_template, request, send_from_directory,
+from flask import (Flask, flash, Response, abort, g, jsonify, redirect, render_template, request, send_from_directory,
                    url_for)
 from markupsafe import Markup, escape
 
@@ -209,6 +209,8 @@ def create_app(config=None):
     register_sheet_routes(app)
     import importer
     app.cli.add_command(importer.import_routes)
+    import course
+    app.cli.add_command(course.check_courses)
     return app
 
 
@@ -306,13 +308,23 @@ def editor_context(name="", kind=None):
 def register_sheet_routes(app):
     @app.route("/editor")
     def editor():
-        """The route editor without saving to the library. Visitors view and print only (plans.py), so
-        they're asked to join first, and come back here."""
+        """The old scratch editor's address, kept for links (the tutorials' buttons, bookmarks). It no
+        longer edits without saving (docs/design/courses-and-events.md, phase 2, step 6):
+        /editor?example=NAME gives the member their own private copy of the example, in My routes, and
+        opens it in the editor (the same copy each time); anything else goes to Create. Visitors are
+        asked to join first, and come back here."""
         if g.get("user") is None:
             return redirect(url_for("auth.login", tab="signup", next=request.full_path.rstrip("?")))
-        example, kind = request.args.get("example", ""), request.args.get("kind")
-        return render_template("index.html", fixed=bool(example or kind), mode_ctx="scratch",
-                               **editor_context(example, kind))
+        example = request.args.get("example", "")
+        if example not in EXAMPLES:
+            return redirect(url_for("create"))
+        import library
+        rid = library.copy_example(example, g.user)
+        if rid is None:
+            import plans
+            flash(plans.NEED_PREMIUM)
+            return redirect(url_for("create"))
+        return redirect(url_for("library.edit_route", rid=rid))
 
     def tutorial_previews():
         def preview(name, mode):
@@ -340,7 +352,7 @@ def register_sheet_routes(app):
     ACTIVITY_GUIDES = (("drive", "Group drive"), ("tsd", "TSD rally"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
                        ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"),
                        ("tsdlive", "TSD, timed live"))
-    MANAGE_GUIDES = (("find", "Find a route"), ("routes", "Your routes"), ("events", "Events"))
+    MANAGE_GUIDES = (("find", "Find a course"), ("routes", "Your courses"), ("events", "Events"))
     TUTORIALS = tuple(k for k, _ in START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES)
 
     def tutorial_menus(guide=None):

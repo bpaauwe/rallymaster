@@ -34,7 +34,7 @@ def test_visitors_see_group_drives_only(app, client):
         page = client().get(url).get_data(as_text=True)
         assert "Fall Colors" in page and "Autumn Classic" not in page, url
     lib = client().get("/?q=").get_data(as_text=True)
-    assert ">Explore Routes</h1>" in lib and 'name="type"' not in lib and "All regions" in lib
+    assert ">Explore Courses</h1>" in lib and 'name="type"' not in lib and "All regions" in lib
     assert client().get(f"/routes/{tsd}").status_code == 200       # a TSD route's own page is still open to all
     member = bob.get("/?q=").get_data(as_text=True)
     assert "Autumn Classic" in member and "Fall Colors" in member and 'name="type"' in member

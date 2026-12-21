@@ -59,7 +59,7 @@ def mark(phone, token, uid=None, **over):
 def test_home_lists_stops_without_giving_anything_away(app, running):
     bob, phone, eid = running
     page = phone.get("/team/").data
-    assert b"Gravel Travelers" in page and b"Route instructions" in page
+    assert b"Gravel Travelers" in page and b"Course instructions" in page
     assert b"<h1>Photo Day</h1>" in page and b'<h2 class="list-head">Photo spots</h2>' in page
     assert b"SECRET-CAPTION red barn" in page                     # a photo spot's caption is shown
     assert b"Spot 1" in page or b"Spot 2" in page                  # one with no caption gets a number
@@ -199,7 +199,7 @@ def test_preview_types_offer_a_course_marker_rally(tmp_path, client, monkeypatch
         # sheets for a marker rally are built with the group drive layout, and check its stops
         r = bob.post("/generate", {"data": "[ROUTE]\n0.00 | Start\n[STOPS]\nP1 | photo\n", "kind": "markers",
                                    "mode": "participant", "title": "T"})
-        assert b"&#39;photo&#39; stops aren&#39;t used in this route type" in r.data
+        assert b"&#39;photo&#39; stops aren&#39;t used in this course type" in r.data
     finally:
         app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "q.sqlite3"), "SECRET_KEY": "t"})
     assert "markers" not in routeinfo.KIND_LABELS                  # the next app without the setting resets it

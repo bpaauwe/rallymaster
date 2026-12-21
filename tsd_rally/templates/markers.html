@@ -10,7 +10,7 @@
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 {{ route_crumbs(route, 'markers', 'se-crumbs') }}
 <div class="se-head">
- {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the course</span></div>{% endif %}
  <h1>Markers</h1>
  <p class="muted small">Version {{ route.version_number }} · {{ n_on }} on course · {{ n_off }} off course{% if rows|length - n_on - n_off %} · {{ rows|length - n_on - n_off }} message only{% endif %}.
   Markers are always hidden: teams see one when they pass it. Open a marker on your phone at the place itself to capture where it is.</p>

@@ -8,7 +8,7 @@
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
  <div class="row" style="gap:16px">
   {% if club.logo %}<img src="{{ club.logo }}" alt="" style="max-height:56px;max-width:160px">{% endif %}
-  <div><h1>{{ club.name }}</h1><p class="muted" style="margin:6px 0 0">{% set rtext = club_region(club) %}{% if rtext %}{{ rtext }} · {% endif %}{{ members|length if members else '' }}{% if members %} member{{ '' if members|length == 1 else 's' }} · {% endif %}{{ n_routes }} route{{ '' if n_routes == 1 else 's' }}
+  <div><h1>{{ club.name }}</h1><p class="muted" style="margin:6px 0 0">{% set rtext = club_region(club) %}{% if rtext %}{{ rtext }} · {% endif %}{{ members|length if members else '' }}{% if members %} member{{ '' if members|length == 1 else 's' }} · {% endif %}{{ n_routes }} course{{ '' if n_routes == 1 else 's' }}
    {% if role %} · you are {{ 'an' if role in ('admin', 'organizer') else 'a' }} {{ role }}{% endif %}</p></div>
  </div>
  {% if g.user and not mine %}<form method="post" action="{{ url_for('clubs.join', slug=club.slug) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary">Ask to join</button></form>
@@ -32,6 +32,13 @@
     <div><button class="primary">Add to the club</button></div>
    </form>
   </section>{% endif %}
+  {% if club_events %}<section class="card" id="club-events">
+   <h2 style="margin:0 0 10px">Events</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+    {% for ev in club_events %}<li class="row between"><span><a href="{{ url_for('events.event', eid=ev.id) }}">{{ ev.title }}</a><br><span class="small muted">{{ ev.event_date or 'Date to be set' }}{% if ev.club_id != club.id %} · shared with the club{% endif %}</span></span>
+     <span class="badge {{ 'ok' if ev.status == 'closed' else 'plain' }}">{{ {'draft': 'Draft', 'open': 'Coming up', 'active': 'Running', 'closed': 'Run', 'cancelled': 'Cancelled'}[ev.status] }}</span></li>{% endfor %}
+   </ul>
+  </section>{% endif %}
   {% if seats %}<section class="card seats-card" id="seats">
    <div class="row between base"><h2 style="margin:0">Seats</h2><span class="badge plain">{{ seats.level.name if seats.level else '' }} level</span></div>
    <div class="seat-bars">{% for r in seats.rows %}
@@ -39,7 +46,7 @@
      {% if r.limit %}<div class="track" aria-hidden="true"><div class="fill" style="width:{{ [100, (100 * r.used / r.limit)|round|int]|min }}%"></div></div>{% endif %}
      <span class="tiny muted">{% if r.over %}Over the limit: no new {{ r.name }}s until there's room{% elif r.full %}All in use{% elif r.limit is not none %}{{ r.limit - r.used }} free{% endif %}</span></div>{% endfor %}
    </div>
-   <p class="small muted" style="margin:0">Whoever holds an admin or organizer seat can do everything that role can, including events and live route types, whatever their own plan. {% if seats.extra_admins or seats.extra_organizers %}Includes add-on seats. {% endif %}Ask CarRallys to change the level or add seats.</p>
+   <p class="small muted" style="margin:0">Whoever holds an admin or organizer seat can do everything that role can, including events and live event types, whatever their own plan. {% if seats.extra_admins or seats.extra_organizers %}Includes add-on seats. {% endif %}Ask CarRallys to change the level or add seats.</p>
   </section>{% endif %}
   <section class="card">
    <h2>Members</h2>
@@ -91,9 +98,9 @@
   <section class="card" style="font-size:15px">
    <h2>What each role can do</h2>
    <table class="list" style="font-size:14px"><thead><tr><th></th><th>Member</th><th>Organizer</th><th>Admin</th></tr></thead><tbody>
-    {% for what, m, o, a in [("See the club's club-only routes", 'Yes', 'Yes', 'Yes'), ('Create routes', 'Yes', 'Yes', 'Yes'), ('Create club events', 'No', 'Yes', 'Yes'), ('Edit club-owned routes', 'No', 'Yes', 'Yes'), ('Upload general instructions', 'No', 'Yes', 'Yes'), ('See and edit all club events', 'No', 'No', 'Yes'), ('Add members, make organizers', 'No', 'No', 'Yes'), ('Make club admins, create clubs', 'No', 'No', 'No')] %}
+    {% for what, m, o, a in [("See the club's club-only courses", 'Yes', 'Yes', 'Yes'), ('Create courses', 'Yes', 'Yes', 'Yes'), ('Create club events', 'No', 'Yes', 'Yes'), ('Edit club-owned courses', 'No', 'Yes', 'Yes'), ('Upload general instructions', 'No', 'Yes', 'Yes'), ('See and edit all club events', 'No', 'No', 'Yes'), ('Add members, make organizers', 'No', 'No', 'Yes'), ('Make club admins, create clubs', 'No', 'No', 'No')] %}
     <tr><td>{{ what }}</td><td>{{ m }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</tbody></table>
-   <p class="tiny muted" style="margin:12px 0 0">Separately, every route has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
+   <p class="tiny muted" style="margin:12px 0 0">Separately, every course has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
   </section>
   {% if admin or classes %}<section class="card stack" id="classes" style="gap:10px">
    <div><h2 style="margin:0">Classes</h2><span class="small muted">For TSD rallies timed by CarRallys: each team is given one, and each class has its own results{% if not classes %}, as well as all cars together{% endif %}.</span></div>

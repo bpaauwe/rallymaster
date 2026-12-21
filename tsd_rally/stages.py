@@ -27,10 +27,10 @@ BLURBS_PRINTED = {"draft": "Set up. Only organizers see it.",          # TSD ral
 BADGES = {"draft": "warn", "open": "tsd", "active": "ok", "closed": "plain", "cancelled": "plain"}
 
 PHASES = {"viewing": "Viewing", "running": "Running", "scoring": "Scoring"}
-PHASE_HELP = {"viewing": "Teams can join and look at the route and stops. Nothing is recorded yet.",
+PHASE_HELP = {"viewing": "Teams can join and look at the course and stops. Nothing is recorded yet.",
               "running": "Teams are marking. Switch to Scoring when the last car is in.",
               "scoring": "Marking is off while you check the results. Close the event to publish them."}
-PHASE_HELP_QA = {"viewing": "Teams can join and look at the route and questions. Nothing is recorded yet.",
+PHASE_HELP_QA = {"viewing": "Teams can join and look at the course and questions. Nothing is recorded yet.",
                  "running": "Teams are answering. Grade as answers come in, or later; switch to Scoring when the last car is in.",
                  "scoring": "Answers are locked while you grade and check the results. Close the event to publish them."}
 

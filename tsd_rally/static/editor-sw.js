@@ -9,7 +9,7 @@
 //  - Save version needs signal: it isn't kept, the list just says so.
 // Every other page under /routes/ is left to the network as if this worker weren't here.
 'use strict';
-const CACHE = 'stop-editor-v1';
+const CACHE = 'stop-editor-v2';
 const DB = 'stop-editor-queue';
 const EDITOR = /^\/routes\/(\d+)\/(questions|photo-spots|card-stops|markers|places)(?:\/([^/]+))?$/;   // pages (GET) and saves (POST)
 const ORDER = /^\/routes\/(\d+)\/stops\/order$/;
@@ -93,7 +93,7 @@ async function asset(req) {
 function offlinePage() {
   return new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>No signal</title><body style="font:17px system-ui;padding:24px"><h1>No signal</h1>' +
-    '<p>This page wasn\'t saved on this phone. Open the route\'s Questions, Photo spots, Card stops or Markers page once with ' +
+    '<p>This page wasn\'t saved on this phone. Open the course\'s Questions, Photo spots, Card stops or Markers page once with ' +
     'signal and its pages are kept for working offline.</p><p><a href="javascript:history.back()">Back</a></p>',
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

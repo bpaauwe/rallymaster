@@ -4,12 +4,12 @@
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Photo rally: from photo spots to results</h1>
-<p>In a photo rally, teams drive a route and look for the places in a set of photos. At each one they stop where the photo was taken and press <b>Mark</b> on a phone, which records where they are. Each mark scores the distance from the spot's pin, and the lowest total wins. Nobody types a mileage, and nothing is handed in at the finish.</p>
-<p>This tutorial follows the <b>Foothills Photo Rally</b> example, with four photo spots, from the route to the published results. Every picture on this page is the app itself.</p>
+<p>In a photo rally, teams drive a course and look for the places in a set of photos. At each one they stop where the photo was taken and press <b>Mark</b> on a phone, which records where they are. Each mark scores the distance from the spot's pin, and the lowest total wins. Nobody types a mileage, and nothing is handed in at the finish.</p>
+<p>This tutorial follows the <b>Foothills Photo Rally</b> example, with four photo spots, from the course to the published results. Every picture on this page is the app itself.</p>
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#p1">What you need</a></li>
- <li><a href="#p2">Write the route</a></li>
+ <li><a href="#p2">Write the course</a></li>
  <li><a href="#p3">Add the photo spots, at the places themselves</a></li>
  <li><a href="#p4">Create the event (draft)</a></li>
  <li><a href="#p5">Open the event: teams and cards</a></li>
@@ -27,12 +27,12 @@
  <li>For the teams: one phone per car. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
 </ul>
 
-<h2 id="p2">2. Write the route</h2>
-<p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Photo rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Save it; the photo spots come next, on their own page.</p>
-<p><a class="btn" href="{{ url_for('editor', example='photo') }}" target="_blank">Open this photo rally in the app</a></p>
+<h2 id="p2">2. Write the course</h2>
+<p>On <b>My Dashboard</b>, choose <b>+ New course</b>, then <b>Photo rally</b> as the course type. The course is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Save it; the photo spots come next, on their own page.</p>
+{{ try_it('photo') }}
 
 <h2 id="p3">3. Add the photo spots, at the places themselves</h2>
-<p>Open <b>Photo spots</b> on the route's page. It's made for a phone: drive the route and open each spot at the place itself. On a computer, the list and the spot you're editing sit side by side.</p>
+<p>Open <b>Photo spots</b> on the course's page. It's made for a phone: drive the course and open each spot at the place itself. On a computer, the list and the spot you're editing sit side by side.</p>
 {{ shot('photo-spots.png', 'The Photo spots page on a computer') }}
 <div class="phones">
  {{ phone('photo-spots-phone.png', 'The spots on a phone') }}
@@ -47,51 +47,51 @@
  <li><b>Adjust pin</b> if the GPS was off: drag the pin on the map, or type it. Scoring uses the pin; the capture is kept.</li>
  <li><b>Where exactly to stop:</b> a note for organizers only.</li>
 </ul>
-<p>Each <b>Save</b> is a change kept for the route, shown as <b>New</b> or <b>Changed</b> in the list; <b>Save &amp; next spot</b> goes down the list as you drive. Drag <b>⋮⋮</b> (or use ↑ ↓) to change the order you see them in, here and on the results; each team still gets the spots in its own order. When you're done, <b>Save version</b> at the bottom makes one new version of the route, so a morning in the field is one version. Photos and positions carry on to later versions when you edit the route text.</p>
+<p>Each <b>Save</b> is a change kept for the course, shown as <b>New</b> or <b>Changed</b> in the list; <b>Save &amp; next spot</b> goes down the list as you drive. Drag <b>⋮⋮</b> (or use ↑ ↓) to change the order you see them in, here and on the results; each team still gets the spots in its own order. When you're done, <b>Save version</b> at the bottom makes one new version of the course, so a morning in the field is one version. Photos and positions carry on to later versions when you edit the route text.</p>
 <div class="note"><p><b>No signal out there?</b> Open Photo spots once with signal before you go. Its pages stay on your phone, and spots you save without signal, photos included, are kept there and sent when you have signal again. <b>Save version</b> needs signal.</p></div>
-<p><b>A QR code to get there.</b> Sheets printed from the route editor with "Draft", and a draft event's sheets, carry a QR code that opens Photo spots on your phone. Only the route's editors can open it; the phone signs in first.</p>
+<p><b>A QR code to get there.</b> Sheets printed from the course editor with "Draft", and a draft event's sheets, carry a QR code that opens Photo spots on your phone. Only the course's editors can open it; the phone signs in first.</p>
 <details class="acc"><summary>Typing photo spots as <code>[STOPS]</code> lines instead</summary>
-<p>You can also type or paste spots into the route text, in a <code>[STOPS]</code> section with one line per spot. When you save, they're added to the route's spots by key (any you leave out stay as they are), and route files you download write them back out this way.</p>
+<p>You can also type or paste spots into the route text, in a <code>[STOPS]</code> section with one line per spot. When you save, they're added to the course's spots by key (any you leave out stay as they are), and route files you download write them back out this way.</p>
 <pre class="code">{{ ex.photo }}</pre>
 <table class="ref">
  <tr><th>Field</th><th>What it holds</th></tr>
  <tr><td><code>P1</code></td><td>The spot's key: a letter, then letters or digits. Teams never see it.</td></tr>
  <tr><td><code>photo</code></td><td>The kind of stop.</td></tr>
- <tr><td>where</td><td>Blank, a position typed in (<code>38.9312,-121.0587</code>), or a place along the route: <code>@CV +1.20</code> is 1.20 miles after the line labeled <code>CV</code>. A position captured on the phone replaces it.</td></tr>
+ <tr><td>where</td><td>Blank, a position typed in (<code>38.9312,-121.0587</code>), or a place along the course: <code>@CV +1.20</code> is 1.20 miles after the line labeled <code>CV</code>. A position captured on the phone replaces it.</td></tr>
  <tr><td>options</td><td>Usually blank.</td></tr>
  <tr><td><code>Red barn</code></td><td>The spot's name: short, for the team's list of spots.</td></tr>
  <tr><td>description</td><td>Optional, shown under the photo when a team opens the spot.</td></tr>
 </table>
-<p>Photo spots are never printed and never shown to anyone who can't edit the route, so the sheets and the library are safe to share.</p>
+<p>Photo spots are never printed and never shown to anyone who can't edit the course, so the sheets and the library are safe to share.</p>
 </details>
 
-<h3 id="p3-measure">Measure the route, and capture the spots on the way</h3>
-<p>On the route's page, or on the Photo spots page, press <b>Measure on a phone</b>, then put the phone in a mount and drive the route; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. You can start at home (nothing counts until your first Here), start at any instruction with <b>Start at</b> to measure part of the route again, and no signal is needed until you save.</p>
+<h3 id="p3-measure">Measure the course, and capture the spots on the way</h3>
+<p>On the course's page, or on the Photo spots page, press <b>Measure on a phone</b>, then put the phone in a mount and drive the course; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. You can start at home (nothing counts until your first Here), start at any instruction with <b>Start at</b> to measure part of the course again, and no signal is needed until you save.</p>
 <p>Photo spots come up between the instructions: one placed <b>Near</b> an instruction (in the spot's editor) comes up after it, and one that already has a position comes up when you're within about 300 m. <b>Spot P3 here</b> opens a capture: park where the photo is taken and the phone averages its GPS readings for up to 30 seconds, as Capture here does. You can take the spot's photo there too, or later. <b>Stops&hellip;</b> lists every spot, to capture any of them as you reach it.</p>
 <div class="phones">{{ phone('measure-photo.png', 'A photo spot is next') }}{{ phone('measure-capture.png', 'The capture, with the photo taken') }}</div>
 
 <h2 id="p4">4. Create the event <span class="stage">Draft</span></h2>
-<p>On <b>My Dashboard</b>, choose <b>+ New event</b>, pick the club and the route. A new event is a <b>draft</b>: only its organizers see it. Set the date and whether distances show in feet or meters, check the <b>Scoring rules</b> (how far a spot can score, the penalty for a missed spot, and which mark counts), and choose what to print.</p>
+<p>On <b>My Dashboard</b>, choose <b>+ New event</b>, pick the club and the course. A new event is a <b>draft</b>: only its organizers see it. Set the date and whether distances show in feet or meters, check the <b>Scoring rules</b> (how far a spot can score, the penalty for a missed spot, and which mark counts), and choose what to print.</p>
 {{ shot('event-draft.png', 'A draft photo rally event') }}
-<p><b>On paper too.</b> The route's print page, and the event's print list, also have a <b>photo sheet</b> (each photo numbered, with room for the team to write the instruction or mileage where they saw it) and a <b>photo answer key</b> for scoring. Use them for a rally run on paper, or as spares on the day.</p>
+<p><b>On paper too.</b> The course's print page, and the event's print list, also have a <b>photo sheet</b> (each photo numbered, with room for the team to write the instruction or mileage where they saw it) and a <b>photo answer key</b> for scoring. Use them for a rally run on paper, or as spares on the day.</p>
 {{ shot('photo-paper-sheet.png', 'The paper photo sheet') }}
 <p>When the setup is done, press <b>Open the event</b>.</p>
 
 <h2 id="p5">5. Open the event: teams and cards <span class="stage">Open</span></h2>
 <p>An open event leads with its teams. Add each team with its car number, and print a card per team with <b>Print team cards</b>: each card has the team's code and a QR code that joins it. Or turn on <b>Self sign-up</b> under Live settings and print the event's sign-up QR code; teams then enter their own car number and name.</p>
 {{ shot('event-teams.png', 'Teams on an open event, with the Add a team form') }}
-<p>Phones can join now, but they see only the event's name and date. The route and the photo spots stay hidden until the event is active, so nobody gets a head start. Helpers see the teams too, but not the route.</p>
+<p>Phones can join now, but they see only the event's name and date. The course and the photo spots stay hidden until the event is active, so nobody gets a head start. Helpers see the teams too, but not the course.</p>
 
 <h2 id="p6">6. Prove the course with a pre-run team</h2>
-<p>To check the spots before the day, switch on <b>Pre-run</b> for a team of your own. That team sees the route and the photo spots now and can mark them. Its marks show as <b>Test</b> on the live board and results, so you can see whether every spot scores as you expect.</p>
-<div class="note"><p>Found a spot that needs fixing? Change it on the Photo spots page and switch the event to the new version under <b>Route</b>. Test marks made on the old route are cleared.</p></div>
+<p>To check the spots before the day, switch on <b>Pre-run</b> for a team of your own. That team sees the course and the photo spots now and can mark them. Its marks show as <b>Test</b> on the live board and results, so you can see whether every spot scores as you expect.</p>
+<div class="note"><p>Found a spot that needs fixing? Change it on the Photo spots page and switch the event to the new version under <b>Course</b>. Test marks made on the old course are cleared.</p></div>
 
 <h2 id="p7">7. On the day: make it active and run it <span class="stage">Active</span></h2>
 <p>Press <b>Make active…</b>, which asks what to do with the test teams: delete them and their marks (usual), or keep the teams and delete only their marks.</p>
 {{ shot('event-make-active.png', 'Making the event active') }}
-<p>Every team now sees the route and photo spots. Event details, the route and the print list are locked; teams, live settings and scoring stay open. The <b>Live phase</b> switch at the top runs the day:</p>
+<p>Every team now sees the course and photo spots. Event details, the course and the print list are locked; teams, live settings and scoring stay open. The <b>Live phase</b> switch at the top runs the day:</p>
 <ul>
- <li><b>Viewing</b>: teams join and look over the route. Nothing is recorded.</li>
+ <li><b>Viewing</b>: teams join and look over the course. Nothing is recorded.</li>
  <li><b>Running</b>: teams mark spots.</li>
  <li><b>Scoring</b>: marking is off while you check the results.</li>
 </ul>
@@ -107,7 +107,7 @@
 <h2 id="p9">9. Check the results and close the event <span class="stage">Closed</span></h2>
 <p>Switch the live phase to <b>Scoring</b> when the last car is in, and open <b>Results</b>. Teams are ranked by their total; <b>Spots</b> shows any team's spot by spot. The <b>pin check</b> compares where teams marked each spot with its pin: when most teams sit off to one side, the pin is the likely culprit. Correct it for this event, and every result is worked out again.</p>
 {{ shot('results.png', 'Results and the pin check') }}
-<p>When the results are right, press <b>Close the event</b>. Teams now see the final results on their phones, and the event is read-only. <b>Reopen for scoring</b> goes back to fix a result; <b>Copy to a new event</b> starts next year's rally as a new draft.</p>
+<p>When the results are right, press <b>Close the event</b>. Teams now see the final results on their phones, and the event is read-only. <b>Reopen for scoring</b> goes back to fix a result; <b>Run this event again</b> starts next year's rally as a new draft.</p>
 {{ shot('event-closed.png', 'A closed event') }}
 
 <h2 id="p10">10. What the teams see</h2>

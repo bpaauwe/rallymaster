@@ -8,7 +8,7 @@
   <div class="rp-btns"><button type="button" class="small rp-choose">{{ 'Change photo' if route.photo else 'Choose photo' }}</button>
    <button type="button" class="small rp-remove"{% if not route.photo %} hidden{% endif %}>Remove photo</button>
    <input type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
-  <span class="rp-status hint" style="margin:0">{% if not route.photo %}No photo yet: the route shows a stand-in picture. {% endif %}A wide landscape photo works best (JPEG, PNG or WebP, up to 12 MB). Location data in the photo is removed.</span>
+  <span class="rp-status hint" style="margin:0">{% if not route.photo %}No photo yet: the course shows a stand-in picture. {% endif %}A wide landscape photo works best (JPEG, PNG or WebP, up to 12 MB). Location data in the photo is removed.</span>
  </div>
 </div>
 {% endmacro %}

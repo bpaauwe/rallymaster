@@ -26,7 +26,7 @@ import stopstore
 
 bp = Blueprint("bulk", __name__)
 
-ACTIONS = {"regions": "Set regions", "club": "Set the owning club", "visibility": "Set who can see them", "kind": "Change the route type",
+ACTIONS = {"regions": "Set regions", "club": "Set the owning club", "visibility": "Set who can see them", "kind": "Change the course type",
            "delete": "Delete", "owner": "Give them to another owner"}
 
 
@@ -56,7 +56,7 @@ def change_kind(r, kind):
     number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", r["id"])["n"] + 1
     stamp = db.now()
     vid = db.insert("route_versions", route_id=r["id"], number=number, text=text, extra_info=v["extra_info"],
-                    note=" ".join([f"Route type changed to {routeinfo.KIND_LABELS[kind]}."] + changes),
+                    note=" ".join([f"Course type changed to {routeinfo.KIND_LABELS[kind]}."] + changes),
                     created_by=g.user["id"],
                     created_at=stamp, **routeinfo.stats(kind, text))
     positions.copy_forward(v["id"], vid, convert.stop_kind_map(r["kind"], kind))
@@ -81,14 +81,14 @@ def bulk():
     ids = sorted({int(x) for x in f.getlist("route_ids") if x.isdigit()})
     action = f.get("action")
     if not ids:
-        flash("Tick one or more routes first.")
+        flash("Tick one or more courses first.")
         return redirect(back)
     if action not in ACTIONS:
-        flash("Choose what to do with the ticked routes.")
+        flash("Choose what to do with the ticked courses.")
         return redirect(back)
     site_admin = perms.is_site_admin(g.user)
     if action == "owner" and not site_admin:
-        flash("Only site admins can give routes to another owner.")
+        flash("Only site admins can give courses to another owner.")
         return redirect(back)
 
     # What to set, checked once
@@ -96,26 +96,26 @@ def bulk():
     if action == "club" and f.get("club_id"):
         club = db.one("SELECT * FROM clubs WHERE id = ?", f.get("club_id", type=int))
         if club is None or not (site_admin or perms.club_role(g.user, club["id"])):
-            flash("You can only give routes to a club you belong to.")
+            flash("You can only give courses to a club you belong to.")
             return redirect(back)
     vis = f.get("visibility")
     public_after = None
     if action == "visibility":
-        if vis not in ("private", "club", "public_after", "public"):
-            flash("Choose who can see the routes.")
+        if vis not in ("private", "public_after", "public"):
+            flash("Choose who can see the courses.")
             return redirect(back)
         if vis in ("public", "public_after") and not g.user["email_verified_at"]:
-            flash("Confirm your email address before making routes public.")
+            flash("Confirm your email address before making courses public.")
             return redirect(back)
         if vis == "public_after":
             try:
                 public_after = date.fromisoformat(f.get("public_after", "")).isoformat()
             except ValueError:
-                flash("Give the date the routes become public.")
+                flash("Give the date the courses become public.")
                 return redirect(back)
     kind = f.get("kind")
     if action == "kind" and kind not in routeinfo.KIND_LABELS:
-        flash("Choose the new route type.")
+        flash("Choose the new course type.")
         return redirect(back)
     region_ids, region_mode = [], f.get("region_mode", "add")
     if action == "regions":
@@ -175,7 +175,7 @@ def bulk():
                 skipped.append((name, f"it is already a {routeinfo.KIND_LABELS[kind]}"))
                 continue
             if used_by_event(rid):
-                skipped.append((name, "an event uses it: use Change route type on the event's page"))
+                skipped.append((name, "an event uses it: use Change course type on the event's page"))
                 continue
             if not plans.can_create_kind(g.user, kind):
                 skipped.append((name, f"a {routeinfo.KIND_LABELS[kind]} needs Premium"))
@@ -197,13 +197,13 @@ def bulk():
     what = {"regions": f"{have} {their} regions " + {"add": "added to", "replace": "set", "remove": "taken off"}.get(region_mode, "set"),
             "club": f"now belong{'s' if one else ''} to {club['name']}" if club else f"no longer belong{'s' if one else ''} to a club",
             "visibility": f"{have} {their} visibility set", "delete": f"{'was' if one else 'were'} deleted",
-            "kind": f"{are} now {'a ' if one else ''}{routeinfo.KIND_LABELS.get(kind, '')}{'' if one else ' routes'}",
+            "kind": f"{are} now {'a ' if one else ''}{routeinfo.KIND_LABELS.get(kind, '')}{'' if one else ' courses'}",
             "owner": f"now belong{'s' if one else ''} to {new_owner['name'] if new_owner else ''}"}[action]
     if done:
-        msg = f"{len(done)} route{'s' if len(done) != 1 else ''} {what}"
+        msg = f"{len(done)} course{'s' if len(done) != 1 else ''} {what}"
         if action == "kind":
             msg += (" (saved as a new version with the text converted, as Copy as… does; each version's note "
-                    "says what changed, and the previous one is in the route's history)")
+                    "says what changed, and the previous one is in the course's history)")
             if to_check:
                 msg += f". {to_check} of them have lines the new type can't read; open them in the editor to check"
         flash(msg + ".")

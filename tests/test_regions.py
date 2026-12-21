@@ -46,7 +46,7 @@ def test_regions_on_a_route_search_and_copy(app, client):
     assert "Northern California" in client().get("/?q=").get_data(as_text=True)          # on the route's row
     # Route details shows the picker with the route's regions; saving without the field leaves them
     ed = bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
-    assert "data-region-picker" in ed and f'name="region" value="{n_ca}"' in ed and "Suggest from the route" in ed
+    assert "data-region-picker" in ed and f'name="region" value="{n_ca}"' in ed and "Suggest from the course" in ed
     bob.post(f"/routes/{rid}/save", {"title": "Gold Country", "data": DRIVE, "action": "save", "visibility": "public"})
     assert [r["region_id"] for r in _links(app, rid)] == [n_ca]
     bob.post(f"/routes/{rid}/save", {"title": "Gold Country", "data": DRIVE, "action": "save", "visibility": "public",

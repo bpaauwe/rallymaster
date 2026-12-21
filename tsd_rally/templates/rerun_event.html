@@ -1,0 +1,44 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Run this event again - CarRallys{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / Run this event again</nav>
+<h1 style="margin:10px 0 6px">Run this event again</h1>
+<p class="muted" style="margin:0 0 18px;max-width:760px">A new event of your own from <b>{{ e.title }}</b>{% if club and not club.personal_user_id %} ({{ club.name }}){% endif %}: its course, its {{ kind_label if kind_label[:2] == 'TS' else kind_label|lower }}{% if route.kind != 'drive' %} with {{ 'its speeds and checkpoints' if route.kind == 'tsd' else 'its stops, positions and answer keys' }}{% endif %}, and its settings, in a copy that's yours to change. Its date, times, cover page, general instructions, logo, teams and results stay with it.</p>
+{% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+<form method="post" action="{{ url_for('events.rerun', eid=e.id) }}" class="card stack" id="rr-form" style="gap:16px;max-width:760px">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <div class="grid3">
+  <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the course name"></label>
+  <label class="f"><span>Run it for</span><select name="club_id" id="rr-club" data-paper="{{ paper_clubs|join(' ') }}">{% for value, label in org_clubs %}<option value="{{ value }}"{% if value == (f.club_id or '')|string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="f"><span>Date</span><input type="date" name="event_date" value="{{ f.event_date or '' }}"></label>
+  {% if route.kind == 'tsd' %}<label class="f"><span>Car zero time</span><input type="time" step="1" name="start_time" value="{{ f.start_time or '09:00:00' }}"></label>{% endif %}
+  <label class="f" id="rr-cars"><span>Number of cars</span><input type="number" name="car_count" min="1" value="{{ f.car_count or 20 }}"></label>
+ </div>
+ {% if choose %}<fieldset class="f" id="rr-run-on" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:6px">Run it on</legend>
+  <div class="row" style="gap:18px;flex-wrap:wrap">
+   <label class="row" style="gap:6px"><input type="radio" name="run_on" value="phones"{% if f.run_on != 'paper' %} checked{% endif %}> The teams' phones</label>
+   <label class="row" style="gap:6px"><input type="radio" name="run_on" value="paper"{% if f.run_on == 'paper' %} checked{% endif %}> Paper</label>
+  </div>
+ </fieldset>{% endif %}
+ <p class="muted small" id="rr-paper-note" hidden style="margin:0">Your own events run on paper on Free: details, cover page, print list, PDFs and share links, with no teams' phones. <a href="{{ url_for('about') }}#membership">Premium</a> runs them live.</p>
+ {% if live_only %}<p class="notice warn small" id="rr-live-only" hidden style="margin:0">A {{ kind_label|lower }} runs only on the teams' phones, so it can't be one of your own events on Free.</p>{% endif %}
+ <div class="row" style="gap:8px"><button class="primary">Create event</button><a class="btn" href="{{ url_for('events.event', eid=e.id) }}">Cancel</a></div>
+</form>
+<script>
+(function () {
+  const form = document.getElementById('rr-form'), club = document.getElementById('rr-club'),
+        runOn = document.getElementById('rr-run-on'), cars = document.getElementById('rr-cars'),
+        paperNote = document.getElementById('rr-paper-note'), liveOnly = document.getElementById('rr-live-only'),
+        paperClubs = (club.dataset.paper || '').split(' '), isLive = {{ 'true' if live else 'false' }};
+  function sync() {
+    const onlyPaper = paperClubs.includes(club.value),
+          paper = onlyPaper || (runOn && runOn.querySelector('input[value=paper]').checked);
+    if (runOn) runOn.hidden = onlyPaper;
+    paperNote.hidden = !onlyPaper;
+    if (liveOnly) liveOnly.hidden = !onlyPaper;
+    cars.hidden = isLive && !paper;
+  }
+  form.addEventListener('change', sync); sync();
+})();
+</script>
+{% endblock %}

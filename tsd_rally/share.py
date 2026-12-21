@@ -158,13 +158,13 @@ def send_share_email(kind, row, name, scope, to, link, message):
     sharer's address is in the text instead; RALLY_MAIL_SHARE_REPLY_TO=1 adds the Reply-To back."""
     sender = g.user["name"]
     if kind == "route":
-        what = f"the route {name}"
-        opens = "The link opens the route page, where you can view the route and download its sheets."
+        what = f"the course {name}"
+        opens = "The link opens the course page, where you can view the course and download its sheets."
     else:
         when = sheet.pretty_date(row["event_date"] or "")
         what = f"the event {name}" + (f" on {when}" if when else "")
         opens = f"The link opens the event page with: {SHARE_SCOPES[scope][0][0].lower() + SHARE_SCOPES[scope][0][1:]}."
-    body = f"Hello,\n\n{sender} sent you {what} from CarRallys, the club's rally route site.\n\n"
+    body = f"Hello,\n\n{sender} sent you {what} from CarRallys, the club's rally course site.\n\n"
     if message:
         body += f"Message from {sender}:\n{message}\n\n"
     body += (f"{link}\n\n{opens} You don't need an account.\n\n"
@@ -204,7 +204,7 @@ def open_link(token):
     ids = [i for i in (session.get("shares") or []) if isinstance(i, int) and i != link["id"]]
     session["shares"] = (ids + [link["id"]])[-SESSION_LIMIT:]
     if link["by_name"] and not (g.user and g.user["id"] == link["created_by"]):
-        flash(f"{link['by_name']} shared this {link['kind']} with you.")
+        flash(f"{link['by_name']} shared this {'course' if link['kind'] == 'route' else link['kind']} with you.")
     if link["kind"] == "route":
         return redirect(url_for("library.route_page", rid=link["target_id"]))
     return redirect(url_for("share.shared_event", eid=link["target_id"]))

@@ -6,7 +6,7 @@
 {% macro node(n) %}
 <li id="rg-{{ n.id }}"><details{% if n.id in opened %} open{% endif %}>
  <summary><span class="rga-name">{{ n.name }}</span><span class="badge plain">{{ LEVELS[n.level - 1] }}</span>
-  <span class="small muted">{{ counts.get(n.id, 0) }} route{{ '' if counts.get(n.id, 0) == 1 else 's' }}{% if n.children %} · {{ n.children|length }} inside{% endif %}{% if not n.box and not n.children %} · no map box{% endif %}</span></summary>
+  <span class="small muted">{{ counts.get(n.id, 0) }} course{{ '' if counts.get(n.id, 0) == 1 else 's' }}{% if n.children %} · {{ n.children|length }} inside{% endif %}{% if not n.box and not n.children %} · no map box{% endif %}</span></summary>
  <div class="rga-body">
   <form method="post" action="{{ url_for('admin.region_change') }}" class="rga-edit">{{ hidden() }}
    <input type="hidden" name="action" value="save"><input type="hidden" name="id" value="{{ n.id }}">
@@ -34,7 +34,7 @@
 <section class="card">
  <div class="row between base"><h2>Regions <span class="lt-count">{{ total }}</span></h2>
   <span class="small muted">Continent › country › region › subregion</span></div>
- <p class="small muted" style="margin:4px 0 14px">Route editors tick these in Route details, and the route library searches by them. Open a region to rename it, change its order (lower comes first), set its map box or add one inside it. A <b>map box</b> is optional: it's used only to suggest regions from a route's positions, and each position goes to the smallest box it's in.</p>
+ <p class="small muted" style="margin:4px 0 14px">Course editors tick these in Course details, and the course library searches by them. Open a region to rename it, change its order (lower comes first), set its map box or add one inside it. A <b>map box</b> is optional: it's used only to suggest regions from a course's positions, and each position goes to the smallest box it's in.</p>
  <ul class="rga-tree rga-top">{% for n in tree %}{{ node(n) }}{% endfor %}</ul>
  <form method="post" action="{{ url_for('admin.region_change') }}" class="rga-add rga-new">{{ hidden() }}
   <input type="hidden" name="action" value="add">

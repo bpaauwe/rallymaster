@@ -40,30 +40,76 @@
     {% if dedit %}<div><button class="primary">Save event details</button></div>{% endif %}
    </form>
    {% if live %}<p class="tiny muted" id="cars-note" style="margin:10px 0 0">A live event's number of cars is its number of teams, so the print copies follow as teams are added.</p>{% endif %}
+   {% if run_on %}
+   <form method="post" action="{{ url_for('events.run_on', eid=e.id) }}" class="row" id="run-on" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <b>Runs on</b>
+    {% if run_on.can_switch %}
+    <label class="row" style="gap:6px"><input type="radio" name="run_on" value="phones"{% if not run_on.paper %} checked{% endif %}> {{ run_on.phones_label }}</label>
+    <label class="row" style="gap:6px"><input type="radio" name="run_on" value="paper"{% if run_on.paper %} checked{% endif %}> Paper</label>
+    <button class="small">Change</button>
+    {% else %}<span>{{ 'Paper' if run_on.paper else run_on.phones_label }}</span>{% endif %}
+    {% if run_on.paper %}<span class="small muted" style="flex-basis:100%">No teams join on phones: print the sheets for each car from the print list, and share them with a link.</span>{% endif %}
+    {% if run_on.why %}<span class="small muted" style="flex-basis:100%">{{ run_on.why }}</span>{% endif %}
+   </form>
+   {% endif %}
    </div>
   </details>
+{% endmacro %}
+{% macro sec_audience(open=false) %}{% if can_edit %}
+  <details class="card fold" id="audience"{% if open %} open{% endif %}>
+   <summary><h2>Who can see it</h2><span class="peek">{{ aud.label }}{% if aud.vis == 'clubs' %}: {{ aud.shared|map(attribute='name')|join(', ') or 'no clubs yet' }}{% endif %}</span></summary>
+   <div class="fold-body">
+   <form method="post" action="{{ url_for('events.audience_settings', eid=e.id) }}" class="stack" style="gap:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset class="stack" style="gap:6px;border:0;padding:0;margin:0">
+     <label class="row" style="gap:8px"><input type="radio" name="visibility" value="private"{% if aud.vis == 'private' %} checked{% endif %}> <span><b>Private</b> <span class="muted small">Its organizers and helpers, and anyone you send a share link</span></span></label>
+     <label class="row" style="gap:8px"><input type="radio" name="visibility" value="clubs"{% if aud.vis == 'clubs' %} checked{% endif %}> <span><b>Shared with clubs</b> <span class="muted small">Their members see it; their admins also see the results</span></span></label>
+     {% if aud.choices %}<div class="row" style="gap:6px 14px;flex-wrap:wrap;margin-left:26px">{% for c in aud.choices %}<label class="row small" style="gap:6px"><input type="checkbox" name="club" value="{{ c.id }}"{% if c.id in aud.shared_ids %} checked{% endif %}> {{ c.name }}</label>{% endfor %}</div>{% endif %}
+     <label class="row" style="gap:8px"><input type="radio" name="visibility" value="public"{% if aud.vis == 'public' %} checked{% endif %}> <span><b>Public</b> <span class="muted small">Anyone; results stay with you and the teams</span></span></label>
+    </fieldset>
+    <label style="display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;font-weight:400"><input type="checkbox" name="allow_rerun" value="1"{% if e.allow_rerun %} checked{% endif %} style="margin-top:3px">
+     <span><b>Let others run this event again</b> <span class="muted small">Once it closes, members who can see it may start an event of their own from it, with its {{ 'speeds and checkpoints' if route.kind == 'tsd' else 'stops' if route.kind != 'drive' else 'course' }}{{ ', answer keys and positions' if route.kind in ('photo', 'hunt', 'poker', 'markers', 'trail') else '' }}. Not for a private event.</span></span></label>
+    <label class="f"><span>Announcement <span class="muted" style="font-weight:400">(optional)</span></span><textarea name="announcement" rows="3" placeholder="What it is, who it's for, how to sign up">{{ e.announcement or '' }}</textarea></label>
+    <p class="hint" style="margin:0">Until the event closes, they see only its announcement: title, date, type, club, these words and where it starts. Once it closes they see its participant documents; members also see a public event's rally master sheet and answer keys. A draft isn't announced.</p>
+    <p style="margin:0"><button class="primary small">Save</button></p>
+   </form></div>
+  </details>{% endif %}
 {% endmacro %}
 
 {% macro sec_route(open=false) %}
   <details class="card fold" id="route"{% if open %} open{% endif %}>
-   <summary><h2>Route</h2>{{ lock() }}<span class="peek">{{ route.name }} · version {{ route.version_number }}{% if latest.number > route.version_number and not stage.locked %} · <strong>version {{ latest.number }} is available</strong>{% endif %}{% if live and live.n_tests %} · changing it clears test {{ 'answers' if live.kind == 'hunt' else 'marks' }}{% endif %}</span></summary>
+   <summary><h2>Course</h2>{{ lock() }}<span class="peek">{{ route.name }} · version {{ route.version_number }}{% if latest.number > route.version_number and not stage.locked %} · <strong>version {{ latest.number }} is available</strong>{% endif %}{% if live and live.n_tests %} · changing it clears test {{ 'answers' if live.kind == 'hunt' else 'marks' }}{% endif %}</span></summary>
    <div class="stack fold-body" style="gap:12px">
    <div class="row" style="gap:6px 18px"><strong>{{ route.name }}</strong><span>version {{ route.version_number }}</span><span>{{ kind_label }}</span>
-    <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id, event=e.id) }}">View route</a>
-     <a href="{{ url_for('library.edit_route', rid=route.id, event=e.id) }}">Edit route</a>
+    <span class="row small" style="gap:8px"><a href="{{ url_for('library.route_page', rid=route.id, event=e.id) }}">View course</a>
+     {% if route_edit %}<a href="{{ url_for('library.edit_route', rid=route.id, event=e.id) }}">Edit course</a>{% if route.kind == 'tsd' %} · <a href="{{ url_for('library.table_view', rid=route.id) }}">Table</a>{% endif %}{% endif %}
      {% if route.kind == 'tsd' %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}" title="Each out point and checkpoint with its mileage, position and Richta checkpoint type">Checkpoints (CSV, for Richta)</a>{% endif %}</span></div>
    {% if latest.number > route.version_number %}<div class="notice row between">
     <span><strong>Version {{ latest.number }} is available</strong>{% if latest.note %} · "{{ latest.note }}"{% endif %} · {{ latest.created_at[:10] }}</span>
     {% if redit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
      <button class="small primary" name="action" value="latest">Use version {{ latest.number }}</button></form>{% endif %}</div>{% endif %}
-   <span class="tiny muted">The event stays on the version it uses until you switch, so route edits never surprise you on the day.</span>
-   {% if redit %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}" class="row" style="gap:8px">
+   {% if publishable %}<div class="notice row between"><span><strong>The event has run.</strong> "{{ publishable.name }}" is {{ 'private' if publishable.visibility == 'private' else 'not public yet' }}: make the course public so others can find it, and see this event ran on it.</span>
+    <form method="post" action="{{ url_for('events.publish_course', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small primary">Make the course public</button></form></div>{% endif %}
+   {% if own_copy %}<p class="small" style="margin:0">This event has <b>its own copy</b>{% if source %} of <a href="{{ url_for('library.route_page', rid=source.id) }}">{{ source.name }}</a>{% endif %}: changes made here are this event's only. Its roads (instructions, mileages, positions) are the course's{% if can_edit and not stage.locked %}; to change them for this event, a different lunch stop or a detour, make them a course of your own{% endif %}.</p>
+   {% if can_edit and not stage.locked %}<form method="post" action="{{ url_for('events.change_roads', eid=e.id) }}" onsubmit="return confirm('Make this event\'s course a course of your own, based on the original? The event moves to it, and you can change its roads.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small">Change the roads</button></form>{% endif %}
+   {% if source_update %}<div class="notice row between">
+    <span><strong>{{ source.name }} has changed its course (version {{ source_update.number }})</strong>{% if source_update.note %} · "{{ source_update.note }}"{% endif %} · {{ source_update.created_at[:10] }}<br><span class="tiny muted">Taking it changes this event's instructions and mileages to match; the event's own {% if route.kind == 'tsd' %}speeds, sections, checkpoints and notes{% else %}stops and their positions{% endif %} stay as they are.</span></span>
+    {% if can_edit and not stage.locked %}<form method="post" action="{{ url_for('events.take_source_update', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <button class="small primary">Use the new course</button></form>{% endif %}</div>{% endif %}
+   {% elif as_published and can_edit %}<div class="notice stack" style="gap:8px">
+    <span>This event uses <b>{{ route.name }}</b> as it was published{% if route.visibility == 'private' %} (you can't edit it){% endif %}. To change anything for this event (its {% if route.kind == 'tsd' %}checkpoints{% elif route.kind == 'drive' %}instructions{% else %}stops{% endif %}, instructions or positions), make the event its own copy. {{ route.name }} itself isn't changed.</span>
+    {% if not stage.locked %}<form method="post" action="{{ url_for('events.own_copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small primary">Make this event's own copy</button></form>{% endif %}</div>
+   {% endif %}
+   <span class="tiny muted">The event stays on the version it uses until you switch, so course edits never surprise you on the day.</span>
+   {% if redit and other_routes %}<form method="post" action="{{ url_for('events.change_route', eid=e.id) }}" class="row" style="gap:8px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="vh" for="other-route">Choose a different route</label>
+    <label class="vh" for="other-route">Choose a different course</label>
     <select id="other-route" name="route_id">{% for r in other_routes %}<option value="{{ r.id }}"{% if r.id == route.id %} selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
-    <button class="small" name="action" value="change">Use this route</button></form>
-   <span class="small">Need a different kind of event? <a href="{{ url_for('events.route_type', eid=e.id) }}">Change route type…</a>
-    <span class="muted">(change this route, or copy it as the new type for this event)</span></span>{% endif %}
+    <button class="small" name="action" value="change">Use this course</button></form>{% endif %}
+   {% if redit %}
+   <span class="small">Need a different kind of event? <a href="{{ url_for('events.route_type', eid=e.id) }}">Change course type…</a>
+    <span class="muted">(change this course, or copy it as the new type for this event)</span></span>{% endif %}
    
    </div>
   </details>
@@ -90,9 +136,9 @@
      <div class="epl-what"><strong>{{ label(d.kind) }}</strong><span class="small muted">
       {% if d.kind == 'cover' %}{% if d.document_id %}Attached PDF: {{ d.doc_name }}{% else %}Written below: welcome, schedule, contacts and supplemental instructions{% endif %}
       {% elif d.kind == 'general_instructions' %}Definitions and rules entrants read before the start
-      {% elif d.kind == 'participant' %}The route instructions, version {{ route.version_number }}
+      {% elif d.kind == 'participant' %}The course instructions, version {{ route.version_number }}
       {% elif d.kind == 'master' %}Perfect times and out times for the organizers
-      {% elif d.kind == 'info' %}{% if route.version_extra.strip() %}The route's additional information: question answers and the like{% else %}This route has no additional information{% endif %}
+      {% elif d.kind == 'info' %}{% if route.version_extra.strip() %}The course's additional information: question answers and the like{% else %}This course has no additional information{% endif %}
       {% elif d.kind in paper_about %}Paper backup. {{ paper_about[d.kind] }}
       {% else %}Blank mileage cells for a check run{% endif %}</span>
       {% if d.kind == 'cover' and pedit %}<span class="epl-how">
@@ -185,10 +231,10 @@
   <form method="post" action="{{ url_for('drive_mode.change', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    <button class="primary" name="action" value="make">Make the drive link</button></form>
   {% else %}<p class="small muted" style="margin:0">An organizer can make the drive link.</p>{% endif %}
-  <div class="notice small" style="margin:0"><b>{{ drive.placed }} of {{ drive.n }} instructions have a position</b>{% if drive.track %}, and the route has a line from a measuring drive{% endif %}.
+  <div class="notice small" style="margin:0"><b>{{ drive.placed }} of {{ drive.n }} instructions have a position</b>{% if drive.track %}, and the course has a line from a measuring drive{% endif %}.
    Instructions without a position are spoken by mileage.
-   {% if drive.can_edit %}<a href="{{ url_for('drive_positions.page', rid=drive.rid) }}">Positions…</a> · <a href="{{ url_for('drive_positions.measure', rid=drive.rid) }}">Measure on a phone</a>
-   <br><span class="muted">Positions and measured mileages are saved as a new version of the route: use that version for the event to hear them.</span>{% endif %}</div>
+   {% if drive.can_edit and route_edit %}<a href="{{ url_for('drive_positions.page', rid=drive.rid) }}">Positions…</a> · <a href="{{ url_for('drive_positions.measure', rid=drive.rid) }}">Measure on a phone</a>
+   <br><span class="muted">Positions and measured mileages are saved as a new version of the course: use that version for the event to hear them.</span>{% endif %}</div>
  </div>
 </details>{% endif %}
 {% endmacro %}
@@ -197,7 +243,8 @@
 {% if timing %}{% set tm = timing %}{% set sc = tm.scoring %}<details class="card fold" id="timing"{% if open %} open{% endif %}>
  <summary><h2>Timing and scoring</h2><span class="peek">{{ 'by CarRallys' if tm.timing == 'app' else 'by Richta' }}</span></summary>
  <div class="stack fold-body" style="gap:12px">
-  {% if tm.can_edit and tm.can_switch %}
+  {% if tm.paper %}<p class="small muted" style="margin:0">This event runs on paper: it's timed with Richta.{% if run_on and run_on.why %} {{ run_on.why }}{% endif %}</p>
+  {% elif tm.can_edit and tm.can_switch %}
   <form method="post" action="{{ url_for('tsd_live.save', eid=e.id) }}" class="row" style="gap:10px;flex-wrap:wrap;align-items:center"
         onsubmit="return confirm(this.timing.value === 'app' ? 'Time this event with CarRallys? Teams join on their phones, which time each car at the checkpoints.' : 'Time this event with Richta? The phones stop timing; anything they recorded is kept, in case you switch back.')">
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="switch">
@@ -238,9 +285,9 @@
       <form method="post" action="{{ url_for('tsd_live.make_czt', eid=e.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="line" value="{{ c.line }}"><button style="background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit">Make it CZT +{{ '%g'|format(c.czt_fix) }}</button></form>{% endif %}
       {% else %}It's before the car zero time.{% endif %}</div>{% endif %}</td>
      <td>{{ c.message }}</td><td>{% if c.where %}<span style="color:var(--ok);font-weight:600">✓</span>{% else %}<span style="color:var(--warn);font-weight:600">none</span>{% endif %}</td></tr>{% endfor %}</table></div>
-   {% else %}<p class="small muted" style="margin:0">The route has no out points or checkpoints.</p>{% endif %}
-   <p class="small" style="margin:6px 0 0">{% if tm.can_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}">Checkpoints (CSV, for Richta)</a>
-    {% if tm.timing == 'app' and tm.missing %}<br><span class="muted">Positions are saved as a new version of the route: use that version for the event.</span>{% endif %}</p>
+   {% else %}<p class="small muted" style="margin:0">The course has no out points or checkpoints.</p>{% endif %}
+   <p class="small" style="margin:6px 0 0">{% if tm.can_edit and route_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}">Checkpoints (CSV, for Richta)</a>
+    {% if tm.timing == 'app' and tm.missing %}<br><span class="muted">Positions are saved as a new version of the course: use that version for the event.</span>{% endif %}</p>
   </div>
   {% if tm.timing == 'app' and tm.can_edit %}
    <p class="small" style="margin:0"><a href="{{ url_for('tsd_report.page', eid=e.id) }}"><b>Checkpoint positions report</b></a> &middot;
@@ -271,7 +318,7 @@
     <p style="margin:0" id="area-size">A rectangle <b>{{ ar.width }} by {{ ar.height }}</b> around the <b>{{ ar.shape.n }} {{ ar.stop_word }}{{ 's' if ar.shape.n != 1 }}</b> with a position, with a <b>{{ "%g"|format(ar.margin) }} {{ ar.unit }}</b> margin.</p>
     <label class="row" style="gap:8px;flex-wrap:nowrap"><b>Margin</b> <input type="number" name="margin" id="area-margin" step="0.25" min="{{ ar.min }}" max="{{ ar.max }}" value="{{ "%g"|format(ar.margin) }}" style="width:90px"{{ aro }}> {{ ar.unit }}</label>
     <span class="tiny muted" style="margin-top:-6px">Past the outermost {{ ar.stop_word }}s on every side, {{ "%g"|format(ar.min) }} to {{ "%g"|format(ar.max) }} {{ ar.unit }}. Leave room for wrong turns and for parking near a {{ ar.stop_word }} on the edge.</span>
-    <span class="tiny muted">The dotted rectangle just holds the {{ ar.stop_word }}s; the dashed one, with the margin, is where teams are warned. It follows the route's {{ ar.stop_word }}s, and is fixed once the event is active. Phones send their position only while the event runs, and only organizers see it.</span>
+    <span class="tiny muted">The dotted rectangle just holds the {{ ar.stop_word }}s; the dashed one, with the margin, is where teams are warned. It follows the course's {{ ar.stop_word }}s, and is fixed once the event is active. Phones send their position only while the event runs, and only organizers see it.</span>
    </div>
   </div>
   {% else %}<p class="small muted" style="margin:0">Give at least two {{ ar.stop_word }}s a position to use an event area.</p>{% endif %}
@@ -457,7 +504,7 @@
    {% if stage.status == 'open' %}<label class="small"><input type="checkbox" name="prerun" value="1"> May pre-run</label>{% endif %}
    <button class="primary" name="action" value="add">Add team</button></div>
  </form>{% endif %}
- {% if stage.status == 'open' %}<div class="note-box"><b>Pre-run teams</b> see the route and {{ 'photo spots' if live.photo else 'questions' if live.kind == 'hunt' else 'stops' }} now and can {{ 'answer' if live.kind == 'hunt' else 'mark' }} them; their results show as Test on the live board and results. Other teams see only the name and date until the event is active. To run a team again, use <b>Edit</b> to clear its test results.
+ {% if stage.status == 'open' %}<div class="note-box"><b>Pre-run teams</b> see the course and {{ 'photo spots' if live.photo else 'questions' if live.kind == 'hunt' else 'stops' }} now and can {{ 'answer' if live.kind == 'hunt' else 'mark' }} them; their results show as Test on the live board and results. Other teams see only the name and date until the event is active. To run a team again, use <b>Edit</b> to clear its test results.
   {% if tedit and live.test_marks %}<form method="post" action="{{ url_for('live.save_team', eid=e.id) }}" style="margin-top:6px" onsubmit="return confirm('Clear every pre-run team\'s test results?')">
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small" name="action" value="clear_all_tests">Clear all test results ({{ live.test_marks }})</button></form>{% endif %}</div>{% endif %}
  </div>
@@ -482,8 +529,8 @@
   {% if live.poker and can_edit %}<a href="{{ url_for('poker.stop_codes', eid=e.id) }}"><b>Stop QR codes</b><span>Print one for each staffed stop</span></a>{% endif %}
   {% if live.results and stage.status != 'draft' %}<a href="{{ url_for('photo.results', eid=e.id) }}"><b>Results{% if test %} (test){% endif %}</b><span>{% if stage.status == 'closed' %}Final: teams can see them{% elif test %}From the pre-run teams{% else %}Provisional until the event is closed{% endif %}</span></a>{% endif %}
   {% if live.kind == 'hunt' and can_edit %}<a href="{{ url_for('qa.grading', eid=e.id) }}"><b>Grading</b><span>{% if live.qa_pending %}{{ live.qa_pending }} answer{{ 's' if live.qa_pending != 1 }} to grade{% else %}Nothing waiting to be graded{% endif %}</span></a>{% endif %}
-  {% if live.kind == 'tsd' and live.can_edit_route and stage.status in ('draft', 'open', 'active') %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id, event=e.id) }}"><b>Checkpoints</b><span>Edit the route's checkpoints and out points{% if stage.status != 'active' %}, on a phone at the places{% endif %}</span></a>{% endif %}
-  {% set ed = stop_editor(live.kind) %}{% if ed and live.can_edit_route and stage.status in ('draft', 'open', 'active') %}<a href="{{ url_for(ed.endpoint, rid=route.id, event=e.id) }}"><b>{{ ed.title }}</b><span>Edit the route's {{ ed.noun }}{% if stage.status != 'active' %}, on a phone at the places{% endif %}</span></a>{% endif %}
+  {% if live.kind == 'tsd' and live.can_edit_route and stage.status in ('draft', 'open', 'active') %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id, event=e.id) }}"><b>Checkpoints</b><span>Edit the course's checkpoints and out points{% if stage.status != 'active' %}, on a phone at the places{% endif %}</span></a>{% endif %}
+  {% set ed = stop_editor(live.kind) %}{% if ed and live.can_edit_route and stage.status in ('draft', 'open', 'active') %}<a href="{{ url_for(ed.endpoint, rid=route.id, event=e.id) }}"><b>{{ ed.title }}</b><span>Edit the course's {{ ed.noun }}{% if stage.status != 'active' %}, on a phone at the places{% endif %}</span></a>{% endif %}
  </div>
 {% endmacro %}
 
@@ -508,10 +555,10 @@
  <div class="stack" style="gap:6px">
   <div class="row" style="gap:10px"><h1>{{ e.title }}</h1>
    <span class="badge {{ stage.badge }}">{{ stage.label }}{% if stage.status == 'active' and live %} · {{ live.phases[live.phase] }}{% endif %}</span></div>
-  <span class="muted">{{ pretty_date or 'No date yet' }} · <a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> · {{ kind_label }} · you are {{ {'admin': 'a club admin', 'organizer': 'an organizer', 'helper': 'a helper'}[role] }}</span>
+  <span class="muted">{{ pretty_date or 'No date yet' }} · {% if club.personal_user_id %}{{ 'Your own event' if club.personal_user_id == g.user.id else 'A personal event' }}{% else %}<a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a>{% endif %} · {{ kind_label }}{% if live is none and run_on and run_on.paper %} on paper{% endif %}{% if based_on %} · based on {% if based_on.url %}<a href="{{ based_on.url }}">{{ based_on.title }}</a>{% else %}{{ based_on.title }}{% endif %}{% if based_on.when %}, {{ based_on.when }}{% endif %}{% endif %}{% if not (club.personal_user_id == g.user.id) %} · you are {{ {'admin': 'a club admin', 'organizer': 'an organizer', 'helper': 'a helper'}[role] }}{% endif %}</span>
  </div>
  {% if can_edit %}<div class="row" style="gap:8px"><a class="btn" href="{{ url_for('share.share_page', kind='event', tid=e.id) }}">Share</a>
- <form method="post" action="{{ url_for('events.copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Copy to a new event</button></form>
+ <form method="post" action="{{ url_for('events.copy', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button title="A new draft with this event's course, layer, rules and print list, and no teams">Run this event again</button></form>
  <form method="post" action="{{ url_for('events.delete', eid=e.id) }}" onsubmit="return confirm('Delete this event? The route is not affected.')">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Delete event</button></form></div>{% endif %}
 </div>
@@ -523,26 +570,26 @@
 <div class="cols">
  <div class="main stack" style="gap:14px">
  {% if latest.number > route.version_number and redit %}<div class="notice row between" id="newer-version" role="status">
-  <span><strong>The route has a newer version.</strong> This event uses version {{ route.version_number }}; version {{ latest.number }} was saved {{ latest.created_at[:10] }}{% if latest.note %} ("{{ latest.note }}"){% endif %}.
+  <span><strong>The course has a newer version.</strong> This event uses version {{ route.version_number }}; version {{ latest.number }} was saved {{ latest.created_at[:10] }}{% if latest.note %} ("{{ latest.note }}"){% endif %}.
    {% if live and live.n_tests %}Switching clears pre-run teams' test results.{% endif %}</span>
   <form method="post" action="{{ url_for('events.change_route', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    <button class="primary small" name="action" value="latest">Use version {{ latest.number }}</button></form></div>{% endif %}
  {% set st = stage.status %}
  {% if not stage.content %}
   {# a helper before the event is active: the name, date and teams only #}
-  <div class="notice">You're a helper for this event. Its route, photos, live board and print list open to you when the event is active.</div>
+  <div class="notice">You're a helper for this event. Its course, photos, live board and print list open to you when the event is active.</div>
   {% if live %}{{ sec_teams(true) }}{% endif %}
  {% elif st == 'draft' %}
-  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_timing(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_area() }}{{ sec_drive() }}{{ sec_print() }}
+  {% if live %}{{ sec_links() }}{% endif %}{{ sec_details(true) }}{{ sec_audience() }}{{ sec_timing(true) }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_area() }}{{ sec_drive() }}{{ sec_print() }}
  {% elif st == 'open' %}
-  {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_timing() }}{{ sec_live(true) }}{{ sec_area() }}{{ sec_details() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
-  {% else %}{{ sec_details(true) }}{{ sec_timing(true) }}{{ sec_drive(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
+  {% if live %}{{ sec_links(test=true) }}{{ sec_teams(true) }}{{ sec_timing() }}{{ sec_live(true) }}{{ sec_area() }}{{ sec_details() }}{{ sec_audience() }}{{ sec_route() }}{{ sec_scoring() }}{{ sec_print() }}
+  {% else %}{{ sec_details(true) }}{{ sec_audience() }}{{ sec_timing(true) }}{{ sec_drive(true) }}{{ sec_route() }}{{ sec_print() }}{% endif %}
  {% elif st == 'active' %}
-  {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_timing() }}{{ sec_area() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_route() }}
-  {% else %}{{ sec_print(true) }}{{ sec_timing() }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+  {% if live %}{{ sec_phase() }}{{ sec_links() }}{{ sec_teams(true) }}{{ sec_live() }}{{ sec_timing() }}{{ sec_area() }}{{ sec_scoring() }}{{ sec_print() }}{{ sec_details() }}{{ sec_audience() }}{{ sec_route() }}
+  {% else %}{{ sec_print(true) }}{{ sec_timing() }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_audience() }}{{ sec_route() }}{% endif %}
  {% else %}
-  {% if live %}{{ sec_results() }}{% if results is none %}{{ sec_links() }}{% endif %}{{ sec_print() }}{{ sec_timing() }}{{ sec_details() }}{{ sec_teams() }}{{ sec_route() }}
-  {% else %}{{ sec_print(true) }}{{ sec_timing() }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_route() }}{% endif %}
+  {% if live %}{{ sec_results() }}{% if results is none %}{{ sec_links() }}{% endif %}{{ sec_print() }}{{ sec_timing() }}{{ sec_details() }}{{ sec_audience() }}{{ sec_teams() }}{{ sec_route() }}
+  {% else %}{{ sec_print(true) }}{{ sec_timing() }}{{ sec_drive(true) }}{{ sec_details() }}{{ sec_audience() }}{{ sec_route() }}{% endif %}
  {% endif %}
  </div>
 
@@ -558,15 +605,15 @@
     <label class="vh" for="org-email">Email</label><input id="org-email" type="email" name="email" placeholder="Email of an account" required>
     <div class="row" style="gap:8px"><select name="role" aria-label="Role"><option value="organizer">Organizer</option><option value="helper">Helper</option></select><button class="small">Add</button></div>
    </form>{% endif %}
-   <span class="tiny muted">Organizers edit the event; the club's admins can too. Helpers see it once it's open: the name, date and teams, and the route, board and print list once it's active.</span>
+   <span class="tiny muted">Organizers edit the event; the club's admins can too. Helpers see it once it's open: the name, date and teams, and the course, board and print list once it's active.</span>
   </section>
   <section class="card stack" style="gap:8px">
    <h2 style="margin:0">Who sees this event</h2>
-   <span>Only its organizers and helpers, and the club's admins. Events are never public.{% if stage.status in ('open', 'active') %} While it's {{ stage.label|lower }}, the route is hidden from everyone but its editors and this event's organizers.{% endif %}</span>
+   <span>Its organizers and helpers{% if not club.personal_user_id %}, and the club's admins{% endif %}{% if aud.vis == 'public' %}, and anyone: before it closes, only its announcement{% elif aud.vis == 'clubs' %}, and the members of the clubs it's shared with: before it closes, only its announcement{% endif %}. Set it in <a href="#audience">Who can see it</a>.</span>
   </section>
   {% if route.visibility == 'public_after' %}<section class="card stack" style="gap:8px">
    <h2 style="margin:0">After the event</h2>
-   <span>The route is set to <strong>Public after the event</strong>{% if route.public_after %} and becomes public on {{ route.public_after }}{% endif %}. The date moves later if a later event uses it.</span>
+   <span>The course is set to <strong>Public after the event</strong>{% if route.public_after %} and becomes public on {{ route.public_after }}{% endif %}. The date moves later if a later event uses it.</span>
   </section>{% endif %}
   </aside>
 </div>

@@ -7,17 +7,17 @@
   const out = box.querySelector('[data-sugs]'), btn = box.querySelector('[data-suggest]');
   const chosen = () => [...picker.querySelectorAll('[data-inputs] input')].map(i => i.value);
   btn.addEventListener('click', async () => {
-    btn.disabled = true; out.textContent = 'Looking at the route…';
+    btn.disabled = true; out.textContent = 'Looking at the course…';
     try {
       const q = new URLSearchParams(chosen().map(v => ['have', v]));
       const res = await fetch(box.dataset.suggestUrl + '?' + q, { credentials: 'same-origin' });
       const j = await res.json();
       out.replaceChildren();
       if (!j.ok) { out.textContent = j.error || 'No suggestions.'; return; }
-      if (!j.suggestions.length) { out.textContent = j.note || 'Nothing to add: the regions ticked already cover the route.'; return; }
+      if (!j.suggestions.length) { out.textContent = j.note || 'Nothing to add: the regions ticked already cover the course.'; return; }
       j.suggestions.forEach(s => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'rg-sug';
-        b.textContent = '+ ' + s.name; b.title = s.path.join(' › ') + ' · ' + Math.round(s.share * 100) + '% of the route';
+        b.textContent = '+ ' + s.name; b.title = s.path.join(' › ') + ' · ' + Math.round(s.share * 100) + '% of the course';
         b.addEventListener('click', () => { picker.dispatchEvent(new CustomEvent('rgp:add', { detail: s.id })); b.remove(); });
         out.append(b);
       });

@@ -24,6 +24,12 @@ they're used, Explore with regions, route pages with photos, the Create page, a 
 sheet, Download PDF, printing straight to the print dialog), My Dashboard, plans (Free, Premium and
 Club accounts with levels and seats, chosen at sign-up), profile pictures and My account, paper
 photo, Q&A and poker rally sheets, the checkpoint positions report for TSD events, and every
-tutorial retaken.
+tutorial retaken. 1.5.0 separates courses from events: "course" for the roads everywhere on the site;
+an event's own copy of a published course, with newer courses offered to it; courses split from what
+an event lays on them, with a Course view and a Table editor for TSD rallies; event visibility
+(private, shared with clubs, public) with announcements; public courses locked to road changes with a
+note; Run this course (as published, or just the roads as any type); events on paper (every member's
+own events on Free); Run this event again, for others too when its organizer allows; and derived
+courses, listed as variations of their original. The editor without an account is retired.
 """
-VERSION = "1.4.0"
+VERSION = "1.5.0"

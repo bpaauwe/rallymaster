@@ -34,9 +34,9 @@ def test_upload_shows_everywhere_without_location(app, client):
         assert resp.status_code == 200 and im.width == width and not im.getexif()     # no GPS, no camera
         assert "public" in resp.headers["Cache-Control"]
     page = client().get(f"/routes/{rid}").get_data(as_text=True)
-    assert f'src="{r["large"]}"' in page and "Route photo</h2>" not in page            # visitors: no control
+    assert f'src="{r["large"]}"' in page and "Course photo</h2>" not in page            # visitors: no control
     assert f'src="{r["small"]}"' in client().get("/").get_data(as_text=True)         # the featured card
-    assert "Route photo</h2>" in bob.get(f"/routes/{rid}").get_data(as_text=True)
+    assert "Course photo</h2>" in bob.get(f"/routes/{rid}").get_data(as_text=True)
     assert 'class="rp"' in bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
 
 

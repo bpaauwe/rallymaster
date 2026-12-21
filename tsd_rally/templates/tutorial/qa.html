@@ -4,12 +4,12 @@
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Q&amp;A rally: from questions to results</h1>
-<p>In a Q&amp;A rally, teams drive a route and answer questions about what they see along the way: the color of a barn, the year on a sign, a selfie at the bridge. They answer on a phone as they go. The app scores what it can by itself, you grade the rest, and the highest total wins. Nothing is taken off for a wrong answer, and there are no answer sheets to collect at the finish.</p>
-<p>This tutorial follows the <b>Gold Country Q&amp;A Rally</b> example, with five questions, from the route to the published results. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
+<p>In a Q&amp;A rally, teams drive a course and answer questions about what they see along the way: the color of a barn, the year on a sign, a selfie at the bridge. They answer on a phone as they go. The app scores what it can by itself, you grade the rest, and the highest total wins. Nothing is taken off for a wrong answer, and there are no answer sheets to collect at the finish.</p>
+<p>This tutorial follows the <b>Gold Country Q&amp;A Rally</b> example, with five questions, from the course to the published results. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#q1">What you need</a></li>
- <li><a href="#q2">Write the route</a></li>
+ <li><a href="#q2">Write the course</a></li>
  <li><a href="#q3">Add the questions, at the places themselves</a></li>
  <li><a href="#q4">Create the event and add teams</a></li>
  <li><a href="#q5">Try the questions with a pre-run team</a></li>
@@ -24,17 +24,17 @@
 <h2 id="q1">1. What you need</h2>
 <ul>
  <li>An account in a club, as an organizer or admin. Ask your club's admin, or the site's administrator, to add you.</li>
- <li>A route you've driven, and questions with answers you've checked on the road.</li>
+ <li>A course you've driven, and questions with answers you've checked on the road.</li>
  <li>For the teams: one phone per car. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
 </ul>
 
-<h2 id="q2">2. Write the route</h2>
-<p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Q&amp;A rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Give the lines a question will be near a label in their last field (<code>MILL</code>, <code>BRIDGE</code>), or let the Questions page add one for you (step 3). Save the route.</p>
+<h2 id="q2">2. Write the course</h2>
+<p>On <b>My Dashboard</b>, choose <b>+ New course</b>, then <b>Q&amp;A rally</b> as the course type. The course is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Give the lines a question will be near a label in their last field (<code>MILL</code>, <code>BRIDGE</code>), or let the Questions page add one for you (step 3). Save the course.</p>
 {{ shot('qa-editor.png', 'The example in the editor') }}
-<p><a class="btn" href="{{ url_for('editor', example='qa') }}" target="_blank">Open this Q&amp;A rally in the app</a></p>
+{{ try_it('qa') }}
 
 <h2 id="q3">3. Add the questions, at the places themselves</h2>
-<p>Open <b>Questions</b> on the route's page. It's made for a phone, so you can drive the route and write each question standing in front of the sign or the barn it's about. On a computer, the list and the question you're editing sit side by side.</p>
+<p>Open <b>Questions</b> on the course's page. It's made for a phone, so you can drive the course and write each question standing in front of the sign or the barn it's about. On a computer, the list and the question you're editing sit side by side.</p>
 {{ shot('qa-questions.png', 'The Questions page on a computer') }}
 <div class="phones">
  {{ phone('qa-questions-phone.png', 'The questions on a phone') }}
@@ -45,21 +45,21 @@
 <ul>
  <li><b>Kind of answer:</b> <b>Text</b> (the accepted answers, one per row: they match ignoring case, spacing and punctuation), <b>Number</b> (the right answer and "give or take"), <b>Choice</b> (the choices, with the right one ticked) or <b>Photo</b> (teams take a picture; you grade each one). Leave the answers empty and every answer waits for you to grade.</li>
  <li><b>Points</b> for a right answer, with − and +. A bonus question is just one worth more.</li>
- <li><b>Near:</b> pick the instruction from the route, so teams see "Near instruction 4" and know when to look. If that line has no label yet, the question's key is added as its label when you save the version.</li>
+ <li><b>Near:</b> pick the instruction from the course, so teams see "Near instruction 4" and know when to look. If that line has no label yet, the question's key is added as its label when you save the version.</li>
  <li><b>At the location</b> (optional): a <b>reference photo</b> of what the answer is (you'll see it when grading, and teams see it with their results after the event) and the <b>spot</b> where you're standing.</li>
 </ul>
-<p>Each <b>Save</b> is a change kept for the route, shown as <b>New</b> or <b>Changed</b> in the list; <b>Save &amp; add next</b> goes straight on to another question. Drag <b>⋮⋮</b> (or use ↑ ↓) to change the order teams see. When you're done, <b>Save version</b> at the bottom makes one new version of the route with all of it, so a morning on the road is one version. <b>Discard</b> drops the changes.</p>
+<p>Each <b>Save</b> is a change kept for the course, shown as <b>New</b> or <b>Changed</b> in the list; <b>Save &amp; add next</b> goes straight on to another question. Drag <b>⋮⋮</b> (or use ↑ ↓) to change the order teams see. When you're done, <b>Save version</b> at the bottom makes one new version of the course with all of it, so a morning on the road is one version. <b>Discard</b> drops the changes.</p>
 <div class="note"><p><b>No signal out there?</b> Open the Questions page once with signal before you go. Its pages stay on your phone, and anything you save without signal is kept there and sent when you have signal again; the list says how many changes are waiting. <b>Save version</b> needs signal.</p></div>
-<p><b>A QR code to get there.</b> Sheets printed from the route editor with "Draft" carry a QR code that opens the Questions page on your phone (so do a draft event's sheets). Only the route's editors can open it; the phone signs in first.</p>
+<p><b>A QR code to get there.</b> Sheets printed from the course editor with "Draft" carry a QR code that opens the Questions page on your phone (so do a draft event's sheets). Only the course's editors can open it; the phone signs in first.</p>
 {{ shot('qa-draft-sheet.png', 'A draft sheet with the QR code to the Questions page') }}
 <details class="acc"><summary>Typing questions as <code>[STOPS]</code> lines instead</summary>
-<p>You can also type or paste the questions into the route text, in a <code>[STOPS]</code> section with one line per question. When you save, they're added to the route's questions by key (any you leave out stay as they are), and route files you download write them back out this way.</p>
+<p>You can also type or paste the questions into the route text, in a <code>[STOPS]</code> section with one line per question. When you save, they're added to the course's questions by key (any you leave out stay as they are), and route files you download write them back out this way.</p>
 <pre class="code">{{ ex.qa }}</pre>
 <table class="ref">
  <tr><th>Field</th><th>What it holds</th></tr>
  <tr><td><code>Q1</code></td><td>The question's key: a letter, then letters or digits. It's how you'll find the question when grading; teams see the questions numbered in order.</td></tr>
  <tr><td><code>question</code></td><td>The kind of stop.</td></tr>
- <tr><td>where</td><td>Blank (anywhere on the route), or <code>@LABEL</code> for the line labeled <code>LABEL</code> in the route. The phone shows "Near instruction 4" so teams know when to look.</td></tr>
+ <tr><td>where</td><td>Blank (anywhere on the course), or <code>@LABEL</code> for the line labeled <code>LABEL</code> in the course. The phone shows "Near instruction 4" so teams know when to look.</td></tr>
  <tr><td>options</td><td>Points and answers, below.</td></tr>
  <tr><td>question</td><td>The question, as teams read it.</td></tr>
  <tr><td>choices</td><td>Only for multiple choice: the choices, separated by <code>;</code>.</td></tr>
@@ -79,30 +79,30 @@
  <li><b>Q3, multiple choice:</b> only Blue scores.</li>
  <li><b>Q4, photo:</b> every photo waits for you. <b>Q5</b> has no answer given, so every answer waits for you too.</li>
 </ul>
-<p>Questions are never printed and never shown to anyone who can't edit the route, so the sheets and the library are safe to share.</p>
+<p>Questions are never printed and never shown to anyone who can't edit the course, so the sheets and the library are safe to share.</p>
 </details>
 
-<h3 id="q3-measure">Measure the route, and the questions' places</h3>
-<p>On the route's page, or on the Questions page, press <b>Measure on a phone</b>, then put the phone in a mount and drive the route; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. You can start at home (nothing counts until your first Here), start at any instruction with <b>Start at</b> to measure part of the route again, and no signal is needed until you save.</p>
+<h3 id="q3-measure">Measure the course, and the questions' places</h3>
+<p>On the course's page, or on the Questions page, press <b>Measure on a phone</b>, then put the phone in a mount and drive the course; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. You can start at home (nothing counts until your first Here), start at any instruction with <b>Start at</b> to measure part of the course again, and no signal is needed until you save.</p>
 <p>A question placed near an instruction comes up after it, so you can save where its answer is: tap <b>Question Q2 here</b>, or <b>Skip</b>. Some questions have no one place, like counting stop signs along a road or a picture of any windmill: choose <b>Along the way</b> under <b>Where</b> in the question's editor, and Measure mode won't ask for it.</p>
 <div class="phones">{{ phone('measure-along.png', 'Where: Along the way') }}</div>
 
 <h2 id="q4">4. Create the event and add teams <span class="stage">Draft</span> <span class="stage">Open</span></h2>
-<p>On <b>My Dashboard</b>, choose <b>+ New event</b>, pick the club and the route. A new event is a <b>draft</b>, which only its organizers see. Set the date and choose what to print, then press <b>Open the event</b>.</p>
-<p><b>On paper too.</b> The route's print page, and the event's print list, also have a <b>question sheet</b> (every question numbered, with a line for the answer, or boxes for multiple choice) and an <b>answer key</b> with each question's accepted answers and points. Use them for a rally run on paper, or as spares on the day.</p>
+<p>On <b>My Dashboard</b>, choose <b>+ New event</b>, pick the club and the course. A new event is a <b>draft</b>, which only its organizers see. Set the date and choose what to print, then press <b>Open the event</b>.</p>
+<p><b>On paper too.</b> The course's print page, and the event's print list, also have a <b>question sheet</b> (every question numbered, with a line for the answer, or boxes for multiple choice) and an <b>answer key</b> with each question's accepted answers and points. Use them for a rally run on paper, or as spares on the day.</p>
 {{ shot('qa-paper-sheet.png', 'The paper question sheet') }}
 <p>An open event leads with its teams. Add each team with its car number and print a card per team with <b>Print team cards</b>, or turn on <b>Self sign-up</b> under Live settings so teams add themselves. Phones can join now, but they see only the event's name and date until the event is active.</p>
 
 <h2 id="q5">5. Try the questions with a pre-run team</h2>
-<p>Switch on <b>Pre-run</b> for a team of your own. That team sees the route and the questions now and can answer them, so you can check each question reads well and scores the way you expect. Its answers show as <b>Test</b> on the live board and results.</p>
+<p>Switch on <b>Pre-run</b> for a team of your own. That team sees the course and the questions now and can answer them, so you can check each question reads well and scores the way you expect. Its answers show as <b>Test</b> on the live board and results.</p>
 <p>To run the course again, open the team's <b>Edit</b> pop-up and press <b>Clear test results</b>. The pop-up is also where you change a team's car, name, driver and navigator, or remove it.</p>
 {{ shot('qa-team-edit.png', "A pre-run team's Edit pop-up, with its test results") }}
-<div class="note"><p>Found a question that needs fixing? Edit the route and switch the event to the new version under <b>Route</b>.</p></div>
+<div class="note"><p>Found a question that needs fixing? Edit the course and switch the event to the new version under <b>Course</b>.</p></div>
 
 <h2 id="q6">6. On the day: make it active and run it <span class="stage">Active</span></h2>
-<p>Press <b>Make active…</b> and choose what to do with the test teams: delete them and their answers (usual), or keep the teams and delete only their answers. Every team now sees the route and the questions. The <b>Live phase</b> switch at the top runs the day:</p>
+<p>Press <b>Make active…</b> and choose what to do with the test teams: delete them and their answers (usual), or keep the teams and delete only their answers. Every team now sees the course and the questions. The <b>Live phase</b> switch at the top runs the day:</p>
 <ul>
- <li><b>Viewing</b>: teams join and look over the route and questions. Nothing is recorded.</li>
+ <li><b>Viewing</b>: teams join and look over the course and questions. Nothing is recorded.</li>
  <li><b>Running</b>: teams answer. They can change an answer as often as they like; the latest counts.</li>
  <li><b>Scoring</b>: answers are locked while you finish grading and check the results.</li>
 </ul>

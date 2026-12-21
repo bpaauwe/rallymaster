@@ -83,7 +83,7 @@ def test_the_routes_line(app, client):
         kept = dp.save_track(rid, 1, pts, 1)
         assert 35 <= len(kept) <= 40 and kept[-1] == [round(pts[-1][0], 6), -121.0]
         assert dp.track_of(rid) == kept
-    assert "The blue line is the route" in bob.get(f"/routes/{rid}/positions").data.decode()
+    assert "The blue line is the course" in bob.get(f"/routes/{rid}/positions").data.decode()
 
 
 # ---------------------------------------------------------------- step 3: Measure mode

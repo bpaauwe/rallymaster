@@ -7,13 +7,13 @@
 </fieldset>{% endif %}{% endmacro %}
 {% block main %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.dashboard') }}">My Dashboard</a> / <a href="{{ back }}">{{ name }}</a> / Share</nav>
-<h1 style="margin:10px 0 6px">Share {{ 'the route' if kind == 'route' else 'the event' }} “{{ name }}”</h1>
+<h1 style="margin:10px 0 6px">Share {{ 'the course' if kind == 'route' else 'the event' }} “{{ name }}”</h1>
 <p class="muted" style="margin:0 0 20px;max-width:760px">
-{% if kind == 'route' %}Anyone with a share link can view this route and download all of its sheets and files, without an account{% if not is_public %}, even though the route isn't public{% endif %}.
+{% if kind == 'route' %}Anyone with a share link can view this course and download all of its sheets and files, without an account{% if not is_public %}, even though the course isn't public{% endif %}.
 {% else %}Anyone with a share link can see this event's details and open the documents the link allows, without an account. They can't change anything.{% endif %}
 Each email gets its own link, and you can turn any link off below.</p>
 
-{% if is_public %}<p class="notice" style="max-width:760px">This route is public, so you can also just send its address: <a href="{{ public_url }}">{{ public_url }}</a></p>{% endif %}
+{% if is_public %}<p class="notice" style="max-width:760px">This course is public, so you can also just send its address: <a href="{{ public_url }}">{{ public_url }}</a></p>{% endif %}
 
 <div class="cols" style="margin-top:16px">
  <section class="card" style="flex:1 1 460px">

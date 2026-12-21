@@ -10,7 +10,7 @@
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 {{ route_crumbs(route, 'card stops', 'se-crumbs') }}
 <div class="se-head">
- {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the course</span></div>{% endif %}
  <h1>Card stops</h1>
  <p class="muted small">Version {{ route.version_number }} · {{ rows|length }} stop{{ 's' if rows|length != 1 }}{% if hidden %} · {{ hidden }} hidden{% endif %} · a team gets one card at each.
   Open a stop on your phone at the place itself to capture where it is.</p>

@@ -352,6 +352,7 @@ def main():
         route_guides(app, bob, cam, tsd_eid)
         if args.only == "start":
             getting_started(app, bob, cam)
+            events_reuse(app, bob, cam, rid, eid)
         cam.close()
         return
     if args.only in ("markers", "trail", "area", "drive", "measure", "tsdlive"):
@@ -453,6 +454,7 @@ def main():
     tsd_live(app, bob, cam)
     route_guides(app, bob, cam, tsd_eid)
     getting_started(app, bob, cam)
+    events_reuse(app, bob, cam, rid, eid)
     cam.close()
 
 
@@ -1482,6 +1484,24 @@ def getting_started(app, bob, cam):
         pg.wait_for_timeout(250)
     cam.shoot(Client(app).signup("Lee Ford", "lee@example.com"), "/?q=", [T / "find-regions.png"], height=760, full=False,
               before=regions_open)
+
+
+def events_reuse(app, bob, cam, rid, eid):
+    """The Events tutorial's Run this course (a public photo rally, As published or Just the roads) and Run
+    this event again (the photo event, closed, public, and open to others' reruns), as another member sees
+    them. Runs last: it makes the photo rally and its event public."""
+    import db
+    T = TUTORIAL
+    print("Running courses and events again")
+    with app.app_context():
+        db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
+        db.run("UPDATE events SET status = 'closed', visibility = 'public', allow_rerun = 1 WHERE id = ?", eid)
+    kim = Client(app).signup("Kim Ito", "kim@example.com")
+    with app.app_context():
+        db.run("UPDATE users SET plan = 'premium' WHERE email = 'kim@example.com'")
+    cam.shoot(kim, f"/routes/{rid}/run", [T / "events-run-course.png"], clip="#rc-form",
+              before=lambda pg: pg.check("input[name=start][value=roads]"))
+    cam.shoot(kim, f"/events/{eid}", [T / "events-rerun.png"], clip="section.card")
 
 
 def _portrait():

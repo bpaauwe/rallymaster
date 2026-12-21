@@ -6,7 +6,7 @@
 <p><a href="{{ url_for('run.home') }}">&larr; Questions</a></p>
 <div class="eyebrow">Question {{ q.n }} of {{ total }} · {{ q.points }} point{{ 's' if q.points != 1 }}{% if q.qtype == 'photo' %} · photo{% endif %}</div>
 <h1 style="font-size:24px">{{ q.text }}</h1>
-<p class="small muted" style="margin:6px 0 16px">{% if q.near %}Near instruction {{ q.near }}.{% else %}Anywhere on the route.{% endif %}
+<p class="small muted" style="margin:6px 0 16px">{% if q.near %}Near instruction {{ q.near }}.{% else %}Anywhere on the course.{% endif %}
  {% if q.qtype == 'choice' %}Pick one.{% elif q.qtype == 'number' %}A number.{% elif q.qtype == 'photo' %}An organizer checks it.{% endif %}</p>
 
 <section id="answer-panel" data-question="{{ q.token }}" data-answer="{{ q.answer or '' }}"{% if not can_answer %} data-closed="1"{% endif %}{% if q.qtype == 'photo' %} data-photo="1"{% endif %}>

@@ -50,7 +50,8 @@ def test_a_seat_brings_the_roles_abilities(app, client, make_club, master):
     assert 'value="trail"' in sue.get("/routes/new").get_data(as_text=True)
     cid = row(app, "SELECT id FROM clubs")["id"]
     master.post("/admin/clubs/plan", {"club_id": cid, "plan": "none"})           # no Club account: no seats
-    assert sue.get("/events/new").status_code == 302
+    page = sue.get("/events/new").get_data(as_text=True)                          # her own paper events only
+    assert "Example SCC</option>" not in page and '<option value="personal">My own events</option>' in page
     assert 'value="trail"' not in sue.get("/routes/new").get_data(as_text=True)
 
 

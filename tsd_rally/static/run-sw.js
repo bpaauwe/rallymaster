@@ -5,7 +5,7 @@
 // The page asks this worker to save everything for the event (see run.js and /team/offline-manifest).
 'use strict';
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const PAGES = 'run-pages-' + VERSION, MEDIA = 'run-media-' + VERSION, STATIC = 'run-static-' + VERSION;
 const KEEP = [PAGES, MEDIA, STATIC];
 const NAV_TIMEOUT_MS = 3000;

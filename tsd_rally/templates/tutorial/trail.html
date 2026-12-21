@@ -4,13 +4,13 @@
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Clue trail: from places to the place summary</h1>
-<p>A clue trail is hide and seek with cars. Each team's phone shows one clue at a time, a riddle or a photo. The team works out where it points, drives there, parks, and looks around on foot. When they find the place, the phone tells them a little about it and shows the next clue. Teams find their own way, so there's no route to follow, and each car can get the places in its own order.</p>
+<p>A clue trail is hide and seek with cars. Each team's phone shows one clue at a time, a riddle or a photo. The team works out where it points, drives there, parks, and looks around on foot. When they find the place, the phone tells them a little about it and shows the next clue. Teams find their own way, so there's no course to follow, and each car can get the places in its own order.</p>
 <p>It isn't a race: time doesn't count. A place found is worth points (10 unless you change it). A team that's stuck can buy a hint or the place on a map for a few points, and a team that's lost can ask the way to the finish at any time. Or play without points at all.</p>
 <p>This tutorial follows the <b>Old Auburn Clue Trail</b> example, with a start, four places and a finish. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#t1">What you need</a></li>
- <li><a href="#t2">Write the route</a></li>
+ <li><a href="#t2">Write the course</a></li>
  <li><a href="#t3">Set up the places, at the places themselves</a></li>
  <li><a href="#t4">Create the event and choose the clue trail rules</a></li>
  <li><a href="#t5">On the day: what the teams see</a></li>
@@ -28,13 +28,13 @@
  <li>Ideally, a pre-run: someone who follows the clues before the day, to make sure each one can be solved and each place can be found.</li>
 </ul>
 
-<h2 id="t2">2. Write the route</h2>
-<p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Clue trail</b> as the route type. The route text holds what teams read before they start, in a <code>[BEFORE]</code> section (where to meet, how it works), and an <code>[AFTER]</code> section for the finish. There are no instructions to follow: the clues are the route. Save the route.</p>
+<h2 id="t2">2. Write the course</h2>
+<p>On <b>My Dashboard</b>, choose <b>+ New course</b>, then <b>Clue trail</b> as the course type. The route text holds what teams read before they start, in a <code>[BEFORE]</code> section (where to meet, how it works), and an <code>[AFTER]</code> section for the finish. There are no instructions to follow: the clues are the course. Save the course.</p>
 {{ shot('trail-editor.png', 'The example in the editor') }}
-<p><a class="btn" href="{{ url_for('editor', example='trail') }}" target="_blank">Open this clue trail in the app</a></p>
+{{ try_it('trail') }}
 
 <h2 id="t3">3. Set up the places, at the places themselves</h2>
-<p>Open <b>Places</b> on the route's page (or on the event's page once there is one). The first place is the <b>start</b> and the last is the <b>finish</b>; the places between are the ones to find. Drag a place, or use its arrows, to change the order. It's made for a phone: go to each place, open it, and press <b>Capture here</b> to record where it is. On a computer, the list and the place you're editing sit side by side.</p>
+<p>Open <b>Places</b> on the course's page (or on the event's page once there is one). The first place is the <b>start</b> and the last is the <b>finish</b>; the places between are the ones to find. Drag a place, or use its arrows, to change the order. It's made for a phone: go to each place, open it, and press <b>Capture here</b> to record where it is. On a computer, the list and the place you're editing sit side by side.</p>
 {{ shot('trail-places.png', 'The Places page on a computer') }}
 <div class="phones">
  {{ phone('trail-list-phone.png', 'The places on a phone') }}
@@ -55,10 +55,10 @@
  <li><b>Points</b>: 10 unless you change it; a harder place can be worth more.</li>
  <li><b>Position</b>: captured standing there, typed or pasted, or a pin dragged on the map.</li>
 </ul>
-<p>Changes are kept until you press <b>Save version</b> at the bottom, which makes one new version of the route with all of them.</p>
+<p>Changes are kept until you press <b>Save version</b> at the bottom, which makes one new version of the course with all of them.</p>
 <div class="note"><p><b>No signal out there?</b> Open the Places page once with signal before you go. Its pages stay on your phone, and anything you save without signal is sent when you have signal again. <b>Save version</b> needs signal.</p></div>
 <details class="acc"><summary>Typing places as <code>[STOPS]</code> lines instead</summary>
-<p>You can also type or paste the places into the route text, in a <code>[STOPS]</code> section with one line per place, in order. When you save, they're added to the route's places by key, and route files you download write them back out this way. Photos are added in the Places editor.</p>
+<p>You can also type or paste the places into the route text, in a <code>[STOPS]</code> section with one line per place, in order. When you save, they're added to the course's places by key, and route files you download write them back out this way. Photos are added in the Places editor.</p>
 <pre class="code">{{ ex.trail }}</pre>
 <table class="ref">
  <tr><th>Field</th><th>What it holds</th></tr>
@@ -76,7 +76,7 @@
 </details>
 
 <h2 id="t4">4. Create the event and choose the clue trail rules <span class="stage">Draft</span></h2>
-<p>Create the event from the route, as for any event. Its <b>Clue trail rules</b> section has:</p>
+<p>Create the event from the course, as for any event. Its <b>Clue trail rules</b> section has:</p>
 {{ shot('trail-rules.png', 'Clue trail rules on the event page') }}
 <ul>
  <li><b>Order of the places</b>: <b>rotated</b> (the default: each team starts at a different place and goes round, so cars spread out), <b>the same for every team</b>, or <b>shuffled</b> for each team. The start is always first and the finish last. The first teams' orders are shown, so you can check them.</li>

@@ -171,7 +171,7 @@ def test_periods_need_two_readings():
 def test_phone_gets_the_area_and_the_warning(app, running):
     bob, eid, phone = running
     page = phone.get("/team/").data.decode()
-    assert 'id="area-warn"' in page and "outside the event area</b><span>Turn around and head back toward the route." in page
+    assert 'id="area-warn"' in page and "outside the event area</b><span>Turn around and head back toward the course." in page
     import re
     box = [float(v) for v in re.search(r'data-area="([^"]+)"', page).group(1).split(",")]
     assert len(box) == 4 and box[0] < 38.9 and box[2] > 38.918

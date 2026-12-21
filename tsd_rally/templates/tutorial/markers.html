@@ -4,12 +4,12 @@
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Course marker rally: from markers to the trap report</h1>
-<p>In a course marker rally, teams follow the route instructions, and markers along the way tell them whether they're on course. Markers on the right roads add points; markers a little way down the wrong roads (traps) take them away. Here the markers are virtual: no signs to put out and collect. Each car keeps the event open on a phone, and the phone shows a marker as the car passes it, just as a sign by the road would.</p>
-<p>This tutorial follows the <b>Gold Country Markers</b> example, with eight markers, from the route to the results. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
+<p>In a course marker rally, teams follow the course instructions, and markers along the way tell them whether they're on course. Markers on the right roads add points; markers a little way down the wrong roads (traps) take them away. Here the markers are virtual: no signs to put out and collect. Each car keeps the event open on a phone, and the phone shows a marker as the car passes it, just as a sign by the road would.</p>
+<p>This tutorial follows the <b>Gold Country Markers</b> example, with eight markers, from the course to the results. Every picture on this page is the app itself. The parts every live event shares (stages, teams, cards, helpers) are covered in more detail in the <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> and <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> tutorials.</p>
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#m1">What you need</a></li>
- <li><a href="#m2">Write the route</a></li>
+ <li><a href="#m2">Write the course</a></li>
  <li><a href="#m3">Place the markers, at the places themselves</a></li>
  <li><a href="#m4">Create the event and choose the marker rules</a></li>
  <li><a href="#m5">On the day: how markers are found</a></li>
@@ -22,18 +22,18 @@
 <h2 id="m1">1. What you need</h2>
 <ul>
  <li>An account in a club, as an organizer or admin. Ask your club's admin, or the site's administrator, to add you.</li>
- <li>A route you've driven, with its wrong turns in mind: where a team that misreads an instruction would end up.</li>
+ <li>A course you've driven, with its wrong turns in mind: where a team that misreads an instruction would end up.</li>
  <li>For the teams: one phone per car, with the event open on screen while they drive. They join with a code or QR card, or sign themselves up; they don't need accounts.</li>
  <li>Ideally, a pre-run: someone who drives the course correctly with the event open before the day, to check no trap can be found from the right road.</li>
 </ul>
 
-<h2 id="m2">2. Write the route</h2>
-<p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Course marker rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. The instructions are what teams follow; the markers check them. Save the route.</p>
+<h2 id="m2">2. Write the course</h2>
+<p>On <b>My Dashboard</b>, choose <b>+ New course</b>, then <b>Course marker rally</b> as the course type. The course is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. The instructions are what teams follow; the markers check them. Save the course.</p>
 {{ shot('markers-editor.png', 'The example in the editor') }}
-<p><a class="btn" href="{{ url_for('editor', example='markers') }}" target="_blank">Open this course marker rally in the app</a></p>
+{{ try_it('markers') }}
 
 <h2 id="m3">3. Place the markers, at the places themselves</h2>
-<p>Open <b>Markers</b> on the route's page (or on the event's page once there is one). It's made for a phone: drive the route, and at each marker's place open it and press <b>Capture here</b> to record where it is. On a computer, the list and the marker you're editing sit side by side.</p>
+<p>Open <b>Markers</b> on the course's page (or on the event's page once there is one). It's made for a phone: drive the course, and at each marker's place open it and press <b>Capture here</b> to record where it is. On a computer, the list and the marker you're editing sit side by side.</p>
 {{ shot('markers-stops.png', 'The Markers page on a computer') }}
 <div class="phones">
  {{ phone('markers-list-phone.png', 'The markers on a phone') }}
@@ -48,11 +48,11 @@
  <li><b>Direction</b>: <b>Any</b>, or <b>Set</b> to count only for a car heading that way (give or take 60°): type degrees, drag the arrow on the map, or press <b>Use my travel</b> while driving past slowly and the phone reads the direction itself. A direction lets a marker count for cars going one way and not the other, and keeps a trap from catching a car that only drives across the end of its road.</li>
  <li><b>Position</b>: captured standing there, typed or pasted, or a pin dragged on the map, as for photo spots.</li>
 </ul>
-<p>Changes are kept until you press <b>Save version</b> at the bottom, which makes one new version of the route with all of them. If the event already uses an earlier version, you're offered <b>Use version N for the event</b> right there.</p>
+<p>Changes are kept until you press <b>Save version</b> at the bottom, which makes one new version of the course with all of them. If the event already uses an earlier version, you're offered <b>Use version N for the event</b> right there.</p>
 <div class="note"><p><b>Warnings to watch for.</b> The Markers page warns when two markers are close enough that a car could find both on one pass, unless their directions rule it out: "CM 2 and CM 3 can both be found on one pass." And once a pre-run team has driven the course, it warns about any off-course marker they found: "The pre-run found CM 4, an off-course marker. Make its radius smaller or give it a direction." The same warnings show in the event's Marker rules.</p></div>
 <div class="note"><p><b>No signal out there?</b> Open the Markers page once with signal before you go. Its pages stay on your phone, and anything you save without signal is sent when you have signal again. <b>Save version</b> needs signal.</p></div>
 <details class="acc"><summary>Typing markers as <code>[STOPS]</code> lines instead</summary>
-<p>You can also type or paste the markers into the route text, in a <code>[STOPS]</code> section with one line per marker. When you save, they're added to the route's markers by key, and route files you download write them back out this way.</p>
+<p>You can also type or paste the markers into the route text, in a <code>[STOPS]</code> section with one line per marker. When you save, they're added to the course's markers by key, and route files you download write them back out this way.</p>
 <pre class="code">{{ ex.markers }}</pre>
 <table class="ref">
  <tr><th>Field</th><th>What it holds</th></tr>
@@ -65,13 +65,13 @@
 </table>
 </details>
 
-<h3 id="m3-measure">Measure the route, and the markers on the way</h3>
-<p>On the route's page, or on the Markers page, press <b>Measure on a phone</b>, then put the phone in a mount and drive the route; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. You can start at home (nothing counts until your first Here), start at any instruction with <b>Start at</b> to measure part of the route again, and no signal is needed until you save.</p>
-<p>Markers come up on the way: one placed <b>Near</b> an instruction comes up after it, and one that already has a position comes up when you're within about 300 m. <b>Marker M3 here</b> saves where it is and your direction of travel, shown on the button, as the marker's direction (it then counts for cars heading within 60&deg; of it). Change it, or set it to Any, in the marker's editor. Markers on a trap are off the route, so they're not asked for: place them on the Markers page as above.</p>
+<h3 id="m3-measure">Measure the course, and the markers on the way</h3>
+<p>On the course's page, or on the Markers page, press <b>Measure on a phone</b>, then put the phone in a mount and drive the course; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. You can start at home (nothing counts until your first Here), start at any instruction with <b>Start at</b> to measure part of the course again, and no signal is needed until you save.</p>
+<p>Markers come up on the way: one placed <b>Near</b> an instruction comes up after it, and one that already has a position comes up when you're within about 300 m. <b>Marker M3 here</b> saves where it is and your direction of travel, shown on the button, as the marker's direction (it then counts for cars heading within 60&deg; of it). Change it, or set it to Any, in the marker's editor. Markers on a trap are off the course, so they're not asked for: place them on the Markers page as above.</p>
 <div class="phones">{{ phone('measure-markers.png', 'A marker coming up, with the direction of travel') }}</div>
 
 <h2 id="m4">4. Create the event and choose the marker rules <span class="stage">Draft</span></h2>
-<p>Create the event from the route, as for any event. Its <b>Marker rules</b> section has two choices:</p>
+<p>Create the event from the course, as for any event. Its <b>Marker rules</b> section has two choices:</p>
 {{ shot('markers-rules.png', 'Marker rules on the event page') }}
 <ul>
  <li><b>Show points to teams:</b> <b>with the results</b> (teams see each marker and its message as they find it, and the points at the end, as with paper signs), or <b>as they're found</b>, so a team knows at once it has gone off course.</li>

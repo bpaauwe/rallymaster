@@ -24,14 +24,14 @@ def test_print_page_prints_straight_away(app, client):
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Oak Loop", PLACED, kind="drive", visibility="public")
     page = client().get(f"/routes/{rid}/print").get_data(as_text=True)
-    assert ">Print Route</h1>" in page and "Get a printable copy of this route." in page
+    assert ">Print Course</h1>" in page and "Get a printable copy of this course." in page
     assert 'id="pr-name">Oak Loop</h2>' in page and "mini-map" in page                    # the route at a glance
     assert "data-direct" in page and 'name="autoprint" value="1"' in page and 'target="pr-frame"' in page
     assert 'value="participant" checked' in page and 'value="map"' in page                # Driver sheet and Map
     for opt in ("show_leg", "hide_headings", "hide_miles"):                               # More options
         assert f'name="{opt}"' in page
     assert "data-pdf" in page and "Download PDF" in page
-    assert f'href="/routes/{rid}"' in page and "View Route Details" in page
+    assert f'href="/routes/{rid}"' in page and "View Course Details" in page
     sheet = client().post("/generate", data=form_fields(page)).get_data(as_text=True)
     assert "Left at the oak" in sheet and "window.print()" in sheet                          # prints itself
     assert 'class="sb-bar"' in sheet                                                      # the preview frame

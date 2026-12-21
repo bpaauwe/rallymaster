@@ -28,7 +28,9 @@ from examples import EXAMPLES
 bp = Blueprint("library", __name__)
 
 DIFFICULTIES = ("novice", "intermediate", "expert")
-VISIBILITIES = {"private": "Private", "club": "My club", "public_after": "Public after the event", "public": "Public"}
+# Courses are private or public (docs/design/courses-and-events.md, phase 3); "public_after" is private
+# until a date, then public. "club" (My club) is no longer offered: club sharing is on events.
+VISIBILITIES = {"private": "Private", "public_after": "Public on a date", "public": "Public"}
 PAGE_SIZE = 20
 VISITOR_KINDS = ("drive",)  # the route types the library shows to visitors (not signed in)
 LANDING_ROWS = 6          # routes listed on the start page before "Browse all routes"
@@ -51,7 +53,7 @@ def viewable_route(rid):
     r = get_route(rid)
     if not perms.can_view_route(r, g.user):
         if g.user is None:
-            flash("Sign in to see that route.")
+            flash("Sign in to see that course.")
             return None, redirect(url_for("auth.login", next=request.path))
         abort(404)       # don't confirm that a private route exists
     return r, None
@@ -86,8 +88,8 @@ def visibility_label(r):
     if r["visibility"] == "public_after":
         if perms.is_public(r):
             return "Public"
-        return f"Public after {r['public_after']}" if r["public_after"] else "Public after the event"
-    return VISIBILITIES.get(r["visibility"], r["visibility"])
+        return f"Goes public on {r['public_after']}" if r["public_after"] else "Private until a date is set"
+    return VISIBILITIES.get(r["visibility"], {"club": "My club"}.get(r["visibility"], r["visibility"]))
 
 
 def area_text(r):
@@ -178,6 +180,16 @@ def index():
             args += [g.user["id"], g.user["id"]]
         if cond:
             where.append("(" + " OR ".join(cond) + ")")
+    if "mine" not in scope:
+        # A public variation (a derived course) is grouped under its public original when the original is
+        # in the same results: its card says "+2 variations", and its page lists them.
+        hits = ("SELECT r.id FROM routes r JOIN route_versions v ON v.id = r.current_version_id JOIN users u ON "
+                "u.id = r.owner_user_id LEFT JOIN clubs c ON c.id = r.owner_club_id WHERE " + " AND ".join(where))
+        pr, pr_args = pub_sql("r")
+        po, po_args = pub_sql("o")
+        where.append(f"NOT (r.copied_from_id IS NOT NULL AND {pr} AND r.copied_from_id IN (SELECT o.id FROM routes o "
+                     f"WHERE o.event_id IS NULL AND {po}) AND r.copied_from_id IN ({hits}))")
+        args = args + pr_args + po_args + list(args)
     dist = routeinfo.DISTANCE_SQL
     order = {"name": "r.name COLLATE NOCASE", "shortest": f"{dist} IS NULL, {dist}",
              "longest": f"{dist} DESC"}.get(a.get("sort"), "r.updated_at DESC")
@@ -195,7 +207,8 @@ def index():
                   "v.n_instructions, v.n_checkpoints, v.n_transit, "
                   "c.name AS club_name, u.name AS owner_name " + base + f" ORDER BY {order} LIMIT ? OFFSET ?",
                   *args, LANDING_ROWS if landing else PAGE_SIZE, (page - 1) * PAGE_SIZE)
-    routes = [list_row(r) for r in rows]
+    counts = variation_counts([r["id"] for r in rows])
+    routes = [dict(list_row(r), n_variations=counts.get(r["id"], 0)) for r in rows]
     pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
     args_wo_page = [(k, v) for k, v in a.items(multi=True) if k != "page"]
     if landing:
@@ -205,6 +218,29 @@ def index():
                            kinds=type_keys, diffs=diffs, times=a.getlist("time"), scope=scope,
                            region_tree=regions.picker_data(_findable_counts()), region_ids=region_ids,
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
+
+
+def pub_sql(a):
+    """SQL (and its args) for: route alias `a` is public now."""
+    return f"({a}.visibility = 'public' OR ({a}.visibility = 'public_after' AND {a}.public_after <= ?))", [perms.today()]
+
+
+def variations(rid, user=None):
+    """A course's derived courses (Copy Course, Change the roads) that this person can see, newest first."""
+    user = g.get("user") if user is None else user
+    rows = db.all("SELECT r.*, u.name AS owner_name FROM routes r JOIN users u ON u.id = r.owner_user_id "
+                  "WHERE r.copied_from_id = ? AND r.event_id IS NULL ORDER BY r.updated_at DESC", rid)
+    return [dict(r, vis_label=visibility_label(r)) for r in rows if perms.can_view_route(r, user)]
+
+
+def variation_counts(ids):
+    """{course id: its public variations}, for Explore's cards (+2 variations)."""
+    if not ids:
+        return {}
+    pub, pargs = pub_sql("r")
+    return {r["copied_from_id"]: r["n"] for r in db.all(
+        f"SELECT r.copied_from_id, COUNT(*) AS n FROM routes r WHERE r.copied_from_id IN ({','.join('?' * len(ids))}) "
+        f"AND r.event_id IS NULL AND {pub} GROUP BY r.copied_from_id", *ids, *pargs)}
 
 
 def list_row(r):
@@ -319,7 +355,8 @@ def route_page(rid):
                   if perms.can_view_event(e, g.user)]
     copied_from = None
     if route["copied_from_id"]:
-        src = db.one("SELECT * FROM routes WHERE id = ?", route["copied_from_id"])
+        src = db.one("SELECT r.*, u.name AS owner_name FROM routes r JOIN users u ON u.id = r.owner_user_id "
+                     "WHERE r.id = ?", route["copied_from_id"])
         if src and perms.can_view_route(src, g.user):
             copied_from = src
     pending = g.user and db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' "
@@ -328,13 +365,14 @@ def route_page(rid):
     activity.record(route, "view")
     return render_template(
         "route.html", route=route, version=version, versions=versions, editors=editors, events=events,
+        run_on=_run_on(rid),
         map_points=route_map_points(route, body),
         can_print=plans.can_print_route(route, g.user, perms.can_edit_route(route, g.user)),
         can_copy=plans.can_copy_route(route, g.user), is_premium_kind=route["kind"] in plans.PREMIUM_KINDS,
-        copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
+        copied_from=copied_from, variations=variations(rid), pending=pending, preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
-        organizer_clubs=perms.organizer_clubs(g.user), vis_label=visibility_label(route), area=area_text(route),
+        organizer_clubs=perms.organizer_clubs(g.user) or (g.user is not None and plans.can_create_events(g.user)), vis_label=visibility_label(route), area=area_text(route),
         route_regions=regions.of_route(rid),
         kind_label=kinds.label(route["kind"]), counts=counts_text(route["kind"], version),
         copy_kinds={k: l for k, l in routeinfo.KIND_LABELS.items() if k != route["kind"] and plans.can_create_kind(g.user, k)},
@@ -426,13 +464,13 @@ def suggest_regions(rid):
     v = version_of(route)
     pts = route_map_points(route, routeinfo.body(visible_text(route, v["text"], v["id"])))
     if not pts:
-        return jsonify(ok=True, suggestions=[], note="The route has no positions yet: measure it on a phone, "
+        return jsonify(ok=True, suggestions=[], note="The course has no positions yet: measure it on a phone, "
                                                     "or add positions to its instructions, to get suggestions.")
     have = regions.ids_from(request.args.getlist("have"))
     found = regions.suggest(pts, have)
-    note = "" if found else "Nothing to add: the regions ticked already cover the route's positions."
+    note = "" if found else "Nothing to add: the regions ticked already cover the course's positions."
     if not found and not have:
-        note = "None of the regions' map boxes take in this route's positions. Choose its regions above."
+        note = "None of the regions' map boxes take in this course's positions. Choose its regions above."
     return jsonify(ok=True, suggestions=found, note=note)
 
 
@@ -469,7 +507,7 @@ def print_map(rid):
     return render_template("map_output.html", route=route, title=title, subtitle=(f.get("subtitle") or "").strip(),
                            date_text=date_text, logo=f.get("logo") if sheet.logo_bytes(f.get("logo")) else "",
                            points=pts, marks=marks, autoprint=bool(f.get("autoprint")),
-                           footer_left=css_text(f"{title} - Route map"), footer_right=css_text(date_text))
+                           footer_left=css_text(f"{title} - Course map"), footer_right=css_text(date_text))
 
 
 def route_map_points(route, body):
@@ -553,25 +591,56 @@ def route_text(rid):
 
 @bp.route("/routes/<int:rid>/open")
 def open_in_editor(rid):
-    """A copy of the route in the editor at /editor, for anyone who can see it (a public route, or one
-    opened from a share link): change it, print it, export it. That editor never saves over a library
-    route, so the original stays as it is; Copy to my routes is how to keep a copy online."""
-    from app import editor_context
-    route, resp = viewable_route(rid)
-    if resp:
-        return resp
-    if g.user is None:                       # visitors don't edit: join first (plans.py)
-        return redirect(url_for("auth.login", tab="signup", next=request.path))
-    if not plans.can_copy_route(route, g.user):
-        flash(plans.NEED_PREMIUM)
-        return redirect(url_for("library.route_page", rid=rid))
-    v = version_of(route)
-    ctx = editor_context(kind=route["kind"])
-    text = routeinfo.body(visible_text(route, v["text"]))
-    ctx["sample"] = text
-    ctx["form"] = dict(ctx["form"], title=route["name"], subtitle="")
-    ctx["samples"][ctx["kind"]] = {"text": text, "title": route["name"], "subtitle": ""}
-    return render_template("index.html", fixed=True, mode_ctx="scratch", copied_from=route, **ctx)
+    """The old "Open in the editor" (a copy in the scratch editor), kept for links: the route's page,
+    where Copy Route makes a copy of your own (phase 2, step 6)."""
+    return redirect(url_for("library.route_page", rid=rid))
+
+
+def _run_on(rid):
+    """The events run on a route (audience.for_route), for anyone who can see the route: each one's
+    date and club, and its title and a link for those who may see the event."""
+    import audience
+    out = []
+    for e in audience.for_route(rid):
+        mine = perms.can_view_event(e, g.user)
+        if e["status"] == "draft" and not mine:
+            continue                            # a draft isn't announced
+        open_ = mine or audience.level(e) is not None
+        out.append({"id": e["id"], "date": e["event_date"], "status": e["status"],
+                    "club": None if e["personal_user_id"] else e["club_name"],
+                    "title": e["title"] if open_ else None})
+    return out
+
+
+def copy_example(name, user):
+    """The member's own private copy of a tutorial example (examples.py), in My routes: made the first
+    time, the same one after that (routes.source_ref = "example:NAME"). None if their plan can't make
+    that kind of route."""
+    from examples import EXAMPLES
+    ex = EXAMPLES[name]
+    kind = ex.get("kind") or "tsd"
+    if kind not in plans.kinds_for(user):
+        return None
+    ref = f"example:{name}"
+    have = db.one("SELECT id FROM routes WHERE owner_user_id = ? AND source_ref = ? AND event_id IS NULL", user["id"], ref)
+    if have:
+        return have["id"]
+    body, found, _ = stops.take_section(ex["text"], stopstore.stop_kinds(kind))
+    title = ex.get("title") or name.title()
+    text = routeinfo.compose(kind, title, body)
+    stamp = db.now()
+    rid = db.insert("routes", name=title, kind=kind, owner_user_id=user["id"], visibility="private", source_ref=ref,
+                    description=f"My copy of the tutorial example \"{title}\": change it, print it, keep it or delete it.",
+                    created_at=stamp, updated_at=stamp)
+    vid = db.insert("route_versions", route_id=rid, number=1, text=text, extra_info=ex.get("extra_info", ""),
+                    note="Copied from the tutorial example", created_by=user["id"], created_at=stamp,
+                    **routeinfo.stats(kind, text))
+    db.update("routes", "id = ?", [rid], current_version_id=vid)
+    if found:
+        stopstore.merge(vid, found)
+    flash(f"This is your own copy of the example \"{title}\", in My courses. It's private: change it, print it, "
+          f"keep it or delete it.")
+    return rid
 
 
 # ---------------------------------------------------------------- the editor
@@ -684,23 +753,24 @@ def save(route):
         if f["driving_time"].strip() and values["driving_time_s"] is None:
             flash(f"The driving time \"{f['driving_time']}\" couldn't be read (try 1:30 or 90 min); it was left blank.")
     if not name:
-        flash("Give the route a name before saving.")
+        flash("Give the course a name before saving.")
         return editor_page(route, version_of(route) if route else None,
                            dict(values, data=body, extra_info=f.get("extra_info", ""),
                                 driving_time=f.get("driving_time", "")), kind=kind, status=400)
 
-    if route is None or perms.can_manage_route(route, g.user):
+    if route is not None and route["event_id"] is not None:
+        pass                                 # an event's own copy: always private, owned with its event
+    elif route is None or perms.can_manage_route(route, g.user):
         vis = f.get("visibility") if f.get("visibility") in VISIBILITIES else "private"
         club_id = f.get("owner_club_id", type=int)
         if club_id and perms.club_role(g.user, club_id) is None and not (route and route["owner_club_id"] == club_id):
             club_id = None
         if vis == "club" and not club_id:
-            flash("Choose an owning club for a club-only route. It is saved as Private for now.")
+            flash("Choose an owning club for a club-only course. It is saved as Private for now.")
             vis = "private"
         if vis in ("public", "public_after") and not g.user["email_verified_at"]:
-            flash("Confirm your email address before making a route public. It is saved as "
-                  + ("My club" if club_id else "Private") + " for now.")
-            vis = "club" if club_id else "private"
+            flash("Confirm your email address before making a course public. It is saved as Private for now.")
+            vis = "private"
         values.update(visibility=vis, owner_club_id=club_id,
                       public_after=_date_or_none(f.get("public_after")) if vis == "public_after" else None)
 
@@ -710,6 +780,27 @@ def save(route):
     for err in stop_errors[:5]:
         flash(f"[STOPS] {err}. That line was kept in the route text.")
     text = routeinfo.compose(kind, name, body)
+    if route is not None and route["event_id"] is not None:
+        # an event's own copy changes only its layer: the course is its source's (course.py)
+        import course
+        changed_course = course.course_change(version_of(route)["text"], text, kind)
+        if changed_course:
+            flash(f"This is an event's copy, so its instructions, mileages and positions come from the course "
+                  f"it was made from, and only what the event lays on them can change here "
+                  f"({'speeds, pauses, sections, checkpoints and notes' if kind == 'tsd' else 'its stops, in the stop editors'}). "
+                  f"Not saved: {changed_course}. To change the roads for the event, use Change the roads on the "
+                  f"event's page.")
+            return editor_page(route, version_of(route), dict(values, data=body, extra_info=f.get("extra_info", ""),
+                                                              driving_time=f.get("driving_time", "")),
+                               kind=kind, status=400)
+    if route is not None:
+        import course
+        reason = course.needs_reason(route, version_of(route)["text"], text, f.get("note"))
+        if reason:
+            flash(reason)
+            return editor_page(route, version_of(route), dict(values, data=body, extra_info=f.get("extra_info", ""),
+                                                              driving_time=f.get("driving_time", "")),
+                               kind=kind, status=400)
     st = routeinfo.stats(kind, text)
     note = f.get("note", "").strip()
     extra = f.get("extra_info", "").replace("\r\n", "\n").strip("\n")
@@ -797,7 +888,7 @@ def copy_route(rid):
     new = save_copy(route, v, route["kind"], name, routeinfo.body(visible_text(route, v["text"])),
                     f"Copied from {route['name']} v{v['number']}")
     activity.record(route, "copy")
-    flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
+    flash(f"Copied to your courses as \"{name}\". The author credit is kept; rename it in Course details.")
     return redirect(url_for("library.edit_route", rid=new))
 
 
@@ -837,7 +928,7 @@ def copy_as(rid, kind):
         new = save_copy(route, v, kind, name, body,
                         f"Copied from {route['name']} v{v['number']} as a {label}")
         activity.record(route, "copy")
-        flash(f"Copied to your routes as \"{name}\". The author credit is kept; rename it in Route details.")
+        flash(f"Copied to your courses as \"{name}\". The author credit is kept; rename it in Course details.")
         return redirect(url_for("library.edit_route", rid=new))
     return render_template("copy_as.html", route=route, v=v, kind=kind, label=label, name=name, body=body,
                            changes=changes, problems=problems, from_label=kinds.in_sentence(route["kind"]))
@@ -866,7 +957,7 @@ def delete_route(rid):
     if not perms.can_manage_route(route, g.user):
         abort(403)
     if db.one("SELECT 1 FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?", rid):
-        flash("This route is used by an event, so it can't be deleted. Make it Private instead.")
+        flash("This course is used by an event, so it can't be deleted. Make it Private instead.")
         return redirect(url_for("library.route_page", rid=rid))
     db.run("DELETE FROM access_requests WHERE target = 'route' AND target_id = ?", rid)
     db.run("UPDATE routes SET copied_from_id = NULL WHERE copied_from_id = ?", rid)
@@ -893,11 +984,11 @@ def editors(rid):
         if user is None:
             flash("No account has that email address. Ask them to create one first.")
         elif user["id"] == route["owner_user_id"]:
-            flash(f"{user['name']} owns the route already.")
+            flash(f"{user['name']} owns the course already.")
         else:
             db.run("INSERT OR IGNORE INTO route_editors (route_id, user_id, granted_by, granted_at) VALUES (?, ?, ?, ?)",
                    rid, user["id"], g.user["id"], db.now())
-            flash(f"{user['name']} can now edit this route.")
+            flash(f"{user['name']} can now edit this course.")
     return redirect(request.form.get("back") if auth.safe_next(request.form.get("back"))
                     else url_for("library.route_page", rid=rid))
 
@@ -909,7 +1000,7 @@ def request_edit(rid):
     if resp:
         return resp
     if perms.can_edit_route(route, g.user):
-        flash("You can already edit this route.")
+        flash("You can already edit this course.")
     elif not db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' AND target_id = ? "
                     "AND status = 'pending'", g.user["id"], rid):
         db.insert("access_requests", user_id=g.user["id"], target="route", target_id=rid, created_at=db.now())
@@ -934,3 +1025,100 @@ def decide_request(qid):
               decided_by=g.user["id"], decided_at=db.now())
     flash("Request allowed." if allow else "Request declined.")
     return redirect(url_for("events.dashboard"))
+
+
+# ---------------------------------------------------------------- the course alone (course.py)
+
+@bp.route("/routes/<int:rid>/course", methods=["GET", "POST"])
+@auth.login_required
+def course_view(rid):
+    """A TSD rally's course on its own (the roads: instructions, mileages, positions), in a group drive's
+    format; saving it keeps the rally's layer (speeds, sections, checkpoints, notes) on its lines. An
+    event's own copy shows it read-only: its course is its source's."""
+    import course
+    route = get_route(rid)
+    if not perms.can_view_route(route, g.user) or route["kind"] not in course.TSD_KINDS:
+        abort(404)
+    cur = version_of(route)
+    c_text, uids, layer = course.stored(cur["id"])
+    can_edit = perms.can_edit_route(route, g.user) and route["event_id"] is None
+    typed = c_text
+    if request.method == "POST":
+        if not can_edit:
+            abort(403)
+        typed = request.form.get("course", "").replace("\r\n", "\n")
+        new_uids = course.carry(c_text, uids, typed)
+        text = course.compose(typed, new_uids, layer, route["kind"])
+        reason = course.needs_reason(route, cur["text"], text, request.form.get("note"))
+        if reason:
+            flash(reason)
+            return render_template("route_course.html", route=route, version=cur, course_text=typed, can_edit=can_edit,
+                                   n_lines=len(course.course_lines(typed)), n_layer=len(layer.get("extras", []))), 400
+        if text.strip() == cur["text"].strip():
+            flash("Nothing changed.")
+            return redirect(url_for("library.course_view", rid=rid))
+        stamp = db.now()
+        number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
+        vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=cur["extra_info"],
+                        note=(request.form.get("note") or "").strip() or "Course changed",
+                        created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
+        positions.copy_forward(cur["id"], vid)
+        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp)
+        flash(f"Saved as version {number}: the new course, with the rally's speeds, sections, checkpoints and "
+              f"notes kept on their lines.")
+        return redirect(url_for("library.course_view", rid=rid))
+    n = len(course.course_lines(c_text))
+    return render_template("route_course.html", route=route, version=cur, course_text=typed, can_edit=can_edit,
+                           n_lines=n, n_layer=len(layer.get("extras", [])))
+
+
+@bp.route("/routes/<int:rid>/table", methods=["GET", "POST"])
+@auth.login_required
+def table_view(rid):
+    """A TSD rally as a table: a row per instruction, out point, checkpoint, note or section, with
+    buttons to add, move and delete rows. Saved as the same route text (course.table_text), so the
+    times are worked out from it as always. In an event's own copy, the course's rows (instructions and
+    out points: their mileages, words and positions) are fixed."""
+    import json
+    import course
+    import tsd
+    route = editable_route(rid)
+    if route["kind"] not in course.TSD_KINDS:
+        abort(404)
+    cur = version_of(route)
+    locked = route["event_id"] is not None
+    if request.method == "POST":
+        try:
+            rows = json.loads(request.form.get("rows", "[]"))
+        except ValueError:
+            abort(400)
+        body = course.table_text(rows if isinstance(rows, list) else [])
+        text = routeinfo.compose(route["kind"], route["name"], body)
+        if locked:
+            changed = course.course_change(cur["text"], text, route["kind"])
+            if changed:
+                flash(f"This is an event's copy: its instructions, mileages and positions come from the course it "
+                      f"was made from. Not saved: {changed}. To change the roads for the event, use Change the roads "
+                      f"on the event's page.")
+                return redirect(url_for("library.table_view", rid=rid))
+        reason = course.needs_reason(route, cur["text"], text, request.form.get("note"))
+        if reason:
+            flash(reason)
+            return redirect(url_for("library.table_view", rid=rid))
+        if text.strip() == cur["text"].strip():
+            flash("Nothing changed.")
+            return redirect(url_for("library.table_view", rid=rid))
+        stamp = db.now()
+        number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", rid)["n"] + 1
+        vid = db.insert("route_versions", route_id=rid, number=number, text=text, extra_info=cur["extra_info"],
+                        note=(request.form.get("note") or "").strip() or "Edited in the table",
+                        created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
+        positions.copy_forward(cur["id"], vid)
+        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp)
+        _, errors = tsd.parse_input(tsd.extract_header(text)[1])
+        flash(f"Saved as version {number}.")
+        for e in errors[:5]:
+            flash(e)
+        return redirect(url_for("library.table_view", rid=rid))
+    return render_template("route_table.html", route=route, version=cur, locked=locked,
+                           rows=course.table_rows(routeinfo.body(cur["text"])))

@@ -2,12 +2,12 @@
 {% block title %}Events tutorial{% endblock %}
 {% block body %}
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
-<h1>Events: a route on a date</h1>
-<p>A route in the library can be run many times. An <b>event</b> is one running of it: its own title, date, logo and print list, its own organizers and helpers, and, for a photo rally, its own teams and results. The route stays as it is, and the event keeps the version it was made with until you switch it.</p>
+<h1>Events: a course on a date</h1>
+<p>A course in the library can be run many times. An <b>event</b> is one running of it: its own title, date, logo and print list, its own organizers and helpers, and, for a photo rally, its own teams and results. The course stays as it is, and the event keeps the version it was made with until you switch it.</p>
 
 <nav class="toc"><b>Contents</b><ol>
  <li><a href="#e1">Before you start</a></li>
- <li><a href="#e2">Create an event</a></li>
+ <li><a href="#e2">Run a course</a></li>
  <li><a href="#e3">The four stages</a></li>
  <li><a href="#e4">The print list</a></li>
  <li><a href="#e5">Organizers, helpers and who sees what</a></li>
@@ -18,28 +18,35 @@
 
 <h2 id="e1">1. Before you start</h2>
 <ul>
- <li><b>An account in a club.</b> Events belong to a club. Its organizers and admins can create events; ask your club's admin to add you. (With Premium you can also run events of your own.)</li>
- <li><b>A route you can edit.</b> Each event changes its route a little (its stops, checkpoints and spots), so an event needs a route you can edit: your own, or one you've been made an editor of. To use someone else's route, <b>Copy Route</b> first.</li>
+ <li><b>An account.</b> Anyone can run events of their own: on Free they run on paper (printed sheets, no teams' phones), and with Premium on the teams' phones too. A club's events are created by its organizers and admins; ask your club's admin to add you.</li>
+ <li><b>A course.</b> Your own, or any course you can see. Your own private course is used as it is, and changing it from the event changes the course. A public course, or someone else's, is used as it was published: to change anything for your event, press <b>Make this event's own copy</b> on the event page. The copy is the event's only, and the original isn't changed; if its owner changes the roads later (a re-measured mileage, a new roundabout), the event page offers <b>Use the new course</b>, and the event's own speeds, checkpoints or stops stay on their lines.</li>
 </ul>
 
-<h2 id="e2">2. Create an event</h2>
-<p>On <b>My Dashboard</b>, choose <b>+ New event</b>: the club, the route, a title and the date. For a TSD rally, also the car zero time (car N leaves at it + N minutes, and out points written <code>CZT +20</code> count from it) and the number of cars. The event page opens as a <b>draft</b>.</p>
+<h2 id="e2">2. Run a course</h2>
+<p>On a course's page, choose <b>Run this course</b>. When the course already has a rally laid on it (a TSD rally's speeds, out points and checkpoints, or a photo rally's spots), you choose where to start:</p>
+<ul>
+ <li><b>As published</b>: the course with everything on it, ready to run.</li>
+ <li><b>Just the roads</b>: the instructions, mileages and positions alone, as the type of event you choose. Run last year's TSD rally as a photo rally, or lay your own checkpoints on someone's course. The event gets its own copy of the roads with nothing on it yet; add the speeds and checkpoints, spots, questions or card stops from its Course section.</li>
+</ul>
+{{ shot('events-run-course.png', 'Run this course: As published, or Just the roads') }}
+<p>Then who it's for (one of your clubs, or <b>My own events</b>), a title and the date. For a TSD rally, also the car zero time (car N leaves at it + N minutes, and out points written <code>CZT +20</code> count from it) and the number of cars. A photo rally, Q&amp;A rally or poker run also chooses <b>Run it on</b>: the teams' phones, or paper. <b>+ New event</b> on My Dashboard does the same for a course you choose from a list. The event page opens as a <b>draft</b>.</p>
+<div class="note"><p><b>Events on paper.</b> On Free, your own events run on paper: the details, cover page, general instructions, print list, PDFs and share links, with no teams joining on phones. A photo rally's photo sheet, a Q&amp;A rally's question sheet or a poker run's scorecards are ticked in the print list, one per car, and a TSD rally is timed with Richta. <b>Runs on</b> in the event's details shows it; with Premium, or for a club account's event, you can change it until teams join. Clue trails and course marker rallies only run on the phones.</p></div>
 <p>The page is built from sections that fold to their headings, each with a one-line summary, so you can see the whole event at a glance and open only what you're working on.</p>
 
 <h2 id="e3">3. The four stages</h2>
 <p>Every event moves through four stages, shown in a bar across the top of its page. A <b>Next</b> box beside the sections moves it on.</p>
 <table class="ref">
  <tr><th>Stage</th><th>What it's for</th><th>Who sees it</th></tr>
- <tr><td><b>Draft</b></td><td>Setting up: details, route, scoring rules, print list. The route can still be changing.</td><td>The event's organizers and the club's admins</td></tr>
+ <tr><td><b>Draft</b></td><td>Setting up: details, course, scoring rules, print list. The course can still be changing.</td><td>The event's organizers and the club's admins</td></tr>
  <tr><td><b>Open</b></td><td>Helpers can see it, and the sheets can be shared. For a photo rally, teams are added and phones can join, but see only the name and date; pre-run teams can prove the course.</td><td>Also helpers (name, date and teams)</td></tr>
- <tr><td><b>Active</b></td><td>Event day. Details, route and print list are locked, so nothing changes under you. A photo rally runs here: viewing, running, scoring.</td><td>Helpers get everything they need</td></tr>
+ <tr><td><b>Active</b></td><td>Event day. Details, course and print list are locked, so nothing changes under you. A photo rally runs here: viewing, running, scoring.</td><td>Helpers get everything they need</td></tr>
  <tr><td><b>Closed</b></td><td>Over. Results are published to the teams, and the event is read-only.</td><td>Organizers and helpers; teams see results</td></tr>
 </table>
 {{ shot('event-tsd.png', 'A TSD rally event that is open') }}
 <p><b>Going back.</b> An event can step back one stage when nothing would be lost: open to draft until a phone has joined a team, active to open until a team has marked a spot, and closed back to active to fix a result. Every move is logged. <b>Cancel the event</b> is in the Next box too, and a cancelled event can be restored to where it was.</p>
 
 <h2 id="e4">4. The print list</h2>
-<p><b>Print for the event</b> lists everything to print, in order: a cover page (written here, or a PDF), the club's general instructions, the participant sheets, the rally master sheet (TSD), the measure sheet and the route's additional information. Tick what to include and set the copies; <b>Save and download selected as one PDF</b> makes a single file to send to the printer, each document repeated for its number of copies.</p>
+<p><b>Print for the event</b> lists everything to print, in order: a cover page (written here, or a PDF), the club's general instructions, the participant sheets, the rally master sheet (TSD), the measure sheet and the course's additional information. Tick what to include and set the copies; <b>Save and download selected as one PDF</b> makes a single file to send to the printer, each document repeated for its number of copies.</p>
 <p>Copies of the per-car items (cover, general instructions, participant sheets) follow the number of cars. For a photo rally the number of cars is the number of teams, so the copies keep up as teams sign up.</p>
 <p>Photo rallies, Q&amp;A rallies and poker runs run on the teams' phones, but their print list also offers <b>paper backups</b>, unticked to start: the photo sheet and its answer key, the question sheet and its answer key, or the scorecards and card stop list. Tick them for an event run partly or wholly on paper, or to have spares on the day.</p>
 {{ shot('qa-print-list.png', "A Q&A rally's print list, with its paper sheets at the end") }}
@@ -47,8 +54,8 @@
 <h2 id="e5">5. Organizers, helpers and who sees what</h2>
 <p>Add people by the email of their account. <b>Organizers</b> can change everything; the club's admins always can too. <b>Helpers</b> can't change the event, but once it's active they can print it, use the live board and check teams in by hand.</p>
 <div class="note">
- <p><b>Fair to everyone.</b> Helpers and club members may also enter the event, so nobody gets the route early by holding a role:</p>
- <p>Helpers don't see a draft. While the event is open they see only its name, date and teams. From the moment an event uses a route until the event closes, the route, its map and its sheets are hidden from everyone except the route's editors, the event's organizers and the club's admins, whatever the route's visibility says. Once the event closes, the route's own visibility applies again.</p>
+ <p><b>Fair to everyone.</b> Helpers and club members may also enter the event, so nobody gets the course early by holding a role:</p>
+ <p>Helpers don't see a draft. While the event is open they see only its name, date and teams. The event's checkpoints, spots, questions and answers are its own (in its copy, or on your private course), so nobody sees them by finding the course in the library.</p>
 </div>
 <h3 id="e5-seats">Club seats</h3>
 <p>A club with a <b>Club account</b> has a number of administrator and organizer seats, set by its level. Whoever holds a seat can do everything that role can, including creating the club's events, whatever their own plan. The club's admins see the seats on the club page; when they're all taken, nobody new can be made an admin or organizer until a seat frees up or the club adds more.</p>
@@ -59,7 +66,7 @@
 
 <h2 id="e7">7. The event area (live events)</h2>
 <p>A team that misreads an instruction, or a clue, can drive a long way before anyone notices. A live event (a photo rally, Q&amp;A rally, poker run, course marker rally or clue trail) can warn a team as soon as it leaves the area around the event.</p>
-<p>Open <b>Event area</b> on the event page and tick <b>Warn teams that leave the event area</b>. The area is worked out for you: the rectangle that just holds every stop with a position, widened by a <b>margin</b> on every side (1 mile unless you change it). Leave room for wrong turns, and for parking near a stop on the edge. The map shows the stops, the rectangle around them (dotted) and the area (dashed). It needs at least two stops with a position, and it follows the route's stops until the event is active.</p>
+<p>Open <b>Event area</b> on the event page and tick <b>Warn teams that leave the event area</b>. The area is worked out for you: the rectangle that just holds every stop with a position, widened by a <b>margin</b> on every side (1 mile unless you change it). Leave room for wrong turns, and for parking near a stop on the edge. The map shows the stops, the rectangle around them (dotted) and the area (dashed). It needs at least two stops with a position, and it follows the course's stops until the event is active.</p>
 {{ shot('area-section.png', 'The Event area section') }}
 <p>While the event runs, each team's phone checks its own position against the area, so the warning works without signal. Two readings in a row outside show a red banner, <b>You're outside the event area</b>, and the phone buzzes where it can (Android phones; iPhones don't let web pages vibrate). Two readings back inside clear it. Nothing comes off the team's score.</p>
 <div class="phones"><figure><img src="{{ url_for('static', filename='tutorial/area-phone.png') }}" alt="A phone outside the event area" loading="lazy"><figcaption>A phone outside the event area</figcaption></figure></div>
@@ -68,6 +75,10 @@
 <div class="note"><p><b>Positions.</b> With an area, every team's phone sends its position while the event runs, even in a photo or Q&amp;A rally, and only while the event page is open on it: a web page can't check once the phone is locked. Teams are told when they join. Only the event's organizers see positions, and they're deleted a set number of days after the event closes (<b>Keep positions for</b>, under Live settings).</p></div>
 
 <h2 id="e8">8. After the event</h2>
-<p>A closed event stays as a record: its results, the sheets as printed, and its teams. To run it again, <b>Copy to a new event</b> makes a new draft with the same route, rules and print list, and no teams. A route set to <b>Public after the event</b> becomes public the day after its last event.</p>
+<p>A closed event stays as a record: its results, the sheets as printed, and its teams. To run it again next year, <b>Run this event again</b> makes a new draft with the same course, layer, rules and print list, and no teams. It says what it was based on ("based on Foothills Photo Rally, Oct 2025").</p>
+<p><b>Letting others run it.</b> In <b>Who can see it</b>, an event shared with clubs or public can tick <b>Let others run this event again</b>. Once it has closed, members who can see it get a <b>Run this event again</b> button: a new event of their own with its course, its speeds and checkpoints or stops (answer keys and positions too) and its settings, in a copy they can change. Its date, times, cover page, general instructions, logo, teams and results stay with your event.</p>
+{{ shot('events-rerun.png', "Run this event again, on someone else's event") }}
+<p><b>Changing the roads.</b> An event's own copy keeps the course's roads. For a different lunch stop or a detour, <b>Change the roads</b> in its Course section makes the copy a course of your own, private and <b>based on</b> the original; the event moves to it and you edit its roads freely. Made public later, it's listed under the original as a <b>variation</b>.</p>
+<p>A course set to <b>Public on a date</b> becomes public on that date, and <b>Make the course public</b> on a closed event's page publishes a private course it ran on.</p>
 <p>For running a photo rally from the teams' phones, see the <a href="{{ url_for('tutorial_guide', guide='photo') }}">Photo rally tutorial</a>.</p>
 {% endblock %}

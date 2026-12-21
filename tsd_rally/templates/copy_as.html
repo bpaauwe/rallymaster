@@ -5,7 +5,7 @@
 {{ route_crumbs(route, 'copy as a ' ~ label) }}
 <div class="row between top" style="margin:10px 0 16px">
  <div><h1>Copy as a {{ label }}</h1>
-  <p class="muted" style="margin:6px 0 0">A new private route, <b>{{ name }}</b>, from version {{ v.number }} of this {{ from_label }}.
+  <p class="muted" style="margin:6px 0 0">A new private course, <b>{{ name }}</b>, from version {{ v.number }} of this {{ from_label }}.
    The original isn't changed.</p></div>
  <form method="post" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="primary">Copy as a {{ label }}</button></form>

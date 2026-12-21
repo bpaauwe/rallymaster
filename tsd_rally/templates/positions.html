@@ -32,7 +32,7 @@
   <button class="primary" id="pos-save" disabled>Save version</button>
  </form>
 </div>
-<p class="muted small" style="margin:0 0 14px;max-width:62rem">Where each instruction happens, for drive mode: it reads an instruction aloud as the car comes up to its position, and shows it on the map. Instructions without one are read by mileage. Pick a line, then click the map or drag its pin. The quickest way to place them all is to <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">measure the route on a phone</a>, which records the mileages too. Positions go in the route text as a fourth field and never print on the sheets. Version {{ version.number }}.</p>
+<p class="muted small" style="margin:0 0 14px;max-width:62rem">Where each instruction happens, for drive mode: it reads an instruction aloud as the car comes up to its position, and shows it on the map. Instructions without one are read by mileage. Pick a line, then click the map or drag its pin. The quickest way to place them all is to <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">measure the course on a phone</a>, which records the mileages too. Positions go in the route text as a fourth field and never print on the sheets. Version {{ version.number }}.</p>
 
 <div class="pos-grid">
  <section class="card pos-list" aria-label="Instructions">
@@ -40,7 +40,7 @@
   {% for r in rows %}<tr data-line="{{ r.line }}" data-num="{{ r.num or '' }}"{% if r.note %} class="note"{% endif %}>
    <td class="n">{{ r.num or '' }}</td><td class="mi">{{ r.mileage }}</td><td class="t">{% if r.note %}NOTE: {% endif %}{{ r.text }}</td>
    <td class="w" data-where>{% if r.where %}{{ '%.5f'|format(r.where[0]) }}, {{ '%.5f'|format(r.where[1]) }}{% else %}<span class="none">no position</span>{% endif %}</td>
-  </tr>{% else %}<tr><td class="muted">This route has no instructions yet.</td></tr>{% endfor %}
+  </tr>{% else %}<tr><td class="muted">This course has no instructions yet.</td></tr>{% endfor %}
   </tbody></table>
  </section>
  <div>
@@ -48,7 +48,7 @@
    <button type="button" id="pos-clear" class="small" disabled>Remove this position</button></div>
   <div class="pos-results" id="pos-results"></div>
   <div id="pos-map" data-rows="{{ rows|tojson|forceescape }}" data-track="{{ (track or [])|tojson|forceescape }}"></div>
-  <p class="small muted">{% if track %}The blue line is the route's last measuring drive.{% else %}The route has no line yet: a measuring drive on a phone draws it.{% endif %} Search uses OpenStreetMap.</p>
+  <p class="small muted">{% if track %}The blue line is the course's last measuring drive.{% else %}The course has no line yet: a measuring drive on a phone draws it.{% endif %} Search uses OpenStreetMap.</p>
  </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

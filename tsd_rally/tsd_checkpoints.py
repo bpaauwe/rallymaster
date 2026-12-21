@@ -68,7 +68,7 @@ def _drafts(route):
     if stale:
         db.run("DELETE FROM tsd_cp_drafts WHERE route_id = ? AND base_version_id != ?", route["id"], route["current_version_id"])
         flash(f"{len(stale)} unsaved checkpoint change{'s' if len(stale) != 1 else ''} were made on an older version of "
-              "the route, so they were dropped.")
+              "the course, so they were dropped.")
     return {r["line"]: json.loads(r["values_json"]) for r in rows if r["base_version_id"] == route["current_version_id"]}
 
 
@@ -174,7 +174,7 @@ def control(rid, line):
     f = request.form
     if f.get("action") == "revert":
         db.run("DELETE FROM tsd_cp_drafts WHERE route_id = ? AND line = ?", rid, line)
-        flash(f"{c['n']} is back as the route has it.")
+        flash(f"{c['n']} is back as the course has it.")
         return redirect(url_for("tsd_checkpoints.control", rid=rid, line=line))
     values, problems = dict(c["v"]), []
     if c["kind"] != "outpoint":

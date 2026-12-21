@@ -57,7 +57,7 @@ def users():
         args += [f"%{q}%", f"%{q}%"]
     where.append({"admins": "u.is_site_admin = 1", "unverified": "u.email_verified_at IS NULL",
                   "disabled": "u.disabled_at IS NOT NULL"}.get(f, "1 = 1"))
-    rows = db.all("SELECT u.*, (SELECT COUNT(*) FROM routes r WHERE r.owner_user_id = u.id) AS n_routes "
+    rows = db.all("SELECT u.*, (SELECT COUNT(*) FROM routes r WHERE r.owner_user_id = u.id AND r.event_id IS NULL) AS n_routes "
                   "FROM users u WHERE " + " AND ".join(where) + " ORDER BY u.name COLLATE NOCASE LIMIT 500", *args)
     people = []
     for u in rows:
@@ -69,7 +69,7 @@ def users():
         s = db.one("SELECT * FROM users WHERE id = ?", request.args.get("u", type=int))
         if s:
             sel = dict(s, master=auth.is_master(s), memberships=memberships(s["id"]),
-                       n_routes=db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_user_id = ?", s["id"])["n"])
+                       n_routes=db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_user_id = ? AND event_id IS NULL", s["id"])["n"])
     total = db.one("SELECT COUNT(*) AS n FROM users")["n"]
     return render_template("admin_users.html", people=people, sel=sel, q=q, f=f, FILTERS=FILTERS, total=total,
                            all_clubs=db.all("SELECT id, name FROM clubs WHERE personal_user_id IS NULL ORDER BY name"), ROLES=clubs.ROLES,
@@ -175,7 +175,9 @@ def delete_user(u, routes):
     ('club'), or are deleted ('delete', for spam) unless an event uses them, in which case they
     go to the acting admin. Everything else they made keeps working without them."""
     uid, me = u["id"], g.user["id"]
-    for r in db.all("SELECT * FROM routes WHERE owner_user_id = ?", uid):
+    # events' own copies go with their events: the acting admin holds them
+    db.run("UPDATE routes SET owner_user_id = ? WHERE owner_user_id = ? AND event_id IS NOT NULL", me, uid)
+    for r in db.all("SELECT * FROM routes WHERE owner_user_id = ? AND event_id IS NULL", uid):
         used = db.one("SELECT 1 FROM events e JOIN route_versions v ON v.id = e.route_version_id WHERE v.route_id = ?",
                       r["id"])
         if routes == "delete" and not used:
@@ -207,7 +209,7 @@ def delete_user(u, routes):
 def routes():
     """Every route, with filters, for bulk changes."""
     a = request.args
-    where, args = ["1 = 1"], []
+    where, args = ["r.event_id IS NULL"], []   # events' own copies are the events'
     if a.get("q", "").strip():
         where.append("(r.name LIKE ? OR r.author_name LIKE ?)")
         args += [f"%{a['q'].strip()}%"] * 2
@@ -243,7 +245,7 @@ def routes():
     rows = [dict(r, vis_label=visibility_label(r), kind_label=kinds.label(r["kind"])) for r in rows]
     all_clubs = db.all("SELECT id, name FROM clubs ORDER BY name")
     return render_template("admin_routes.html", rows=rows, a=a, all_clubs=all_clubs, kind_labels=routeinfo.KIND_LABELS, bulk_clubs=all_clubs,
-                           bulk_back=request.full_path.rstrip("?"), total=db.one("SELECT COUNT(*) AS n FROM routes")["n"])
+                           bulk_back=request.full_path.rstrip("?"), total=db.one("SELECT COUNT(*) AS n FROM routes WHERE event_id IS NULL")["n"])
 
 
 # ---------------------------------------------------------------- clubs
@@ -253,7 +255,7 @@ def routes():
 def club_list():
     rows = db.all(
         "SELECT c.*, (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.id AND m.status = 'active') AS n_members, "
-        "(SELECT COUNT(*) FROM routes r WHERE r.owner_club_id = c.id) AS n_routes, "
+        "(SELECT COUNT(*) FROM routes r WHERE r.owner_club_id = c.id AND r.event_id IS NULL) AS n_routes, "
         "(SELECT COUNT(*) FROM events e WHERE e.club_id = c.id) AS n_events, "
         "(SELECT group_concat(u.name, ', ') FROM club_members m JOIN users u ON u.id = m.user_id "
         " WHERE m.club_id = c.id AND m.role = 'admin' AND m.status = 'active') AS admins "
@@ -445,7 +447,7 @@ def region_change():
                    f"({','.join('?' * len(inside))})", *inside)["k"]
         db.run("DELETE FROM regions WHERE id = ?", n["id"])          # what's inside it and its route links go too
         flash(f"Deleted {n['name']}" + (f" and the {len(inside) - 1} inside it" if len(inside) > 1 else "")
-              + (f"; {k} route{'s' if k != 1 else ''} no longer list{'s' if k == 1 else ''} it." if k else "."))
+              + (f"; {k} course{'s' if k != 1 else ''} no longer list{'s' if k == 1 else ''} it." if k else "."))
         back = n["parent"]
     else:
         abort(400)

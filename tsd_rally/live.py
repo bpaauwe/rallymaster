@@ -49,9 +49,16 @@ def is_live(route_kind):
 
 
 def event_is_live(e, route_kind):
-    """Does this event run live from phones: a live route type, or a TSD rally timed by CarRallys?"""
+    """Does this event run live from phones: a live route type, or a TSD rally timed by CarRallys? Never
+    an event on paper (events.paper)."""
     import tsd_live
+    if is_paper(e):
+        return False
     return is_live(route_kind) or tsd_live.app_timed(e, route_kind)
+
+
+def is_paper(e):
+    return bool("paper" in e.keys() and e["paper"])
 
 
 def settings(e):
@@ -91,7 +98,7 @@ def event_code(e):
 
 
 def can_join(e):
-    return stages.can_join(e)
+    return stages.can_join(e) and not is_paper(e)
 
 
 def signup_open(e):
@@ -142,6 +149,18 @@ def organizer_event(eid, edit=True, content=True):
     return e, route
 
 
+def results_event(eid):
+    """The event, for its results: its organizers and helpers (as organizer_event), and once it has
+    closed, the admins of the clubs it's shared with (audience.py)."""
+    import audience
+    e, route = event_and_route(eid)
+    if not audience.can_see_results(e, g.user):
+        abort(403 if perms.can_view_event(e, g.user) else 404)     # a helper before the event is active: 403
+    if not event_is_live(e, route["kind"]):
+        abort(404)
+    return e, route
+
+
 def teams_of(eid):
     return db.all("SELECT * FROM teams WHERE event_id = ? ORDER BY car_no IS NULL, car_no, name COLLATE NOCASE", eid)
 
@@ -177,7 +196,7 @@ def event_context(e, route):
             "area": __import__("area").context(e, perms.can_edit_event(e, g.user)),
             "kind": route["kind"], "keep_days": qa.keep_days(e), "results": route["kind"] in ("photo", "hunt", "poker", "markers", "trail")
                                                                      or __import__("tsd_live").app_timed(e, route["kind"]), "qa_pending": qa_pending,
-            "can_edit_route": perms.can_edit_route(route, g.user),
+            "can_edit_route": __import__("eventroute").can_edit_for_event(e, route),
             "phases": stages.PHASES, "phase": stages.phase(e), "phase_help": stages.phase_help(route["kind"]),
             "signup": SIGNUP, "teams": teams, "n_tests": n_tests, "test_marks": test_marks,
             "code": event_code(e) if e["self_signup"] != "off" else "",

@@ -1,61 +1,61 @@
 {% extends 'tutorial/_base.html' %}
-{% block title %}Your routes: save, change and share{% endblock %}
+{% block title %}Your courses: save, change and share{% endblock %}
 {% block body %}
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
-<h1>Your routes: save, change and share</h1>
-<p>With an account, your routes are kept online, on <b>My Dashboard</b>. Each keeps its versions, so you can go back to an earlier one, and you decide who can see it. This tutorial follows a public route from the library: copied, changed, saved, printed and shared.</p>
+<h1>Your courses: save, change and share</h1>
+<p>With an account, your courses are kept online, on <b>My Dashboard</b>. Each keeps its versions, so you can go back to an earlier one, and you decide who can see it. This tutorial follows a public course from the library: copied, changed, saved, printed and shared.</p>
 
 <nav class="toc"><b>Steps</b><ol>
- <li><a href="#r1">Make a route yours</a></li>
+ <li><a href="#r1">Make a course yours</a></li>
  <li><a href="#r2">Change it, and save</a></li>
  <li><a href="#r3">Versions</a></li>
- <li><a href="#r4">Route details, and who can see it</a></li>
+ <li><a href="#r4">Course details, and who can see it</a></li>
  <li><a href="#r5">Print it</a></li>
  <li><a href="#r6">Export and share</a></li>
  <li><a href="#r7">My Dashboard</a></li>
 </ol></nav>
 
-<h2 id="r1">1. Make a route yours</h2>
+<h2 id="r1">1. Make a course yours</h2>
 <p>There are three ways to start:</p>
 <ul>
- <li><b>Copy to my routes</b> on a route's page in the library makes your own copy, private to you. The author's credit is kept; you can rename it.</li>
- <li><b>+ New route</b> on My Dashboard starts an empty one: choose its type, then type or paste the route.</li>
- <li><b>Import</b> in the editor loads a text or CSV file you kept, or the text of another route in the library.</li>
+ <li><b>Copy to my courses</b> on a course's page in the library makes your own copy, private to you. The author's credit is kept, it says which course it's based on, and you can rename it. Made public, it's a variation of the original.</li>
+ <li><b>+ New course</b> on My Dashboard starts an empty one: choose its type, then type or paste the course.</li>
+ <li><b>Import</b> in the editor loads a text or CSV file you kept, or the text of another course in the library.</li>
 </ul>
-{{ shot('routes-copy.png', "Copy to my routes on a public route's page") }}
+{{ shot('routes-copy.png', "Copy to my courses on a public course's page") }}
 
 <h2 id="r2">2. Change it, and save</h2>
-<p>The copy opens in the route editor: the route's text, with its details below. Change it as you would in the editor without an account (the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> and <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a> tutorials explain every kind of line), and generate the sheets to check it.</p>
-{{ shot('routes-editor.png', 'The route editor, right after copying') }}
+<p>The copy opens in the course editor: the course's text, with its details below. Change it as you would in the editor without an account (the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> and <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a> tutorials explain every kind of line), and generate the sheets to check it.</p>
+{{ shot('routes-editor.png', 'The course editor, right after copying') }}
 <p><b>Save</b> keeps your changes in the current version. <b>Save as new version</b> keeps the current version as it is and saves your changes as the next one, with an optional note ("Measured again in May"). Once an event uses a version, saving a change always makes a new one, so the event's sheets don't change under it.</p>
 
 <h2 id="r3">3. Versions</h2>
-<p>The route's page lists every version under <b>Version history</b>, with its date, who saved it and its note. <b>Restore</b> brings an earlier version back as the newest one (version 2 restored as version 5, say), so nothing is lost.</p>
-{{ shot('routes-versions.png', 'Version history on the route page') }}
+<p>The course's page lists every version under <b>Version history</b>, with its date, who saved it and its note. <b>Restore</b> brings an earlier version back as the newest one (version 2 restored as version 5, say), so nothing is lost.</p>
+{{ shot('routes-versions.png', 'Version history on the course page') }}
 
-<h2 id="r4">4. Route details, and who can see it</h2>
-<p><b>Route details</b> in the editor describe the route itself, whatever event runs it: its name, a description, the author and any credit, its <b>regions</b>, where it starts and finishes, the towns and counties it passes through, its difficulty and tags, and when it was last measured. Search in the library matches them. Once the route has positions (measured on a phone, or typed in), <b>Suggest from the route's positions</b> offers the regions it runs through.</p>
+<h2 id="r4">4. Course details, and who can see it</h2>
+<p><b>Course details</b> in the editor describe the course itself, whatever event runs it: its name, a description, the author and any credit, its <b>regions</b>, where it starts and finishes, the towns and counties it passes through, its difficulty and tags, and when it was last measured. Search in the library matches them. Once the course has positions (measured on a phone, or typed in), <b>Suggest from the course's positions</b> offers the regions it runs through.</p>
 <p><b>Who can see it</b>:</p>
 <table class="ref">
- <tr><th>Visibility</th><th>Who can see the route</th></tr>
+ <tr><th>Visibility</th><th>Who can see the course</th></tr>
  <tr><td>Private</td><td>You, and anyone you've made an editor.</td></tr>
  <tr><td>My club</td><td>Members of your club.</td></tr>
  <tr><td>Public after the event</td><td>Hidden until it has been run, so entrants can't study it, then public.</td></tr>
- <tr><td>Public</td><td>Anyone, in the route library, signed in or not.</td></tr>
+ <tr><td>Public</td><td>Anyone, in the course library, signed in or not.</td></tr>
 </table>
-{{ shot('routes-details.png', 'Route details in the editor') }}
-<p>On the route's page, <b>Who can see and edit</b> adds other people as editors by the email of their account.</p>
+{{ shot('routes-details.png', 'Course details in the editor') }}
+<p>On the course's page, <b>Who can see and edit</b> adds other people as editors by the email of their account.</p>
 
 <h2 id="r5">5. Print it</h2>
-<p><b>Print-ready sheets</b> on the route's page prints the current version, with your own title, subtitle, date and logo for this run. Nothing typed there is saved. The editor prints too, from the text in front of you, saved or not.</p>
+<p><b>Print-ready sheets</b> on the course's page prints the current version, with your own title, subtitle, date and logo for this run. Nothing typed there is saved. The editor prints too, from the text in front of you, saved or not.</p>
 
 <h2 id="r6">6. Export and share</h2>
-<p><b>Export</b> in the editor, and <b>Download</b> on the route's page, give the route as a text file or CSV (and the spreadsheet with formulas for a TSD rally), to keep a copy or load it elsewhere.</p>
-<p><b>Share</b> on the route's page sends the route to someone, even when it's private: <b>Copy link</b>, <b>Share to…</b> (your phone's share sheet), or <b>Email a link or manage links…</b>, which emails up to 10 people at once and lists every link with how often it was opened. Turn a link off and it stops working. Someone with the link can see the route, print it, and open a copy in the editor; they can't change yours.</p>
-{{ shot('routes-share.png', 'Sharing a private route') }}
+<p><b>Export</b> in the editor, and <b>Download</b> on the course's page, give the course as a text file or CSV (and the spreadsheet with formulas for a TSD rally), to keep a copy or load it elsewhere.</p>
+<p><b>Share</b> on the course's page sends the course to someone, even when it's private: <b>Copy link</b>, <b>Share to…</b> (your phone's share sheet), or <b>Email a link or manage links…</b>, which emails up to 10 people at once and lists every link with how often it was opened. Turn a link off and it stops working. Someone with the link can see the course, print it, and open a copy in the editor; they can't change yours.</p>
+{{ shot('routes-share.png', 'Sharing a private course') }}
 
 <h2 id="r7">7. My Dashboard</h2>
-<p><b>My Dashboard</b> lists your routes, with their type, length, who can see them, your role and when each was last changed. Sort by any column. Once the list is long, it scrolls in its own box, with a search box and filters for the type and visibility. Tick routes to change several at once: their owning club, who can see them or their type, or to delete them.</p>
-{{ shot('routes-dashboard.png', 'My routes') }}
-<div class="note"><p><b>Running an event?</b> Putting a route on a date, with its own print list, helpers and teams, is for club organizers: see the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a> tutorial. Ask your club's admin to make you one.</p></div>
+<p><b>My Dashboard</b> lists your courses, with their type, length, who can see them, your role and when each was last changed. Sort by any column. Once the list is long, it scrolls in its own box, with a search box and filters for the type and visibility. Tick courses to change several at once: their owning club, who can see them or their type, or to delete them.</p>
+{{ shot('routes-dashboard.png', 'My courses') }}
+<div class="note"><p><b>Running an event?</b> Putting a course on a date, with its own print list, helpers and teams, is for club organizers: see the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a> tutorial. Ask your club's admin to make you one.</p></div>
 {% endblock %}

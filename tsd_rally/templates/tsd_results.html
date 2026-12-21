@@ -56,6 +56,6 @@
   {% else %}<span><span class="small muted">{{ c.name }} · {{ kind_name(c.kind) }}</span>
    {% if can_edit %}<input name="reason" placeholder="Reason, e.g. the sign was on the wrong side of the bridge" style="width:100%;margin-top:4px" aria-label="Reason for throwing out {{ c.tag }}">{% endif %}</span>
    {% if can_edit %}<button name="action" value="throw">Throw out</button>{% else %}<span></span>{% endif %}{% endif %}
- </form>{% else %}<p class="muted" style="margin:0">The route has no scored checkpoints.</p>{% endfor %}
+ </form>{% else %}<p class="muted" style="margin:0">The course has no scored checkpoints.</p>{% endfor %}
 </section>
 {% endblock %}

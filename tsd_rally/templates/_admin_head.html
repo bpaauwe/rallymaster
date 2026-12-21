@@ -2,7 +2,7 @@
  <div><h1>Site administration</h1><p class="muted" style="margin:6px 0 0">Accounts and clubs across the whole site. Only site admins see these pages.</p>
   <p class="small muted" style="margin:4px 0 0">CarRallys version {{ site_version }}</p></div>
  <nav aria-label="Site admin" class="seg-tabs admin-tabs">
-  {% for ep, label in [('admin.users', 'Users'), ('admin.club_list', 'Clubs'), ('admin.routes', 'Routes'), ('admin.region_list', 'Regions')] %}
+  {% for ep, label in [('admin.users', 'Users'), ('admin.club_list', 'Clubs'), ('admin.routes', 'Courses'), ('admin.region_list', 'Regions')] %}
   <a href="{{ url_for(ep) }}"{% if request.endpoint == ep or (ep == 'admin.region_list' and request.endpoint == 'admin.region_change') %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
  </nav>
 </div>

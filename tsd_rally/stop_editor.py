@@ -208,7 +208,7 @@ def apply_near(route, key, near, values, problems):
             n = 0
         hit = next((i for i in ins if i["n"] == n), None)
         if hit is None:
-            problems.append("Pick the instruction again: that one isn't in the route.")
+            problems.append("Pick the instruction again: that one isn't in the course.")
         else:
             own = next((lab for lab in labels_of([hit]) if labels_of(ins).get(lab) == n), None)
             values["place"] = "@" + (own or key)
@@ -219,7 +219,7 @@ def apply_near(route, key, near, values, problems):
 
 def near_text(value, choices):
     if not value:
-        return "Anywhere on the route"
+        return "Anywhere on the course"
     for c in choices:
         if c["value"].upper() == value.upper():
             return f"{c['n']} · {c['text']}" + (f" ({c['mileage']} mi)" if c["mileage"] else "")
@@ -377,7 +377,7 @@ def question_from_form(route, key, f, base):
             n = 0
         hit = next((i for i in ins if i["n"] == n), None)
         if hit is None:
-            errors.append("Pick the instruction again: that one isn't in the route.")
+            errors.append("Pick the instruction again: that one isn't in the course.")
         else:
             labels = labels_of([hit])
             own = next((lab for lab in labels if labels_of(ins).get(lab) == n), None)
@@ -543,7 +543,7 @@ def editor_qr(value):
         return None
     url = live.public_base() + editor_url(route)
     return {"url": url, "label": "Edit " + EDITORS[route["kind"]]["noun"],
-            "svg": qr.svg(url, "QR code to open this route's stop editor"), "matrix": qr.make_matrix(url)}
+            "svg": qr.svg(url, "QR code to open this course's stop editor"), "matrix": qr.make_matrix(url)}
 
 
 def editor_url(route):

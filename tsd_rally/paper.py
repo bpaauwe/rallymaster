@@ -69,7 +69,7 @@ def where_text(stop, lines):
         return f"{stop.lat:.5f}, {stop.lon:.5f}"
     if stop.mileage is not None:
         return f"Mile {stop.mileage:.2f}"
-    return "Along the route" if getattr(stop, "along", False) else ""
+    return "Along the course" if getattr(stop, "along", False) else ""
 
 
 # ---------------------------------------------------------------- the model
@@ -148,7 +148,7 @@ def build_pdf(m):
 
     items, mode = m["items"], m["mode"]
     if not items:
-        story.append(p("This route has no " + {"photos": "photo spots", "photo_key": "photo spots",
+        story.append(p("This course has no " + {"photos": "photo spots", "photo_key": "photo spots",
                                                "questions": "questions", "answers": "questions",
                                                "scorecard": "card stops", "card_stops": "card stops"}[mode] + " yet."))
     elif mode == "photos":                 # two across, three down: number, photo, room to write

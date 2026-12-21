@@ -107,7 +107,7 @@ def test_the_phone_is_told_to_track(app, mrun):
     bob, eid, phone = mrun
     page = phone.c.get("/team/").get_data(as_text=True)
     assert "marker-found.js" in page and 'data-found-url="/team/markers"' in page
-    assert "Drive the route with this page open" in page
+    assert "Drive the course with this page open" in page
 
 
 # ---------------------------------------------------------------- step 4: by hand, results, warnings

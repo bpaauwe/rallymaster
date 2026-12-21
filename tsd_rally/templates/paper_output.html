@@ -42,7 +42,7 @@
   <div class="meta">{% if m.date_text %}{{ m.date_text }} &middot; {% endif %}{{ m.label }}</div></div>
  {% if m.logo %}<div class="logo-box"><img src="{{ m.logo }}" alt=""></div>{% endif %}
 </header>
-{% if not m['items'] %}<p class="none">This route has no {{ {'photos': 'photo spots', 'photo_key': 'photo spots', 'questions': 'questions', 'answers': 'questions', 'scorecard': 'card stops', 'card_stops': 'card stops'}[m.mode] }} yet.</p>
+{% if not m['items'] %}<p class="none">This course has no {{ {'photos': 'photo spots', 'photo_key': 'photo spots', 'questions': 'questions', 'answers': 'questions', 'scorecard': 'card stops', 'card_stops': 'card stops'}[m.mode] }} yet.</p>
 {% elif m.mode == 'photos' %}
 <div class="photos">{% for it in m['items'] %}
  <div class="ph"><b>{{ it.n }}{% if m.show_names %} &nbsp;{{ it.name }}{% endif %}</b>

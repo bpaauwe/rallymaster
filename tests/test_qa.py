@@ -78,7 +78,7 @@ def test_the_phone_lists_questions_in_route_order(app, qa_event):
     page = phone.get("/team/").data.decode()
     assert "<h2 class=\"list-head\">Questions</h2>" in page and "0 of 5 answered · 15 points in play" in page
     assert page.index("barn at the corner") < page.index("mill&#39;s sign") < page.index("church door")
-    assert "Near instruction 2" in page and "Near instruction 3" in page and "Anywhere on the route" in page
+    assert "Near instruction 2" in page and "Near instruction 3" in page and "Anywhere on the course" in page
     assert "ans=" not in page and "maroon" not in page and "1887" not in page       # answers never reach the phone
     t = tokens(phone)
     assert len(t) == 5
@@ -452,7 +452,7 @@ def test_qa_wording_and_route_change(app, client, qa_event):
     for tok, a in zip(tokens(gt), ["red", "1887"]):
         send(gt, tok, a)
     page = bob.get(f"/events/{eid}").data.decode()
-    assert "Every team will see the route and questions." in page
+    assert "Every team will see the course and questions." in page
     assert "<b>1 pre-run team</b> has <b>2 answers</b>" in page and "Delete the test teams and their answers" in page
     assert "changing it clears test answers" in page
     assert "your answers are a test" in gt.get("/team/").data.decode()

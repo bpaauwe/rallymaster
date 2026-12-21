@@ -48,7 +48,7 @@
   <a href="https://www.openstreetmap.org/?mlat={{ '%.6f'|format(it.suggested[0]) }}&amp;mlon={{ '%.6f'|format(it.suggested[1]) }}#map=18/{{ '%.6f'|format(it.suggested[0]) }}/{{ '%.6f'|format(it.suggested[1]) }}" target="_blank" rel="noopener">map</a></p>
   {% if can_pin %}<form method="post" action="{{ url_for('tsd_report.pin', eid=e.id, line=it.line) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    {% if only_prerun %}<input type="hidden" name="teams" value="prerun">{% endif %}<button class="primary small">Move its pin there</button></form>
-  {% else %}<span class="small muted">Its route's editors can move it on the <a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints page</a>{% if e.route_version_id != route.current_version_id %} (the event uses an older version){% endif %}.</span>{% endif %}
+  {% else %}<span class="small muted">Its course's editors can move it on the <a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints page</a>{% if e.route_version_id != route.current_version_id %} (the event uses an older version){% endif %}.</span>{% endif %}
  </div>{% endif %}
 </section>
 {% endfor %}

@@ -63,7 +63,7 @@ def test_a_newer_version_is_offered(app, client, make_club):
     bob.get(f"/routes/{rid}/card-stops?event={eid}")
     bob.post(f"/routes/{rid}/card-stops/C1", {"title": "The old mill", "how": "auto", "shown": "1", "radius_ft": "150"})
     page = bob.post(f"/routes/{rid}/stops/save", {"action": "save", "_kind": "card-stops"}, follow_redirects=True).data.decode()
-    assert "Poker Day</strong> still uses version 1 of this route. The newest is version 2." in page
+    assert "Poker Day</strong> still uses version 1 of this course. The newest is version 2." in page
     assert "Use version 2 for the event" in page
     assert "Use version 2 for the event" in bob.get(f"/routes/{rid}/edit").data.decode()        # the route editor too
     page = bob.get(f"/events/{eid}").data.decode()

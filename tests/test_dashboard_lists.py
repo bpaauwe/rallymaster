@@ -26,7 +26,7 @@ def test_short_lists_have_no_tools(app, client, make_club):
 def test_long_lists_have_search_and_filters(app, client, make_club):
     bob = setup_lists(app, client, make_club)
     page = bob.get("/dashboard").get_data(as_text=True)
-    assert 'placeholder="Search events, clubs, routes"' in page and 'placeholder="Search routes"' in page
+    assert 'placeholder="Search events, clubs, courses"' in page and 'placeholder="Search courses"' in page
     assert 'data-value="upcoming" aria-pressed="true">Upcoming<span class="n" data-n="upcoming">5</span>' in page   # the default
     assert 'data-n="past">3</span>' in page and 'data-n="all">8</span>' in page
     assert '<select class="lt-sel" data-filter="club"' in page                       # events in two clubs

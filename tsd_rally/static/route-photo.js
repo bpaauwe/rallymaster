@@ -20,7 +20,7 @@
         .then(function (r) {
           if (r.error) { status.textContent = r.error; return; }
           show(r);
-          status.textContent = r.large ? 'Photo saved.' : 'Photo removed: the route shows a stand-in picture.';
+          status.textContent = r.large ? 'Photo saved.' : 'Photo removed: the course shows a stand-in picture.';
         })
         .catch(function () { status.textContent = 'No connection: the photo was not saved. Try again.'; })
         .finally(function () { choose.disabled = remove.disabled = false; file.value = ''; });

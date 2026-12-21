@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% set nav = 'admin' %}
-{% block title %}Site admin: routes - CarRallys{% endblock %}
+{% block title %}Site admin: courses - CarRallys{% endblock %}
 {% block main %}
 {% include '_admin_head.html' %}
 <form method="get" class="row" style="margin:18px 0;align-items:flex-end">
@@ -19,8 +19,8 @@
 <section class="card" style="padding:14px">
  {% if rows %}{% include '_bulk_bar.html' %}
  <div class="scroll"><table class="list" style="min-width:1000px">
-  <thead><tr><th style="width:28px"><input type="checkbox" data-bulk-all aria-label="Select all routes shown"></th>
-   <th>Route</th><th>Type</th><th>Miles</th><th>Owner</th><th>Club</th><th>Visibility</th><th>Versions</th>
+  <thead><tr><th style="width:28px"><input type="checkbox" data-bulk-all aria-label="Select all courses shown"></th>
+   <th>Course</th><th>Type</th><th>Miles</th><th>Owner</th><th>Club</th><th>Visibility</th><th>Versions</th>
    <th class="num" title="Different people a day, last 90 days">Views</th><th class="num" title="Different people a day, last 90 days">Prints</th>
    <th class="num" title="Last 90 days">Copies</th><th>Updated</th></tr></thead><tbody>
   {% for r in rows %}<tr><td><input type="checkbox" form="bulk-form" name="route_ids" value="{{ r.id }}" aria-label="Select {{ r.name }}"></td>
@@ -30,7 +30,7 @@
    <td class="small">{{ r.vis_label }}</td><td>{{ r.n_versions }}</td>
    <td class="num">{{ r.n_view }}</td><td class="num">{{ r.n_print }}</td><td class="num">{{ r.n_copy }}</td><td class="small muted">{{ r.updated_at[:10] }}</td></tr>{% endfor %}
  </tbody></table></div>
- <p class="tiny muted" style="margin:10px 4px 0">{{ rows|length }} of {{ total }} routes shown. Views, prints and copies are for the last 90 days, each person counted once a day; the route's own editors and robots aren't counted. Featured routes rank by prints &times; 3 + copies &times; 2 + views.</p>
- {% else %}<p class="muted" style="margin:0">No routes match.</p>{% endif %}
+ <p class="tiny muted" style="margin:10px 4px 0">{{ rows|length }} of {{ total }} courses shown. Views, prints and copies are for the last 90 days, each person counted once a day; the course's own editors and robots aren't counted. Featured courses rank by prints &times; 3 + copies &times; 2 + views.</p>
+ {% else %}<p class="muted" style="margin:0">No courses match.</p>{% endif %}
 </section>
 {% endblock %}

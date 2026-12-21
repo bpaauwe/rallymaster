@@ -44,7 +44,7 @@ def test_saving_takes_the_section_in(app, client):
     assert "[STOPS]" not in current_text(app, rid) and "Water tower" not in current_text(app, rid)
     page = bob.get(f"/routes/{rid}/edit").data.decode()
     box = page[page.index('id="data"'):]
-    assert "This route's 3 stops are kept apart from its text" in page and "Water tower" not in box[:box.index("</textarea>")]
+    assert "This course's 3 stops are kept apart from its text" in page and "Water tower" not in box[:box.index("</textarea>")]
 
 
 def test_merging_by_key_and_lines_that_cant_be_read(app, client):
@@ -102,7 +102,7 @@ def test_copy_as_another_type(app, client):
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Foothills", ROUTE + STOPS, kind="photo")
     page = bob.get(f"/routes/{rid}/copy-as/hunt").data.decode()
-    assert "3 stops will be dropped: Q&amp;A rally routes can&#39;t use them." in page
+    assert "3 stops will be dropped: Q&amp;A rally courses can&#39;t use them." in page
     bob.post(f"/routes/{rid}/copy-as/drive")
     copy = row(app, "SELECT id FROM routes WHERE copied_from_id = ?", rid)["id"]
     assert stop_rows(app, copy) == []

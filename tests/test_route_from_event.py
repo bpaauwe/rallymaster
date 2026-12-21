@@ -30,16 +30,16 @@ def event(app, client, make_club):
 def test_from_the_library_the_page_is_whole(app, event):
     bob, rid, eid = event
     page = bob.get(f"/routes/{rid}").get_data(as_text=True)
-    assert "Print Options" in page and "Download ▾" in page and "Create an event" in page
-    assert '>Route library</a> /' in page and "Back to the event" not in page
+    assert "Print Options" in page and "Download ▾" in page and "Run this course" in page
+    assert '>Course library</a> /' in page and "Back to the event" not in page
 
 
 def test_from_the_event_it_is_for_looking_over(app, event):
     bob, rid, eid = event
     ev = bob.get(f"/events/{eid}").get_data(as_text=True)
-    assert f'href="/routes/{rid}?event={eid}">View route</a>' in ev
+    assert f'href="/routes/{rid}?event={eid}">View course</a>' in ev
     page = bob.get(f"/routes/{rid}?event={eid}").get_data(as_text=True)
-    assert "Print Options" not in page and "Download ▾" not in page and "Create an event" not in page
+    assert "Print Options" not in page and "Download ▾" not in page and "Run this course" not in page
     assert "Open in editor" in page and "Version history" in page and "Back to the event: Autumn Classic 2027" in page
     assert f'<a href="/dashboard">My Dashboard</a> /\n <a href="/events/{eid}">Autumn Classic 2027</a> /' in page
     # the pages within the route keep the event's path

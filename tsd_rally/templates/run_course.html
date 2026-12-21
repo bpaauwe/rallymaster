@@ -1,0 +1,64 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Run this course - CarRallys{% endblock %}
+{% block main %}
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / Run this course</nav>
+<h1 style="margin:10px 0 6px">Run this course</h1>
+<p class="muted" style="margin:0 0 18px">A new event on <b>{{ route.name }}</b>, for one of your clubs or as your own. You'll fill in the rest (cover page, print list{% if not paper_clubs or org_clubs|length > paper_clubs|length %}, teams{% endif %}) on the event's page.</p>
+{% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+<form method="post" action="{{ url_for('events.run_course', rid=route.id) }}" class="card stack" id="rc-form" style="gap:16px;max-width:760px" data-kind="{{ route.kind }}">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ {% if has_layer %}
+ <fieldset class="f" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:8px">Start from</legend>
+  <div class="stack" style="gap:10px">
+   <label style="display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;font-weight:400"><input type="radio" name="start" value="published"{% if f.start != 'roads' %} checked{% endif %} style="margin-top:4px">
+    <span><b>As published</b>: a {{ kind_sentence }} with {{ 'its speeds, out points and checkpoints' if route.kind == 'tsd' else 'its stops' }}, ready to run. Make the event its own copy later to change anything for it.</span></label>
+   <label style="display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;font-weight:400"><input type="radio" name="start" value="roads"{% if f.start == 'roads' %} checked{% endif %} style="margin-top:4px">
+    <span><b>Just the roads</b>: the instructions, mileages and positions, as the type you choose, with nothing laid on them yet. You add what your event lays on them: speeds and checkpoints, spots, questions or card stops.</span></label>
+  </div>
+ </fieldset>
+ {% else %}<input type="hidden" name="start" value="roads">{% endif %}
+ <div class="grid3">
+  <label class="f" id="rc-kind-f"><span>Event type</span><select name="kind" id="rc-kind">
+   {% for k, label, is_live, choose in kinds %}<option value="{{ k }}" data-live="{{ 1 if is_live else 0 }}" data-choose="{{ 1 if choose else 0 }}" data-live-only="{{ 1 if k in live_only else 0 }}"{% if k == (f.kind or route.kind) %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the course name"></label>
+  <label class="f"><span>Run it for</span><select name="club_id" id="rc-club" data-paper="{{ paper_clubs|join(' ') }}">{% for value, label in org_clubs %}<option value="{{ value }}"{% if value == (f.club_id or '')|string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="f"><span>Date</span><input type="date" name="event_date" value="{{ f.event_date or '' }}"></label>
+  <label class="f" id="rc-czt"><span>Car zero time</span><input type="time" step="1" name="start_time" value="{{ f.start_time or '09:00:00' }}"></label>
+  <label class="f" id="rc-cars"><span>Number of cars</span><input type="number" name="car_count" min="1" value="{{ f.car_count or 20 }}"></label>
+ </div>
+ <fieldset class="f" id="rc-run-on" hidden style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:6px">Run it on</legend>
+  <div class="row" style="gap:18px;flex-wrap:wrap">
+   <label class="row" style="gap:6px"><input type="radio" name="run_on" value="phones"{% if f.run_on != 'paper' %} checked{% endif %}> The teams' phones</label>
+   <label class="row" style="gap:6px"><input type="radio" name="run_on" value="paper"{% if f.run_on == 'paper' %} checked{% endif %}> Paper</label>
+  </div>
+ </fieldset>
+ <p class="muted small" id="rc-paper-note" hidden style="margin:0">Your own events run on paper on Free: details, cover page, print list, PDFs and share links, with no teams' phones. <a href="{{ url_for('about') }}#membership">Premium</a> runs them live.</p>
+ <p class="notice warn small" id="rc-live-only" hidden style="margin:0">This type runs only on the teams' phones, so it can't be one of your own events on Free.</p>
+ <p class="muted small" id="rc-live-note" hidden style="margin:0">A live event's number of cars follows its teams, so there's nothing to set here.</p>
+ <div class="row" style="gap:8px"><button class="primary">Create event</button><a class="btn" href="{{ url_for('library.route_page', rid=route.id) }}">Cancel</a></div>
+</form>
+<script>
+(function () {
+  const form = document.getElementById('rc-form'), kindSel = document.getElementById('rc-kind'),
+        kindF = document.getElementById('rc-kind-f'), club = document.getElementById('rc-club'),
+        runOn = document.getElementById('rc-run-on'), cars = document.getElementById('rc-cars'),
+        czt = document.getElementById('rc-czt'), paperNote = document.getElementById('rc-paper-note'),
+        liveOnly = document.getElementById('rc-live-only'), liveNote = document.getElementById('rc-live-note'),
+        paperClubs = (club.dataset.paper || '').split(' ');
+  function sync() {
+    const start = form.querySelector('input[name=start]:checked') || form.querySelector('input[name=start]'),
+          published = start.value === 'published';
+    if (published) kindSel.value = form.dataset.kind;
+    kindF.hidden = published;
+    const o = kindSel.options[kindSel.selectedIndex], onlyPaper = paperClubs.includes(club.value),
+          choose = o.dataset.choose === '1' && !onlyPaper,
+          paper = onlyPaper || (choose && runOn.querySelector('input[value=paper]').checked),
+          live = o.dataset.live === '1' && !paper;
+    runOn.hidden = !choose; paperNote.hidden = !onlyPaper;
+    liveOnly.hidden = !(onlyPaper && o.dataset.liveOnly === '1');
+    cars.hidden = live; liveNote.hidden = !live; czt.hidden = kindSel.value !== 'tsd';
+  }
+  form.addEventListener('change', sync); sync();
+})();
+</script>
+{% endblock %}

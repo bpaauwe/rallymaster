@@ -124,7 +124,7 @@ def test_share_links_get_the_entrant_view(app, client, make_club):
     token = row(app, "SELECT token FROM share_links WHERE kind = 'route'")["token"]
     guest = client()
     guest.get(f"/s/{token}")
-    check_everything(guest, rid, "route share link")
+    check_everything(guest, rid, "course share link")
 
     make_club("Example SCC", "bob@example.com")
     bob.post("/events/new", {"club_id": 1, "route_id": rid, "title": "Photo Day", "event_date": "2030-12-06",

@@ -88,7 +88,7 @@ def parse_route(text, kind="drive"):
         if m:
             kind, title = section_kind(m.group(1))
             if kind == "stops" and not stop_kinds:
-                errors.append(f"Line {n}: [STOPS] is only used in live event routes (photo rally, poker run...)")
+                errors.append(f"Line {n}: [STOPS] is only used in live event courses (photo rally, poker run...)")
                 begin("stops", title, n)
             elif kind:
                 begin(kind, title, n)
@@ -257,7 +257,7 @@ def build_sheet(f):
         blocks.append({"type": "table", "head": head, "rows": out})
 
     if not rows:
-        errors.append("The route has no instructions yet (put them under [ROUTE])")
+        errors.append("The course has no instructions yet (put them under [ROUTE])")
     title = meta.get("title", f.get("title", "Group Drive"))
     date_text = sheet.pretty_date(meta.get("date", f.get("event_date", "")))
     label = "Measure Sheet" if measure else "Driver Instructions"

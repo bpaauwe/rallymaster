@@ -180,7 +180,7 @@ def test_open_on_your_phone_and_the_service_worker(app, client):
     assert 'class="se-phoneqr"' in page and 'id="se-offline"' in page and "editor-offline.js" in page
     r = client().get("/routes/editor-sw.js")
     assert r.status_code == 200 and r.mimetype == "text/javascript" and r.headers["Service-Worker-Allowed"] == "/routes/"
-    assert b"stop-editor-v1" in r.data
+    assert b"stop-editor-v2" in r.data
     # what the worker adds to a form it kept offline (_kind, _offline_next) doesn't get in the way
     r = q(bob, rid, "Q1", answer=["red"], _kind="questions", _offline_next=f"/routes/{rid}/questions?q=new")
     assert r.status_code == 302
