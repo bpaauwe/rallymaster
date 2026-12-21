@@ -173,7 +173,7 @@ def test_scoring_results_and_pins(app, client, photo_event):
     # copy it into the route as a new version; the event keeps its own version
     vid_event = row(app, "SELECT route_version_id FROM events")[0]
     r = bob.post(f"/events/{eid}/results/pin", {"key": "P1", "action": "to_route"}, follow_redirects=True)
-    assert b"into the route as version 3" in r.data
+    assert b"into the course as version 3" in r.data
     cur = row(app, "SELECT current_version_id FROM routes WHERE id = ?", rid)[0]
     p1 = row(app, "SELECT * FROM route_stops WHERE route_version_id = ? AND stop_key = 'P1'", cur)
     assert p1["adj_lat"] == pytest.approx(38.7431) and row(app, "SELECT route_version_id FROM events")[0] == vid_event

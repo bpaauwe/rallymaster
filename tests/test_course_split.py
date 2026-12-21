@@ -79,7 +79,7 @@ def test_check_courses_command(app, client):
     with app.app_context():
         assert course.check_all() == []
     out = app.test_cli_runner().invoke(args=["check-courses"]).output
-    assert f"{len(examples.EXAMPLES)} of {len(examples.EXAMPLES)} route versions split and compose back the same." in out
+    assert f"{len(examples.EXAMPLES)} of {len(examples.EXAMPLES)} course versions split and compose back the same." in out
 
 
 def test_a_line_with_a_mistake_still_round_trips():

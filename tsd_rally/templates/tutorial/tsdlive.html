@@ -5,11 +5,11 @@
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>TSD rally timed by CarRallys: from checkpoints to results</h1>
 <p>A TSD rally's sheets are the same however it's timed. What changes is who keeps the time. With <b>Richta</b>, teams time themselves in the Richta app and you score from it. With <b>CarRallys</b>, each team's phone times its car at every checkpoint by GPS, shows its out times, and sends the times here: you watch the cars on a live board, and the results, by class, are ready when the last car is in.</p>
-<p>This tutorial follows the <b>Gold Country Loop</b> example: a time check at the start, a TOD out point, four checkpoints (one of them off course) and a NEXTMIN out point. Every picture on this page is the app itself. Writing the route and printing its sheets are in the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> tutorial; stages, teams and cards are in the <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> and <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> tutorials.</p>
+<p>This tutorial follows the <b>Gold Country Loop</b> example: a time check at the start, a TOD out point, four checkpoints (one of them off course) and a NEXTMIN out point. Every picture on this page is the app itself. Writing the course and printing its sheets are in the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> tutorial; stages, teams and cards are in the <a href="{{ url_for('tutorial_guide', guide='events') }}">events</a> and <a href="{{ url_for('tutorial_guide', guide='photo') }}">photo rally</a> tutorials.</p>
 
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#l1">What you need</a></li>
- <li><a href="#l2">Checkpoints in the route: the four kinds</a></li>
+ <li><a href="#l2">Checkpoints in the course: the four kinds</a></li>
  <li><a href="#l3">The Checkpoints page: kinds, messages and positions</a></li>
  <li><a href="#l4">Classes, in the club</a></li>
  <li><a href="#l5">Create the event: timing and scoring</a></li>
@@ -24,13 +24,13 @@
 <h2 id="l1">1. What you need</h2>
 <ul>
  <li>An account in a club, as an organizer or admin.</li>
- <li>A TSD route with its mileages measured, and a <b>position for every out point and checkpoint</b> (an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field). <b>Measure on a phone</b> captures them as you drive the route (see the <a href="{{ url_for('tutorial_guide', guide='tsd') }}#s9-phone">TSD rally</a> tutorial), or place them on the Checkpoints page (step 3).</li>
+ <li>A TSD course with its mileages measured, and a <b>position for every out point and checkpoint</b> (an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field). <b>Measure on a phone</b> captures them as you drive the course (see the <a href="{{ url_for('tutorial_guide', guide='tsd') }}#s9-phone">TSD rally</a> tutorial), or place them on the Checkpoints page (step 3).</li>
  <li>One phone per car, with the event open and its screen on, in a mount where it can see the sky. Teams join with a code or QR card, or sign themselves up; they don't need accounts.</li>
  <li>A car number for every team, and a class if your club has classes (step 4).</li>
 </ul>
 
-<h2 id="l2">2. Checkpoints in the route: the four kinds</h2>
-<p>A checkpoint is a line with a word in its <b>general</b> field, as in any TSD route. The word says how it's timed. These are the kinds Richta calls timing controls, and the same words print on the rally master sheet:</p>
+<h2 id="l2">2. Checkpoints in the course: the four kinds</h2>
+<p>A checkpoint is a line with a word in its <b>general</b> field, as in any TSD course. The word says how it's timed. These are the kinds Richta calls timing controls, and the same words print on the rally master sheet:</p>
 <table class="ref">
  <tr><th>General field</th><th>Kind</th><th>How it's scored</th></tr>
  <tr><td><code>CP 1</code></td><td>Timing control, from the last checkpoint</td><td>Seconds early or late against the perfect time since the car's own time at the last checkpoint (or the out).</td></tr>
@@ -38,30 +38,30 @@
  <tr><td><code>CP 2 off course</code></td><td>Off-course checkpoint</td><td>A penalty if the car passes it, once. Put it on a wrong road; its line has no mileage.</td></tr>
  <tr><td><code>TIME CHECK</code></td><td>Time check</td><td>Never scored: the phone shows the car how it's doing. One at the start, before the odometer check, shows each team that its phone is timing before it leaves.</td></tr>
 </table>
-<p>After the position, a line can carry a <b>message</b> that the phone shows when the car passes it: "Nice driving. Next: watch for the red barn." It's never printed. The phone never shows an instruction or a map: the sheets are still the route.</p>
+<p>After the position, a line can carry a <b>message</b> that the phone shows when the car passes it: "Nice driving. Next: watch for the red barn." It's never printed. The phone never shows an instruction or a map: the sheets are still the course.</p>
 <pre class="code">{{ ex.tsdlive }}</pre>
 {{ try_it('tsdlive') }}
 {{ shot('tsdlive-editor.png', 'The example in the editor') }}
 
 <h2 id="l3">3. The Checkpoints page: kinds, messages and positions</h2>
-<p>On the route's page (or the event's), open <b>Checkpoints</b>. It lists every out point and checkpoint, with a map of them all; open one to change it. It's made for a phone at the place itself, as the other stop editors are, and works on a computer too.</p>
+<p>On the course's page (or the event's), open <b>Checkpoints</b>. It lists every out point and checkpoint, with a map of them all; open one to change it. It's made for a phone at the place itself, as the other stop editors are, and works on a computer too.</p>
 <ul>
  <li><b>Kind</b> and <b>Message</b>, as in step 2.</li>
  <li><b>Radius</b>: how close counts, 200 ft unless you change it. Less where another road runs close by; more where GPS is poor.</li>
  <li><b>Direction</b>: <b>Any</b>, or <b>Set</b> (type degrees, or drag the arrow on the map), or <b>Use my travel</b> while driving past it slowly. With a direction, a car passing the other way, or coming back from a wrong turn, isn't timed there.</li>
  <li><b>Position</b>: <b>Capture here</b> standing at it, type it, or paste it as copied from a map ("38.9406, -121.0600" in Latitude is split for you). One with no position yet has a map to click. <b>Adjust pin</b> moves the point the phones time against, keeping the position captured.</li>
 </ul>
-<p>Changes are kept until <b>Save version</b>, which makes one new version of the route with all of them. They're written into each line's position field (<code>38.940570,-121.060000 r=150ft dir=0</code>), so <b>Measure on a phone</b> can also capture the positions as you drive the route, keeping the radius and direction.</p>
+<p>Changes are kept until <b>Save version</b>, which makes one new version of the course with all of them. They're written into each line's position field (<code>38.940570,-121.060000 r=150ft dir=0</code>), so <b>Measure on a phone</b> can also capture the positions as you drive the course, keeping the radius and direction.</p>
 {{ shot('tsdlive-checkpoints.png', 'The Checkpoints page on a computer, with CP 1 open') }}
 <div class="phones">{{ phone('tsdlive-checkpoints-phone.png', 'CP 1 on a phone: radius and direction') }}</div>
-<div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b> on the route and event pages lists the same out points and checkpoints with Richta's names for them (CZT, Flying Start Next Minute, Since last CP), so the route works with either.</div>
+<div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b> on the course and event pages lists the same out points and checkpoints with Richta's names for them (CZT, Flying Start Next Minute, Since last CP), so the course works with either.</div>
 
 <h2 id="l4">4. Classes, in the club</h2>
 <p>Classes belong to the club, so every event uses the same ones. On your club's page, add them under <b>Classes</b> (Equipped, Unequipped, Novice, say), and rename or reorder them there. Each team then gets a class when it's added or signs itself up, and the results show each class and all cars. A club with no classes has one list.</p>
 {{ shot('tsdlive-classes.png', "Classes on the club's page") }}
 
 <h2 id="l5">5. Create the event: timing and scoring <span class="stage">Draft</span></h2>
-<p>Create the event from the route as for any event, with its <b>Car zero time</b>: car N leaves at it + N minutes, and every out point written <code>CZT +20</code> counts from it, so moving the start moves them all. An out point written as a clock time (<code>TOD 09:50</code>) doesn't move: the Timing table flags it, and <b>Make it CZT +N</b> rewrites it. The event's <b>Timing and scoring</b> section has the switch: choose <b>CarRallys</b> and press <b>Switch</b>. Then set the scoring:</p>
+<p>Create the event from the course as for any event, with its <b>Car zero time</b>: car N leaves at it + N minutes, and every out point written <code>CZT +20</code> counts from it, so moving the start moves them all. An out point written as a clock time (<code>TOD 09:50</code>) doesn't move: the Timing table flags it, and <b>Make it CZT +N</b> rewrites it. The event's <b>Timing and scoring</b> section has the switch: choose <b>CarRallys</b> and press <b>Switch</b>. Then set the scoring:</p>
 {{ shot('tsdlive-timing.png', 'Timing and scoring on the event page') }}
 <ul>
  <li><b>Score</b>: points per second (or per 1/100 minute) early or late, and the most a checkpoint can cost (60 unless you change it).</li>
@@ -73,7 +73,7 @@
 <p>The event page has big buttons for the <b>Live board</b>, <b>Results</b> and <b>Checkpoints</b>. Turn on the <b>Event area</b> to warn a team whose phone leaves the rectangle around the out points and checkpoints.</p>
 <p>Open the event, add teams (or turn on self sign-up) and print their cards. Until the event is running, a team's phone says it's signed up:</p>
 <div class="phones">{{ phone('tsdlive-phone-waiting.png', 'A phone before the event is running') }}</div>
-<p><b>Test runs.</b> A <b>pre-run team</b> (tick Pre-run on the team) can drive the route while the event is open, whenever it likes. Its phone shows <b>Start when ready</b> at the first out point: pressed, the next whole minute is its out time there, and every out time and checkpoint after it moves by the same amount. Car zero at 09:30 and a start at 13:41 work just as the day will, results included. <b>Start again</b>, on the phone or on the team's times page, clears the run to try another.</p>
+<p><b>Test runs.</b> A <b>pre-run team</b> (tick Pre-run on the team) can drive the course while the event is open, whenever it likes. Its phone shows <b>Start when ready</b> at the first out point: pressed, the next whole minute is its out time there, and every out time and checkpoint after it moves by the same amount. Car zero at 09:30 and a start at 13:41 work just as the day will, results included. <b>Start again</b>, on the phone or on the team's times page, clears the run to try another.</p>
 <div class="phones">{{ phone('tsdlive-phone-test-ready.png', "A pre-run team's phone: Start when ready") }}
  {{ phone('tsdlive-phone-test-countdown.png', 'Started: its out time and how far its times have moved') }}</div>
 
@@ -82,7 +82,7 @@
 <ul>
  <li><b>The time check at the start</b> comes up as the car waits by it: proof, before the car leaves, that the phone is timing.</li>
  <li><b>Out points</b>: the phone shows the out point ahead and how far, and once the car stops there, "You're at the out point", the out time and a countdown. A CZT out time is the event's car zero time, plus its minutes, plus the car number: car 33 with <code>CZT +20</code> and a car zero time of 09:30 goes out at 10:23:00. At a NEXTMIN out point, the out time comes from the server when the car arrives; a phone without signal works one out itself.</li>
- <li><b>Checkpoints</b> fill the screen as the car passes: on time, or so many seconds early or late, the points and the checkpoint's message (when results are shown later, just the time it passed). An off-course checkpoint shows its penalty and its message: how to get back on the route.</li>
+ <li><b>Checkpoints</b> fill the screen as the car passes: on time, or so many seconds early or late, the points and the checkpoint's message (when results are shown later, just the time it passed). An off-course checkpoint shows its penalty and its message: how to get back on the course.</li>
 </ul>
 <div class="phones">
  {{ phone('tsdlive-phone-tc.png', 'The time check at the start') }}
@@ -113,7 +113,7 @@
 {{ shot('tsdlive-results-all.png', 'All cars') }}
 
 <h2 id="l9b">Check the checkpoint positions</h2>
-<p>A checkpoint pinned a little off the road can be missed by some phones. <b>Checkpoint positions</b>, in the event's Timing section, compares each checkpoint's pin with where the cars actually passed: how many passed, how far off they typically were and the farthest, and a small plot of the passes around the pin. It flags a checkpoint whose cars typically passed more than 80 ft (25 m) away, or that some phones missed (they have times further on), and lists the times set by hand. For a flagged checkpoint it suggests the spot where the cars passed, which the route's editors can save as the checkpoint's adjusted pin for the next event. Look at all teams, or just the pre-run teams before the day.</p>
+<p>A checkpoint pinned a little off the road can be missed by some phones. <b>Checkpoint positions</b>, in the event's Timing section, compares each checkpoint's pin with where the cars actually passed: how many passed, how far off they typically were and the farthest, and a small plot of the passes around the pin. It flags a checkpoint whose cars typically passed more than 80 ft (25 m) away, or that some phones missed (they have times further on), and lists the times set by hand. For a flagged checkpoint it suggests the spot where the cars passed, which the course's editors can save as the checkpoint's adjusted pin for the next event. Look at all teams, or just the pre-run teams before the day.</p>
 {{ shot('tsdlive-positions.png', 'The checkpoint positions report') }}
 
 <h2 id="l10">10. Closing, switching back to Richta, and privacy <span class="stage">Closed</span></h2>
@@ -121,7 +121,7 @@
 <div class="phones">{{ phone('tsdlive-phone-results.png', "A team's results, once the event is closed") }}</div>
 <ul>
  <li><b>Switching back</b>: the timing can be switched to Richta and back until the event closes. Nothing recorded is lost, and the phones say which is timing.</li>
- <li><b>Pre-run teams</b> can drive the route while the event is open, at any time: their times are cleared when the event goes active, or when you switch the event to another version of the route.</li>
+ <li><b>Pre-run teams</b> can drive the course while the event is open, at any time: their times are cleared when the event goes active, or when you switch the event to another version of the course.</li>
  <li><b>Positions</b> are sent only while the event is running, are seen only by the event's organizers, and are deleted a set number of days after the event closes (<b>Keep positions for</b> under Live settings). The times and results stay.</li>
 </ul>
 {% endblock %}

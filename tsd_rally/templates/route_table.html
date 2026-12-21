@@ -31,7 +31,7 @@ table.tt .at[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-
  <p class="row" style="margin:0"><a class="btn" href="{{ url_for('library.edit_route', rid=route.id) }}">Edit as text</a>
   <a class="btn" href="{{ url_for('library.course_view', rid=route.id) }}">Course</a></p>
 </div>
-{% if locked %}<p class="notice" style="margin:0 0 12px">This is an event's copy: the instructions and out points (their mileages, words and positions) come from the route it was made from, so they're fixed here. Speeds, pauses, out times, sections, checkpoints and notes are this event's to change.</p>{% endif %}
+{% if locked %}<p class="notice" style="margin:0 0 12px">This is an event's copy: the instructions and out points (their mileages, words and positions) come from the course it was made from, so they're fixed here. Speeds, pauses, out times, sections, checkpoints and notes are this event's to change.</p>{% endif %}
 <form method="post" id="tt-form">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <input type="hidden" name="rows" id="tt-rows">

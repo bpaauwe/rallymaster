@@ -9,7 +9,7 @@
   <button type="button" role="menuitem" data-share-copy>Copy link</button>
   <button type="button" role="menuitem" data-share-native hidden>Share to… <span class="tiny muted">Messages, AirDrop, apps</span></button>
   <a role="menuitem" href="{{ url_for('share.share_page', kind='route', tid=r.id) }}">Email a link or manage links…</a>
-  <p class="tiny muted share-note">{% if public %}This route is public, so its own address is used.{% else %}Anyone with the link can open this route, even though it's private. Turn links off on the share page.{% endif %}</p>
+  <p class="tiny muted share-note">{% if public %}This course is public, so its own address is used.{% else %}Anyone with the link can open this course, even though it's private. Turn links off on the share page.{% endif %}</p>
  </div>
 </details>
 {% endmacro %}

@@ -4,14 +4,14 @@
 {% block main %}
 <div class="cols" style="max-width:1000px;margin:20px auto 0;gap:40px">
  <section class="main stack" style="flex:1 1 360px;gap:14px;padding-top:10px">
-  <h1 style="font-size:32px">Share routes with your club and beyond</h1>
-  <p style="margin:0;font-size:17px;color:var(--ink-2)">Anyone can browse the public group drives and print their sheets. Sign in to build and print your own routes, keep their versions, work with your clubs, and run events.</p>
+  <h1 style="font-size:32px">Share courses with your club and beyond</h1>
+  <p style="margin:0;font-size:17px;color:var(--ink-2)">Anyone can browse the public group drives and print their sheets. Sign in to build and print your own courses, keep their versions, work with your clubs, and run events.</p>
   <ul style="margin:0;padding-left:20px;line-height:1.7;color:var(--ink-2)">
-   <li>Search public routes by area, distance and time</li>
-   <li>Keep each route's history, and see which events used it</li>
-   <li>Give editors and co-organizers access to one route or event</li>
+   <li>Search public courses by area, distance and time</li>
+   <li>Keep each course's history, and see which events used it</li>
+   <li>Give editors and co-organizers access to one course or event</li>
   </ul>
-  <a href="{{ url_for('library.index') }}">Browse public routes without signing in</a>
+  <a href="{{ url_for('library.index') }}">Browse public courses without signing in</a>
  </section>
  <section class="card stack" style="flex:1 1 380px;max-width:440px;padding:28px;gap:16px">
   <nav aria-label="Account" class="seg-tabs" style="display:grid;grid-template-columns:1fr 1fr">
@@ -28,7 +28,7 @@
    <fieldset class="plan-pick">
     <legend>Plan</legend>
     <label class="pp"><input type="radio" name="plan" value="free"{% if chosen == 'free' %} checked{% endif %}>
-     <span><b>Free</b> <span class="muted">$0</span><br><span class="small muted">Build and print your own routes, measure on your phone, join clubs.</span></span></label>
+     <span><b>Free</b> <span class="muted">$0</span><br><span class="small muted">Build and print your own courses, measure on your phone, join clubs.</span></span></label>
     <label class="pp"><input type="radio" name="plan" value="premium"{% if chosen == 'premium' %} checked{% endif %}>
      <span><b>Premium</b> <span class="muted">{{ premium_price }}</span><br><span class="small muted">Everything in Free, plus your own events, live on the teams' phones.</span></span></label>
     {% if lvls %}<label class="pp"><input type="radio" name="plan" value="club"{% if chosen == 'club' %} checked{% endif %}>
@@ -43,9 +43,9 @@
      <div role="group" aria-label="Clubs to join">{% for c in all_clubs %}<label><input type="checkbox" name="club" value="{{ c.name }}"{% if c.name in picked %} checked{% endif %}> {{ c.name }}{% set rt = club_region(c) %}{% if rt %} <span class="tiny muted">{{ rt }}</span>{% endif %}</label>{% endfor %}</div>
     </details>
     <span class="tiny muted">Each club's admins approve your request. You can join later too.</span></div>{% endif %}
-   <label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" name="terms" value="1" style="margin-top:4px"{% if form.terms %} checked{% endif %}><span>I agree that routes I make public can be viewed, downloaded and copied by others.</span></label>
+   <label class="row top" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" name="terms" value="1" style="margin-top:4px"{% if form.terms %} checked{% endif %}><span>I agree that courses I make public can be viewed, downloaded and copied by others.</span></label>
    <button class="primary">Create account</button>
-   <p class="small muted" style="margin:0">We'll email you a link to confirm your address before you can make routes public.</p>
+   <p class="small muted" style="margin:0">We'll email you a link to confirm your address before you can make courses public.</p>
   </form>
   {% else %}
   <form method="post" action="{{ url_for('auth.login') }}" class="stack" style="gap:14px">

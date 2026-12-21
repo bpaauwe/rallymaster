@@ -6,7 +6,7 @@
 <section class="card" style="margin-top:18px">
   <h2>Clubs</h2>
   {% if club_rows %}<div class="scroll"><table class="list" style="min-width:900px">
-   <thead><tr><th>Club</th><th>Plan</th><th>Level and seats</th><th>Admins</th><th>Members</th><th>Routes</th><th>Events</th><th></th></tr></thead><tbody>
+   <thead><tr><th>Club</th><th>Plan</th><th>Level and seats</th><th>Admins</th><th>Members</th><th>Courses</th><th>Events</th><th></th></tr></thead><tbody>
    {% for c in club_rows %}<tr id="club-{{ c.id }}"><td><a href="{{ url_for('clubs.club', slug=c.slug) }}"><strong>{{ c.name }}</strong></a>{% set rtext = club_region(c) %}{% if rtext %}<br><span class="tiny muted">{{ rtext }}</span>{% endif %}
      {% if not c.admins %}<br><span class="badge" style="font-size:12px;margin-top:4px;background:var(--danger-bg-2);color:var(--danger-ink)">No admin</span>{% endif %}</td>
     <td><form method="post" action="{{ url_for('admin.club_plan') }}" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

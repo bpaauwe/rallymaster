@@ -54,8 +54,8 @@
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ o.id }}">
    {% if b and b.flagged and not o.override %}<input type="hidden" name="lat" value="{{ b.suggested[0] }}"><input type="hidden" name="lon" value="{{ b.suggested[1] }}">
     <button class="small primary" name="action" value="set">Use the suggested pin</button>{% endif %}
-   {% if o.override %}<button class="small" name="action" value="clear">Use the route's pin</button>
-    <button class="small" name="action" value="to_route">Copy into the route</button>{% endif %}
+   {% if o.override %}<button class="small" name="action" value="clear">Use the course's pin</button>
+    <button class="small" name="action" value="to_route">Copy into the course</button>{% endif %}
   </form>{% endif %}</td>
  </tr>{% endfor %}</tbody></table></div></section>
 <script>

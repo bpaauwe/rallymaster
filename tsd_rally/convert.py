@@ -91,7 +91,7 @@ def stop_changes(stop_kind_list, dst, preview=False):
     changes = []
     if dropped:
         changes.append(f"{_plural(dropped, 'stop')} {_was(dropped, preview)} dropped: "
-                       f"{kinds.label(dst)} routes can't use them.")
+                       f"{kinds.label(dst)} courses can't use them.")
     for (a, b), count in rekinded.items():
         changes.append(f"{_plural(count, a + ' stop')} {_became(preview)} {b} stops.")
     return changes
@@ -149,7 +149,7 @@ def _from_tsd(body, preview=False):
     if n["cp"]:
         changes.append(f"{_plural(n['cp'], 'checkpoint')} {_became(preview)} {_notes(n['cp'])}.")
     if n["sections"]:
-        changes.append(f"{_plural(n['sections'], 'odometer check or transit zone section')} {_became(preview)} route "
+        changes.append(f"{_plural(n['sections'], 'odometer check or transit zone section')} {_became(preview)} course "
                        f"sections with the same heading.")
     return out, changes
 
@@ -232,7 +232,7 @@ def _stops(lines, dst, preview=False):
     changes = []
     if dropped:
         changes.append(f"{_plural(dropped, 'stop')} in [STOPS] {_was(dropped, preview)} dropped: "
-                       f"{kinds.label(dst)} routes can't use them.")
+                       f"{kinds.label(dst)} courses can't use them.")
     for (a, b), count in rekinded.items():
         changes.append(f"{_plural(count, a + ' stop')} {_became(preview)} {b} stops.")
     return out, changes

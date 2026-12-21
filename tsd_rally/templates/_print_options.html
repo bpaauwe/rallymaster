@@ -67,12 +67,12 @@
  </details>
 
  <div class="pr-acts">
-  {% if back %}<a class="btn pr-back" href="{{ back }}">{{ icon('arrow-left') }} View Route Details</a>{% endif %}
+  {% if back %}<a class="btn pr-back" href="{{ back }}">{{ icon('arrow-left') }} View Course Details</a>{% endif %}
   <span class="pr-go">
    <button class="pr-pdf" formaction="{{ url_for('pdf') }}" formtarget="_self" data-pdf>{{ icon('download') }} Download PDF</button>
    <button class="cta pr-print" data-print>{{ icon('print') }} <span>{{ 'Print Route' if direct else 'Preview' }}</span></button>
   </span>
  </div>
- <p class="tiny muted pr-note">{% if direct %}For your own run of this route. Nothing here is saved{% if g.user %}; create an event to keep it{% endif %}.{% else %}Preview opens the sheet in a new tab, with anything that needs fixing listed above it; print it from there.{% endif %}</p>
+ <p class="tiny muted pr-note">{% if direct %}For your own run of this course. Nothing here is saved{% if g.user %}; create an event to keep it{% endif %}.{% else %}Preview opens the sheet in a new tab, with anything that needs fixing listed above it; print it from there.{% endif %}</p>
 </form>
 {% endmacro %}

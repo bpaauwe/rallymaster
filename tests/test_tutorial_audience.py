@@ -17,7 +17,7 @@ def test_how_it_works_shows_every_guide(app, client):
         page = c.get("/tutorial").data.decode()
         assert guides_on(page) == ALL
         assert ">How It Works</h1>" in page and "Getting Started with CarRallys" in page
-        assert "Rally &amp; Driving Activities" in page and "Managing Routes &amp; Events" in page
+        assert "Rally &amp; Driving Activities" in page and "Managing Courses &amp; Events" in page
         assert page.count('class="hw-plan premium"') == 4
 
 
@@ -30,7 +30,7 @@ def test_every_guide_opens_and_its_menu(client):
     for g in ("tsd", "drive"):           # visitors view and print: no editor, an invitation to join
         page = c.get(f"/tutorial/{g}").data.decode()
         assert "/editor?" not in page.replace("next=/editor?", "") and "Join free to try this in the app" in page
-        assert "Building a route needs a free account." in page
+        assert "Building a course needs a free account." in page
     page = c.get("/tutorial/find").data.decode()
     assert "Open in the editor" not in page and "Copy Route" in page and "find-copy.png" in page
     start = c.get("/tutorial/start").data.decode()
@@ -39,7 +39,7 @@ def test_every_guide_opens_and_its_menu(client):
 
 def test_members_get_the_editor_in_tutorials(client):
     page = client().signup("Ann", "ann@example.com", plan="free").get("/tutorial/tsd").data.decode()
-    assert 'href="/editor?example=simple"' in page and "Building a route needs a free account." not in page
+    assert 'href="/editor?example=simple"' in page and "Building a course needs a free account." not in page
 
 
 def test_open_in_the_editor_is_gone(app, client):

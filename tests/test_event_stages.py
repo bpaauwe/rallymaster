@@ -148,7 +148,7 @@ def test_pre_run_teams(app, client, rally):
     photo = row(app, "SELECT photo FROM route_stops WHERE photo IS NOT NULL")["photo"]
     # an early team sees only the name and date
     page = gt.get("/team/").data.decode()
-    assert "Not active yet" in page and "Route instructions" not in page and "/team/stop/" not in page
+    assert "Not active yet" in page and "Course instructions" not in page and "/team/stop/" not in page
     assert gt.get(f"/photos/{photo}").status_code == 404
     assert b"Right onto Main St" not in gt.get("/team/route").data
     assert mark(crew).status_code == 200                                   # the pre-run team can mark
@@ -170,7 +170,7 @@ def test_pre_run_teams(app, client, rally):
     assert row(app, "SELECT COUNT(*) n FROM teams")["n"] == 1 and row(app, "SELECT COUNT(*) n FROM checkins")["n"] == 0
     assert row(app, "SELECT car_count FROM events")["car_count"] == 1
     assert crew.get("/team/").status_code == 302                          # its phone is let go
-    assert "Route instructions" in gt.get("/team/").data.decode()        # everyone sees the route now
+    assert "Course instructions" in gt.get("/team/").data.decode()        # everyone sees the route now
     assert gt.get(f"/photos/{photo}").status_code == 200
 
 

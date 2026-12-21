@@ -92,7 +92,7 @@ def info_sheet(f):
     return {
         "kind": "info", "mode": "participant", "label": label, "title": title,
         "subtitle": (f.get("subtitle") or "").strip(), "date_text": date_text, "notes": [],
-        "errors": [] if block else ["This route has no additional information yet."],
+        "errors": [] if block else ["This course has no additional information yet."],
         "blocks": [block] if block else [],
         "footer_left": f"{title} - {label}", "footer_right": date_text,
         "logo": f.get("logo") if logo_bytes(f.get("logo")) else "",

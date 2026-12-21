@@ -10,9 +10,9 @@
   <dialog id="near-picker" class="se-sheet" aria-labelledby="near-h">
    <div class="handle" aria-hidden="true"></div>
    <div class="sheet-head"><b id="near-h">Near which instruction?</b><button type="button" class="linkish" data-close>Done</button></div>
-   <input type="search" id="near-search" placeholder="Search the route" aria-label="Search the route">
+   <input type="search" id="near-search" placeholder="Search the course" aria-label="Search the course">
    <ul class="ins" id="near-list">
-    <li><button type="button" data-value="" data-text="Anywhere on the route"><span class="n"></span><span class="mi"></span><span class="t">Anywhere on the route</span></button></li>
+    <li><button type="button" data-value="" data-text="Anywhere on the course"><span class="n"></span><span class="mi"></span><span class="t">Anywhere on the course</span></button></li>
     {% for c in nr.choices %}<li><button type="button" data-value="{{ c.value }}" data-text="{{ c.n }} · {{ c.text }}{% if c.mileage %} ({{ c.mileage }} mi){% endif %}" data-new-label="{{ '1' if c.value.startswith('n:') else '' }}">
      <span class="n">{{ c.n }}</span><span class="mi">{{ c.mileage }}</span><span class="t">{{ c.text }}{% for w in c.label.split() %} <span class="lb">{{ w }}</span>{% endfor %}</span></button></li>{% endfor %}
    </ul>

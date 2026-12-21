@@ -302,7 +302,7 @@ def check_courses():
     bad = check_all()
     for rid, name, number, problem in bad:
         click.echo(f"Route {rid} \"{name}\" version {number}: {problem}")
-    click.echo(f"{n - len(bad)} of {n} route versions split and compose back the same.")
+    click.echo(f"{n - len(bad)} of {n} course versions split and compose back the same.")
 
 
 # ---------------------------------------------------------------- line ids across revisions

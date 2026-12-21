@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>{{ title }} - Route map</title>
+<html lang="en"><head><meta charset="utf-8"><title>{{ title }} - Course map</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -43,7 +43,7 @@
 <header class="title-area{% if logo %} has-logo{% endif %}">
  <div class="title-text"><h1>{{ title }}</h1>
   {% if subtitle %}<div class="subtitle">{{ subtitle }}</div>{% endif %}
-  <div class="meta">{% if date_text %}{{ date_text }} &middot; {% endif %}Route map</div></div>
+  <div class="meta">{% if date_text %}{{ date_text }} &middot; {% endif %}Course map</div></div>
  {% if logo %}<div class="logo-box"><img src="{{ logo }}" alt=""></div>{% endif %}
 </header>
 <div id="map" data-points='{{ points|tojson }}' data-marks='{{ marks|tojson }}'></div>

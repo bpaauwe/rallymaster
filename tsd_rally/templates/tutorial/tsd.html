@@ -2,13 +2,13 @@
 {% block title %}TSD rally tutorial{% endblock %}
 {% block body %}
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
-<h1>TSD rally: from a route to participant and rally master instructions</h1>
-<p>This walks you through taking a simple route &mdash; a start, turn-by-turn instructions and a finish &mdash; typing it into the app, and producing a printable set of participant instructions and rally master instructions. It then adds speeds, pauses, checkpoints, out points and transit zones using the sample route. The sheets shown on this page are produced by the app itself from the routes printed here. Wherever you see an orange <span class="richta" style="padding:0 .4em;border-left-width:3px"><span class="tag" style="margin:0">Richta</span></span> box, it explains what to take from the rally master sheet for a Richta event.</p>
+<h1>TSD rally: from a course to participant and rally master instructions</h1>
+<p>This walks you through taking a simple course &mdash; a start, turn-by-turn instructions and a finish &mdash; typing it into the app, and producing a printable set of participant instructions and rally master instructions. It then adds speeds, pauses, checkpoints, out points and transit zones using the sample course. The sheets shown on this page are produced by the app itself from the courses printed here. Wherever you see an orange <span class="richta" style="padding:0 .4em;border-left-width:3px"><span class="tag" style="margin:0">Richta</span></span> box, it explains what to take from the rally master sheet for a Richta event.</p>
 
 {{ visitor_note() }}
 <nav class="toc"><b>Steps</b><ol>
  <li><a href="#s1">What you need</a></li>
- <li><a href="#s2">Enter a simple route</a></li>
+ <li><a href="#s2">Enter a simple course</a></li>
  <li><a href="#s3">Fill in the title area</a></li>
  <li><a href="#s4">Generate the participant instructions</a></li>
  <li><a href="#s5">Generate the rally master instructions</a></li>
@@ -21,17 +21,17 @@
 
 <h2 id="s1">1. What you need</h2>
 <ul>
- <li>Your route as a list of instructions in order: the start, each turn or landmark, and the finish.</li>
+ <li>Your course as a list of instructions in order: the start, each turn or landmark, and the finish.</li>
  <li>A mileage for each instruction. Enter mileages to the nearest 1/1000 mile if you measure that finely; the sheets show and calculate with the value rounded to 1/100 mile. What you type is never changed.</li>
  <li>The speed for the first leg. A speed stays in effect until a later line gives a new one.</li>
  <li>A start time for the rally master sheet (set in <b>Rally master settings</b>).</li>
 </ul>
-<p class="tip">Haven't measured the route yet? Mileages can be left blank &mdash; see <a href="#s9">step 9</a>.</p>
+<p class="tip">Haven't measured the course yet? Mileages can be left blank &mdash; see <a href="#s9">step 9</a>.</p>
 
-<h2 id="s2">2. Enter a simple route</h2>
-<p>Type or paste the route into the large text box, one instruction per line, with the fields separated by <code>|</code>:</p>
+<h2 id="s2">2. Enter a simple course</h2>
+<p>Type or paste the course into the large text box, one instruction per line, with the fields separated by <code>|</code>:</p>
 <pre class="code">mileage | instruction | speed | pause | suffix | general</pre>
-<p>Only the mileage and instruction are needed on most lines; trailing fields can be left off. Here is a simple route:</p>
+<p>Only the mileage and instruction are needed on most lines; trailing fields can be left off. Here is a simple course:</p>
 <pre class="code">{{ ex.simple }}</pre>
 <ul>
  <li><b>0.00 | START ... | 30</b> &mdash; the mileage, the instruction, and a speed of 30 mph. The first line needs a speed so the app can work out times.</li>
@@ -42,21 +42,21 @@
 
 <h2 id="s3">3. Fill in the title area</h2>
 <p>Under the text box, enter a <b>Title</b>, an optional <b>Subtitle</b> and the <b>Date</b>. They are printed at the top of every sheet; the title, sheet type and date are also printed in the page footer. You can also put them in the file itself with header lines (<code>Title: ...</code>, <code>Subtitle: ...</code>, <code>Date: 2026-11-21</code>, <code>Start time: 09:30:00</code>); they fill in these fields when a file is loaded.</p>
-<p>To add your club's logo, click <b>Choose file</b> next to <b>Logo</b> and pick a PNG or JPEG image. Its file name appears beside the button, and the logo prints to the right of the title on every sheet. <b>Remove logo</b> takes it off again. The logo isn't saved with the route, so choose it again after reloading the page.</p>
+<p>To add your club's logo, click <b>Choose file</b> next to <b>Logo</b> and pick a PNG or JPEG image. Its file name appears beside the button, and the logo prints to the right of the title on every sheet. <b>Remove logo</b> takes it off again. The logo isn't saved with the course, so choose it again after reloading the page.</p>
 <p>The <b>Output</b> row has three choices: <b>Participant</b>, <b>Rally master</b> and <b>Measure</b>. The next steps use each in turn.</p>
 
 <h2 id="s4">4. Generate the participant instructions</h2>
 <p>Choose <b>Participant</b> and click <b>Generate printable output</b>. The sheet opens in a new browser tab.</p>
 {{ preview('simple_participant','Participant sheet for the simple route') }}
 <ul>
- <li><b>RI #</b> is the route instruction number, then the <b>Mileage</b> and the <b>Instruction</b>.</li>
+ <li><b>RI #</b> is the course instruction number, then the <b>Mileage</b> and the <b>Instruction</b>.</li>
  <li>The speed you entered is added to the end of the instruction as <b>CAST 30</b> (change average speed to).</li>
  <li>When printed, the type is large and high-contrast with extra space around each row, so it can be read in a moving vehicle.</li>
 </ul>
 <p>Click <b>Print</b> at the top of the sheet (the button itself doesn't print), or <b>Download PDF</b> to save it as a PDF with the same layout and its own page numbers. Page numbers appear in the footer in Chrome and Edge (version 131 or newer); in other browsers turn on &ldquo;Headers and footers&rdquo; in the print dialog.</p>
 
 <h2 id="s5">5. Generate the rally master instructions</h2>
-<p>Open <b>Rally master settings</b> under the Output row and check the <b>Car zero time</b> (09:30:00 here). Because this route has no out point, the times count from it. Choose <b>Rally master</b> and click <b>Generate printable output</b>.</p>
+<p>Open <b>Rally master settings</b> under the Output row and check the <b>Car zero time</b> (09:30:00 here). Because this course has no out point, the times count from it. Choose <b>Rally master</b> and click <b>Generate printable output</b>.</p>
 {{ preview('simple_master','Rally master sheet for the simple route', 360) }}
 <table class="ref">
  <tr><th>Column</th><th>What it shows</th></tr>
@@ -72,7 +72,7 @@
 <div class="richta"><span class="tag">Richta</span> Of the columns on this sheet, the one you need for Richta is <b>CP time</b>. The <b>Perfect time</b> and <b>Out time</b> columns on each line are not needed.</div>
 
 <h2 id="s6">6. Speed changes, pauses, notes and text styling</h2>
-<p>The same route with more of the app's features:</p>
+<p>The same course with more of the app's features:</p>
 <pre class="code">{{ ex.extras }}</pre>
 <table class="ref">
  <tr><th>What you typed</th><th>What happens</th></tr>
@@ -92,7 +92,7 @@
 <h2 id="s7">7. Checkpoints</h2>
 <p>A checkpoint is a line with <code>CP</code> in the <b>general</b> field (the last field). Give it its own line, with the instruction text you want the rally master to see and no speed, pause or suffix (participants never see checkpoint lines, so those would not be printed for them):</p>
 <pre class="code">8.40 | Checkpoint 1 | | | | CP 1</pre>
-<p>This line is added after <code>7.80</code> in the route below.</p>
+<p>This line is added after <code>7.80</code> in the course below.</p>
 <pre class="code">{{ ex.checkpoint }}</pre>
 {{ preview('checkpoint_master','Rally master sheet: the checkpoint is highlighted and shows its CP time', 420) }}
 <ul>
@@ -110,13 +110,13 @@
 {{ try_it('checkpoint') }}
 
 <h2 id="s8">8. Odometer check, out points and transit zones</h2>
-<p>The sample route that opens when you start the app uses the rest of the features. Here it is:</p>
+<p>The sample course that opens when you start the app uses the rest of the features. Here it is:</p>
 <pre class="code">{{ ex.sample }}</pre>
 <h3>Sections</h3>
 <ul>
  <li><code>[ODOMETER CHECK]</code> &mdash; instructions with no speeds, no timing and no checkpoints. It ends with an <code>OUTPOINT</code> line.</li>
  <li><code>[RALLY]</code> &mdash; the timed instructions (lines with no section header are rally lines).</li>
- <li><code>[TRANSIT]</code> &mdash; a section that is not timed and has no checkpoints, ending with an <code>OUTPOINT</code> line. Timing restarts at that out point. A transit zone that runs to the finish needs no out point: the route ends with its last instruction.</li>
+ <li><code>[TRANSIT]</code> &mdash; a section that is not timed and has no checkpoints, ending with an <code>OUTPOINT</code> line. Timing restarts at that out point. A transit zone that runs to the finish needs no out point: the course ends with its last instruction.</li>
 </ul>
 <p>Each section prints with its standard heading (Odometer Check, Rally, Transit Zone). To print your own, put it after a colon in the header, such as <code>[RALLY: Leg 2 - Farmlands]</code> or <code>[TRANSIT: Lunch stop]</code>. A titled <code>[RALLY]</code> header partway through a rally section doesn't restart the timing: it just prints a new heading at that point.</p>
 <p>Instruction numbers carry on through all the sections. Out points are labeled <b>OUT</b> and don't use a number.</p>
@@ -129,7 +129,7 @@
 <p>The out point's <b>speed</b> is the speed for the first leg after it. The <b>out time</b> is one of three types, and participants are shown the matching wording automatically:</p>
 <table class="ref">
  <tr><th>Out time</th><th>Meaning</th><th>Participants see</th></tr>
- <tr><td><code>CZT +20</code></td><td>Car zero time plus 20 minutes plus car number. With a car zero time of 09:30, car 1 goes out at 09:51, car 2 at 09:52. Change the car zero time and the out point moves with it, so the route works for any event.</td><td>Out time 9:50 + car number</td></tr>
+ <tr><td><code>CZT +20</code></td><td>Car zero time plus 20 minutes plus car number. With a car zero time of 09:30, car 1 goes out at 09:51, car 2 at 09:52. Change the car zero time and the out point moves with it, so the course works for any event.</td><td>Out time 9:50 + car number</td></tr>
  <tr><td><code>TOD 09:50</code></td><td>A time of day plus car number: car 1 goes out at 09:51, car 2 at 09:52, whatever the car zero time.</td><td>Out time 9:50 + car number</td></tr>
  <tr><td><code>NEXTMIN</code></td><td>The car goes out at the next whole minute after it arrives.</td><td>Next minute out</td></tr>
 </table>
@@ -157,32 +157,32 @@
 {{ try_it('measure') }}
 
 <h3 id="s9-phone">Or measure it on a phone</h3>
-<p>The app can measure the route for you. On the route's page press <b>Measure on a phone</b>, put the phone in a mount and drive the route; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. The odometer check, out points, transit zones and hidden (<code>@</code>) mileages are all measured, and the meter starts again from 0.000 where the mileages do: at the out point after the odometer check, and at any instruction typed 0.00 after the start.</p>
-<p>Checkpoints and out points get their own orange button, <b>CP 1 here</b> or <b>Out point here</b>, which also saves where they are. The position goes in a last field on the line (<code>8.40 | Checkpoint 1 | | | | CP 1 | 38.9412,-121.0360</code>), and is never printed. If a checkpoint or out point already has a position (typed in, or from the Checkpoints page), the phone shows how far away it is and takes the mileage by itself as you drive past it, keeping that position; press the button only to take it where you are instead. A time check has no mileage: the phone saves only where it is, and doesn't start the meter. <b>Done&hellip;</b> then <b>Save version</b> saves the drive as a new version of the route. New mileages change the times, so check the rally master sheet before printing.</p>
+<p>The app can measure the course for you. On the course's page press <b>Measure on a phone</b>, put the phone in a mount and drive the course; a passenger makes it easier. Press <b>Here</b> at each instruction: it saves the mileage, to 1/1000 mile, in place of the typed one. The odometer check, out points, transit zones and hidden (<code>@</code>) mileages are all measured, and the meter starts again from 0.000 where the mileages do: at the out point after the odometer check, and at any instruction typed 0.00 after the start.</p>
+<p>Checkpoints and out points get their own orange button, <b>CP 1 here</b> or <b>Out point here</b>, which also saves where they are. The position goes in a last field on the line (<code>8.40 | Checkpoint 1 | | | | CP 1 | 38.9412,-121.0360</code>), and is never printed. If a checkpoint or out point already has a position (typed in, or from the Checkpoints page), the phone shows how far away it is and takes the mileage by itself as you drive past it, keeping that position; press the button only to take it where you are instead. A time check has no mileage: the phone saves only where it is, and doesn't start the meter. <b>Done&hellip;</b> then <b>Save version</b> saves the drive as a new version of the course. New mileages change the times, so check the rally master sheet before printing.</p>
 <div class="phones">{{ phone('measure-tsd.png', 'Measuring: Checkpoint 1 is next') }}</div>
-<div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b>, in the route page's <b>Download</b> menu and in a TSD event's Route section, lists each out point and checkpoint with its mileage, position and Richta checkpoint type: an out point with TOD is CZT, one with NEXTMIN is Flying Start Next Minute, and a checkpoint is Since last CP.</div>
+<div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b>, in the course page's <b>Download</b> menu and in a TSD event's Course section, lists each out point and checkpoint with its mileage, position and Richta checkpoint type: an out point with TOD is CZT, one with NEXTMIN is Flying Start Next Minute, and a checkpoint is Since last CP.</div>
 
 <h2 id="s10">10. Save your work</h2>
 <p>Above the text box, the <b>Export</b> menu has three options:</p>
 <ul>
- <li><b>Text file</b> &mdash; your route exactly as typed, plus the title, subtitle, date and start time as header lines. Load it again with <b>Import</b>.</li>
- <li><b>CSV</b> &mdash; the same route as a CSV file you can open in a spreadsheet program. Loading a CSV with the columns <code>mileage, instruction, speed, pause, suffix, general</code> converts it back.</li>
+ <li><b>Text file</b> &mdash; your course exactly as typed, plus the title, subtitle, date and start time as header lines. Load it again with <b>Import</b>.</li>
+ <li><b>CSV</b> &mdash; the same course as a CSV file you can open in a spreadsheet program. Loading a CSV with the columns <code>mileage, instruction, speed, pause, suffix, general</code> converts it back.</li>
  <li><b>Spreadsheet with formulas</b> &mdash; a CSV with every input plus formulas for the instruction text, perfect times, out times and checkpoint times. Open it in Excel or Google Sheets, change a mileage, speed or pause (or the start time or car number at the top), and everything recalculates.</li>
 </ul>
 <p>Mileages are saved exactly as you entered them.</p>
 
 <h3>Checklist</h3>
 <ol>
- <li>Enter the route (mileage, instruction, speed on the first line), and add checkpoints with <code>CP</code> in the general field.</li>
+ <li>Enter the course (mileage, instruction, speed on the first line), and add checkpoints with <code>CP</code> in the general field.</li>
  <li>Fill in the title, subtitle and date, and check the <b>Rally master settings</b>.</li>
  <li>Generate and print the <b>Participant</b> sheet.</li>
  <li>Generate and print the <b>Rally master</b> sheet.</li>
  <li>For Richta: take each checkpoint's <b>CP time</b> from the rally master sheet and its location from Google Earth or the Richta app, and use the Richta checkpoint type shown in <a href="#s8">step 8</a>.</li>
- <li>Save the route (and the spreadsheet if you want a backup).</li>
+ <li>Save the course (and the spreadsheet if you want a backup).</li>
 </ol>
 
 
 <h2 id="next">Next</h2>
-<p>With a free account you can save the route to the library, with every version kept. With Premium you can put it on a date as an event, with its own title, logo, print list and helpers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events tutorial</a>.</p>
+<p>With a free account you can save the course to the library, with every version kept. With Premium you can put it on a date as an event, with its own title, logo, print list and helpers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events tutorial</a>.</p>
 <p>Premium members can also have CarRallys time the event instead of Richta: each team's phone times its car at the checkpoints by GPS, and the results come out by class. See <a href="{{ url_for('tutorial_guide', guide='tsdlive') }}">TSD rally, timed by CarRallys</a>.</p>
 {% endblock %}

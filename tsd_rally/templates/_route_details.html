@@ -15,28 +15,28 @@
   {% if route %}<label class="vh" for="version-note">Note for a new version</label>
   <input id="version-note" name="note" form="route-form" placeholder="Note for a new version (optional)" size="28">
   <button type="submit" form="route-form" formaction="{{ save_url }}" formmethod="post" formtarget="_self" name="action" value="new_version" data-save>Save as new version</button>
-  <a href="{{ url_for('library.route_page', rid=route.id) }}">View route page</a>
+  <a href="{{ url_for('library.route_page', rid=route.id) }}">View course page</a>
   {% if route.kind == 'drive' %}<a href="{{ url_for('drive_positions.page', rid=route.id) }}">Positions</a>{% endif %}
   {% if route.kind == 'tsd' %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints</a>{% endif %}
   {% if route.kind in measure_kinds %}<a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>{% endif %}{% endif %}
  </div>
 </div>
 {% if back and back.switch_url %}<div class="notice row between" role="status" style="margin:0 0 12px;display:flex;justify-content:space-between;gap:12px;align-items:center">
- <span><strong>{{ back.title }}</strong> still uses version {{ back.uses }} of this route. The newest is version {{ back.latest }}.</span>
+ <span><strong>{{ back.title }}</strong> still uses version {{ back.uses }} of this course. The newest is version {{ back.latest }}.</span>
  <form method="post" action="{{ back.switch_url }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <button class="primary" name="action" value="latest">Use version {{ back.latest }} for the event</button></form></div>{% endif %}
 
 <details class="acc" id="route-details"{% if not route %} open{% endif %}>
- <summary>Route details <span style="font-weight:400;opacity:.75;font-size:14px">· about the route itself, whatever event runs it</span></summary>
+ <summary>Course details <span style="font-weight:400;opacity:.75;font-size:14px">· about the course itself, whatever event runs it</span></summary>
  <div class="rd">
-  <label class="f"><span>Route name</span><input id="title" name="title" form="route-form" value="{{ r.name }}" required placeholder="Autumn Classic - Route 2"></label>
-  <label class="f"><span>Author</span><input id="author_name" name="author_name" form="route-form" value="{{ r.author_name }}"><span class="hint" style="margin:0">Who wrote the route. Change it for an imported route.</span></label>
+  <label class="f"><span>Course name</span><input id="title" name="title" form="route-form" value="{{ r.name }}" required placeholder="Autumn Classic - Course 2"></label>
+  <label class="f"><span>Author</span><input id="author_name" name="author_name" form="route-form" value="{{ r.author_name }}"><span class="hint" style="margin:0">Who wrote the course. Change it for an imported course.</span></label>
   <label class="f"><span>Difficulty</span><select name="difficulty" form="route-form"><option value="">Not set</option>{% for d in DIFFICULTIES %}<option value="{{ d }}"{% if r.difficulty == d %} selected{% endif %}>{{ d|capitalize }}</option>{% endfor %}</select></label>
   <label class="f wide"><span>Attribution notes <span style="font-weight:400">(optional)</span></span><input name="attribution_note" form="route-form" value="{{ r.attribution_note }}" placeholder="First run as the 1998 Autumn Classic"><span class="hint" style="margin:0">Co-authors, the original event, where it came from.</span></label>
   <label class="f"><span>Tags</span><input name="tags" form="route-form" value="{{ r.tags }}" placeholder="scenic, twisty, novice-friendly"></label>
-  <div class="f full"><span style="font-weight:600">Route photo</span>
+  <div class="f full"><span style="font-weight:600">Course photo</span>
    {% if route %}{% from '_route_photo.html' import photo_control %}{{ photo_control(route) }}
-   {% else %}<span class="hint" style="margin:0">Save the route first, then add its photo here.</span>{% endif %}</div>
+   {% else %}<span class="hint" style="margin:0">Save the course first, then add its photo here.</span>{% endif %}</div>
   <label class="f full"><span>Description</span><textarea class="prose" name="description" form="route-form" rows="4" placeholder="What the route is like: roads, scenery, who it suits">{{ r.description }}</textarea>
    <span class="hint" style="margin:0">A blank line starts a paragraph, &ldquo;- &rdquo; starts a bullet, and **bold** and *italic* work. The first lines show in the library.</span></label>
   <label class="f"><span>Distance (miles)</span><input name="distance" form="route-form" inputmode="decimal" value="{{ '%g'|format(r.distance) if r.distance is not none else '' }}" placeholder="{{ '%.2f'|format(worked_out.distance) if worked_out.distance is not none else '' }}">
@@ -55,9 +55,9 @@
     <div class="f full rg-field"><span id="rg-label">Regions</span>
      {{ region_picker(region_tree, route_region_ids, empty='No regions yet', form='route-form') }}
      {% if route %}<div class="rg-suggest" data-suggest-url="{{ url_for('library.suggest_regions', rid=route.id) }}">
-      <button type="button" class="btn small" data-suggest>Suggest from the route's positions</button>
+      <button type="button" class="btn small" data-suggest>Suggest from the course's positions</button>
       <span class="rg-sugs" data-sugs aria-live="polite"></span></div>{% endif %}
-     <span class="hint" style="margin:0">Where the route runs, for searching: as many as it passes through, as specific as you like.{% if not route %} Once the route is saved, its positions can suggest them.{% endif %}</span></div>
+     <span class="hint" style="margin:0">Where the course runs, for searching: as many as it passes through, as specific as you like.{% if not route %} Once the course is saved, its positions can suggest them.{% endif %}</span></div>
     <label class="f full"><span>Area description</span><input name="area_note" form="route-form" value="{{ r.area_note }}" placeholder="Sierra foothills, south of Hwy 50"><span class="hint" style="margin:0">Searchable, along with the towns, counties and addresses.</span></label>
    </div>
   </fieldset>
@@ -76,7 +76,7 @@
    <label class="opt" style="margin-left:1.6rem">Public on <input type="date" name="public_after" form="route-form" value="{{ r.public_after or '' }}">
     <span style="opacity:.75">(for Public on a date; each of your events on it moves it to the day after)</span></label>
    <p class="hint" style="margin:.3rem 0 0">To share a course with a club, share an event on it with the club (the event's Who can see it).</p>
-   {% if not verified %}<p class="hint" style="margin:.3rem 0 0">Confirm your email address to make a route public.</p>{% endif %}
+   {% if not verified %}<p class="hint" style="margin:.3rem 0 0">Confirm your email address to make a course public.</p>{% endif %}
   </fieldset>
   <div class="stack" style="display:flex;flex-direction:column;gap:.7rem">
    <label class="f"><span>Owning club</span><select name="owner_club_id" form="route-form"><option value="">None (just me)</option>

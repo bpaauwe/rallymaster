@@ -20,11 +20,11 @@
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 {{ route_crumbs(route, 'checkpoints', 'se-crumbs') }}
 <div class="se-head">
- {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the course</span></div>{% endif %}
  <h1>Checkpoints</h1>
  <p class="muted small">Version {{ route.version_number }} · {{ n_placed }} of {{ cs|length }} placed. For a TSD event timed by CarRallys: each out point and
   checkpoint's kind, the message a team's phone shows when the car passes it, where it is, how close counts and which way the car must be going.
-  None of this is printed. An off-course checkpoint is a line in the route like <code>| Mill Rd | | | | CP off course</code>, typed in the
+  None of this is printed. An off-course checkpoint is a line in the course like <code>| Mill Rd | | | | CP off course</code>, typed in the
   <a href="{{ url_for('library.edit_route', rid=route.id) }}">editor</a>.</p>
 </div>
 <div class="se-grid">
@@ -38,7 +38,7 @@
   <a class="body" href="{{ url_for('tsd_checkpoints.control', rid=route.id, line=c.line) }}">
    <span class="q">{{ c.instruction or c.n }}</span>{% if c.draft %} <span class="tag chg">Changed</span>{% endif %}
    <span class="meta">{% if c.mileage %}{{ c.mileage }} mi · {% endif %}{{ meta(c) }}{% if c.v.message %} · “{{ c.v.message|truncate(60) }}”{% endif %}</span></a>
- </li>{% else %}<li class="card">This route has no out points or checkpoints yet. A checkpoint is a line with <b>CP</b> in its general field; an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field.</li>{% endfor %}
+ </li>{% else %}<li class="card">This course has no out points or checkpoints yet. A checkpoint is a line with <b>CP</b> in its general field; an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field.</li>{% endfor %}
  </ol>
  <p class="small" style="margin:10px 0 6px"><a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>: a measuring drive saves every instruction's mileage, and where each checkpoint and out point is as you pass it.</p>
  <p class="small muted">Changes are kept as drafts until you save a version.</p>

@@ -44,7 +44,7 @@
 
 {% macro screen_errors(errors) %}
 {% if errors %}<div class="sb-err" role="alert"><b>Problems found</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
- <span style="font-size:13px">They aren’t printed. Fix them in the route, or print anyway.</span></div>{% endif %}
+ <span style="font-size:13px">They aren’t printed. Fix them in the course, or print anyway.</span></div>{% endif %}
 {% endmacro %}
 
 {# Opens the print dialog once the page is ready: on load, or when ready() says so (the map waits for its tiles) #}

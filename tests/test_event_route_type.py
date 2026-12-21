@@ -26,8 +26,8 @@ def test_the_page_and_the_link(app, client, make_club):
     bob, rid, eid = setup(client, make_club)
     assert f"/events/{eid}/route-type" in bob.get(f"/events/{eid}").data.decode()
     page = bob.get(f"/events/{eid}/route-type?kind=photo").data.decode()
-    assert "Change this route to a photo rally" in page and "Copy as a photo rally" in page
-    assert "Gold Country Drive (photo rally)" in page and "The route as a photo rally" in page
+    assert "Change this course to a photo rally" in page and "Copy as a photo rally" in page
+    assert "Gold Country Drive (photo rally)" in page and "The course as a photo rally" in page
     sue = client().signup("Sue", "sue@example.com")
     assert sue.get(f"/events/{eid}/route-type").status_code in (403, 404)
 
@@ -54,9 +54,9 @@ def test_another_event_uses_the_route(app, client, make_club):
     bob, rid, eid = setup(client, make_club)
     bob.post("/events/new", {"club_id": 1, "route_id": rid})
     page = bob.get(f"/events/{eid}/route-type?kind=photo").data.decode()
-    assert "1 other event uses this route" in page and '<button class="primary" disabled>' in page
+    assert "1 other event uses this course" in page and '<button class="primary" disabled>' in page
     r = bob.post(f"/events/{eid}/route-type", {"kind": "photo", "action": "change"}, follow_redirects=True)
-    assert "1 other event uses this route" in r.data.decode()
+    assert "1 other event uses this course" in r.data.decode()
     assert row(app, "SELECT kind FROM routes WHERE id = ?", rid)["kind"] == "drive"
     bob.post(f"/events/{eid}/route-type", {"kind": "photo", "action": "copy"})             # a copy still works
     assert event_route(app, eid)["kind"] == "photo"
@@ -67,7 +67,7 @@ def test_only_a_route_manager_changes_it(app, client, make_club):
     ann = client().signup("Ann", "ann@example.com")
     bob.post(f"/events/{eid}/organizers", {"email": "ann@example.com", "role": "organizer"})
     page = ann.get(f"/events/{eid}/route-type?kind=photo").data.decode()
-    assert "The event uses this route as it was published, so its type isn&#39;t changed here" in page
+    assert "The event uses this course as it was published, so its type isn&#39;t changed here" in page
     ann.post(f"/events/{eid}/route-type", {"kind": "photo", "action": "change"})
     assert row(app, "SELECT kind FROM routes WHERE id = ?", rid)["kind"] == "drive"
     ann.post(f"/events/{eid}/route-type", {"kind": "photo", "action": "copy"})
@@ -83,18 +83,18 @@ def test_not_once_active_and_not_away_from_teams(app, client, make_club):
     bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Gravel Travelers", "car_no": "12"})
     page = bob.get(f"/events/{eid}/route-type?kind=drive").data.decode()
     assert "The event has 1 team, and a group drive doesn&#39;t run from phones" in page
-    assert "Change this route to" not in page
+    assert "Change this course to" not in page
     assert "Copy as a Q&amp;A rally" in bob.get(f"/events/{eid}/route-type?kind=hunt").data.decode()  # live to live is fine
     set_stage(bob, eid, "active", "viewing")
     r = bob.post(f"/events/{eid}/route-type", {"kind": "hunt", "action": "copy"}, follow_redirects=True)
-    assert "The route is locked once the event is active." in r.data.decode()
+    assert "The course is locked once the event is active." in r.data.decode()
     assert event_route(app, eid)["kind"] == "photo"
 
 
 def test_bulk_points_to_the_event_page(app, client, make_club):
     bob, rid, eid = setup(client, make_club)
     r = bulk(bob, ids(app, "Gold Country Drive"), "kind", kind="tsd")
-    assert "Gold Country Drive (an event uses it: use Change route type on the event&#39;s page)" in r.data.decode()
+    assert "Gold Country Drive (an event uses it: use Change course type on the event&#39;s page)" in r.data.decode()
 
 
 def test_messages_stay_in_view(app, client, make_club):

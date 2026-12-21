@@ -40,7 +40,7 @@ def test_tsd_to_drive():
         "Speeds, pauses and suffixes were dropped from 2 lines.",
         "1 out point became a NOTE line (out times and speeds dropped).",
         "1 checkpoint became a NOTE line.",
-        "2 odometer check or transit zone sections became route sections with the same heading.",
+        "2 odometer check or transit zone sections became course sections with the same heading.",
     ]
     sections, errors = drive.parse_input(body)
     assert errors == []
@@ -85,7 +85,7 @@ def test_stops_between_route_types():
     assert drive.parse_input(body, "poker")[1] == []
     body, changes = convert.convert(LIVE, "photo", "drive")
     assert "[STOPS]" not in body and "P1" not in body and "Start" in body
-    assert changes == ["2 stops in [STOPS] were dropped: Group drive routes can't use them."]
+    assert changes == ["2 stops in [STOPS] were dropped: Group drive courses can't use them."]
     body, changes = convert.convert("[STOPS]\nQ1 | question | | | Barn color?\n", "hunt", "markers")
     assert "Q1" not in body and changes[0].startswith("1 stop in [STOPS] was dropped")
     assert convert.convert(LIVE, "photo", "photo") == (LIVE, [])
@@ -100,7 +100,7 @@ def test_preview_says_what_will_change():
     assert all("became" not in c and " were " not in c and " was " not in c for c in future)
     assert "will become" in " ".join(future)
     assert convert.stop_changes(["photo", "photo"], "drive", preview=True) == \
-        ["2 stops will be dropped: Group drive routes can't use them."]
-    assert convert.stop_changes(["photo"], "drive") == ["1 stop was dropped: Group drive routes can't use them."]
+        ["2 stops will be dropped: Group drive courses can't use them."]
+    assert convert.stop_changes(["photo"], "drive") == ["1 stop was dropped: Group drive courses can't use them."]
     _, future = convert.convert("[ROUTE]\n0.00 | Start\n[AFTER]\nLunch.\n", "drive", "tsd", preview=True)
     assert "will be kept as # comment lines" in future[0] and future[1].startswith("Speeds will be blank.")

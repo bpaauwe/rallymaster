@@ -147,7 +147,7 @@ def test_join_with_a_team_code(app, client, live_event):
     assert r.headers["Location"].endswith("/team/")
     page = phone.get("/team/").data
     assert b"Gravel Travelers" in page and code.encode() in page and b"Not active yet" in page
-    assert b"Route instructions" not in page                                  # not before the event is active
+    assert b"Course instructions" not in page                                  # not before the event is active
     assert b"This phone is in" in phone.get("/join").data
     assert phone.post("/join", {"code": "ZZZZZZ"}).status_code == 404
     phone.post("/team/leave")

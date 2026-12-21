@@ -271,8 +271,8 @@
     [...box.children].forEach((d, i) => {
       const s = allStops[i], g = got[s.key];
       d.querySelector('small').textContent = g ? '\u2713 captured' + (g.mileage != null ? ' at ' + g.mileage.toFixed(3) : '')
-        : s.trap ? 'On a trap (' + s.key.replace(/^S:/, '') + '): off the route' : s.walk ? 'On the route' + (s.at != null ? ' at ' + s.at.toFixed(2) : '')
-        : 'Not placed on the route';
+        : s.trap ? 'On a trap (' + s.key.replace(/^S:/, '') + '): off the course' : s.walk ? 'On the course' + (s.at != null ? ' at ' + s.at.toFixed(2) : '')
+        : 'Not placed on the course';
       d.querySelector('button').disabled = !fix;
     });
   }

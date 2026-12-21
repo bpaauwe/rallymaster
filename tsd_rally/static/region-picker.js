@@ -73,7 +73,7 @@
       const picked = new Set(chosen), under = new Set(chosen.flatMap(ups));
       items.forEach(n => {
         const li = document.createElement('li'); li.className = 'rgp-item';
-        if (n.n === 0) { li.classList.add('empty'); li.title = 'No routes here yet'; }
+        if (n.n === 0) { li.classList.add('empty'); li.title = 'No courses here yet'; }
         if (open[depth] === n.id) li.classList.add('open');
         const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = picked.has(n.id);
         cb.setAttribute('aria-label', 'Tick ' + n.name);

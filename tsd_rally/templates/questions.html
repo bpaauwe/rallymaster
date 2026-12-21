@@ -7,7 +7,7 @@
 {% with rid = route.id %}{% include '_back_to_event.html' %}{% endwith %}
 {{ route_crumbs(route, 'questions', 'se-crumbs') }}
 <div class="se-head">
- {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the route</span></div>{% endif %}
+ {% if phone_qr %}<div class="se-phoneqr" aria-hidden="true">{{ phone_qr.svg|safe }}<span>Open this page<br>on your phone<br>at the course</span></div>{% endif %}
  <h1>Questions</h1>
  <p class="muted small">Version {{ route.version_number }} · {{ items|length }} question{{ 's' if items|length != 1 }} · {{ points }} point{{ 's' if points != 1 }} · teams see them in this order.{% if items|length > 1 %} Drag <b aria-hidden="true">⋮⋮</b> to move one.{% endif %}</p>
 </div>
@@ -77,7 +77,7 @@
    </div>
    <div class="here-row"><span class="pin" aria-hidden="true">📍</span>
     <div class="small"><b>Spot</b> <span id="spot-status">{% if v.spot %}saved · ±{{ '%.0f'|format(v.spot.accuracy_m or 0) }} m{% else %}<span class="muted">not saved</span>{% endif %}</span><br>
-     <span class="muted">Optional: kept for later route types that open a question when a team gets here.</span>
+     <span class="muted">Optional: kept for later course types that open a question when a team gets here.</span>
      <div class="here-btns"><button type="button" id="spot-btn">{{ 'Save it again here' if v.spot else 'Save my location here' }}</button></div>
      {% if v.spot %}<label class="tiny"><input type="checkbox" name="clear_spot" value="1"> Forget the spot</label>{% endif %}
      {% for c in ('lat', 'lon', 'accuracy_m', 'samples', 'spread_m') %}<input type="hidden" name="{{ c }}" id="spot-{{ c }}">{% endfor %}</div>
@@ -94,9 +94,9 @@
 <dialog id="near-picker" class="se-sheet" aria-labelledby="near-h">
  <div class="handle" aria-hidden="true"></div>
  <div class="sheet-head"><b id="near-h">Near which instruction?</b><button type="button" class="linkish" data-close>Done</button></div>
- <input type="search" id="near-search" placeholder="Search the route" aria-label="Search the route">
+ <input type="search" id="near-search" placeholder="Search the course" aria-label="Search the course">
  <ul class="ins" id="near-list">
-  <li><button type="button" data-value="" data-text="Anywhere on the route"><span class="n"></span><span class="mi"></span><span class="t">Anywhere on the route</span></button></li>
+  <li><button type="button" data-value="" data-text="Anywhere on the course"><span class="n"></span><span class="mi"></span><span class="t">Anywhere on the course</span></button></li>
   {% for c in choices %}<li><button type="button" data-value="{{ c.value }}" data-text="{{ c.n }} · {{ c.text }}{% if c.mileage %} ({{ c.mileage }} mi){% endif %}" data-new-label="{{ '1' if c.value.startswith('n:') else '' }}">
    <span class="n">{{ c.n }}</span><span class="mi">{{ c.mileage }}</span><span class="t">{{ c.text }}{% for w in c.label.split() %} <span class="lb">{{ w }}</span>{% endfor %}</span></button></li>{% endfor %}
  </ul>

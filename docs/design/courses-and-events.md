@@ -170,7 +170,7 @@ Combined text import and export stay, so existing route files and route-o-matic 
    - **Make the course public** on an event's page once it has run, for whoever manages the course (or the source of the event's copy).
    - **A public course is locked:** changing its roads (as text, in the table, or on the Course page) needs a note saying what changed on the road, or isn't saved; its own layer (speeds, stops) changes freely. The note goes with the version, and events with their own copy see it when offered the new course.
    - **Nothing is held back any more** (`perms.held_back` is gone): an event's audience sees only its announcement until it runs, and a course built for an event stays private until its owner publishes it.
-5. **"Course" on the site** (Explore, route pages, My Dashboard, tutorials).
+5. **"Course" on the site** (built Dec 20; decided with Bob). Every user-facing "route" is now "course": page titles, headings, buttons, labels, messages, placeholders and the tutorials' text (Course library, My courses, + New course, Print Course, Course details, Course photo, View course). Kept as they were: **route sheets** (the printed instructions), route text and route files, Route-o-matic, the `[ROUTE]` section, URLs (`/routes/...`), code and database names, the old route database importer's messages, and the example routes' own text. Service worker caches bumped (`run-sw.js` v2, `editor-sw.js` v2) so phones pick up the new wording. The tutorial screenshots still show "route" until they're retaken.
 
 ### Phase 4: running and rerunning
 

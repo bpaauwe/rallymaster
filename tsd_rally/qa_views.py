@@ -68,7 +68,7 @@ def grading(eid):
     e, route = qa_event(eid, edit=True)
     questions, teams, d = scored(e)
     if not questions:
-        flash("This route has no questions yet.")
+        flash("This course has no questions yet.")
         return redirect(url_for("events.event", eid=eid))
     keys = [q.key.upper() for q in questions]
     want = (request.args.get("q") or "").upper()

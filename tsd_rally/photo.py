@@ -370,7 +370,7 @@ def set_pin(eid):
     back = redirect(url_for("photo.results", eid=eid) + "#spots")
     if action == "clear":
         db.run("DELETE FROM event_stop_overrides WHERE event_id = ? AND stop_key = ?", eid, key)
-        flash(f"{key} uses the route's pin again.")
+        flash(f"{key} uses the course's pin again.")
         return back
     if action == "to_route":
         o = db.one("SELECT * FROM event_stop_overrides WHERE event_id = ? AND stop_key = ?", eid, key)
@@ -382,7 +382,7 @@ def set_pin(eid):
         values.update(adj_lat=o["lat"], adj_lon=o["lon"], note=values["note"] or "")
         positions.save_draft(r["id"], key, values, g.user["id"])
         number, _ = positions.apply_drafts(r, g.user["id"])
-        flash(f"Copied {key}'s corrected pin into the route as version {number}. This event keeps its own version.")
+        flash(f"Copied {key}'s corrected pin into the course as version {number}. This event keeps its own version.")
         return back
     try:
         lat, lon = float(f.get("lat", "")), float(f.get("lon", ""))

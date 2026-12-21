@@ -4,9 +4,9 @@
 {% from '_share_menu.html' import route_share_menu %}
 {% block main %}
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
- <div><h1>Hi, {{ g.user.name }}</h1><p class="muted" style="margin:6px 0 0">Your routes, the events you organize, and your clubs.</p></div>
+ <div><h1>Hi, {{ g.user.name }}</h1><p class="muted" style="margin:6px 0 0">Your courses, the events you organize, and your clubs.</p></div>
  <div class="row" style="gap:8px">
-  <a class="btn primary" href="{{ url_for('library.new_route') }}">+ New route</a>
+  <a class="btn primary" href="{{ url_for('library.new_route') }}">+ New course</a>
   {% if org_clubs %}<a class="btn primary" href="{{ url_for('events.new_event') }}">+ New event</a>{% endif %}
  </div>
 </div>
@@ -18,7 +18,7 @@
  {% if events or org_clubs %}<section class="card" id="my-events" data-list="events" data-box="{{ box.events }}" data-phone="6"{% if fe.all_rows %} data-all-rows{% endif %}>
   <h2>My events{% if events %} <span class="lt-count" data-count>{{ events|length }}</span>{% endif %}</h2>
   {% if events|length > box.events %}<div class="lt-tools" role="search" aria-label="Find an event">
-   <input type="search" data-search placeholder="Search events, clubs, routes" aria-label="Search events, clubs and routes">
+   <input type="search" data-search placeholder="Search events, clubs, courses" aria-label="Search events, clubs and courses">
    <span class="lt-chips" role="group" aria-label="Which events">{% for k, l in (('upcoming', 'Upcoming'), ('past', 'Past'), ('all', 'All')) %}
     <button type="button" class="lt-chip" data-filter="when" data-value="{{ k }}" aria-pressed="{{ 'true' if fe.when == k else 'false' }}">{{ l }}<span class="n" data-n="{{ k }}">{{ events|selectattr('upcoming')|list|length if k == 'upcoming' else (events|rejectattr('upcoming')|list|length if k == 'past' else events|length) }}</span></button>{% endfor %}</span>
    {% if event_clubs|length > 1 %}<select class="lt-sel" data-filter="club" aria-label="Club"><option value="">All clubs</option>{% for c in event_clubs %}<option{% if fe.club == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>{% endif %}
@@ -37,23 +37,23 @@
 
  {% set fr = filters.routes %}
  <section class="card" id="my-routes" data-list="routes" data-box="{{ box.routes }}" data-phone="8"{% if fr.all_rows %} data-all-rows{% endif %}>
-  <div class="row between base"><h2>My routes{% if routes %} <span class="lt-count" data-count>{{ routes|length }}</span>{% endif %}</h2><span class="small muted">Routes you own or can edit</span></div>
+  <div class="row between base"><h2>My courses{% if routes %} <span class="lt-count" data-count>{{ routes|length }}</span>{% endif %}</h2><span class="small muted">Courses you own or can edit</span></div>
   {% if routes %}{% include '_bulk_bar.html' %}
-  {% if routes|length > box.routes %}<div class="lt-tools" role="search" aria-label="Find a route">
-   <input type="search" data-search placeholder="Search routes" aria-label="Search routes">
+  {% if routes|length > box.routes %}<div class="lt-tools" role="search" aria-label="Find a course">
+   <input type="search" data-search placeholder="Search courses" aria-label="Search courses">
    {% if route_kinds_here|length > 1 %}<select class="lt-sel" data-filter="kind" aria-label="Type"><option value="">All types</option>{% for k, l in route_kinds_here %}<option value="{{ k }}"{% if fr.kind == k %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>{% endif %}
    {% if route_vis_here|length > 1 %}<select class="lt-sel" data-filter="vis" aria-label="Visibility"><option value="">Any visibility</option>{% for k, l in route_vis_here %}<option value="{{ k }}"{% if fr.vis == k %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>{% endif %}
    {% if route_roles_here|length > 1 %}<select class="lt-sel" data-filter="role" aria-label="Your role"><option value="">Owner or editor</option>{% for r in route_roles_here %}<option{% if fr.role == r %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>{% endif %}
   </div>{% endif %}
   <div class="scroll lt-box"><table class="list" style="min-width:760px">
-   <thead><tr><th style="width:28px"><input type="checkbox" data-bulk-all aria-label="Select all routes"></th>{{ sort_head(route_headers) }}</tr></thead><tbody>
+   <thead><tr><th style="width:28px"><input type="checkbox" data-bulk-all aria-label="Select all courses"></th>{{ sort_head(route_headers) }}</tr></thead><tbody>
    {% for r in routes %}<tr data-text="{{ (r.name ~ ' ' ~ (r.club_name or '') ~ ' ' ~ r.kind_label)|lower }}" data-kind="{{ r.kind }}" data-vis="{{ r.visibility }}" data-role="{{ r.my_role }}"><td><input type="checkbox" form="bulk-form" name="route_ids" value="{{ r.id }}" aria-label="Select {{ r.name }}"></td><td><a href="{{ url_for('library.route_page', rid=r.id) }}"><strong>{{ r.name }}</strong></a>{% if r.copied_from_id %}<br><span class="tiny muted">a copy</span>{% endif %}</td>
     <td>{{ r.kind_label }}</td><td>{{ '%.1f'|format(r.eff_distance) if r.eff_distance is not none else '—' }}</td><td>{{ r.vis_label }}</td>
     <td>{{ r.my_role }}</td><td>{{ r.updated_at[:10] }}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap"><a href="{{ url_for('library.edit_route', rid=r.id) }}">Edit</a>{% if r.can_share %} · {{ route_share_menu(r, r.is_public, small=true) }}{% endif %}</span></td></tr>{% endfor %}
   </tbody></table></div>
-  <p class="lt-none muted" data-none hidden>No routes match. <button type="button" class="link" data-clear>Show all routes</button></p>
+  <p class="lt-none muted" data-none hidden>No courses match. <button type="button" class="link" data-clear>Show all courses</button></p>
   <div class="lt-foot small muted" data-foot></div>
-  {% else %}<p class="muted" style="margin:0">No routes yet. <a href="{{ url_for('library.new_route') }}">Make one</a>, or copy one from the <a href="{{ url_for('library.index') }}">library</a>.</p>{% endif %}
+  {% else %}<p class="muted" style="margin:0">No courses yet. <a href="{{ url_for('library.new_route') }}">Make one</a>, or copy one from the <a href="{{ url_for('library.index') }}">library</a>.</p>{% endif %}
  </section>
 
  <div class="cols">

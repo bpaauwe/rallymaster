@@ -447,7 +447,7 @@ def region_change():
                    f"({','.join('?' * len(inside))})", *inside)["k"]
         db.run("DELETE FROM regions WHERE id = ?", n["id"])          # what's inside it and its route links go too
         flash(f"Deleted {n['name']}" + (f" and the {len(inside) - 1} inside it" if len(inside) > 1 else "")
-              + (f"; {k} route{'s' if k != 1 else ''} no longer list{'s' if k == 1 else ''} it." if k else "."))
+              + (f"; {k} course{'s' if k != 1 else ''} no longer list{'s' if k == 1 else ''} it." if k else "."))
         back = n["parent"]
     else:
         abort(400)

@@ -1,25 +1,25 @@
 {% extends 'base.html' %}{% set nav = 'library' %}
 {% from '_icons.html' import icon, mini_map %}
 {% from '_region_picker.html' import region_picker %}
-{% block title %}Route library - CarRallys{% endblock %}
+{% block title %}Course library - CarRallys{% endblock %}
 {% block hero %}{% if landing %}
 <section class="hero" aria-labelledby="hero-title"><div class="hero-in">
  <h1 id="hero-title">Plan. Drive. <em>Explore.</em></h1>
- <p>Everything a club needs to put on a rally: printable route sheets, timing and scoring on your teams' phones, and a library of routes to start from.</p>
+ <p>Everything a club needs to put on a rally: printable route sheets, timing and scoring on your teams' phones, and a library of courses to start from.</p>
  {# PLACEHOLDER links: where these go is still to be decided (mostly information for visitors) #}
  <nav class="hero-btns" aria-label="Get started">
-  <a href="{{ url_for('library.index', q='') }}">{{ icon('compass', 'hb-ic') }}<span><b>Explore</b><small>Find public routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
-  <a href="{{ url_for('create') if g.user else url_for('auth.login', tab='signup') }}">{{ icon('pencil', 'hb-ic') }}<span><b>Create</b><small>Build a new route</small></span>{{ icon('chevron', 'hb-go') }}</a>
-  <a href="{{ url_for('events.dashboard') }}">{{ icon('people', 'hb-ic') }}<span><b>My Routes</b><small>Manage your routes</small></span>{{ icon('chevron', 'hb-go') }}</a>
+  <a href="{{ url_for('library.index', q='') }}">{{ icon('compass', 'hb-ic') }}<span><b>Explore</b><small>Find public courses</small></span>{{ icon('chevron', 'hb-go') }}</a>
+  <a href="{{ url_for('create') if g.user else url_for('auth.login', tab='signup') }}">{{ icon('pencil', 'hb-ic') }}<span><b>Create</b><small>Build a new course</small></span>{{ icon('chevron', 'hb-go') }}</a>
+  <a href="{{ url_for('events.dashboard') }}">{{ icon('people', 'hb-ic') }}<span><b>My Courses</b><small>Manage your courses</small></span>{{ icon('chevron', 'hb-go') }}</a>
  </nav>
 </div></section>
 {% else %}
 {# The route library's list (Explore): a short hero, 35% of the home page's #}
 <section class="hero hero-sm" aria-labelledby="hero-title"><div class="hero-in">
- {% if a.featured %}<h1 id="hero-title">Featured Routes</h1>
- <p>Hand-picked rally routes from<br> our community.</p>
- {% else %}<h1 id="hero-title">Explore Routes</h1>
- <p>Find great rally routes created by<br> our community.</p>{% endif %}
+ {% if a.featured %}<h1 id="hero-title">Featured Courses</h1>
+ <p>Hand-picked rally courses from<br> our community.</p>
+ {% else %}<h1 id="hero-title">Explore Courses</h1>
+ <p>Find great rally courses created by<br> our community.</p>{% endif %}
 </div></section>
 {% endif %}{% endblock %}
 {% block main %}
@@ -28,11 +28,11 @@
 {# The most used public routes of the last 90 days (library.featured_routes, activity.py), with the
    stand-in photo for routes that have none. #}
 <section class="lp-sec carousel" aria-labelledby="featured-title" aria-roledescription="carousel">
- <div class="lp-head"><h2 class="lp-title" id="featured-title">Featured routes</h2>
-  <a class="lp-more" href="{{ url_for('library.index', featured=1) }}">View all featured routes {{ icon('arrow') }}</a></div>
+ <div class="lp-head"><h2 class="lp-title" id="featured-title">Featured courses</h2>
+  <a class="lp-more" href="{{ url_for('library.index', featured=1) }}">View all featured courses {{ icon('arrow') }}</a></div>
  <div class="car-wrap">
-  <button type="button" class="car-btn prev" data-car="-1" aria-label="Previous featured routes" disabled>{{ icon('chevron-left') }}</button>
-  <ul class="car-track" tabindex="0" aria-label="Featured routes, scroll sideways">
+  <button type="button" class="car-btn prev" data-car="-1" aria-label="Previous featured courses" disabled>{{ icon('chevron-left') }}</button>
+  <ul class="car-track" tabindex="0" aria-label="Featured courses, scroll sideways">
    {% for r in featured %}
    {% set view = url_for('library.route_page', rid=r.id) %}
    {# The whole card opens the route (the name's link stretches over it); Print goes to its print section #}
@@ -49,28 +49,28 @@
      </div>
      {{ mini_map(r, 'feat-map') }}
     </div>
-    <div class="feat-foot"><span class="go" aria-hidden="true">View Route {{ icon('arrow') }}</span>
+    <div class="feat-foot"><span class="go" aria-hidden="true">View Course {{ icon('arrow') }}</span>
      <a class="feat-print" href="{{ url_for('library.print_page', rid=r.id) }}" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a></div>
    </article></li>
    {% endfor %}
   </ul>
-  <button type="button" class="car-btn next" data-car="1" aria-label="More featured routes">{{ icon('chevron') }}</button>
+  <button type="button" class="car-btn next" data-car="1" aria-label="More featured courses">{{ icon('chevron') }}</button>
  </div>
 </section>
 {% endif %}
 
-<section class="lp-sec" id="library"{% if landing %} aria-labelledby="library-title"{% else %} aria-label="Search routes"{% endif %}>
+<section class="lp-sec" id="library"{% if landing %} aria-labelledby="library-title"{% else %} aria-label="Search courses"{% endif %}>
 <form method="get" action="{{ url_for('library.index') }}" role="search">
  {% if landing %}<div class="lp-head lib-head">
-  <h1 class="lp-title" id="library-title">Route library</h1>
+  <h1 class="lp-title" id="library-title">Course library</h1>
  </div>
- {% elif a.featured %}<p class="lib-back"><a class="lp-more" href="{{ url_for('library.index', q='') }}">All routes {{ icon('arrow') }}</a></p>{% endif %}
+ {% elif a.featured %}<p class="lib-back"><a class="lp-more" href="{{ url_for('library.index', q='') }}">All courses {{ icon('arrow') }}</a></p>{% endif %}
  {% if a.featured %}<input type="hidden" name="featured" value="1">{% endif %}
  <div class="lib-panel">
  <div class="lib-search">
-  <label class="lib-q"><span class="vh">Search routes</span>{{ icon('search') }}
-   <input id="q" type="search" name="q" value="{{ a.q }}" placeholder="Search routes, towns, roads or clubs"></label>
-  {% if g.user %}<label><span class="vh">Route type</span><select name="type">
+  <label class="lib-q"><span class="vh">Search courses</span>{{ icon('search') }}
+   <input id="q" type="search" name="q" value="{{ a.q }}" placeholder="Search courses, towns, roads or clubs"></label>
+  {% if g.user %}<label><span class="vh">Course type</span><select name="type">
    <option value="">All types</option>
    {% for k, label in all_kinds.items() %}<option value="{{ k }}"{% if kinds == [k] %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></label>{% endif %}{# visitors see group drives only #}
@@ -109,7 +109,7 @@
  </div>
 </form>
 
- {% if not landing %}<div class="row between muted small lib-count"><span><strong class="t-ink">{{ total }} route{{ '' if total == 1 else 's' }}</strong>
+ {% if not landing %}<div class="row between muted small lib-count"><span><strong class="t-ink">{{ total }} course{{ '' if total == 1 else 's' }}</strong>
 </span>
   {% if pages > 1 %}<span>Page {{ page }} of {{ pages }}</span>{% endif %}</div>{% endif %}
  <ul class="lib-list">
@@ -133,15 +133,15 @@
     <span class="lib-act lib-details" aria-hidden="true">View Details {{ icon('arrow') }}</span>
     <a class="lib-act" href="{{ url_for('library.print_page', rid=r.id) }}" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a>
     {% if g.user %}<form method="post" action="{{ url_for('library.copy_route', rid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-     <button class="lib-act" aria-label="Copy {{ r.name }} to my routes" title="Copy to my routes">{{ icon('copy') }}<span>Copy</span></button></form>{% endif %}
+     <button class="lib-act" aria-label="Copy {{ r.name }} to my routes" title="Copy to my courses">{{ icon('copy') }}<span>Copy</span></button></form>{% endif %}
    </div>
    <span class="lib-chev" aria-hidden="true">{{ icon('chevron') }}</span>
   </li>
   {% else %}
-  <li class="card"><p style="margin:0">No routes match.{% if not g.user %} Only public routes are shown until you sign in.{% endif %}</p></li>
+  <li class="card"><p style="margin:0">No courses match.{% if not g.user %} Only public courses are shown until you sign in.{% endif %}</p></li>
   {% endfor %}
  </ul>
- {% if landing and total > routes|length %}<p class="lib-all"><a class="btn outline" href="{{ all_url }}">Browse all {{ total }} routes {{ icon('arrow') }}</a></p>{% endif %}
+ {% if landing and total > routes|length %}<p class="lib-all"><a class="btn outline" href="{{ all_url }}">Browse all {{ total }} courses {{ icon('arrow') }}</a></p>{% endif %}
  {% if pages > 1 %}<nav class="row lib-pages" aria-label="Pages">
   {% for p in range(1, pages + 1) %}{% if p == page %}<strong>{{ p }}</strong>{% else %}
   <a href="{{ page_url(p) }}">{{ p }}</a>{% endif %}{% endfor %}</nav>{% endif %}
@@ -150,10 +150,10 @@
 {% if landing %}
 {# What makes the site useful: information only, not links (the menu does the navigating) #}
 <section class="lp-tiles" aria-label="What you can do here">
- <div>{{ icon('compass', 'tile-ic') }}<b>Explore</b><span>Find and drive routes shared by other enthusiasts.</span></div>
- <div>{{ icon('pencil', 'tile-ic') }}<b>Create</b><span>Build routes using the online route editor.</span></div>
- <div>{{ icon('download', 'tile-ic') }}<b>Export</b><span>Download, print and share your routes.</span></div>
- <div>{{ icon('people', 'tile-ic') }}<b>Share</b><span>Contribute routes to the community library.</span></div>
+ <div>{{ icon('compass', 'tile-ic') }}<b>Explore</b><span>Find and drive courses shared by other enthusiasts.</span></div>
+ <div>{{ icon('pencil', 'tile-ic') }}<b>Create</b><span>Build courses using the online course editor.</span></div>
+ <div>{{ icon('download', 'tile-ic') }}<b>Export</b><span>Download, print and share your courses.</span></div>
+ <div>{{ icon('people', 'tile-ic') }}<b>Share</b><span>Contribute courses to the community library.</span></div>
 </section>
 {% endif %}
 {% if landing and featured %}<script src="{{ url_for('static', filename='carousel.js') }}"></script>{% endif %}
@@ -163,6 +163,6 @@
 <footer class="lp-foot"><div class="lp-foot-in">
  <img src="{{ url_for('static', filename='brand-logo-light.png') }}" alt="CarRallys" height="44">
  <span class="lp-tag">People · Roads · Great adventures</span>
- <nav aria-label="Footer"><a href="{{ all_url }}">Route library</a><a href="{{ url_for('tutorial') }}">Tutorials</a>{% if not g.user %}<a href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}</nav>
+ <nav aria-label="Footer"><a href="{{ all_url }}">Course library</a><a href="{{ url_for('tutorial') }}">Tutorials</a>{% if not g.user %}<a href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}</nav>
 </div></footer>
 {% endif %}{% endblock %}

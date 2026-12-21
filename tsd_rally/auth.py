@@ -181,7 +181,7 @@ def send_verification(user):
     token = _serializer("verify").dumps({"uid": user["id"], "email": user["email"]})
     link = url_for("auth.verify", token=token, _external=True)
     return send_mail(user["email"], "Confirm your email for CarRallys",
-              f"Hello {user['name']},\n\nConfirm your email address so you can make routes public:\n\n"
+              f"Hello {user['name']},\n\nConfirm your email address so you can make courses public:\n\n"
               f"{link}\n\nThe link works for 7 days.\n", link)
 
 
@@ -252,7 +252,7 @@ def signup():
     if len(password) < MIN_PASSWORD:
         problems.append(f"Use a password of at least {MIN_PASSWORD} characters.")
     if not f.get("terms"):
-        problems.append("Tick the box to agree that routes you make public can be copied by others.")
+        problems.append("Tick the box to agree that courses you make public can be copied by others.")
     import checkout
     plan, level = checkout.choice(f)
     if plan == "club" and level is None:

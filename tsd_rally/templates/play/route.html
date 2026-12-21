@@ -1,10 +1,10 @@
 {% extends 'play/base.html' %}
 {% from 'play/_run.html' import top, bottom %}
-{% block title %}Route instructions - {{ e.title }}{% endblock %}
+{% block title %}Course instructions - {{ e.title }}{% endblock %}
 {% block main %}
 {{ top(cfg) }}
 <p><a href="{{ url_for('run.home') }}">&larr; {{ spots_label(e) }}</a></p>
-<h1>Route instructions</h1>
+<h1>Course instructions</h1>
 {% if not model %}<p class="muted">This event isn't open yet.</p>
 {% else %}{% for b in model.blocks %}
  {% if b.type == 'heading' %}<h2 style="margin:18px 0 8px">{{ b.text }}</h2>

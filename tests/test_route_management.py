@@ -138,7 +138,7 @@ def test_visibility_and_search(app, client):
     # the route type filter, sent with the rest of the filter form, stays on the library
     form = "q=&sort=&area=&min_mi=&max_mi=&tag="
     r = cy.get("/?" + form + "&type=drive")
-    assert r.status_code == 200 and b"Route library" in r.data and b"Public Loop" not in r.data
+    assert r.status_code == 200 and b"Course library" in r.data and b"Public Loop" not in r.data
     r = cy.get("/?" + form + "&type=tsd")
     assert r.status_code == 200 and b"Public Loop" in r.data
     assert cy.get("/?type=drive").status_code == 200

@@ -39,21 +39,21 @@ def test_parse_stops_in_a_live_route():
 
 def test_stops_section_is_an_error_in_a_group_drive():
     _, errors = drive.parse_input(ROUTE, "drive")
-    assert errors == ["Line 7: [STOPS] is only used in live event routes (photo rally, poker run...)"]
+    assert errors == ["Line 7: [STOPS] is only used in live event courses (photo rally, poker run...)"]
     _, found, _ = drive.parse_route(ROUTE, "drive")
     assert found == []
 
 
 @pytest.mark.parametrize("line, message", [
     ("1x | card", "the key ('1x') should be a letter"),
-    ("C9 | marker", "'marker' stops aren't used in this route type (use card)"),
+    ("C9 | marker", "'marker' stops aren't used in this course type (use card)"),
     ("C9 | card | nowhere", "can't read where 'nowhere'"),
     ("C9 | card | 95,10", "position '95,10' is out of range"),
     ("C9 | card | | r=abc", "can't read distance 'abc'"),
     ("C9 | card | | r=9000ft", "is out of range (up to 2000 m)"),
     ("C9 | card | | pts=3", "pts= isn't used by card stops"),
     ("C9 | card | | loud", "unknown option 'loud'"),
-    ("C9 | card | @NOPE", "@NOPE refers to no route line"),
+    ("C9 | card | @NOPE", "@NOPE refers to no course line"),
     ("C1 | card", "stop C1 is already used on line 9"),
 ])
 def test_stop_line_problems(line, message):

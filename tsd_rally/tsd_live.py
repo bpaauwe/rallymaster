@@ -111,10 +111,10 @@ def active_blocks(e):
     cs = controls(e)
     missing = [c["n"] for c in cs if not c["where"]]
     if not any(c["kind"] != "outpoint" for c in cs):
-        problems.append("The route has no checkpoints to time.")
+        problems.append("The course has no checkpoints to time.")
     if missing:
         problems.append(f"{', '.join(missing)} {'has' if len(missing) == 1 else 'have'} no position. "
-                        f"Add {'it' if len(missing) == 1 else 'them'} on the route's Checkpoints page, or with Measure on a phone.")
+                        f"Add {'it' if len(missing) == 1 else 'them'} on the course's Checkpoints page, or with Measure on a phone.")
     teams = db.all("SELECT * FROM teams WHERE event_id = ?", e["id"])
     no_car = [t["name"] for t in teams if t["car_no"] is None]
     if no_car:
@@ -228,10 +228,10 @@ def make_czt(eid):
     if not __import__("eventroute").can_edit_for_event(e, route):
         abort(403)
     if stages.status(e) not in ("draft", "open"):
-        flash("The route can't change once the event is active.")
+        flash("The course can't change once the event is active.")
         return back
     if e["route_version_id"] != route["current_version_id"]:
-        flash("The event uses an older version of the route: use the newest version first, then change the out point.")
+        flash("The event uses an older version of the course: use the newest version first, then change the out point.")
         return back
     line = request.form.get("line", type=int)
     c = next((x for x in controls(e) if x["line"] == line and x["czt_fix"] is not None), None)
@@ -251,7 +251,7 @@ def make_czt(eid):
     import events
     events._switch_to(e, db.one("SELECT current_version_id FROM routes WHERE id = ?", route["id"])["current_version_id"])
     flash(f"The out point is now {tsd.fmt_czt(c['czt_fix'] * 60)}: it moves with the car zero time. "
-          f"Saved as version {number} of the route; the event uses it.")
+          f"Saved as version {number} of the course; the event uses it.")
     return back
 
 

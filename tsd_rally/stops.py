@@ -365,7 +365,7 @@ def parse_lines(lines, stop_kinds):
             continue
         if kind not in stop_kinds:
             allowed = " or ".join(stop_kinds)
-            errors.append(f"Line {n}: '{parts[1]}' stops aren't used in this route type (use {allowed})")
+            errors.append(f"Line {n}: '{parts[1]}' stops aren't used in this course type (use {allowed})")
             bad.add(n)
             continue
         if key.upper() in seen:
@@ -408,7 +408,7 @@ def resolve(stops, route_rows=()):
             pat = tsd._label_re(s.ref)
             hits = [r for r in route_rows if pat.search(r.general or "")]
             if not hits:
-                errors.append(f"Line {s.line_no}: @{s.ref} refers to no route line - put {s.ref} in the "
+                errors.append(f"Line {s.line_no}: @{s.ref} refers to no course line - put {s.ref} in the "
                               f"label field of the line it should follow")
             elif len(hits) > 1:
                 errors.append(f"Line {s.line_no}: @{s.ref} is ambiguous - {s.ref} is on lines "

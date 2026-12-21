@@ -39,8 +39,8 @@ def editable(rid, kinds=KINDS):
         # an event's own copy: its mileages and positions are its source's course (course.py)
         from flask import flash, redirect, url_for
         from werkzeug.exceptions import HTTPException
-        flash("This is an event's copy: its mileages and instruction positions come from the route it was made "
-              "from. Measure that route, and the event is offered the new course.")
+        flash("This is an event's copy: its mileages and instruction positions come from the course it was made "
+              "from. Measure that course, and the event is offered the new course.")
         raise HTTPException(response=redirect(url_for("library.route_page", rid=rid)))
     return route
 
@@ -140,7 +140,7 @@ def page(rid):
     meta, body = routeinfo.split_header(cur["text"])
     if request.method == "POST":
         if request.form.get("version", type=int) != cur["id"]:
-            flash("The route was saved somewhere else while you were placing pins, so nothing was saved. "
+            flash("The course was saved somewhere else while you were placing pins, so nothing was saved. "
                   "Here it is as it is now: place them again.")
             return redirect(url_for("drive_positions.page", rid=rid))
         try:
@@ -230,7 +230,7 @@ def measure(rid):
                                qr_svg=qr.svg(url, "QR code to open Measure mode on a phone"))
     data = request.get_json(silent=True) or {}
     if data.get("version") != cur["id"]:
-        return jsonify(ok=False, error="The route has been saved since you started measuring, so the instructions may "
+        return jsonify(ok=False, error="The course has been saved since you started measuring, so the instructions may "
                                        "have moved. Your measurements are still on this phone: Start again to measure "
                                        "the new version."), 409
     ls = measuring.lines(route["kind"], body)
@@ -315,5 +315,5 @@ def measure(rid):
     note = ""
     if route["kind"] == "tsd" and any(m is not None for _, m in changes.values()):
         note = " The new mileages change the perfect times, out times and checkpoint times: check the rally master sheet before printing."
-    flash(f"Saved as version {number}: {what} measured." + note + (" Check the route: " + perrors[0] if perrors else ""))
+    flash(f"Saved as version {number}: {what} measured." + note + (" Check the course: " + perrors[0] if perrors else ""))
     return jsonify(ok=True, number=number, next=back)

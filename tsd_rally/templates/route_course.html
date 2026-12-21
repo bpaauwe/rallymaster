@@ -21,8 +21,8 @@
   <h2 style="margin:0">Course and rally</h2>
   <p class="small" style="margin:0">A rally is a <b>course</b> (the roads) with the rally <b>laid on it</b>: speeds, pauses, out times, transit zones, checkpoints, notes. Here you change only the roads: fix a mileage, reword or add an instruction, or move a line.</p>
   <p class="small" style="margin:0">When you save, everything laid on the course stays on its lines ({{ n_layer }} sections, checkpoints, notes and headers, plus each line's speed and pause). A line you delete takes its speed with it; notes before it move to the next line.</p>
-  {% if route.event_id %}<p class="small notice" style="margin:0">This is an event's copy: its course comes from the route it was made from, so it's shown here read-only.</p>
-  {% else %}<p class="small" style="margin:0">Events with their own copy of this route are offered the new course, and keep what they laid on it.</p>{% endif %}
+  {% if route.event_id %}<p class="small notice" style="margin:0">This is an event's copy: its course comes from the course it was made from, so it's shown here read-only.</p>
+  {% else %}<p class="small" style="margin:0">Events with their own copy of this course are offered the new course, and keep what they laid on it.</p>{% endif %}
  </aside>
 </div>
 {% endblock %}
