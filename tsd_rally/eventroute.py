@@ -89,6 +89,74 @@ def make_copy(e, user, version_id=None, source_id=None, source_version_id=None):
     return new
 
 
+def tsd_roads(course_text):
+    """TSD rally text for a course's roads alone: its instructions, mileages and positions, in the odometer
+    check and rally sections, with no speeds, pauses, out points or checkpoints yet."""
+    import course
+    out, section = [], None
+    for c in course.course_lines(course_text):
+        if c["section"] != section:
+            section = c["section"]
+            out += ([""] if out else []) + ["[ODOMETER CHECK]" if section == "odo" else "[RALLY]"]
+        if c["note"]:
+            out.append(f"NOTE | {c['text']}")
+        else:
+            out.append(course._join(course._trim([c["mileage"], c["text"], "", "", "", "", c["where"]])))
+    return "\n".join(out) + "\n"
+
+
+def roads_body(v, src_kind, kind):
+    """A version's roads, without what was laid on them (speeds and checkpoints, stops), as the body of
+    a route of type `kind`."""
+    import convert
+    import course
+    import kinds
+    import routeinfo
+    import stops
+    if kinds.layout(src_kind) == "tsd":
+        body = tsd_roads(course.stored(v["id"])[0])
+    else:
+        body = routeinfo.body(stops.strip(v["text"]))
+    return convert.convert(body, src_kind, kind)[0] if kind != src_kind else body
+
+
+def has_layer(route, vid=None):
+    """Has the course something laid on it of its own: a TSD rally's speeds, out points or checkpoints,
+    or a live type's stops? (Run this course then offers it As published.)"""
+    import course
+    import stopstore
+    vid = vid or route["current_version_id"]
+    if route["kind"] == "tsd":
+        layer = course.stored(vid)[2]
+        if any(lay["out"] or any(lay["rest"]) for lay in layer.get("lines", {}).values()):
+            return True
+        return any(course._is_cp((raw.split("|") + [""] * 6)[5].strip()) for _, raw in layer.get("extras", []))
+    return bool(stopstore.rows(vid))
+
+
+def make_bare_copy(e, user, kind):
+    """The event's own copy of its course's roads alone, as type `kind`: Run this course, Just the roads.
+    The copy keeps the course as its source, so a newer course is offered as usual. Returns its id."""
+    import routeinfo
+    v = db.one("SELECT * FROM route_versions WHERE id = ?", e["route_version_id"])
+    route = db.one("SELECT * FROM routes WHERE id = ?", v["route_id"])
+    text = routeinfo.compose(kind, route["name"], roads_body(v, route["kind"], kind))
+    stamp = db.now()
+    new = db.insert("routes", name=route["name"], kind=kind, owner_user_id=user["id"], owner_club_id=e["club_id"],
+                    visibility="private", event_id=e["id"], copied_from_id=route["id"], source_version_id=v["id"],
+                    created_at=stamp, updated_at=stamp, **{k: route[k] for k in COPY_COLS})
+    nvid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info="",
+                     note=f"The roads of {route['name']} v{v['number']}, for this event", created_by=user["id"],
+                     created_at=stamp, **routeinfo.stats(kind, text))
+    track = db.one("SELECT * FROM route_tracks WHERE version_id = ?", v["id"])
+    if track:
+        db.insert("route_tracks", route_id=new, version_id=nvid, points_json=track["points_json"],
+                  length_m=track["length_m"], recorded_by=track["recorded_by"], recorded_at=track["recorded_at"])
+    db.update("routes", "id = ?", [new], current_version_id=nvid)
+    db.update("events", "id = ?", [e["id"]], route_version_id=nvid, updated_at=stamp)
+    return new
+
+
 def source_of(route):
     """The route an event's copy was made from, if it still exists."""
     if not is_copy(route) or not route["copied_from_id"]:
@@ -119,9 +187,20 @@ def take_source_update(route, user):
     import course
     newer = source_update(route)
     cur = db.one("SELECT * FROM route_versions WHERE id = ?", route["current_version_id"])
-    src_course, src_uids, _ = course.stored(newer["id"])
-    _, _, own_layer = course.stored(cur["id"])
-    text = course.compose(src_course, src_uids, own_layer, route["kind"])
+    src = source_of(route)
+    if src["kind"] == route["kind"]:
+        src_course, src_uids, _ = course.stored(newer["id"])
+        _, _, own_layer = course.stored(cur["id"])
+        text = course.compose(src_course, src_uids, own_layer, route["kind"])
+    else:                                   # run as another type (Just the roads): its roads, in this type
+        import routeinfo
+        body = roads_body(newer, src["kind"], route["kind"])
+        if route["kind"] == "tsd":
+            own_course, own_uids, own_layer = course.stored(cur["id"])
+            c, uids, _ = course.split(body, "tsd")
+            text = course.compose(c, course.carry(own_course, own_uids, c, uids), own_layer, "tsd")
+        else:
+            text = routeinfo.compose(route["kind"], route["name"], body)
     stamp = db.now()
     number = db.one("SELECT MAX(number) AS n FROM route_versions WHERE route_id = ?", route["id"])["n"] + 1
     src = source_of(route)

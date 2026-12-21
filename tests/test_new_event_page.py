@@ -16,7 +16,7 @@ def test_new_event_page(app, client, make_club):
     page = bob.get("/events/new").get_data(as_text=True)
     assert "<h1" in page and "New event" in page and f'<option value="{rid}" data-live="0" data-choose="0">Autumn Classic (v1, TSD rally)' in page
     assert f'<option value="{rid}" data-live="0" data-choose="0" selected>' in bob.get(f"/events/new?route={rid}").get_data(as_text=True)
-    assert f'href="/events/new?route={rid}">Create an event</a>' in bob.get(f"/routes/{rid}").get_data(as_text=True)
+    assert f'href="/routes/{rid}/run">Run this course</a>' in bob.get(f"/routes/{rid}").get_data(as_text=True)
     r = bob.post("/events/new", {"club_id": 1, "route_id": "", "title": "Kept", "event_date": "2027-10-02"})
     assert r.status_code == 400 and "Choose a course for the event." in r.get_data(as_text=True)
     assert 'value="Kept"' in r.get_data(as_text=True)                     # what was typed is kept

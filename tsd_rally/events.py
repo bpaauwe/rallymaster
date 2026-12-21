@@ -377,6 +377,36 @@ def _new_event_page(form, error=None, status=200):
                            paper_clubs=paper_clubs), status
 
 
+def create_event(f, route, kind, paper_flag, values=None):
+    """A new draft event on the route's current version, from the New event or Run this course form f
+    (club_id, title, event_date, start_time, car_count), for an event of type `kind`. Returns its id."""
+    # after the checks, so a refused event doesn't leave a personal club behind
+    club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
+               else int(f.get("club_id")))
+    title = f.get("title", "").strip() or route["name"]
+    event_date = _clean_date(f.get("event_date"))
+    stamp = db.now()
+    club = db.one("SELECT * FROM clubs WHERE id = ?", club_id)
+    is_live = live.is_live(kind) and not paper_flag
+    cars = 1 if is_live else max(f.get("car_count", type=int) or 1, 1)        # a live event's follows its teams
+    eid = db.insert("events", club_id=club_id, route_version_id=route["current_version_id"], title=title, paper=paper_flag,
+                    event_date=event_date, start_time=_clean_time(f.get("start_time")), status="draft",
+                    live_status="viewing", car_count=cars, logo_source="club" if club["logo"] else "none",
+                    created_by=g.user["id"], created_at=stamp, updated_at=stamp, **(values or {}))
+    db.insert("event_organizers", event_id=eid, user_id=g.user["id"], role="organizer")
+    default_gi = db.one("SELECT id FROM documents WHERE club_id = ? AND kind = 'general_instructions' AND archived = 0 "
+                        "AND is_default = 1", club_id)
+    for pos, dkind in enumerate(DOC_ORDER):
+        if not doc_applies(dkind, kind):
+            continue
+        include, copies = doc_defaults(dkind, cars, bool(default_gi), paper_flag)
+        db.insert("event_documents", event_id=eid, kind=dkind, position=pos,
+                  document_id=default_gi["id"] if dkind == "general_instructions" and default_gi else None,
+                  include=include, copies=copies)
+    bump_public_after(route["id"], event_date)
+    return eid
+
+
 @bp.route("/events/new", methods=["GET", "POST"])
 @auth.login_required
 def new_event():
@@ -398,30 +428,7 @@ def new_event():
     paper_flag, why = paper_choice(route["kind"], owner_paper_only(g.user, f.get("club_id")), f.get("run_on"))
     if why:
         return _new_event_page(f, why, 403)
-    # after the checks, so a refused event doesn't leave a personal club behind
-    club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
-               else int(f.get("club_id")))
-    title = f.get("title", "").strip() or route["name"]
-    event_date = _clean_date(f.get("event_date"))
-    stamp = db.now()
-    club = db.one("SELECT * FROM clubs WHERE id = ?", club_id)
-    is_live = live.is_live(route["kind"]) and not paper_flag
-    cars = 1 if is_live else max(f.get("car_count", type=int) or 1, 1)        # a live event's follows its teams
-    eid = db.insert("events", club_id=club_id, route_version_id=route["current_version_id"], title=title, paper=paper_flag,
-                    event_date=event_date, start_time=_clean_time(f.get("start_time")), status="draft",
-                    live_status="viewing", car_count=cars, logo_source="club" if club["logo"] else "none",
-                    created_by=g.user["id"], created_at=stamp, updated_at=stamp)
-    db.insert("event_organizers", event_id=eid, user_id=g.user["id"], role="organizer")
-    default_gi = db.one("SELECT id FROM documents WHERE club_id = ? AND kind = 'general_instructions' AND archived = 0 "
-                        "AND is_default = 1", club_id)
-    for pos, kind in enumerate(DOC_ORDER):
-        if not doc_applies(kind, route["kind"]):
-            continue
-        include, copies = doc_defaults(kind, cars, bool(default_gi), paper_flag)
-        db.insert("event_documents", event_id=eid, kind=kind, position=pos,
-                  document_id=default_gi["id"] if kind == "general_instructions" and default_gi else None,
-                  include=include, copies=copies)
-    bump_public_after(route["id"], event_date)
+    eid = create_event(f, route, route["kind"], paper_flag)
     flash("Event created. Fill in the details and the print list.")
     return redirect(url_for("events.event", eid=eid))
 
@@ -1205,3 +1212,47 @@ def packet_response(e, kinds=None):
     name = routeinfo.file_name(f"{e['title']} print packet")
     return Response(buf.getvalue(), mimetype="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{name}.pdf"'})
+
+
+# ---------------------------------------------------------------- Run this course (phase 4)
+
+def _run_course_page(route, form, error=None, status=200):
+    org_clubs = event_owner_choices(g.user)
+    layer = eventroute.has_layer(route)
+    kinds_ok = [k for k in plans.kinds_for(g.user) if route_kinds.get(k).enabled]
+    return render_template(
+        "run_course.html", route=route, f=form, error=error, has_layer=layer, org_clubs=org_clubs,
+        paper_clubs=[v for v, _ in org_clubs if owner_paper_only(g.user, v)],
+        kinds=[(k, route_kinds.label(k), live.is_live(k), k in plans.PHONE_OPTIONAL) for k in kinds_ok],
+        live_only=plans.PREMIUM_KINDS, kind_sentence=route_kinds.in_sentence(route["kind"])), status
+
+
+@bp.route("/routes/<int:rid>/run", methods=["GET", "POST"])
+@auth.login_required
+def run_course(rid):
+    """Run this course: a new event on it, As published (with its own speeds, checkpoints or stops) or
+    with Just the roads, as a type of the member's choosing (the event's own copy, empty layer)."""
+    route = db.one("SELECT * FROM routes WHERE id = ?", rid)
+    if route is None or not perms.can_view_route(route, g.user) or eventroute.is_copy(route):
+        abort(404)
+    if request.method == "GET":
+        return _run_course_page(route, {"start": "published" if eventroute.has_layer(route) else "roads",
+                                        "kind": route["kind"]})
+    f = request.form
+    if f.get("club_id") not in dict(event_owner_choices(g.user)):
+        return _run_course_page(route, f, "Choose who the event is for.", 403)
+    published = f.get("start") == "published" and eventroute.has_layer(route)
+    kind = route["kind"] if published else f.get("kind")
+    if not published and (kind not in plans.kinds_for(g.user) or not route_kinds.get(kind).enabled):
+        return _run_course_page(route, f, "Choose the event's type.", 400)
+    paper_flag, why = paper_choice(kind, owner_paper_only(g.user, f.get("club_id")), f.get("run_on"))
+    if why:
+        return _run_course_page(route, f, why, 403)
+    eid = create_event(f, route, kind, paper_flag)
+    if not published and (kind != route["kind"] or eventroute.has_layer(route)):
+        eventroute.make_bare_copy(db.one("SELECT * FROM events WHERE id = ?", eid), g.user, kind)
+        flash(f"Event created, with the roads of {route['name']} as a {route_kinds.in_sentence(kind)}. "
+              "Lay out the event on them from its Course section, then fill in the details and the print list.")
+    else:
+        flash("Event created. Fill in the details and the print list.")
+    return redirect(url_for("events.event", eid=eid))

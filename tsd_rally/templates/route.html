@@ -50,7 +50,7 @@
   {% elif can_copy %}<form method="post" action="{{ url_for('library.copy_route', rid=route.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    <button class="rt-act" title="Copy to my courses">{{ icon('copy') }}<b>Copy Course</b></button></form>
   {% else %}<span class="rt-act locked">{{ icon('copy') }}<b>Copy Course</b><small>Premium</small></span>{% endif %}
-  {% if organizer_clubs and not can_edit and not route.event_id %}<a class="rt-act" href="{{ url_for('events.new_event', route=route.id) }}" title="An event on this course, used as it was published">{{ icon('calendar') }}<b>Create an event</b></a>{% endif %}
+  {% if organizer_clubs and not can_edit and not route.event_id %}<a class="rt-act" href="{{ url_for('events.run_course', rid=route.id) }}" title="A new event on this course">{{ icon('calendar') }}<b>Run this course</b></a>{% endif %}
  </div>{% endif %}
 </section>
 
@@ -77,7 +77,7 @@
   {% if can_edit and route.kind == 'tsd' %}<a class="btn" href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}" title="Each checkpoint's kind, message and position, for timing by CarRallys">Checkpoints</a>{% endif %}
   {% if can_edit and route.kind in measure_kinds and not route.event_id %}<a class="btn" href="{{ url_for('drive_positions.measure', rid=route.id) }}" title="A measuring drive on a phone: every instruction's mileage, to 1/1000 mile{{ measure_collects.get(route.kind, '') }}">Measure on a phone</a>{% endif %}
   {% if can_share %}{{ route_share_menu(route, is_public) }}{% endif %}
-  {% if organizer_clubs and not from_event and not route.event_id %}<a class="btn" href="{{ url_for('events.new_event', route=route.id) }}">Create an event</a>{% endif %}
+  {% if organizer_clubs and not from_event and not route.event_id %}<a class="btn" href="{{ url_for('events.run_course', rid=route.id) }}">Run this course</a>{% endif %}
   {% if g.user %}
   {% if copy_kinds %}<details class="menu"><summary class="btn">Copy as ▾</summary><div>
    {% for k, l in copy_kinds.items() %}<a href="{{ url_for('library.copy_as', rid=route.id, kind=k) }}">{{ l }}</a>{% endfor %}

@@ -27,7 +27,7 @@ def published(app, client):
     bob.post(f"/routes/{rid}/photo-spots/save", {"action": "save"})
     ann = client().signup("Ann", "ann@example.com")
     premium(app, "ann@example.com")
-    assert f"/events/new?route={rid}" in ann.get(f"/routes/{rid}").get_data(as_text=True)    # Create an event
+    assert f"/routes/{rid}/run" in ann.get(f"/routes/{rid}").get_data(as_text=True)    # Run this course
     assert "Foothills Photo Rally" in ann.get(f"/events/new?route={rid}").get_data(as_text=True)
     r = ann.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Ann's Photo Day",
                                  "event_date": "2030-12-06"})

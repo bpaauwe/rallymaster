@@ -132,15 +132,15 @@ def _from_tsd(body, preview=False):
             n["out"] += 1
             out.append(_fields("NOTE", parts[2] or "Out point", parts[6]))
             continue
-        parts += [""] * (6 - len(parts))
-        mileage, instruction, speed, pause, suffix, general = parts[:6]
+        parts += [""] * (7 - len(parts))
+        mileage, instruction, speed, pause, suffix, general, where = parts[:7]
         if tsd.CP_RE.search(general.lstrip("@")):
             n["cp"] += 1
             out.append(_fields("NOTE", instruction or "Checkpoint", general))
             continue
         if speed or pause or suffix:
             n["timing"] += 1
-        out.append(_fields(mileage, instruction, general))
+        out.append(_fields(mileage, instruction, general, where.split()[0] if where else ""))   # its position, not r= or dir=
     changes = []
     if n["timing"]:
         changes.append(f"Speeds, pauses and suffixes {_was(2, preview)} dropped from {_plural(n['timing'], 'line')}.")
@@ -187,12 +187,12 @@ def _to_tsd(lines, preview=False):
             out.append(raw)
             continue
         parts = [p.strip() for p in line.split("|")] if "|" in line else ["", line]
-        parts += [""] * (3 - len(parts))
+        parts += [""] * (4 - len(parts))
         if parts[0].upper() == "NOTE":
             out.append(_fields("NOTE", parts[1], parts[2]))
             continue
         n_lines += 1
-        out.append(_fields(parts[0], parts[1], "", "", "", parts[2]) if parts[2] else _fields(parts[0], parts[1]))
+        out.append(_fields(parts[0], parts[1], "", "", "", parts[2], parts[3]))     # label to general; position kept
     changes = []
     if text_lines:
         changes.append(f"Before and After text ({_plural(text_lines, 'line')}) {'will be' if preview else 'is'} kept as # comment lines: "
