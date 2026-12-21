@@ -180,6 +180,13 @@ reading **a piece at a time**:
    course's own when it takes a newer course.
 4. **Tutorial** sections (Your courses, TSD rally, group drive) and pictures.
 
+   **Built Dec 21:** Your courses has **8. Mileages from the map** (the steps, the preview, ticking lines,
+   estimates until measured) with four pictures; the Group drive guide (after measuring) and the TSD rally
+   guide (measuring: the measure sheet) point to it, the TSD one with what it means for times and
+   checkpoints. Your courses' "Running an event?" note now says anyone can run this course. The
+   pictures come from `tools/screenshots.py --road-map instance/maps/norcal.sqlite` (or `--only mapmiles`),
+   on Bob's Latrobe sample; without a map file they're skipped.
+
 ## Decided (Dec 21, with Bob)
 
 1. **A tool for one course**, run by its editor; not a batch run over the library.

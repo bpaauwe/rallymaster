@@ -13,6 +13,7 @@
  <li><a href="#r5">Print it</a></li>
  <li><a href="#r6">Export and share</a></li>
  <li><a href="#r7">My Dashboard</a></li>
+ <li><a href="#r8">Mileages from the map</a></li>
 </ol></nav>
 
 <h2 id="r1">1. Make a course yours</h2>
@@ -57,5 +58,21 @@
 <h2 id="r7">7. My Dashboard</h2>
 <p><b>My Dashboard</b> lists your courses, with their type, length, who can see them, your role and when each was last changed. Sort by any column. Once the list is long, it scrolls in its own box, with a search box and filters for the type and visibility. Tick courses to change several at once: their owning club, who can see them or their type, or to delete them.</p>
 {{ shot('routes-dashboard.png', 'My courses') }}
-<div class="note"><p><b>Running an event?</b> Putting a course on a date, with its own print list, helpers and teams, is for club organizers: see the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a> tutorial. Ask your club's admin to make you one.</p></div>
+<div class="note"><p><b>Running an event?</b> Put a course on a date with <b>Run this course</b> on its page: your own event (on paper on Free), or your club's if you're one of its organizers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a> tutorial.</p></div>
+
+<h2 id="r8">8. Mileages from the map</h2>
+<p>A course with no mileages yet, or one you're still designing, can get a first mileage and position on each line from a road map, before anyone drives it. The app reads each instruction ("Left at the signal onto Latrobe Rd.", "RIGHT at STOP", "at the T") and follows it on OpenStreetMap's roads. It's for Premium members (and club organizers and admins with a seat), and covers Northern California for now.</p>
+<ol>
+ <li><b>In the editor</b>, press <b>Mileages from the map</b>, above the course text. It works on the text as it is, saved or not, and keeps everything you've typed.</li>
+ <li><b>Set the start.</b> If the first line has a position, that's the start. Otherwise click the map where the course leaves from (the parking lot or the corner its first instruction turns out of), or search for the place. Knowing the start matters most: the map follows the first turn from there.</li>
+ <li><b>Press Follow the instructions.</b> It takes a few seconds.</li>
+</ol>
+{{ shot('mapmiles-start.png', 'Setting the start') }}
+<p>The page shows how it went ("Every turn followed", "A few lines to check" or "Needs work"), the roads it drove and a pin for each line on the map, and a table of each line's mileage now beside the map's. Lines in orange have a note: the map guessed where a stop sign is, matched a road name that's written differently ("Jackson Hwy" for Jackson Road), or couldn't follow that part. Drag the start pin and press <b>Follow again</b> if the start was off.</p>
+{{ shot('mapmiles-preview.png', 'The map, and each line from it') }}
+<p>Tick the lines to use: lines with a note start unticked, so tick one only when the map's figure looks right. Choose whether to fill in only lines with no mileage or every line, and whether to take the positions too. A line with several turns ("Left on A Rd. to B Rd. Right on B Rd.") gets its first turn's mileage, and says so. Lines the map couldn't follow keep what they have.</p>
+<p><b>Use these in the editor</b> takes you back to the editor with the figures in the text, not yet saved, and the version's note filled in. Check them, then <b>Save</b>.</p>
+{{ shot('mapmiles-editor.png', 'Back in the editor, not saved yet') }}
+<div class="note"><p><b>Estimates, not measurements.</b> Map mileages follow the middle of the road, not your odometer. The course's page, the editor and its events say the mileages are from the map until it's measured: measure it on a phone from the start (see the <a href="{{ url_for('tutorial_guide', guide='drive') }}#measure">group drive</a> tutorial), or set <b>Last measured</b> in Course details once you've driven it.</p></div>
+{{ shot('mapmiles-course.png', "The course's page, until it's measured") }}
 {% endblock %}
