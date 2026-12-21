@@ -88,6 +88,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `convert.py` | Copy as another route type: rewrites the route text and lists what changed |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
 | `events.py` | The dashboard, events and event printing; Run this course, events on paper, Run this event again |
+| `mapmiles/` | Mileages from the map: reading driving instructions, following them on a road map read a cell at a time, and building the map file (`flask --app app road-map`; setting `RALLY_ROAD_MAP`) |
 | `eventroute.py`, `course.py`, `audience.py` | Courses and events: an event's own copy of its course (and Just the roads, Change the roads); the course split from what an event lays on it; who can see an event |
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
