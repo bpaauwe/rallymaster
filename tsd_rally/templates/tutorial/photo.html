@@ -29,7 +29,7 @@
 
 <h2 id="p2">2. Write the route</h2>
 <p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Photo rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Save it; the photo spots come next, on their own page.</p>
-<p><a class="btn" href="{{ url_for('editor', example='photo') }}" target="_blank">Open this photo rally in the app</a></p>
+{{ try_it('photo') }}
 
 <h2 id="p3">3. Add the photo spots, at the places themselves</h2>
 <p>Open <b>Photo spots</b> on the route's page. It's made for a phone: drive the route and open each spot at the place itself. On a computer, the list and the spot you're editing sit side by side.</p>

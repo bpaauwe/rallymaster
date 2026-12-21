@@ -30,7 +30,7 @@
 <h2 id="k2">2. Write the route</h2>
 <p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Poker run</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. Save the route.</p>
 {{ shot('poker-editor.png', 'The example in the editor') }}
-<p><a class="btn" href="{{ url_for('editor', example='poker') }}" target="_blank">Open this poker run in the app</a></p>
+{{ try_it('poker') }}
 
 <h2 id="k3">3. Add the card stops, at the places themselves</h2>
 <p>Open <b>Card stops</b> on the route's page (or on the event's page once there is one). It's made for a phone: drive the route, and at each stop open it and press <b>Capture here</b> to record where it is. On a computer, the list and the stop you're editing sit side by side.</p>

@@ -31,7 +31,7 @@
 <h2 id="t2">2. Write the route</h2>
 <p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Clue trail</b> as the route type. The route text holds what teams read before they start, in a <code>[BEFORE]</code> section (where to meet, how it works), and an <code>[AFTER]</code> section for the finish. There are no instructions to follow: the clues are the route. Save the route.</p>
 {{ shot('trail-editor.png', 'The example in the editor') }}
-<p><a class="btn" href="{{ url_for('editor', example='trail') }}" target="_blank">Open this clue trail in the app</a></p>
+{{ try_it('trail') }}
 
 <h2 id="t3">3. Set up the places, at the places themselves</h2>
 <p>Open <b>Places</b> on the route's page (or on the event's page once there is one). The first place is the <b>start</b> and the last is the <b>finish</b>; the places between are the ones to find. Drag a place, or use its arrows, to change the order. It's made for a phone: go to each place, open it, and press <b>Capture here</b> to record where it is. On a computer, the list and the place you're editing sit side by side.</p>

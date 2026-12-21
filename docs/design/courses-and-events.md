@@ -149,7 +149,12 @@ Everything that reads a route today (sheets, PDFs, the spreadsheet, timing, the 
    - **Course** (a TSD rally's route page, `/routes/<id>/course`): the roads alone, as a group drive. Saving it keeps the rally's layer on its lines (a deleted line takes its speed with it; notes before it move to the next line). Read-only in an event's copy.
    - **Table** (`/routes/<id>/table`, `static/tsd-table.js`): a row per instruction, out point, checkpoint, note, section, header or comment, with **+ below** (choose the kind of row), move up and down, and delete on every row; **@** for a mileage on the master sheet only. Saved as the same text (`course.table_text`), so the times are worked out from it and nothing needs fixing when lines come and go; the parser's warnings show after saving.
    - **An event's copy changes only its layer.** Saving a change to its instructions, mileages or positions (as text or in the table) is refused with the first difference; the table fixes those cells and offers only checkpoints, notes and sections to add. Measuring and instruction positions send the organizer to the source route. Changing the roads for an event is phase 4's derived course.
-6. **Retire the scratch editor** (`/editor`). It's no longer open to visitors (they're sent to sign up) and members make routes with the standard tools; its only remaining use is the tutorials' "Open this … in the app" buttons. Those become "Make me a copy of this example": a private course and a draft event of the example, owned by the member.
+6. **Retire the scratch editor** (built Dec 20). `/editor` no longer edits without saving:
+   - **The tutorials' buttons** (now **Make me a copy of this example**, on every tutorial) give the member their own private copy of the example in My routes, with its stops, and open it in the editor. The same copy each time (`routes.source_ref = "example:NAME"`), so clicking again doesn't pile up copies. A type the member's plan can't make goes to Create with the Premium note. Visitors are asked to join first, as before. (A draft event of the example, as first planned, is left for phase 4's Run this event.)
+   - **"Open in the editor"** on a route page (a copy in the scratch editor, for people who can't edit the route) is gone: **Copy Route**, beside it, has the same rule and keeps the copy. Old `/routes/<id>/open` links land on the route's page.
+   - `/editor` with no example goes to Create.
+
+**Phase 2 is complete** (Dec 20).
 
 Combined text import and export stay, so existing route files and route-o-matic exports still load.
 

@@ -425,7 +425,7 @@ def test_drive_event_has_no_master_sheet(app, client, make_club):
 def test_pages_render(app, client, event_setup):
     bob, slug, rid, eid = event_setup
     for url in ("/", "/dashboard", f"/routes/{rid}", f"/routes/{rid}/edit", f"/routes/{rid}/v/1", f"/clubs/{slug}",
-                f"/events/{eid}", "/routes/new", "/routes/new?kind=drive", "/routes/new?example=drive", "/editor",
+                f"/events/{eid}", "/routes/new", "/routes/new?kind=drive", "/routes/new?example=drive",
                 "/tutorial"):
         assert bob.get(url).status_code == 200, url
     anon = client()
@@ -454,7 +454,7 @@ def test_mail_failure_is_reported(app, client):
     r = c.post("/verify", follow_redirects=True)
     assert b"couldn&#39;t send the confirmation email" in r.data and b"127.0.0.1:1" in r.data
     assert b"Send the email again" in c.get("/routes/new").data      # the notice is on every page
-    assert b"Send the email again" in c.get("/editor").data
+    assert b"Send the email again" in c.get("/create").data
 
 
 def test_relay_without_tls_or_login(app, client, monkeypatch):

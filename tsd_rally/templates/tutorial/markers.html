@@ -30,7 +30,7 @@
 <h2 id="m2">2. Write the route</h2>
 <p>On <b>My Dashboard</b>, choose <b>+ New route</b>, then <b>Course marker rally</b> as the route type. The route is written as for a <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a>, with <code>[BEFORE]</code>, <code>[ROUTE]</code> and <code>[AFTER]</code> sections. The instructions are what teams follow; the markers check them. Save the route.</p>
 {{ shot('markers-editor.png', 'The example in the editor') }}
-<p><a class="btn" href="{{ url_for('editor', example='markers') }}" target="_blank">Open this course marker rally in the app</a></p>
+{{ try_it('markers') }}
 
 <h2 id="m3">3. Place the markers, at the places themselves</h2>
 <p>Open <b>Markers</b> on the route's page (or on the event's page once there is one). It's made for a phone: drive the route, and at each marker's place open it and press <b>Capture here</b> to record where it is. On a computer, the list and the marker you're editing sit side by side.</p>

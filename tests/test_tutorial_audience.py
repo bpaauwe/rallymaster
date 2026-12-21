@@ -42,35 +42,30 @@ def test_members_get_the_editor_in_tutorials(client):
     assert 'href="/editor?example=simple"' in page and "Building a route needs a free account." not in page
 
 
-def test_open_in_the_editor(app, client):
+def test_open_in_the_editor_is_gone(app, client):
+    """The old "Open in the editor" went to the scratch editor; old links now land on the route's page,
+    where Copy Route makes a copy of your own (phase 2, step 6)."""
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Autumn Classic")
-    visitor = client()
-    assert "Sign in" in visitor.get(f"/routes/{rid}/open", follow_redirects=True).data.decode()   # private: not offered
     import db
     with app.app_context():
         db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
-    page = visitor.get(f"/routes/{rid}").data.decode()
-    assert f'href="/routes/{rid}/open"' not in page          # the route page offers visitors Print and Copy only
-    r = visitor.get(f"/routes/{rid}/open")                      # visitors don't edit: they're asked to join
-    assert r.status_code == 302 and "tab=signup" in r.headers["Location"]
     cy = client().signup("Cy", "cy@example.com", plan="free")
-    page = cy.get(f"/routes/{rid}/open").data.decode()
-    assert 'id="copied-note"' in page and "A copy of" in page and 'value="Autumn Classic"' in page
-    assert "Start of odometer check" in page
-    assert f'href="/routes/{rid}/open"' not in bob.get(f"/routes/{rid}").data.decode()       # its editors edit it
-    ann = client().signup("Ann", "ann@example.com")
-    assert "Save to the library</b> to keep it online" in ann.get(f"/routes/{rid}/open").data.decode()
-    n = row(app, "SELECT COUNT(*) AS n FROM route_versions")["n"]
-    assert n == 1
+    r = cy.get(f"/routes/{rid}/open")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/routes/{rid}")
+    assert f'href="/routes/{rid}/open"' not in cy.get(f"/routes/{rid}").data.decode()
 
 
-def test_open_in_the_editor_from_a_share_link(app, client):
-    bob = client().signup("Bob", "bob@example.com")
-    rid = make_route(bob, "Autumn Classic")
-    bob.post(f"/share/route/{rid}/link")
-    token = row(app, "SELECT token FROM share_links")["token"]
-    visitor = client()
-    visitor.get(f"/s/{token}")
-    assert f'href="/routes/{rid}/open"' not in visitor.get(f"/routes/{rid}").data.decode()
-    assert visitor.get(f"/routes/{rid}/open").status_code == 302           # visitors join first
+def test_a_copy_of_a_tutorial_example(app, client):
+    cy = client().signup("Cy", "cy@example.com", plan="free")
+    r = cy.get("/editor?example=photo")
+    rid = int(r.headers["Location"].split("/")[2])
+    again = cy.get("/editor?example=photo")
+    assert again.headers["Location"] == r.headers["Location"]                    # the same copy each time
+    mine = row(app, "SELECT * FROM routes WHERE id = ?", rid)
+    assert mine["visibility"] == "private" and mine["kind"] == "photo" and mine["source_ref"] == "example:photo"
+    assert row(app, "SELECT COUNT(*) AS n FROM route_stops s JOIN routes r ON r.current_version_id = s.route_version_id "
+                    "WHERE r.id = ?", rid)["n"] > 0                                 # its photo spots came along
+    assert "Make me a copy of this example" in cy.get("/tutorial/photo").data.decode()
+    visitor = client().get("/editor?example=photo")
+    assert "tab=signup" in visitor.headers["Location"]

@@ -553,25 +553,40 @@ def route_text(rid):
 
 @bp.route("/routes/<int:rid>/open")
 def open_in_editor(rid):
-    """A copy of the route in the editor at /editor, for anyone who can see it (a public route, or one
-    opened from a share link): change it, print it, export it. That editor never saves over a library
-    route, so the original stays as it is; Copy to my routes is how to keep a copy online."""
-    from app import editor_context
-    route, resp = viewable_route(rid)
-    if resp:
-        return resp
-    if g.user is None:                       # visitors don't edit: join first (plans.py)
-        return redirect(url_for("auth.login", tab="signup", next=request.path))
-    if not plans.can_copy_route(route, g.user):
-        flash(plans.NEED_PREMIUM)
-        return redirect(url_for("library.route_page", rid=rid))
-    v = version_of(route)
-    ctx = editor_context(kind=route["kind"])
-    text = routeinfo.body(visible_text(route, v["text"]))
-    ctx["sample"] = text
-    ctx["form"] = dict(ctx["form"], title=route["name"], subtitle="")
-    ctx["samples"][ctx["kind"]] = {"text": text, "title": route["name"], "subtitle": ""}
-    return render_template("index.html", fixed=True, mode_ctx="scratch", copied_from=route, **ctx)
+    """The old "Open in the editor" (a copy in the scratch editor), kept for links: the route's page,
+    where Copy Route makes a copy of your own (phase 2, step 6)."""
+    return redirect(url_for("library.route_page", rid=rid))
+
+
+def copy_example(name, user):
+    """The member's own private copy of a tutorial example (examples.py), in My routes: made the first
+    time, the same one after that (routes.source_ref = "example:NAME"). None if their plan can't make
+    that kind of route."""
+    from examples import EXAMPLES
+    ex = EXAMPLES[name]
+    kind = ex.get("kind") or "tsd"
+    if kind not in plans.kinds_for(user):
+        return None
+    ref = f"example:{name}"
+    have = db.one("SELECT id FROM routes WHERE owner_user_id = ? AND source_ref = ? AND event_id IS NULL", user["id"], ref)
+    if have:
+        return have["id"]
+    body, found, _ = stops.take_section(ex["text"], stopstore.stop_kinds(kind))
+    title = ex.get("title") or name.title()
+    text = routeinfo.compose(kind, title, body)
+    stamp = db.now()
+    rid = db.insert("routes", name=title, kind=kind, owner_user_id=user["id"], visibility="private", source_ref=ref,
+                    description=f"My copy of the tutorial example \"{title}\": change it, print it, keep it or delete it.",
+                    created_at=stamp, updated_at=stamp)
+    vid = db.insert("route_versions", route_id=rid, number=1, text=text, extra_info=ex.get("extra_info", ""),
+                    note="Copied from the tutorial example", created_by=user["id"], created_at=stamp,
+                    **routeinfo.stats(kind, text))
+    db.update("routes", "id = ?", [rid], current_version_id=vid)
+    if found:
+        stopstore.merge(vid, found)
+    flash(f"This is your own copy of the example \"{title}\", in My routes. It's private: change it, print it, "
+          f"keep it or delete it.")
+    return rid
 
 
 # ---------------------------------------------------------------- the editor
