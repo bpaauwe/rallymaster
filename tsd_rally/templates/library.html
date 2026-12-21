@@ -126,6 +126,7 @@
      {% if r.regions or r.area %}<span class="lib-area">{{ icon('pin') }}<span>{{ r.regions or r.area }}</span></span>{% endif %}
      {% if r.eff_distance is not none %}<span>{{ icon('road') }}<span>{{ '%.0f'|format(r.eff_distance) }} mi</span></span>{% endif %}
      <span>{{ icon('trophy') }}<span>{{ r.kind_label }}</span></span>
+     {% if r.n_variations %}<a href="{{ view }}#variations" style="position:relative;z-index:2">+{{ r.n_variations }} variation{{ 's' if r.n_variations != 1 }}</a>{% endif %}
     </span>
    </div>
    <p class="lib-desc">{{ r.description|plain_text if r.description }}</p>
@@ -133,7 +134,7 @@
     <span class="lib-act lib-details" aria-hidden="true">View Details {{ icon('arrow') }}</span>
     <a class="lib-act" href="{{ url_for('library.print_page', rid=r.id) }}" aria-label="Print sheets for {{ r.name }}">{{ icon('print') }}<span>Print</span></a>
     {% if g.user %}<form method="post" action="{{ url_for('library.copy_route', rid=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-     <button class="lib-act" aria-label="Copy {{ r.name }} to my routes" title="Copy to my courses">{{ icon('copy') }}<span>Copy</span></button></form>{% endif %}
+     <button class="lib-act" aria-label="Copy {{ r.name }} to my courses" title="Copy to my courses">{{ icon('copy') }}<span>Copy</span></button></form>{% endif %}
    </div>
    <span class="lib-chev" aria-hidden="true">{{ icon('chevron') }}</span>
   </li>

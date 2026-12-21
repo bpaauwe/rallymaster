@@ -150,7 +150,7 @@
     {% if route.difficulty %}<dt class="muted">Difficulty</dt><dd style="margin:0">{{ route.difficulty|capitalize }}</dd>{% endif %}
     {% if route.tags %}<dt class="muted">Tags</dt><dd style="margin:0">{{ route.tags }}</dd>{% endif %}
     <dt class="muted">Contents</dt><dd style="margin:0">{{ counts }}</dd>
-    {% if copied_from %}<dt class="muted">Copied from</dt><dd style="margin:0"><a href="{{ url_for('library.route_page', rid=copied_from.id) }}">{{ copied_from.name }}</a></dd>{% endif %}
+    {% if copied_from and not route.event_id %}<dt class="muted">Based on</dt><dd style="margin:0"><a href="{{ url_for('library.route_page', rid=copied_from.id) }}">{{ copied_from.name }}</a> by {{ copied_from.author_name or copied_from.owner_name }}</dd>{% endif %}
    </dl>
   </section>
   {% if can_manage %}<section class="card stack" style="gap:10px">
@@ -161,12 +161,20 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="vh" for="ed-email">Editor's email</label><input id="ed-email" type="email" name="email" placeholder="Email of an account" required style="flex:1 1 160px">
     <button class="small">Add editor</button></form>
-   {% if not events %}<form method="post" action="{{ url_for('library.delete_route', rid=route.id) }}" onsubmit="return confirm('Delete this route and all its versions?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link danger small">Delete this course</button></form>{% endif %}
+   {% if not events %}<form method="post" action="{{ url_for('library.delete_route', rid=route.id) }}" onsubmit="return confirm('Delete this course and all its versions?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link danger small">Delete this course</button></form>{% endif %}
   </section>{% endif %}
  </aside>
 </div>
 {% endif %}
-{% if run_on %}<div style="margin-top:22px;max-width:860px">
+{% if run_on or variations %}<div class="stack" style="margin-top:22px;max-width:860px;gap:16px">
+  {% if variations %}<section class="card" id="variations">
+   <h2>Variations</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+    {% for v in variations %}<li><a href="{{ url_for('library.route_page', rid=v.id) }}">{{ v.name }}</a>{% if v.visibility != 'public' %} <span class="badge plain">{{ v.vis_label }}</span>{% endif %}<br>
+     <span class="small muted">by {{ v.owner_name }} · updated {{ v.updated_at[:10] }}</span></li>{% endfor %}
+   </ul>
+   <p class="tiny muted" style="margin:10px 0 0">Courses based on this one, with roads of their own: a different lunch stop, a detour.</p>
+  </section>{% endif %}
   {% if run_on %}<section class="card" id="events-run">
    <h2>Events run on it</h2>
    <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">

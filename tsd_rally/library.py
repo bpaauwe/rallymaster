@@ -180,6 +180,16 @@ def index():
             args += [g.user["id"], g.user["id"]]
         if cond:
             where.append("(" + " OR ".join(cond) + ")")
+    if "mine" not in scope:
+        # A public variation (a derived course) is grouped under its public original when the original is
+        # in the same results: its card says "+2 variations", and its page lists them.
+        hits = ("SELECT r.id FROM routes r JOIN route_versions v ON v.id = r.current_version_id JOIN users u ON "
+                "u.id = r.owner_user_id LEFT JOIN clubs c ON c.id = r.owner_club_id WHERE " + " AND ".join(where))
+        pr, pr_args = pub_sql("r")
+        po, po_args = pub_sql("o")
+        where.append(f"NOT (r.copied_from_id IS NOT NULL AND {pr} AND r.copied_from_id IN (SELECT o.id FROM routes o "
+                     f"WHERE o.event_id IS NULL AND {po}) AND r.copied_from_id IN ({hits}))")
+        args = args + pr_args + po_args + list(args)
     dist = routeinfo.DISTANCE_SQL
     order = {"name": "r.name COLLATE NOCASE", "shortest": f"{dist} IS NULL, {dist}",
              "longest": f"{dist} DESC"}.get(a.get("sort"), "r.updated_at DESC")
@@ -197,7 +207,8 @@ def index():
                   "v.n_instructions, v.n_checkpoints, v.n_transit, "
                   "c.name AS club_name, u.name AS owner_name " + base + f" ORDER BY {order} LIMIT ? OFFSET ?",
                   *args, LANDING_ROWS if landing else PAGE_SIZE, (page - 1) * PAGE_SIZE)
-    routes = [list_row(r) for r in rows]
+    counts = variation_counts([r["id"] for r in rows])
+    routes = [dict(list_row(r), n_variations=counts.get(r["id"], 0)) for r in rows]
     pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
     args_wo_page = [(k, v) for k, v in a.items(multi=True) if k != "page"]
     if landing:
@@ -207,6 +218,29 @@ def index():
                            kinds=type_keys, diffs=diffs, times=a.getlist("time"), scope=scope,
                            region_tree=regions.picker_data(_findable_counts()), region_ids=region_ids,
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
+
+
+def pub_sql(a):
+    """SQL (and its args) for: route alias `a` is public now."""
+    return f"({a}.visibility = 'public' OR ({a}.visibility = 'public_after' AND {a}.public_after <= ?))", [perms.today()]
+
+
+def variations(rid, user=None):
+    """A course's derived courses (Copy Course, Change the roads) that this person can see, newest first."""
+    user = g.get("user") if user is None else user
+    rows = db.all("SELECT r.*, u.name AS owner_name FROM routes r JOIN users u ON u.id = r.owner_user_id "
+                  "WHERE r.copied_from_id = ? AND r.event_id IS NULL ORDER BY r.updated_at DESC", rid)
+    return [dict(r, vis_label=visibility_label(r)) for r in rows if perms.can_view_route(r, user)]
+
+
+def variation_counts(ids):
+    """{course id: its public variations}, for Explore's cards (+2 variations)."""
+    if not ids:
+        return {}
+    pub, pargs = pub_sql("r")
+    return {r["copied_from_id"]: r["n"] for r in db.all(
+        f"SELECT r.copied_from_id, COUNT(*) AS n FROM routes r WHERE r.copied_from_id IN ({','.join('?' * len(ids))}) "
+        f"AND r.event_id IS NULL AND {pub} GROUP BY r.copied_from_id", *ids, *pargs)}
 
 
 def list_row(r):
@@ -321,7 +355,8 @@ def route_page(rid):
                   if perms.can_view_event(e, g.user)]
     copied_from = None
     if route["copied_from_id"]:
-        src = db.one("SELECT * FROM routes WHERE id = ?", route["copied_from_id"])
+        src = db.one("SELECT r.*, u.name AS owner_name FROM routes r JOIN users u ON u.id = r.owner_user_id "
+                     "WHERE r.id = ?", route["copied_from_id"])
         if src and perms.can_view_route(src, g.user):
             copied_from = src
     pending = g.user and db.one("SELECT 1 FROM access_requests WHERE user_id = ? AND target = 'route' "
@@ -334,7 +369,7 @@ def route_page(rid):
         map_points=route_map_points(route, body),
         can_print=plans.can_print_route(route, g.user, perms.can_edit_route(route, g.user)),
         can_copy=plans.can_copy_route(route, g.user), is_premium_kind=route["kind"] in plans.PREMIUM_KINDS,
-        copied_from=copied_from, pending=pending, preview=preview_rows(route, version),
+        copied_from=copied_from, variations=variations(rid), pending=pending, preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user) or (g.user is not None and plans.can_create_events(g.user)), vis_label=visibility_label(route), area=area_text(route),
@@ -753,7 +788,8 @@ def save(route):
             flash(f"This is an event's copy, so its instructions, mileages and positions come from the course "
                   f"it was made from, and only what the event lays on them can change here "
                   f"({'speeds, pauses, sections, checkpoints and notes' if kind == 'tsd' else 'its stops, in the stop editors'}). "
-                  f"Not saved: {changed_course}.")
+                  f"Not saved: {changed_course}. To change the roads for the event, use Change the roads on the "
+                  f"event's page.")
             return editor_page(route, version_of(route), dict(values, data=body, extra_info=f.get("extra_info", ""),
                                                               driving_time=f.get("driving_time", "")),
                                kind=kind, status=400)
@@ -1062,7 +1098,8 @@ def table_view(rid):
             changed = course.course_change(cur["text"], text, route["kind"])
             if changed:
                 flash(f"This is an event's copy: its instructions, mileages and positions come from the course it "
-                      f"was made from. Not saved: {changed}.")
+                      f"was made from. Not saved: {changed}. To change the roads for the event, use Change the roads "
+                      f"on the event's page.")
                 return redirect(url_for("library.table_view", rid=rid))
         reason = course.needs_reason(route, cur["text"], text, request.form.get("note"))
         if reason:

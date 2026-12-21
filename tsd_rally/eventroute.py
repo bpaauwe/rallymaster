@@ -157,6 +157,40 @@ def make_bare_copy(e, user, kind):
     return new
 
 
+def derive(e, user):
+    """Change the roads: the event's own copy becomes a course of the organizer's own, private and based
+    on the copy's source ("Based on Gold Country Loop by Bob"), with the event's layer and stops on it. The
+    event moves to it (a private course of their own is used directly, so its roads change freely) and
+    the copy is dropped. Returns the new course's id."""
+    import regions
+    import routeinfo
+    v = db.one("SELECT * FROM route_versions WHERE id = ?", e["route_version_id"])
+    copy = db.one("SELECT * FROM routes WHERE id = ?", v["route_id"])
+    src = source_of(copy)
+    base = src["name"] if src else copy["name"]
+    name = f"{base} ({e['title']})" if e["title"].strip().lower() != base.strip().lower() else f"{base} (variation)"
+    stamp = db.now()
+    new = db.insert("routes", name=name, kind=copy["kind"], owner_user_id=user["id"], visibility="private",
+                    copied_from_id=src["id"] if src else None, created_at=stamp, updated_at=stamp,
+                    **{k: copy[k] for k in COPY_COLS})
+    if src:
+        regions.copy_route(src["id"], new)
+    text = routeinfo.compose(copy["kind"], name, routeinfo.body(v["text"]))
+    nvid = db.insert("route_versions", route_id=new, number=1, text=text, extra_info=v["extra_info"],
+                     note=f"Based on {base}, with the roads changed for {e['title']}", created_by=user["id"],
+                     created_at=stamp, **routeinfo.stats(copy["kind"], text))
+    import positions
+    positions.copy_forward(v["id"], nvid)
+    track = db.one("SELECT * FROM route_tracks WHERE version_id = ?", v["id"])
+    if track:
+        db.insert("route_tracks", route_id=new, version_id=nvid, points_json=track["points_json"],
+                  length_m=track["length_m"], recorded_by=track["recorded_by"], recorded_at=track["recorded_at"])
+    db.update("routes", "id = ?", [new], current_version_id=nvid)
+    db.update("events", "id = ?", [e["id"]], route_version_id=nvid, updated_at=stamp)    # same content
+    drop(copy["id"], keep_event=e["id"])
+    return new
+
+
 def source_of(route):
     """The route an event's copy was made from, if it still exists."""
     if not is_copy(route) or not route["copied_from_id"]:

@@ -858,6 +858,23 @@ def own_copy(eid):
     return redirect(url_for("events.event", eid=eid) + "#route")
 
 
+@bp.route("/events/<int:eid>/route/change-roads", methods=["POST"])
+@auth.login_required
+def change_roads(eid):
+    """The event's own copy becomes a course of the organizer's own (a derived course), so its roads can
+    change for the event: a different lunch stop, a detour."""
+    e = editable_event(eid)
+    route = route_for_version(e["route_version_id"])
+    if stages.setup_locked(e) or not eventroute.is_copy(db.one("SELECT * FROM routes WHERE id = ?", route["id"])):
+        flash("Only an event's own copy, before the event is active, changes its roads this way.")
+        return redirect(url_for("events.event", eid=eid) + "#route")
+    new = eventroute.derive(e, g.user)
+    name = db.one("SELECT name FROM routes WHERE id = ?", new)["name"]
+    flash(f"The event now uses \"{name}\", a course of your own based on the one it was made from. It's private, "
+          "so change its roads freely. Make it public later and it shows as a variation of the original.")
+    return redirect(url_for("library.edit_route", rid=new))
+
+
 @bp.route("/events/<int:eid>/route/source-update", methods=["POST"])
 @auth.login_required
 def take_source_update(eid):
