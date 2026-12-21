@@ -19,7 +19,7 @@
  {% else %}<input type="hidden" name="start" value="roads">{% endif %}
  <div class="grid3">
   <label class="f" id="rc-kind-f"><span>Event type</span><select name="kind" id="rc-kind">
-   {% for k, label, is_live, choose in kinds %}<option value="{{ k }}" data-live="{{ 1 if is_live else 0 }}" data-choose="{{ 1 if choose else 0 }}" data-live-only="{{ 1 if k in live_only else 0 }}"{% if k == (f.kind or route.kind) %} selected{% endif %}>{{ label }}{% if k == route.kind %} (as the course is){% endif %}</option>{% endfor %}</select></label>
+   {% for k, label, is_live, choose in kinds %}<option value="{{ k }}" data-live="{{ 1 if is_live else 0 }}" data-choose="{{ 1 if choose else 0 }}" data-live-only="{{ 1 if k in live_only else 0 }}"{% if k == (f.kind or route.kind) %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the course name"></label>
   <label class="f"><span>Run it for</span><select name="club_id" id="rc-club" data-paper="{{ paper_clubs|join(' ') }}">{% for value, label in org_clubs %}<option value="{{ value }}"{% if value == (f.club_id or '')|string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   <label class="f"><span>Date</span><input type="date" name="event_date" value="{{ f.event_date or '' }}"></label>
