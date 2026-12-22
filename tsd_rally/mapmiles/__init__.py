@@ -41,6 +41,16 @@ def estimated_text(day):
     return f"{d:%b} {d.day}, {d.year}"
 
 
+def local_speeds(path=None):
+    """{road type: typical posted mph} saved in the map file when it was built, or {}."""
+    from .store import shared
+    import json as _json
+    try:
+        return {k: int(v) for k, v in _json.loads(shared(path or map_path()).meta.get("default_mph") or "{}").items()}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
 def map_path():
     from flask import current_app
     return current_app.config.get("ROAD_MAP") or os.path.join(current_app.instance_path, "maps", "norcal.sqlite")

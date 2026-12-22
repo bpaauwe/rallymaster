@@ -254,3 +254,27 @@ def test_posted_limits_are_reported(tmp_path):
     bee = res.lines[1]
     assert bee.limits == [("A Street", 40, pytest.approx(1000 / 1609.344))] and bee.posted_share == 1.0
     assert bee.leg_seconds == pytest.approx(1000 / (40 * 1609.344 / 3600) + 5)
+
+
+def test_typical_posted_limits_fill_in(tmp_path):
+    """Where a road has no limit, the typical posted limit for its type on this map, once enough is posted."""
+    from mapmiles import speeds
+    m = store.MemoryMap()
+    m.pos = {i: (i * 2000 * K, 0) for i in range(40)}
+    m.pos.update({100 + i: (i * 2000 * K, 0.1) for i in range(5)})
+    m.add_way(list(range(40)), {"name": "Long Road", "highway": "tertiary", "maxspeed": "45 mph"}, 0)  # 48 mi posted
+    m.add_way([100, 101, 102, 103, 104], {"name": "Short Road", "highway": "tertiary"}, 0)
+    assert speeds.local_defaults(m.adj) == {"tertiary": 45}
+    assert speeds.mph_of({"highway": "tertiary"}, {"tertiary": 45}) == (45, False)
+    path = tmp_path / "local.sqlite"
+    store.write(m, path)
+    roads = store.StoredMap(str(path))
+    try:
+        assert roads.default_speeds() == {"tertiary": 45}
+    finally:
+        roads.close()
+    assert mapmiles.local_speeds(str(path)) == {"tertiary": 45}
+    few = store.MemoryMap()
+    few.pos = {1: (0, 0), 2: (1000 * K, 0)}
+    few.add_way([1, 2], {"highway": "tertiary", "maxspeed": "30 mph"}, 0)       # under 20 posted miles: not enough
+    assert speeds.local_defaults(few.adj) == {}

@@ -40,12 +40,42 @@ def posted_mph(tags):
     return round(v) if 5 <= v <= 85 else None
 
 
-def mph_of(tags):
-    """(mph, posted?) for a road."""
+LOCAL_MIN_MILES = 20.0      # posted miles a road type needs on the map before its typical limit is used
+
+
+def local_defaults(adj):
+    """{road type: its typical posted limit (mph)} on this map: the length-weighted median of the posted
+    limits on that type of road, to the nearest 5 mph, where at least LOCAL_MIN_MILES of it are posted.
+    Worked out when the map file is built (store.write) and used where a road has no posted limit."""
+    by_kind = {}
+    for nbrs in adj.values():
+        for tags, length in nbrs.values():
+            p = posted_mph(tags)
+            if p:
+                by_kind.setdefault(tags.get("highway"), []).append((p, length))
+    out = {}
+    for kind, got in by_kind.items():
+        total = sum(m for _, m in got)
+        if not kind or total / MILE < LOCAL_MIN_MILES:
+            continue
+        got.sort()
+        run = 0.0
+        for mph, m in got:
+            run += m
+            if run >= total / 2:
+                out[kind] = int(min(70, max(15, 5 * round(mph / 5))))
+                break
+    return out
+
+
+def mph_of(tags, local=None):
+    """(mph, posted?) for a road: its posted limit, else the typical posted limit for its type on this map
+    (local), else the usual speed for its type."""
     p = posted_mph(tags)
     if p:
         return p, True
-    return DEFAULT_MPH.get(tags.get("highway"), 30), False
+    kind = tags.get("highway")
+    return (local or {}).get(kind) or DEFAULT_MPH.get(kind, 30), False
 
 
 def _join(pieces):
@@ -74,11 +104,12 @@ class Drive:
         self.p = planner
         self.where = {}             # node -> [(piece, index)]
         self.pieces = []
+        local = planner.r.default_speeds() if hasattr(planner.r, "default_speeds") else {}
         for k, nodes in enumerate(_join(pieces)):
             dist, secs, parts = [0.0], [0.0], []
             for a, b in zip(nodes, nodes[1:]):
                 tags, length = self._edge(a, b)
-                mph, posted = mph_of(tags)
+                mph, posted = mph_of(tags, local)
                 t = length / (mph * MILE / 3600)
                 mark = planner.r.tags.get(b)
                 t += STOP_S if mark == "stop" else SIGNAL_S if mark == "traffic_signals" else 0

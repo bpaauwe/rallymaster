@@ -89,6 +89,10 @@ class MemoryMap:
     def covers(self, lat, lon):
         return bool(self.near(lat, lon, 0.01, 0.01))
 
+    def default_speeds(self):
+        from .speeds import local_defaults
+        return local_defaults(self.adj)
+
 
 # ---------------------------------------------------------------- the file
 
@@ -144,7 +148,9 @@ def write(m: MemoryMap, path, meta=None):
     con.executemany("INSERT INTO places VALUES (?, ?, ?)", m.places)
     lats = [p[0] for p in m.pos.values()] or [0]
     lons = [p[1] for p in m.pos.values()] or [0]
-    info = {"format": FORMAT, "bbox": f"{min(lons)},{min(lats)},{max(lons)},{max(lats)}", **(meta or {})}
+    from .speeds import local_defaults
+    info = {"format": FORMAT, "bbox": f"{min(lons)},{min(lats)},{max(lons)},{max(lats)}",
+            "default_mph": json.dumps(local_defaults(m.adj), sort_keys=True), **(meta or {})}
     con.executemany("INSERT INTO meta VALUES (?, ?)", ((k, str(v)) for k, v in info.items()))
     con.executescript(INDEXES)
     con.commit()
@@ -298,6 +304,13 @@ class StoredMap:
             if p and abs(p[0] - lat) < dlat and abs(p[1] - lon) < dlon:
                 out.add(n)
         return out
+
+    def default_speeds(self):
+        """{road type: typical posted mph} worked out when the file was built (speeds.local_defaults)."""
+        try:
+            return {k: int(v) for k, v in json.loads(self.s.meta.get("default_mph") or "{}").items()}
+        except (ValueError, TypeError):
+            return {}
 
     def covers(self, lat, lon):
         w, s, e, n = self.s.bbox

@@ -205,7 +205,9 @@ def _driving(result, rows):
     posted_miles = 0.0
     for r in result.lines:
         posted_miles += sum(m for _, _, m in r.limits)
+    from . import local_speeds
     return {"hm": _ri.fmt_hm(result.drive_seconds), "miles": result.timed_miles, "whole": result.all_timed,
+            "local": local_speeds(),
             "mph": round(result.timed_miles / (result.drive_seconds / 3600)) if result.drive_seconds else None,
             "posted_share": posted_miles / result.timed_miles if result.timed_miles else 0}
 

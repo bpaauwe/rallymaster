@@ -116,7 +116,14 @@ def convert_cmd(prototype_map, out, places):
 
 
 def _save(m, out, meta, t):
+    from .speeds import DEFAULT_MPH, local_defaults
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     write(m, out, meta)
     click.echo(f"{len(m.pos)} road points, {len(m.tags)} stops and signals, {len(m.places)} places: {out} "
                f"({Path(out).stat().st_size / 1e6:.0f} MB, {time.time() - t:.0f} s)")
+    local = local_defaults(m.adj)
+    if local:
+        click.echo("Typical posted limits, used where a road has none: " + ", ".join(
+            f"{k} {v} mph (usual {DEFAULT_MPH.get(k, 30)})" for k, v in sorted(local.items(), key=lambda x: -x[1])))
+    else:
+        click.echo("No posted limits in this map: roads use the usual speed for their type.")

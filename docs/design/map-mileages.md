@@ -188,6 +188,13 @@ reading **a piece at a time**:
    - **TSD rallies:** a stretch whose rally speed (in effect from the line before) is above a posted limit
      on more than 0.1 mile of it is noted "rally speed 45 mph is over the posted 35 mph on Latrobe Rd."; it
      doesn't untick the line.
+   - **Typical posted limits** (Bob, Dec 21): Bob's rebuilt map (1,546,855 road points, 294 MB) has posted
+     limits on 16% of its road length: motorways 99%, trunk 96%, primary 72%, secondary 43%, tertiary 25%,
+     unclassified and residential 5%. So the build now works out each road type's typical posted limit on
+     the map (the length-weighted median, to the nearest 5 mph, once 20 miles of that type are posted:
+     `speeds.local_defaults`, saved in the file's meta as `default_mph`, and printed by the build), and a
+     road without a limit uses it before the nationwide guess. The TSD flag still uses only real posted
+     limits.
    - On Bob's routes (defaults only): Latrobe 16.6 mi in 0:23, route 3 46.2 mi in 1:31, route 61 119.8 mi
      in 2:54. Mileages unchanged: 575 of 575 lines still match the prototype.
    - Tests: `tests/test_mapmiles_tool.py`.
