@@ -142,9 +142,10 @@ def rows_for(kind, body, lines, result):
                     "map_where": [round(r.lat, 5), round(r.lon, 5)] if r.lat is not None else None,
                     "notes": r.notes, "nomile": l["nomile"],
                     "take": bool(miles or r.lat is not None) and not doubtful,
-                    "time": clock(r.leg_seconds), "mph": r.leg_mph,
+                    "time": clock(r.leg_seconds), "mph": r.leg_mph, "seconds": r.leg_seconds,
                     "posted": (f"{min(posted)}-{max(posted)}" if min(posted) != max(posted) else f"{posted[0]}") if posted else "",
-                    "posted_most": r.posted_share >= 0.5, "speed_flags": flags})
+                    "posted_most": r.posted_share >= 0.5, "speed_flags": flags,
+                    "section": r.section if r.miles is not None else None, "zero": l["line"] in zeros})
         if r.node is not None:
             prev_line = l["line"]
     return out
