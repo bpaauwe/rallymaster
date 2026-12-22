@@ -195,7 +195,7 @@ OSM = """<?xml version='1.0' encoding='UTF-8'?>
  <node id="6" lat="38.6091" lon="-120.9950"><tag k="shop" v="convenience"/><tag k="name" v="Corner Store"/></node>
  <node id="7" lat="40.5000" lon="-121.0000"/>
  <node id="8" lat="40.5100" lon="-121.0000"/>
- <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><tag k="highway" v="residential"/><tag k="name" v="A Street"/></way>
+ <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><tag k="highway" v="residential"/><tag k="name" v="A Street"/><tag k="maxspeed" v="35 mph"/></way>
  <way id="11"><nd ref="4"/><nd ref="2"/><nd ref="5"/><tag k="highway" v="tertiary"/><tag k="name" v="Bee Road"/><tag k="ref" v="CA 49"/></way>
  <way id="12"><nd ref="2"/><nd ref="5"/><tag k="highway" v="residential"/><tag k="name" v="Private Lane"/><tag k="access" v="private"/></way>
  <way id="13"><nd ref="7"/><nd ref="8"/><tag k="highway" v="residential"/><tag k="name" v="Far Road"/></way>
@@ -211,7 +211,46 @@ def test_build_from_an_extract(tmp_path):
     assert set(m.pos) == {1, 2, 3, 4, 5}                                # Far Road is outside the box
     assert m.tags == {2: "stop"} and ("Corner Store", 38.6091, -120.995) in m.places
     assert {t.get("name") for nb in m.adj.values() for t, _ in nb.values()} == {"A Street", "Bee Road"}  # not private
+    assert {t.get("maxspeed") for nb in m.adj.values() for t, _ in nb.values()} == {"35 mph", None}     # limits kept
     out = tmp_path / "built.sqlite"
     store.write(m, out)
     res = drive(str(out), "RIGHT out of lot onto A St.\nRIGHT at STOP onto Hwy 49", start=(38.6000, -121.0004))
     assert [None if r.miles is None else round(r.miles, 2) for r in res.lines] == [0.0, 0.62]
+
+
+# ---------------------------------------------------------------- speeds and times
+
+def test_posted_limits():
+    from mapmiles import speeds
+    assert speeds.posted_mph({"maxspeed": "45 mph"}) == 45
+    assert speeds.posted_mph({"maxspeed": "50"}) == 50                       # a bare number under 85: mph here
+    assert speeds.posted_mph({"maxspeed": "100"}) == 62                      # ... over it, km/h
+    assert speeds.posted_mph({"maxspeed": "80 km/h"}) == 50
+    assert speeds.posted_mph({"maxspeed": "signals"}) is None and speeds.posted_mph({}) is None
+    assert speeds.mph_of({"highway": "residential"}) == (25, False)
+    assert speeds.mph_of({"highway": "tertiary", "maxspeed": "35 mph"}) == (35, True)
+
+
+def test_each_line_gets_the_time_to_reach_it(grid_file):
+    res = drive(grid_file, "LEFT out of lot onto A St.\nSTRAIGHT at Bee Rd.\nRIGHT on Carbondale Rd.")
+    first, bee, carb = res.lines
+    assert first.leg_seconds is None                                        # nothing before it
+    assert bee.leg_seconds == pytest.approx(1000 / (25 * 1609.344 / 3600) + 5)       # 25 mph, and the turn
+    assert carb.leg_seconds == pytest.approx(1000 / (25 * 1609.344 / 3600) + 5 + 10)  # and a stop sign
+    assert bee.leg_mph == 24 and bee.limits == []
+    assert res.all_timed and res.drive_seconds == pytest.approx(bee.leg_seconds + carb.leg_seconds)
+    assert res.timed_miles == pytest.approx(2000 / 1609.344)
+
+
+def test_posted_limits_are_reported(tmp_path):
+    m = grid()
+    for nbrs in m.adj.values():
+        for b, (tags, length) in list(nbrs.items()):
+            if tags.get("name") == "A Street":
+                tags["maxspeed"] = "40 mph"
+    path = tmp_path / "posted.sqlite"
+    store.write(m, path)
+    res = drive(str(path), "LEFT out of lot onto A St.\nSTRAIGHT at Bee Rd.")
+    bee = res.lines[1]
+    assert bee.limits == [("A Street", 40, pytest.approx(1000 / 1609.344))] and bee.posted_share == 1.0
+    assert bee.leg_seconds == pytest.approx(1000 / (40 * 1609.344 / 3600) + 5)

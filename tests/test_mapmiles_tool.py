@@ -245,3 +245,36 @@ def test_events_say_so(app, bob):
     bob.post(f"/routes/{rid}/copy")
     copy = row(app, "SELECT * FROM routes WHERE copied_from_id = ? AND event_id IS NULL", rid)
     assert copy["mileages_from_map"]                                                   # a copy keeps the mark
+
+
+# ---------------------------------------------------------------- speeds and driving time
+
+def test_the_preview_times_the_course(app, bob):
+    rid = make_route(bob, "Grid", COURSE, kind="drive")
+    form = dict(editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True)), start=START)
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    assert "About 0:03 to drive" in page and "1.2 mi at 22 mph on average" in page
+    assert "No posted limits on these roads in the map" in page
+    assert ">1:34<div" in page or "1:34" in page                            # the stretch to Bee Rd.
+    assert 'name="set_driving_time" value="1" checked' in page
+    back = bob.post(f"/map-mileages/use?rid={rid}", dict(form, results=results_of(page), fill="all", take=["3", "4", "5"],
+                                                         set_driving_time="1", map_driving_time="0:03")).get_data(as_text=True)
+    assert "a Driving time of 0:03 in Course details" in back and 'value="0:03"' in back
+
+
+def test_a_tsd_speed_over_the_posted_limit_is_flagged(app, bob, tmp_path):
+    m = grid()
+    for nbrs in m.adj.values():
+        for b, (tags, length) in list(nbrs.items()):
+            if tags.get("name") == "A Street":
+                tags["maxspeed"] = "35 mph"
+    path = tmp_path / "posted.sqlite"
+    store.write(m, path)
+    app.config["ROAD_MAP"] = str(path)
+    course = "[RALLY]\nOUTPOINT | 0.00 | LEFT out of lot onto A St. | TOD 09:50 | 45\n | STRAIGHT at Bee Rd.\n"
+    rid = make_route(bob, "Fast", course, kind="tsd")
+    form = dict(editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True)), start=START)
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    assert "rally speed 45 mph is over the posted 35 mph on A Street" in page and "limit 35" in page
+    assert "1 stretch</b> has a rally speed above the posted limit" in page
+    assert 'name="take" value="3"' in page                                  # a speed note doesn't untick the line

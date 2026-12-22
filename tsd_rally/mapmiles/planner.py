@@ -735,6 +735,7 @@ class Spot:
     lon: float | None = None
     flags: tuple = ()
     section: int = 0
+    node: int | None = None     # the map node it's at
 
 
 @dataclass
@@ -743,6 +744,7 @@ class Plan:
     spots: dict                 # line number -> list of Spot
     path: list                  # driven (lat, lon) sections
     cost: float
+    nodes: list = field(default_factory=list)   # the same sections as map nodes (speeds.Drive)
 
     def of(self, line):
         got = [s for s in self.spots.get(line.number, []) if s.miles is not None]
@@ -903,12 +905,13 @@ def _advance(p, s, act, start):
 
 def _finish(p, lines, records, final):
     spots: dict = {}
-    path = []
+    path, nodes = [], []
 
     def add(act, miles, node, flags, section):
         lat, lon = p.pos[node] if node is not None else (None, None)
         spots.setdefault(act.line, []).append(
-            Spot(act.line, act, None if miles is None else miles / MILE, lat, lon, tuple(flags), section))
+            Spot(act.line, act, None if miles is None else miles / MILE, lat, lon, tuple(flags), section,
+                 node if miles is not None else None))
 
     waiting = []
 
@@ -948,6 +951,7 @@ def _finish(p, lines, records, final):
         kind, act = r[0], r[1]
         if kind == "bridge":
             path.append([p.pos[n] for n in r[2]])
+            nodes.append(list(r[2]))
         elif kind == "cross":
             waiting.append(act)
             cross_leg = r
@@ -957,6 +961,7 @@ def _finish(p, lines, records, final):
                 place(leg, at, i, miles - (leg.odo[i] - leg.odo[1]), section)
                 if kind != "resume":
                     path.append([p.pos[n] for n in leg.path[max(1, at - 1):i + 1]])
+                    nodes.append(list(leg.path[max(1, at - 1):i + 1]))
             for w in waiting:
                 add(w, None, None, ["the turn after this one could not be followed"], section)
             waiting = []
@@ -970,6 +975,7 @@ def _finish(p, lines, records, final):
     if final.leg is not None and waiting:
         final.leg.reach(final.at + 400)
         place(final.leg, final.at, len(final.leg.path) - 1, final.miles, final.section)
+        nodes.append(list(final.leg.path[max(1, final.at - 1):]))    # for timing the last stretches (speeds.py)
     for w in waiting:
         add(w, None, None, ["could not be placed"], final.section)
-    return Plan(lines, spots, path, final.cost)
+    return Plan(lines, spots, path, final.cost, nodes)

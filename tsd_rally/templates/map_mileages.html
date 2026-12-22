@@ -47,6 +47,13 @@
   <span class="muted">{{ result.followed }} of {{ result.turns }} turn{{ 's' if result.turns != 1 }} followed · {{ rows|selectattr('map_mileage')|list|length }} of {{ rows|length }} line{{ 's' if rows|length != 1 }} with a mileage · {{ '%.1f'|format(result.seconds) }} s</span>
  </div>
  <span class="small muted">Lines in orange have a note: the map guessed, matched a similar road name, or couldn't follow that part. Lines it couldn't follow keep what they have.</span>
+ {% if driving %}<div class="mm-grade" style="border-top:1px solid var(--line);padding-top:8px;margin-top:4px">
+  <strong>About {{ driving.hm }} to drive</strong>
+  <span class="muted">{{ '%.1f'|format(driving.miles) }} mi{% if not driving.whole %} of the parts the map followed{% endif %} at {{ driving.mph }} mph on average, with stops and turns</span>
+ </div>
+ <span class="small muted">{% if driving.posted_share >= 0.05 %}Posted limits on {{ (driving.posted_share * 100)|round|int }}% of the roads; elsewhere{% else %}No posted limits on these roads in the map: everywhere{% endif %} the usual speed for the type of road (25 mph on a residential street, 55 on an open two-lane road), plus time for each stop sign, signal and turn the map knows about. A rough guide: traffic, curves and hills change it.</span>
+ {% if speed_flagged %}<span class="small" style="color:var(--orange-700)"><b>{{ speed_flagged }} stretch{{ 'es' if speed_flagged != 1 }}</b> {{ 'have' if speed_flagged != 1 else 'has' }} a rally speed above the posted limit: see the lines marked "over the posted".</span>{% endif %}
+ {% endif %}
 </section>
 {% endif %}
 
@@ -69,16 +76,19 @@
    <label class="row" style="gap:8px"><input type="radio" name="fill" value="blank"{% if any_mileage %} checked{% endif %}> Only on lines with no mileage{% if not any_mileage %} <span class="muted small">(none has one)</span>{% endif %}</label>
    <label class="row" style="gap:8px"><input type="radio" name="fill" value="all"{% if not any_mileage %} checked{% endif %}> On every line the map followed, replacing the mileages there</label>
    <label class="row" style="gap:8px"><input type="checkbox" name="positions" value="1" checked> Positions too (the same way){% if kind == 'tsd' %} <span class="muted small">checkpoint radius and direction are kept</span>{% endif %}</label>
+   {% if driving %}<label class="row" style="gap:8px"><input type="checkbox" name="set_driving_time" value="1"{% if driving.whole %} checked{% endif %}> Set the course's Driving time to {{ driving.hm }}{% if not driving.whole %} <span class="muted small">(the parts followed only)</span>{% endif %}</label>
+   <input type="hidden" name="map_driving_time" value="{{ driving.hm }}">{% endif %}
    <div class="row" style="gap:8px"><button class="primary">Use these in the editor</button><a class="btn" href="{{ back }}">Cancel</a></div>
    <span class="small muted">Only the ticked lines below are used. Lines with a note start unticked: tick one when the map's figure looks right. The editor shows the course with them, not yet saved; <b>Save</b> there keeps them, noted as mileages from the map.</span>
   </form>
   <section class="card mm-list" aria-label="Lines">
-   <table class="mm"><thead><tr><th><span class="vh">Use</span></th><th>#</th><th>Instruction</th><th style="text-align:right">Now</th><th style="text-align:right">Map</th></tr></thead><tbody>
+   <table class="mm"><thead><tr><th><span class="vh">Use</span></th><th>#</th><th>Instruction</th><th style="text-align:right">Now</th><th style="text-align:right">Map</th><th style="text-align:right" title="The time and average speed to here from the line before">To here</th></tr></thead><tbody>
    {% for r in rows %}<tr data-line="{{ r.line }}"{% if r.notes %} class="flag"{% endif %}>
     <td style="width:1.6rem">{% if r.map_mileage or r.map_where %}<input type="checkbox" data-pick="{{ r.line }}"{% if r.take %} checked{% endif %} aria-label="Use the map's figures for line {{ r.num or r.line }}">{% endif %}</td>
     <td class="n">{{ r.num or '' }}</td>
-    <td>{% if r.note %}NOTE: {% endif %}{{ r.text }}{% for n in r.notes %}<div class="notes">{{ n }}</div>{% endfor %}</td>
+    <td>{% if r.note %}NOTE: {% endif %}{{ r.text }}{% for n in r.notes %}<div class="notes">{{ n }}</div>{% endfor %}{% for n in r.speed_flags %}<div class="notes"><b>{{ n }}</b></div>{% endfor %}</td>
     <td class="mi cur">{{ r.mileage }}</td><td class="mi map">{{ r.map_mileage or '' }}</td>
+    <td class="mi" style="width:5.4rem">{% if r.time %}{{ r.time }}<div class="tiny muted">{{ r.mph }} mph{% if r.posted %} · <span title="Posted limit{{ 's' if '-' in r.posted }} on this stretch">limit {{ r.posted }}</span>{% endif %}</div>{% endif %}</td>
    </tr>{% endfor %}
    </tbody></table>
   </section>

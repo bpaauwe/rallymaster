@@ -66,6 +66,12 @@ class LineResult:
     notes: list = field(default_factory=list)
     turns: int = 0                  # turns read in the line
     section: int = 0                # mileage starts again at each new section (a stretch not followed)
+    node: int | None = None
+    # the stretch that reaches this line from the line before it that was placed (speeds.py)
+    leg_seconds: float | None = None
+    leg_mph: int | None = None      # average, with the stops and turns
+    posted_share: float = 0.0       # of its distance with a posted limit
+    limits: list = field(default_factory=list)   # [(road, posted mph, miles)], longest first
 
 
 @dataclass
@@ -77,6 +83,9 @@ class Result:
     followed: int
     seconds: float
     cells: int = 0                  # map cells read
+    drive_seconds: float = 0.0      # the driving time of the stretches that were timed
+    timed_miles: float = 0.0        # their distance
+    all_timed: bool = False         # every stretch between followed lines was timed
 
 
 def grade(plan_result):
@@ -100,6 +109,40 @@ def _names_for(roads):
         return s.names
 
 
+def _time(planner, res, out):
+    """Time each stretch between placed lines on the roads driven (speeds.py). Returns the total time and
+    distance timed, and whether every stretch between followed lines was."""
+    from . import speeds
+    drive = speeds.Drive(planner, res.nodes)
+    total = 0.0
+    every, prev = True, None
+    for r in out:
+        if r.node is None:
+            continue
+        here = drive.find(r.node, prev or (0, 0))
+        if prev is not None:
+            s = speeds.summary(drive.stretch(prev, here))
+            if s:
+                r.leg_seconds, r.leg_mph, r.posted_share, r.limits = s["seconds"], s["mph"], s["posted_share"], s["limits"]
+                total += s["seconds"]
+            elif here is None or here[0] != prev[0]:
+                every = False
+        prev = here
+    return total, _timed_miles(out), every and total > 0
+
+
+def _timed_miles(out):
+    """The distance of the timed stretches: each timed line's mileage less the line before it's."""
+    total, last = 0.0, None
+    for r in out:
+        if r.miles is None:
+            continue
+        if r.leg_seconds is not None and last is not None and r.section == last.section:
+            total += max(0.0, r.miles - last.miles)
+        last = r
+    return total
+
+
 def measure(lines, start=None, path=None, time_limit=TIME_LIMIT) -> Result:
     """Follow the instructions (one per line: 'mileage | text' or just text) from start (lat, lon).
     Raises TooSlow past time_limit seconds."""
@@ -121,11 +164,13 @@ def measure(lines, start=None, path=None, time_limit=TIME_LIMIT) -> Result:
                         r.notes.append(f)
             got = res.of(piece)
             if got and r.miles is None:
-                r.miles, r.lat, r.lon, r.section = got.miles, got.lat, got.lon, got.section
+                r.miles, r.lat, r.lon, r.section, r.node = got.miles, got.lat, got.lon, got.section, got.node
         for r in out:
             if r.turns > 1:
                 r.notes.insert(0, MULTI_TURN_NOTE.format(n=r.turns))
         letter, turns, followed = grade(res)
-        return Result(out, res.path, letter, turns, followed, time.monotonic() - t, roads.cells_read)
+        drive_s, timed, all_timed = _time(p, res, out)
+        return Result(out, res.path, letter, turns, followed, time.monotonic() - t, roads.cells_read,
+                      drive_s, timed, all_timed)
     finally:
         roads.close()

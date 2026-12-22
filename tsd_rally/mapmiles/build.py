@@ -4,9 +4,11 @@
         --bbox=-122.01,37.98,-119.59,39.97 [--places places.json]
     flask --app app road-map convert foothills.map instance/maps/norcal.sqlite
 
-`build` reads an OpenStreetMap extract (from download.geofabrik.de) and needs the osmium package
+`build` reads an OpenStreetMap extract (from download.geofabrik.de), keeping each road's names, type and
+posted speed limit (maxspeed, for driving times: speeds.py), and needs the osmium package
 (pip install osmium), which the server doesn't. `convert` turns a map built by the prototype's roadmap.py
-into a map file, so it needn't be rebuilt. A places file adds named places the map lacks:
+into a map file, so it needn't be rebuilt; it has no speed limits (the prototype didn't keep them), so
+times use the usual speed for each road type. A places file adds named places the map lacks:
 {"Gold Harvest Market": [38.66218, -120.93639]}.
 """
 from __future__ import annotations
@@ -54,7 +56,7 @@ def from_pbf(pbf, bbox) -> MemoryMap:
         if kind in ROADS and t.get("access") not in ("private", "no"):
             for n, la, lo in pts:
                 m.pos[n] = (la, lo)
-            tags = {k: t[k] for k in ("name", "ref", "alt_name", "old_name") if k in t}
+            tags = {k: t[k] for k in ("name", "ref", "alt_name", "old_name", "maxspeed") if k in t}
             tags["highway"] = kind
             tags = kinds.setdefault(tuple(sorted(tags.items())), tags)
             one = t.get("oneway")

@@ -28,7 +28,8 @@ bp = Blueprint("mapmiles", __name__)
 
 NOTE = "Mileages from the map (road data: OpenStreetMap)"
 NEED_PREMIUM = "Mileages from the map need Premium."
-STEP_FIELDS = {"csrf_token", "start", "fill", "positions", "results", "map_step"}
+STEP_FIELDS = {"csrf_token", "start", "fill", "positions", "results", "map_step", "take", "set_driving_time",
+               "map_driving_time"}
 
 
 def can_use(user):
@@ -89,10 +90,42 @@ def zero_lines(kind, body, lines):
     return out
 
 
+def tsd_speeds(body):
+    """{line: the rally speed in effect from that line on (mph)} for a TSD rally; none in transit zones."""
+    segments, _ = tsd.parse_input(body)
+    out, cur = {}, None
+    for seg in segments:
+        if seg.kind == "transit":
+            cur = None
+        for row in seg.rows:
+            if seg.kind != "transit" and row.speed:
+                cur = row.speed
+            out[row.line_no] = cur
+    return out
+
+
+def clock(seconds):
+    """'3:05' (minutes and seconds) for a stretch, '1:31' (hours and minutes) for a whole course."""
+    if seconds is None:
+        return ""
+    m, s = divmod(int(round(seconds)), 60)
+    return f"{m}:{s:02d}"
+
+
+def speed_flags(rally_mph, limits):
+    """A TSD rally speed above a posted limit on a part of its stretch longer than 0.1 mile."""
+    if not rally_mph:
+        return []
+    return [f"rally speed {rally_mph:g} mph is over the posted {mph} mph on {name or 'this road'}"
+            for name, mph, miles in limits if miles >= 0.1 and rally_mph > mph]
+
+
 def rows_for(kind, body, lines, result):
-    """The preview's table: one row per line, with the course's mileage and position and the map's."""
+    """The preview's table: one row per line, with the course's mileage and position and the map's, and
+    the time and speed of the stretch that reaches it (speeds.py)."""
     zeros = zero_lines(kind, body, lines)
-    out, offset, section = [], 0.0, None
+    rally = tsd_speeds(body) if kind == "tsd" else {}
+    out, offset, section, prev_line = [], 0.0, None, None
     for l, r in zip(lines, result.lines):
         miles = None
         if r.miles is not None:
@@ -102,11 +135,18 @@ def rows_for(kind, body, lines, result):
                 offset = r.miles
             miles = f"{max(0.0, r.miles - offset):.2f}"
         doubtful = [n for n in r.notes if not n.startswith(MULTI_TURN_START)]
+        flags = speed_flags(rally.get(prev_line), r.limits) if r.leg_seconds is not None else []
+        posted = [mph for _, mph, _ in r.limits]
         out.append({"line": l["line"], "num": l["num"], "note": l["note"], "text": l["text"],
                     "mileage": l["mileage"], "where": l["where"], "map_mileage": miles,
                     "map_where": [round(r.lat, 5), round(r.lon, 5)] if r.lat is not None else None,
                     "notes": r.notes, "nomile": l["nomile"],
-                    "take": bool(miles or r.lat is not None) and not doubtful})
+                    "take": bool(miles or r.lat is not None) and not doubtful,
+                    "time": clock(r.leg_seconds), "mph": r.leg_mph,
+                    "posted": (f"{min(posted)}-{max(posted)}" if min(posted) != max(posted) else f"{posted[0]}") if posted else "",
+                    "posted_most": r.posted_share >= 0.5, "speed_flags": flags})
+        if r.node is not None:
+            prev_line = l["line"]
     return out
 
 
@@ -121,8 +161,22 @@ def _page(route, kind, f, start=None, error=None, result=None, rows=None, status
         start_address=f.get("start_address", "").strip(),
         results_json=json.dumps({str(r["line"]): [r["map_mileage"], r["map_where"]] for r in rows or []
                                  if r["map_mileage"] or r["map_where"]}),
+        driving=_driving(result, rows), speed_flagged=sum(1 for r in rows or [] if r.get("speed_flags")),
         any_mileage=any(r["mileage"] for r in rows or []),
         back=url_for("library.edit_route", rid=route["id"]) if route else url_for("library.new_route")), status
+
+
+def _driving(result, rows):
+    """The course's driving time from the map, for the preview and the Driving time choice."""
+    if result is None or not result.drive_seconds:
+        return None
+    import routeinfo as _ri
+    posted_miles = 0.0
+    for r in result.lines:
+        posted_miles += sum(m for _, _, m in r.limits)
+    return {"hm": _ri.fmt_hm(result.drive_seconds), "miles": result.timed_miles, "whole": result.all_timed,
+            "mph": round(result.timed_miles / (result.drive_seconds / 3600)) if result.drive_seconds else None,
+            "posted_share": posted_miles / result.timed_miles if result.timed_miles else 0}
 
 
 @bp.route("/map-mileages", methods=["POST"])
@@ -195,8 +249,9 @@ def use():
         body = "\n".join(lines)
     import library
     values = library.form_values(f, kind)
-    values.update(data=body, extra_info=f.get("extra_info", ""), driving_time=f.get("driving_time", ""),
+    driving = f.get("map_driving_time") if f.get("set_driving_time") == "1" else None
+    values.update(data=body, extra_info=f.get("extra_info", ""), driving_time=driving or f.get("driving_time", ""),
                   note=f.get("note") or NOTE,
-                  from_map={"miles": n_miles, "where": n_where})
+                  from_map={"miles": n_miles, "where": n_where, "driving": driving})
     version = library.version_of(route) if route else None
     return library.editor_page(route, version, values, kind=kind)
