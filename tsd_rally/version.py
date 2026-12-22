@@ -30,6 +30,13 @@ an event lays on them, with a Course view and a Table editor for TSD rallies; ev
 (private, shared with clubs, public) with announcements; public courses locked to road changes with a
 note; Run this course (as published, or just the roads as any type); events on paper (every member's
 own events on Free); Run this event again, for others too when its organizer allows; and derived
-courses, listed as variations of their original. The editor without an account is retired.
+courses, listed as variations of their original. The editor without an account is retired. 1.6.0
+adds Mileages from the map for Premium members: a course's written instructions followed on an
+OpenStreetMap road map (Northern California for now) for a first mileage and position on each line,
+from the course editor or a TSD rally's Table editor, with a preview to check and tick lines, Place to
+click a line the map couldn't follow, each stretch's time and speed from posted limits or the typical
+speed for its road, the course's driving time, and TSD rally speeds above a posted limit flagged.
+Courses saved with them say so until they're measured; a measuring drive from the start now sets Last
+measured. The road map is built on a computer with flask road-map and uploaded (RALLY_ROAD_MAP).
 """
-VERSION = "1.5.0"
+VERSION = "1.6.0"
