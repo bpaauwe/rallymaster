@@ -116,14 +116,22 @@ def convert_cmd(prototype_map, out, places):
 
 
 def _save(m, out, meta, t):
-    from .speeds import DEFAULT_MPH, local_defaults
+    from .speeds import DEFAULT_MPH, LOCAL_MIN_MILES, LOCAL_MIN_SHARE, posted_report, usable
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     write(m, out, meta)
     click.echo(f"{len(m.pos)} road points, {len(m.tags)} stops and signals, {len(m.places)} places: {out} "
                f"({Path(out).stat().st_size / 1e6:.0f} MB, {time.time() - t:.0f} s)")
-    local = local_defaults(m.adj)
-    if local:
-        click.echo("Typical posted limits, used where a road has none: " + ", ".join(
-            f"{k} {v} mph (usual {DEFAULT_MPH.get(k, 30)})" for k, v in sorted(local.items(), key=lambda x: -x[1])))
-    else:
+    report = posted_report(m.adj)
+    if not report:
         click.echo("No posted limits in this map: roads use the usual speed for their type.")
+        return
+    click.echo("Roads without a posted limit use:")
+    for kind, mph, share, miles in report:
+        usual = DEFAULT_MPH.get(kind, 30)
+        if mph and usable(kind, share, miles):
+            what = f"{mph} mph, the typical posted limit (usual {usual})"
+        else:
+            why = ("a ramp" if kind.endswith("_link") else
+                   f"under {LOCAL_MIN_SHARE:.0%} posted" if share < LOCAL_MIN_SHARE else f"under {LOCAL_MIN_MILES:.0f} mi posted")
+            what = f"{usual} mph, the usual speed ({why}; typical posted {mph})"
+        click.echo(f"  {kind:15} {share:4.0%} posted  {what}")

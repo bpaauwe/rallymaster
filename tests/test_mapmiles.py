@@ -278,3 +278,13 @@ def test_typical_posted_limits_fill_in(tmp_path):
     few.pos = {1: (0, 0), 2: (1000 * K, 0)}
     few.add_way([1, 2], {"highway": "tertiary", "maxspeed": "30 mph"}, 0)       # under 20 posted miles: not enough
     assert speeds.local_defaults(few.adj) == {}
+    sparse = store.MemoryMap()                                                 # 48 mi posted, but 5% of the type
+    sparse.pos = {i: (i * 2000 * K, 0) for i in range(800)}
+    sparse.add_way(list(range(40)), {"highway": "unclassified", "maxspeed": "50 mph"}, 0)
+    sparse.add_way(list(range(39, 800)), {"highway": "unclassified"}, 0)
+    assert speeds.local_defaults(sparse.adj) == {}
+    assert speeds.posted_report(sparse.adj)[0][:2] == ("unclassified", 50)
+    ramps = store.MemoryMap()                                                  # a ramp: never its posted limit
+    ramps.pos = {i: (i * 2000 * K, 0) for i in range(40)}
+    ramps.add_way(list(range(40)), {"highway": "motorway_link", "maxspeed": "65 mph"}, 0)
+    assert speeds.local_defaults(ramps.adj) == {}

@@ -41,31 +41,48 @@ def posted_mph(tags):
 
 
 LOCAL_MIN_MILES = 20.0      # posted miles a road type needs on the map before its typical limit is used
+LOCAL_MIN_SHARE = 0.20      # ... and the share of its length that's posted: with fewer, the posted ones are
+                            # the bigger roads of the type (5% of back roads posted 50 isn't what the rest are)
+
+
+def posted_report(adj):
+    """[(road type, typical posted mph, share of its length posted, posted miles)] for every type with a
+    posted limit: the typical limit is the length-weighted median, to the nearest 5 mph."""
+    total, by_kind = {}, {}
+    for nbrs in adj.values():
+        for tags, length in nbrs.values():
+            kind = tags.get("highway")
+            if not kind:
+                continue
+            total[kind] = total.get(kind, 0.0) + length
+            p = posted_mph(tags)
+            if p:
+                by_kind.setdefault(kind, []).append((p, length))
+    out = []
+    for kind, got in by_kind.items():
+        posted = sum(m for _, m in got)
+        got.sort()
+        run, typical = 0.0, None
+        for mph, m in got:
+            run += m
+            if run >= posted / 2:
+                typical = int(min(70, max(15, 5 * round(mph / 5))))
+                break
+        out.append((kind, typical, posted / total[kind], posted / MILE))
+    return sorted(out, key=lambda x: -x[3])
+
+
+def usable(kind, share, posted_miles):
+    """Is a road type's typical posted limit good enough to use for its roads without one? Not for ramps
+    (_link: they often carry the road's own limit, not how they're driven), and only where enough of the
+    type is posted to be typical of it."""
+    return not kind.endswith("_link") and share >= LOCAL_MIN_SHARE and posted_miles >= LOCAL_MIN_MILES
 
 
 def local_defaults(adj):
-    """{road type: its typical posted limit (mph)} on this map: the length-weighted median of the posted
-    limits on that type of road, to the nearest 5 mph, where at least LOCAL_MIN_MILES of it are posted.
-    Worked out when the map file is built (store.write) and used where a road has no posted limit."""
-    by_kind = {}
-    for nbrs in adj.values():
-        for tags, length in nbrs.values():
-            p = posted_mph(tags)
-            if p:
-                by_kind.setdefault(tags.get("highway"), []).append((p, length))
-    out = {}
-    for kind, got in by_kind.items():
-        total = sum(m for _, m in got)
-        if not kind or total / MILE < LOCAL_MIN_MILES:
-            continue
-        got.sort()
-        run = 0.0
-        for mph, m in got:
-            run += m
-            if run >= total / 2:
-                out[kind] = int(min(70, max(15, 5 * round(mph / 5))))
-                break
-    return out
+    """{road type: its typical posted limit (mph)} on this map, for the types where it's usable. Worked
+    out when the map file is built (store.write) and used where a road has no posted limit."""
+    return {k: mph for k, mph, share, miles in posted_report(adj) if mph and usable(k, share, miles)}
 
 
 def mph_of(tags, local=None):

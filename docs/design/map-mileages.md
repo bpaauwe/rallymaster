@@ -194,7 +194,13 @@ reading **a piece at a time**:
      the map (the length-weighted median, to the nearest 5 mph, once 20 miles of that type are posted:
      `speeds.local_defaults`, saved in the file's meta as `default_mph`, and printed by the build), and a
      road without a limit uses it before the nationwide guess. The TSD flag still uses only real posted
-     limits.
+     limits. Bob's first build gave motorway 65, ramps 65, primary 55, trunk 55, unclassified 50, secondary 45,
+     tertiary 35, residential 25. Ramps carry their road's limit in OpenStreetMap, and only 5% of
+     unclassified roads are posted (the bigger ones), so a typical limit is now used only where at least
+     20% of the type's length is posted, and never for ramps (`speeds.usable`). With Bob's map: primary 55,
+     secondary 45, tertiary 35, motorway 65 and trunk 55 from the map; unclassified 35, residential 25 and
+     ramps 40 the usual speeds. The build prints every type with its posted share and which speed it uses,
+     and the file keeps the report (meta `posted`).
    - On Bob's routes (defaults only): Latrobe 16.6 mi in 0:23, route 3 46.2 mi in 1:31, route 61 119.8 mi
      in 2:54. Mileages unchanged: 575 of 575 lines still match the prototype.
    - Tests: `tests/test_mapmiles_tool.py`.

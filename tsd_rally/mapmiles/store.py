@@ -148,9 +148,13 @@ def write(m: MemoryMap, path, meta=None):
     con.executemany("INSERT INTO places VALUES (?, ?, ?)", m.places)
     lats = [p[0] for p in m.pos.values()] or [0]
     lons = [p[1] for p in m.pos.values()] or [0]
-    from .speeds import local_defaults
+    from .speeds import posted_report, usable
+    report = posted_report(m.adj)
     info = {"format": FORMAT, "bbox": f"{min(lons)},{min(lats)},{max(lons)},{max(lats)}",
-            "default_mph": json.dumps(local_defaults(m.adj), sort_keys=True), **(meta or {})}
+            "default_mph": json.dumps({k: mph for k, mph, share, miles in report if mph and usable(k, share, miles)},
+                                      sort_keys=True),
+            "posted": json.dumps({k: [mph, round(share, 3), round(miles, 1)] for k, mph, share, miles in report},
+                                 sort_keys=True), **(meta or {})}
     con.executemany("INSERT INTO meta VALUES (?, ?)", ((k, str(v)) for k, v in info.items()))
     con.executescript(INDEXES)
     con.commit()
