@@ -37,6 +37,7 @@
   <div><dt>Visibility</dt><dd>{{ vis_label }}</dd></div>
  </dl>
  {% if route.description %}<div class="prose rt-desc">{{ route.description|formatted }}</div>{% endif %}
+ {% if estimated %}<p class="notice small" id="estimated-note" style="margin:12px 0 0"><b>Mileages from the map</b> ({{ estimated }}): they follow the roads on a map, not a car's odometer. Drive and measure the course before an event.{% if can_edit %} Measuring on a phone from the start, or setting <b>Last measured</b> in Course details, clears this.{% endif %}</p>{% endif %}
  <div class="rt-bar">
   {# Free access is for visitors; members see the visibility above. PLACEHOLDER: every public route is free #}
   {% if not g.user %}<span class="rt-free">Free access</span>{% else %}<span></span>{% endif %}

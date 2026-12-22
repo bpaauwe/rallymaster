@@ -88,6 +88,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `convert.py` | Copy as another route type: rewrites the route text and lists what changed |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
 | `events.py` | The dashboard, events and event printing; Run this course, events on paper, Run this event again |
+| `mapmiles/` | Mileages from the map: reading driving instructions, following them on a road map read a cell at a time, and building the map file (`flask --app app road-map`; setting `RALLY_ROAD_MAP`) |
 | `eventroute.py`, `course.py`, `audience.py` | Courses and events: an event's own copy of its course (and Just the roads, Change the roads); the course split from what an event lays on it; who can see an event |
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
@@ -125,7 +126,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `static/lists.js` | My Dashboard: search, filters and the scrolling box for long event and route lists (the filters are remembered per account) |
 | `version.py` | The site's version (`VERSION`), shown only on the Site admin pages; raise it with each release you deploy |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
-| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from demo events of each type: `python tsd_rally/tools/screenshots.py` (`--only markers`, `trail`, `area`, `routes`, `drive` or `measure` for one set). It needs Playwright and Pillow. |
+| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from demo events of each type: `python tsd_rally/tools/screenshots.py` (`--only markers`, `trail`, `area`, `routes`, `drive` or `measure` for one set; `--road-map` with a map file for the Mileages from the map pictures, which are skipped without one). It needs Playwright and Pillow. |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 
 ## Running a photo rally

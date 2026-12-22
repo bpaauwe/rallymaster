@@ -27,6 +27,8 @@ Settings come from environment variables:
   RALLY_PHOTOS          folder for photo rally photos (default instance/photos)
   RALLY_PROOF           folder for Q&A proof photos (default instance/proof); deleted after events
   RALLY_ROUTE_PHOTOS    folder for routes' photos (default instance/route-photos)
+  RALLY_ROAD_MAP        the road map for Mileages from the map (default instance/maps/norcal.sqlite;
+                        build it with `flask --app app road-map`, see mapmiles/build.py)
   RALLY_PREVIEW_TYPES   live route types to offer before they're finished, for a test site,
                         e.g. "photo" (comma separated; see kinds.py)
 """
@@ -100,7 +102,7 @@ def create_app(config=None):
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
         PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
         PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""), PHOTO_DIR=env("RALLY_PHOTOS", ""), PROOF_DIR=env("RALLY_PROOF", ""),
-        ROUTE_PHOTO_DIR=env("RALLY_ROUTE_PHOTOS", ""),
+        ROUTE_PHOTO_DIR=env("RALLY_ROUTE_PHOTOS", ""), ROAD_MAP=env("RALLY_ROAD_MAP", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
@@ -201,6 +203,8 @@ def create_app(config=None):
     import plans as _plans
     import seats as _seats
     app.register_blueprint(checkout.bp)
+    import mapmiles.views
+    app.register_blueprint(mapmiles.views.bp)
     app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,
                                  offered_levels=lambda: _seats.levels(offered=True), checkout_url=checkout.url,
                                  signup_clubs=lambda: db.all("SELECT * FROM clubs WHERE " + _plans.PUBLIC_CLUBS_SQL +
@@ -211,6 +215,8 @@ def create_app(config=None):
     app.cli.add_command(importer.import_routes)
     import course
     app.cli.add_command(course.check_courses)
+    from mapmiles import build as road_map_build
+    app.cli.add_command(road_map_build.road_map)
     return app
 
 

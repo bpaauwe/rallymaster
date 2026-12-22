@@ -248,7 +248,8 @@ class Camera:
                 req = route.request
                 path = req.url.split(host, 1)[1]
                 r = client.c.open(path, method=req.method, data=req.post_data_buffer,
-                                  headers={k: v for k, v in req.headers.items() if k.lower() in ("accept", "content-type")})
+                                  headers={k: v for k, v in req.headers.items()
+                                           if k.lower() in ("accept", "content-type", "x-csrf-token")})
                 body = r.data
                 if r.mimetype == "text/html":
                     body = re.sub(r'<p class="flash"[^>]*>.*?</p>', "", body.decode(), flags=re.S).encode()
@@ -342,12 +343,19 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure", "tsdlive", "start"],
+    ap.add_argument("--road-map", help="a road map file (mapmiles) for the Mileages from the map pictures; "
+                                       "without one they're skipped")
+    ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure", "tsdlive", "start",
+                                       "mapmiles"],
                     help="take only these pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
     app, bob, ann, rid, eid, tsd_eid = build(tmp)
     cam = Camera(app, args, tmp)
+    if args.only == "mapmiles":
+        map_mileages(app, bob, cam, args.road_map)
+        cam.close()
+        return
     if args.only in ("routes", "start"):
         route_guides(app, bob, cam, tsd_eid)
         if args.only == "start":
@@ -455,6 +463,7 @@ def main():
     route_guides(app, bob, cam, tsd_eid)
     getting_started(app, bob, cam)
     events_reuse(app, bob, cam, rid, eid)
+    map_mileages(app, bob, cam, args.road_map)
     cam.close()
 
 
@@ -1502,6 +1511,64 @@ def events_reuse(app, bob, cam, rid, eid):
     cam.shoot(kim, f"/routes/{rid}/run", [T / "events-run-course.png"], clip="#rc-form",
               before=lambda pg: pg.check("input[name=start][value=roads]"))
     cam.shoot(kim, f"/events/{eid}", [T / "events-rerun.png"], clip="section.card")
+
+
+LATROBE = """[ROUTE]
+| Start at the park-n-ride, El Dorado Hills Blvd. and HWY 50, El Dorado Hills
+| RIGHT out of parking lot onto Post St.
+| RIGHT on White Rock Rd.
+| LEFT at SIGNAL onto Latrobe Rd.
+| STRAIGHT at STOP
+| LEFT at STOP onto Jackson Hwy (Next right comes up quick!)
+"""
+
+
+def map_mileages(app, bob, cam, road_map):
+    """Your courses' Mileages from the map: a group drive on real roads (Bob's Latrobe sample) followed on
+    the road map. Needs the map file (--road-map); skipped without it."""
+    import db
+    if not road_map or not os.path.exists(road_map):
+        print("Mileages from the map: skipped (no --road-map)")
+        return
+    T = TUTORIAL
+    print("Mileages from the map")
+    app.config["ROAD_MAP"] = road_map
+    with app.app_context():
+        db.run("UPDATE users SET plan = 'premium' WHERE email = 'bob@example.com'")
+    r = bob.post("/routes/new", {"title": "Latrobe Run", "data": LATROBE, "kind": "drive", "visibility": "private",
+                                 "action": "save", "description": "South from El Dorado Hills on Latrobe Rd."})
+    rid = int(re.search(r"/routes/(\d+)", r.headers["Location"]).group(1))
+
+    def to_start(pg):
+        pg.click("text=Mileages from the map >> nth=0")
+        pg.wait_for_load_state("load")
+        pg.wait_for_timeout(900)
+
+    def set_start(pg):
+        to_start(pg)
+        # the start: the park-n-ride on Post St. (as a click on the map would set it)
+        pg.evaluate("document.getElementById('mm-start').value = '38.64752,-121.06742'; "
+                    "document.getElementById('mm-run').disabled = false")
+
+    def to_preview(pg):
+        set_start(pg)
+        pg.click("#mm-run")
+        pg.wait_for_load_state("load")
+        pg.wait_for_timeout(2500)
+
+    def to_editor(pg):
+        to_preview(pg)
+        pg.click("text=Use these in the editor")
+        pg.wait_for_load_state("load")
+        pg.wait_for_timeout(500)
+
+    cam.shoot(bob, f"/routes/{rid}/edit", [T / "mapmiles-start.png"], height=760, full=False, served=True, before=to_start)
+    cam.shoot(bob, f"/routes/{rid}/edit", [T / "mapmiles-preview.png"], height=1100, full=False, served=True,
+              before=to_preview)
+    cam.shoot(bob, f"/routes/{rid}/edit", [T / "mapmiles-editor.png"], clip="#route-form", served=True, before=to_editor)
+    with app.app_context():
+        db.run("UPDATE routes SET mileages_from_map = ? WHERE id = ?", db.now()[:10], rid)
+    cam.shoot(bob, f"/routes/{rid}", [T / "mapmiles-course.png"], clip=".rt-show", served=True)
 
 
 def _portrait():

@@ -32,9 +32,17 @@ table.tt .at[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-
   <a class="btn" href="{{ url_for('library.course_view', rid=route.id) }}">Course</a></p>
 </div>
 {% if locked %}<p class="notice" style="margin:0 0 12px">This is an event's copy: the instructions and out points (their mileages, words and positions) come from the course it was made from, so they're fixed here. Speeds, pauses, out times, sections, checkpoints and notes are this event's to change.</p>{% endif %}
-<form method="post" id="tt-form">
+{% if estimated and not from_map %}<p class="notice small" id="estimated-note" style="margin:0 0 12px"><b>Mileages from the map</b> ({{ estimated }}): drive and measure the course before an event. Measuring on a phone from the start, or setting <b>Last measured</b> in Course details, clears this.</p>{% endif %}
+{% if from_map %}<p class="notice small" id="from-map-note" role="status" style="margin:0 0 12px"><b>Mileages from the map</b> are in the table: {{ from_map.miles }} mileage{{ 's' if from_map.miles != 1 }}{% if from_map.where %} and {{ from_map.where }} position{{ 's' if from_map.where != 1 }}{% endif %}{% if from_map.driving %}, and a Driving time of {{ from_map.driving }}{% endif %}, not saved yet. Check them, then <b>Save as a new version</b>. They follow the roads on the map, not a car's odometer: drive and measure the course before an event.</p>{% endif %}
+<form method="post" id="tt-form" action="{{ url_for('library.table_view', rid=route.id) }}">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <input type="hidden" name="rows" id="tt-rows">
+ {% if from_map %}<input type="hidden" name="from_map" value="1">{% if from_map.driving %}<input type="hidden" name="driving_time" value="{{ from_map.driving }}">{% endif %}{% endif %}
+ {% if map_tool and not locked %}<div class="row" style="margin:0 0 10px;gap:10px;align-items:center">
+  {% if map_tool.ok %}<button class="btn" formaction="{{ url_for('library.table_map', rid=route.id) }}" data-save title="Follow the instructions on a road map, for a first mileage and position on each line">Mileages from the map</button>
+  <span class="small muted">A first mileage and position for each line, from the map. You see them first.</span>
+  {% else %}<span class="btn" aria-disabled="true" style="opacity:.6">Mileages from the map</span><span class="small muted">{{ map_tool.why }}</span>{% endif %}
+ </div>{% endif %}
  <div class="tt-wrap"><table class="tt" id="tt" data-locked="{{ 1 if locked else 0 }}">
   <colgroup><col style="width:84px"><col style="width:100px"><col><col style="width:62px"><col style="width:100px"><col style="width:62px"><col style="width:110px"><col style="width:100px"><col style="width:100px"><col style="width:192px"></colgroup>
   <thead><tr><th></th><th>Mileage</th><th>Instruction</th><th>Speed</th><th title="Pause, or an out point's out time">Pause / out</th><th>Suffix</th><th>General</th><th>Message</th><th>Position</th><th></th></tr></thead>
@@ -42,7 +50,7 @@ table.tt .at[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-
  </table></div>
  <div class="row between" style="margin-top:12px;align-items:flex-end">
   <p class="row" style="margin:0"><button type="button" class="small" data-add-end="line">+ Instruction</button><button type="button" class="small" data-add-end="cp">+ Checkpoint</button><button type="button" class="small" data-add-end="note">+ Note</button><button type="button" class="small" data-add-end="section">+ Section</button></p>
-  <p class="row" style="margin:0"><label class="f" style="margin:0"><input name="note" placeholder="What changed (optional)" style="min-width:240px"></label><button class="primary">Save as a new version</button></p>
+  <p class="row" style="margin:0"><label class="f" style="margin:0"><input name="note" placeholder="What changed (optional)" style="min-width:240px" value="{{ version_note or '' }}"></label><button class="primary">Save as a new version</button></p>
  </div>
 </form>
 <script id="tt-data" type="application/json">{{ rows|tojson }}</script>

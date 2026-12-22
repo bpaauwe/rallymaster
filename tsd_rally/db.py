@@ -553,7 +553,8 @@ ADDED_COLUMNS = [
     ("events", "join_code", "TEXT"),                               # the event's code, for self sign-up
     ("events", "self_signup", "TEXT NOT NULL DEFAULT 'off'"),      # off | until_live | open
     ("events", "settings_json", "TEXT NOT NULL DEFAULT '{}'"),     # units, and each event type's options
-    ("events", "paper", "INTEGER NOT NULL DEFAULT 0"),             # 1: run on paper, no teams' phones (plans.py)
+    ("events", "paper", "INTEGER NOT NULL DEFAULT 0"),
+    ("routes", "mileages_from_map", "TEXT"),                       # the date mileages came from the map (mapmiles)             # 1: run on paper, no teams' phones (plans.py)
     ("events", "allow_rerun", "INTEGER NOT NULL DEFAULT 0"),       # others may Run this event again once it closes
     ("events", "based_on_event_id", "INTEGER"),                    # Run this event again: the event it came from
     # the live board (board.py)

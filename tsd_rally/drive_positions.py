@@ -312,6 +312,10 @@ def measure(rid):
     # yet: re-measuring a part of the route keeps the whole line from the last full drive.
     if len(track) >= 2 and (data.get("from_start") or track_of(rid) is None):
         save_track(rid, vid, track, g.user["id"])
+    if data.get("from_start") and line_mileages:
+        # a drive from the start that measured mileages: the course was measured today (this also clears
+        # Mileages from the map's estimate: mapmiles.estimated)
+        db.update("routes", "id = ?", [rid], measured_on=perms.today())
     note = ""
     if route["kind"] == "tsd" and any(m is not None for _, m in changes.values()):
         note = " The new mileages change the perfect times, out times and checkpoint times: check the rally master sheet before printing."

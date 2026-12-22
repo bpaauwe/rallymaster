@@ -220,6 +220,12 @@ def index():
                            page_url=lambda p: "?" + urlencode(args_wo_page + [("page", p)]), DIFFICULTIES=DIFFICULTIES)
 
 
+def _estimated_label(route):
+    import mapmiles
+    day = mapmiles.estimated(route)
+    return mapmiles.estimated_text(day) if day else None
+
+
 def pub_sql(a):
     """SQL (and its args) for: route alias `a` is public now."""
     return f"({a}.visibility = 'public' OR ({a}.visibility = 'public_after' AND {a}.public_after <= ?))", [perms.today()]
@@ -369,7 +375,8 @@ def route_page(rid):
         map_points=route_map_points(route, body),
         can_print=plans.can_print_route(route, g.user, perms.can_edit_route(route, g.user)),
         can_copy=plans.can_copy_route(route, g.user), is_premium_kind=route["kind"] in plans.PREMIUM_KINDS,
-        copied_from=copied_from, variations=variations(rid), pending=pending, preview=preview_rows(route, version),
+        copied_from=copied_from, variations=variations(rid), pending=pending,
+        estimated=_estimated_label(route), preview=preview_rows(route, version),
         can_edit=perms.can_edit_route(route, g.user), can_manage=perms.can_manage_route(route, g.user),
         can_share=perms.can_share_route(route, g.user), is_public=perms.is_public(route),
         organizer_clubs=perms.organizer_clubs(g.user) or (g.user is not None and plans.can_create_events(g.user)), vis_label=visibility_label(route), area=area_text(route),
@@ -663,6 +670,12 @@ def editor_page(route=None, version=None, values=None, kind=None, status=200):
                          "time": routeinfo.fmt_hm(version["perfect_time_s"]) if version else ""}
     ctx["driving_time"] = (values or {}).get("driving_time", routeinfo.fmt_hm(v.get("driving_time_s")))
     ctx["kind"] = v.get("kind", "tsd")
+    ctx["version_note"] = (values or {}).get("note", "")
+    ctx["from_map"] = (values or {}).get("from_map")
+    import mapmiles.views
+    ctx["map_tool"] = mapmiles.views.editor_button(route, g.user)
+    import mapmiles as _mm
+    ctx["estimated"] = _mm.estimated_text(_mm.estimated(route)) if _mm.estimated(route) else None
     ctx["layout"], ctx["kind_label"] = kinds.layout(ctx["kind"]), kinds.label(ctx["kind"])
     vis_sql, vis_args = perms.visible_sql(g.user)
     imports = [dict(r, layout=kinds.layout(r["kind"]), label=kinds.in_sentence(r["kind"])) for r in db.all(
@@ -727,6 +740,24 @@ def save_route(rid):
     return save(editable_route(rid))
 
 
+def form_values(f, kind):
+    """The editor's details as its form sent them, for showing the editor again unsaved (Mileages from the
+    map hands the form back): as save() reads them, without checking or saying anything."""
+    values = {k: f.get(k, "").strip() for k in ("description", "author_name", "attribution_note", "start_address",
+                                                  "end_address", "area_towns", "area_counties", "area_note")}
+    values.update(name=(f.get("name") or f.get("title") or "").strip(), kind=kind,
+                  difficulty=f.get("difficulty") if f.get("difficulty") in DIFFICULTIES else "",
+                  tags=f.get("tags", "").strip(), measured_on=_date_or_none(f.get("measured_on")))
+    try:
+        values["distance"] = float(f["distance"]) if f.get("distance", "").strip() else None
+    except ValueError:
+        values["distance"] = None
+    if "visibility" in f:
+        values.update(visibility=f.get("visibility") if f.get("visibility") in VISIBILITIES else "private",
+                      owner_club_id=f.get("owner_club_id", type=int), public_after=_date_or_none(f.get("public_after")))
+    return values
+
+
 def save(route):
     f = request.form
     kind = route["kind"] if route else f.get("kind", "tsd")
@@ -741,6 +772,8 @@ def save(route):
     values.update(name=name, kind=kind, difficulty=f.get("difficulty") if f.get("difficulty") in DIFFICULTIES else "",
                   tags=_tags(f.get("tags")), measured_on=_date_or_none(f.get("measured_on")))
     values["author_name"] = values["author_name"] or g.user["name"]
+    if f.get("from_map") == "1":            # back from Mileages from the map: the mileages are estimates
+        values["mileages_from_map"] = perms.today()
     if "distance" in f:
         try:
             miles = float(f["distance"]) if f["distance"].strip() else None
@@ -861,7 +894,7 @@ def save_copy(route, v, kind, name, body, note):
     stamp = db.now()
     keep = {k: route[k] for k in ("description", "author_name", "attribution_note", "start_address",
                                   "end_address", "area_towns", "area_counties", "area_note", "difficulty", "tags",
-                                  "measured_on", "distance", "driving_time_s", "photo")}
+                                  "measured_on", "distance", "driving_time_s", "photo", "mileages_from_map")}
     new = db.insert("routes", name=name, kind=kind, owner_user_id=g.user["id"], visibility="private",
                     copied_from_id=route["id"], created_at=stamp, updated_at=stamp, **keep)
     regions.copy_route(route["id"], new)
@@ -1114,11 +1147,49 @@ def table_view(rid):
                         note=(request.form.get("note") or "").strip() or "Edited in the table",
                         created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
         positions.copy_forward(cur["id"], vid)
-        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp)
+        marks = {}
+        if request.form.get("from_map") == "1":       # back from Mileages from the map: estimates (mapmiles)
+            marks["mileages_from_map"] = perms.today()
+            secs = routeinfo.parse_duration(request.form.get("driving_time", ""))
+            if secs:
+                marks["driving_time_s"] = secs
+        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp, **marks)
         _, errors = tsd.parse_input(tsd.extract_header(text)[1])
         flash(f"Saved as version {number}.")
         for e in errors[:5]:
             flash(e)
         return redirect(url_for("library.table_view", rid=rid))
-    return render_template("route_table.html", route=route, version=cur, locked=locked,
-                           rows=course.table_rows(routeinfo.body(cur["text"])))
+    return table_page(route, routeinfo.body(cur["text"]))
+
+
+def table_page(route, body, from_map=None, note=""):
+    """The Table editor on this text: the current version's, or the text back from Mileages from the map
+    (not saved yet)."""
+    import course
+    import mapmiles.views
+    return render_template("route_table.html", route=route, version=version_of(route),
+                           locked=route["event_id"] is not None, rows=course.table_rows(body), from_map=from_map,
+                           version_note=note, map_tool=mapmiles.views.editor_button(route, g.user),
+                           estimated=_estimated_label(route))
+
+
+@bp.route("/routes/<int:rid>/table/map-mileages", methods=["POST"])
+@auth.login_required
+def table_map(rid):
+    """The Table editor's Mileages from the map: its rows as text, to the tool, and back to the table."""
+    import json
+    import course
+    import mapmiles.views
+    from werkzeug.datastructures import MultiDict
+    route = editable_route(rid)
+    if route["kind"] not in course.TSD_KINDS or route["event_id"] is not None:
+        abort(404)
+    if not mapmiles.views.can_use(g.user) or not mapmiles.available():
+        abort(403)
+    try:
+        rows = json.loads(request.form.get("rows", "[]"))
+    except ValueError:
+        abort(400)
+    body = course.table_text(rows if isinstance(rows, list) else [])
+    return mapmiles.views.run_tool(route, MultiDict([("data", body), ("back", "table"),
+                                                     ("note", request.form.get("note", ""))]))
