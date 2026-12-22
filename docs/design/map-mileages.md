@@ -173,6 +173,11 @@ reading **a piece at a time**:
      planner's shortest drive), for its mileage; the click counts within about 12 pixels of a road at the
      map's zoom (150 m to 2 km). A first line without a turn ("Start at the park-n-ride") takes the start
      pin's position.
+   - **Move** (Bob, 1.6.1): every line on the map has a Move button, and its pin can be dragged. The moved
+     line is measured from the line above it; the next line on the map is measured again from the new spot,
+     and the lines after it shift by that difference until a zero line or a new section. The stretch times
+     of the two re-measured lines, and the driving time with them, change too; shifted lines keep theirs.
+     Ticks: a moved or placed line is ticked; the re-measured and shifted ones keep their ticks.
 
    **Speeds and driving times** (Bob, Dec 21: all three uses):
    - `build.py` keeps OpenStreetMap's posted limits (`maxspeed`). Bob's converted `foothills.map` has none

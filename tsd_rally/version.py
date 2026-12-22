@@ -38,5 +38,7 @@ click a line the map couldn't follow, each stretch's time and speed from posted 
 speed for its road, the course's driving time, and TSD rally speeds above a posted limit flagged.
 Courses saved with them say so until they're measured; a measuring drive from the start now sets Last
 measured. The road map is built on a computer with flask road-map and uploaded (RALLY_ROAD_MAP).
+1.6.1 adds Move in Mileages from the map: any line on the map can be moved, or its pin dragged, and
+the line after it is measured again, with the lines after that shifted by the difference.
 """
-VERSION = "1.6.0"
+VERSION = "1.6.1"

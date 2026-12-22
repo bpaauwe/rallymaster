@@ -345,3 +345,11 @@ def test_place_measures_along_the_roads(app, bob):
     assert far.get_json()["ok"] is False and "No road near that point" in far.get_json()["error"]
     assert 'data-place="6"' in bob.post("/map-mileages", {"data": COURSE + "| LEFT on Nowhere Rd.\n", "kind": "drive",
                                                          "start": START}).get_data(as_text=True)
+
+
+def test_every_line_on_the_map_can_be_moved(app, bob):
+    page = bob.post("/map-mileages", {"data": COURSE + "| LEFT on Nowhere Rd.\n", "kind": "drive",
+                                      "start": START}).get_data(as_text=True)
+    assert re.search(r'data-place="4"[^>]*>Move</button>', page)               # on the map: Move (or drag its pin)
+    assert re.search(r'data-place="6"[^>]*>Place</button>', page)              # not on the map: Place
+    assert '"section": 0' in html.unescape(page) and '"zero": false' in html.unescape(page)

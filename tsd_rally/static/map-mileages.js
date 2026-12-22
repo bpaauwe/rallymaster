@@ -26,7 +26,7 @@
     } else startPin.setLatLng(ll);
   }
   if (start) { setStart(L.latLng(start[0], start[1])); bounds.extend(startPin.getLatLng()); }
-  map.on('click', e => placing ? place(e.latlng) : setStart(e.latlng));
+  map.on('click', e => placing ? place(e.latlng, placing) : setStart(e.latlng));
 
   // the roads the map followed, and a pin per line
   path.forEach(piece => { if (piece.length > 1) { const p = L.polyline(piece, { color: '#1f5f93', weight: 4, opacity: 0.85 }).addTo(map); bounds.extend(p.getBounds()); } });
@@ -35,8 +35,9 @@
   rows.forEach(r => {
     if (!r.map_where) return;
     const icon = L.divIcon({ className: 'mm-pin' + (r.notes.length ? ' flag' : ''), html: r.num || '·', iconSize: [20, 20] });
-    const m = L.marker(r.map_where, { icon, title: (r.num ? r.num + '. ' : '') + r.text }).addTo(map);
+    const m = L.marker(r.map_where, { icon, title: (r.num ? r.num + '. ' : '') + r.text, draggable: true }).addTo(map);
     m.on('click', () => pick(String(r.line), false));
+    m.on('dragend', () => place(m.getLatLng(), String(r.line)));      // drag a pin: Move
     pins[r.line] = m;
     bounds.extend(m.getLatLng());
   });
@@ -70,7 +71,9 @@
   else if (area) map.fitBounds([[area[1], area[0]], [area[3], area[2]]]);
   else map.setView([38.6, -121.0], 9);
 
-  // Place: a line the map couldn't follow, clicked on the map, measured along the roads from the line before
+  // Place (a line the map couldn't follow) and Move (one in the wrong place, or drag its pin): click the
+  // map, and it's measured along the roads from the line before; the next line is measured again from it,
+  // and the lines after that shift by the same difference, until the mileage starts again.
   let placing = null;
   const note = document.getElementById('mm-placing'), results = useForm && useForm.querySelector('textarea[name=results]');
   const got = results ? JSON.parse(results.value || '{}') : {};
@@ -85,51 +88,115 @@
   }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && placing) stopPlacing(); });
   function stopPlacing() { placing = null; note.hidden = true; el.style.cursor = ''; }
+  function has(line) { const g = got[line]; return g && g[1] ? { line: +line, where: g[1], miles: g[0] } : null; }
   function before(line) {           // the nearest line above with a position (from the map, or placed)
     let best = null;
-    for (const r of rows) {
-      if (r.line >= +line) break;
-      const g = got[r.line];
-      if (g && g[1]) best = { line: r.line, where: g[1], miles: g[0] };
-    }
+    for (const r of rows) { if (r.line >= +line) break; best = has(r.line) || best; }
     return best;
+  }
+  function after(line) {            // the nearest line below with a position
+    for (const r of rows) if (r.line > +line && has(r.line)) return has(r.line);
+    return null;
   }
   function nearby(ll) {             // about 12 pixels at the map's zoom, in metres: what counts as on a road
     return 12 * 40075016.686 * Math.cos(ll.lat * Math.PI / 180) / Math.pow(2, map.getZoom() + 8);
   }
-  async function place(ll) {
-    const line = placing, r = byLine[line], prev = before(line);
-    stopPlacing();
-    let where = [+ll.lat.toFixed(5), +ll.lng.toFixed(5)], mileage = null, msg = '';
-    if (prev) {
-      try {
-        const res = await fetch(el.dataset.measure, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': el.dataset.csrf },
-                                                     body: JSON.stringify({ from: prev.where, to: where, within: nearby(ll) }) });
-        const d = await res.json();
-        if (d.ok) {
-          where = [d.lat, d.lon];
-          if (prev.miles != null) mileage = (parseFloat(prev.miles) + d.miles).toFixed(2);
-          L.polyline(d.path, { color: '#1f5f93', weight: 4, opacity: 0.6, dashArray: '6 6' }).addTo(map);
-        } else msg = d.error;
-      } catch (e) { msg = "Couldn't measure it just now."; }
-    } else msg = 'No line above it has a position, so only its position is set.';
-    got[line] = [mileage, where];
-    results.value = JSON.stringify(got);
+  async function drive(from, to, within) {
+    const res = await fetch(el.dataset.measure, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': el.dataset.csrf },
+                                                 body: JSON.stringify({ from, to, within }) });
+    return res.json();
+  }
+  const fix = (v) => (Math.max(0, v)).toFixed(2);
+  // the stretch times: a moved line's and the next one's change, and with them the course's driving time
+  const legs = {}; rows.forEach(r => { legs[r.line] = r.seconds; });
+  const driveEl = document.getElementById('mm-drive');
+  let driveS = driveEl ? parseFloat(driveEl.dataset.seconds) : null;
+  const hm = (sec) => { const m = Math.round(sec / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+  const ms = (sec) => { const t = Math.round(sec); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  function setLeg(line, seconds, mph) {
+    const cell = trs[line].querySelector('td.mm-leg');
+    if (driveS != null && legs[line] != null) driveS += seconds - legs[line];
+    else if (driveS != null) driveS += seconds;
+    legs[line] = seconds;
+    cell.innerHTML = ms(seconds) + '<div class="tiny muted">' + mph + ' mph</div>';
+    if (driveEl && driveS != null) {
+      driveEl.textContent = 'About ' + hm(driveS) + ' to drive';
+      const label = document.getElementById('mm-drive-hm'), field = document.getElementById('mm-drive-field');
+      if (label) label.textContent = hm(driveS);
+      if (field) field.value = hm(driveS);
+    }
+  }
+  function show(line, mileage, remark, tick) {
     const tr = trs[line];
-    const cell = tr.querySelector('td.map');
-    cell.textContent = mileage || '';
-    if (!mileage) cell.insertAdjacentHTML('beforeend', '<div class="tiny muted">placed</div>');
+    tr.querySelector('.mm-mi').textContent = mileage || '';
+    const btn = tr.querySelector('button[data-place]');
+    if (btn) btn.textContent = 'Move';
+    let tag = tr.querySelector('.mm-moved');
+    if (!tag) { tag = document.createElement('div'); tag.className = 'tiny muted mm-moved'; tr.querySelector('td.map').append(tag); }
+    tag.textContent = remark;
+    if (!tick) return;                 // measured again or shifted: its tick stays as it was
     const pickCell = tr.querySelector('td');
-    if (!pickCell.querySelector('input')) {
-      pickCell.innerHTML = '<input type="checkbox" data-pick="' + line + '" checked aria-label="Use the placed position for this line">';
-      const box = pickCell.querySelector('input');
+    let box = pickCell.querySelector('input');
+    if (!box) {
+      pickCell.innerHTML = '<input type="checkbox" data-pick="' + line + '" aria-label="Use the map\'s figures for this line">';
+      box = pickCell.querySelector('input');
       box.addEventListener('click', e => e.stopPropagation());
       box.addEventListener('change', () => toggle(line, box.checked));
     }
+    box.checked = true;
     toggle(line, true);
-    const icon = L.divIcon({ className: 'mm-pin sel', html: r.num || '·', iconSize: [20, 20] });
-    if (pins[line]) pins[line].setLatLng(where); else { pins[line] = L.marker(where, { icon, title: r.text }).addTo(map); }
-    if (msg) { note.hidden = false; note.textContent = msg; setTimeout(() => { note.hidden = true; }, 6000); }
+  }
+  async function place(ll, line) {
+    line = line || placing;
+    const r = byLine[line], prev = before(line);
+    stopPlacing();
+    let where = [+ll.lat.toFixed(5), +ll.lng.toFixed(5)], mileage = null;
+    const msgs = [];
+    try {
+      if (prev) {
+        const d = await drive(prev.where, where, nearby(ll));
+        if (d.ok) {
+          where = [d.lat, d.lon];
+          if (r.zero) mileage = '0.00';
+          else if (prev.miles != null) mileage = fix(parseFloat(prev.miles) + d.miles);
+          L.polyline(d.path, { color: '#1f5f93', weight: 4, opacity: 0.6, dashArray: '6 6' }).addTo(map);
+          if (d.seconds != null) setLeg(line, d.seconds, d.mph);
+        } else msgs.push(d.error);
+      } else msgs.push('No line above it has a position, so its mileage is left as it is.');
+      got[line] = [mileage, where];
+      show(line, mileage, byLine[line].map_where ? 'moved' : 'placed', true);
+      if (pins[line]) pins[line].setLatLng(where);
+      else {
+        const icon = L.divIcon({ className: 'mm-pin sel', html: r.num || '·', iconSize: [20, 20] });
+        pins[line] = L.marker(where, { icon, title: r.text, draggable: true }).addTo(map);
+        pins[line].on('dragend', () => place(pins[line].getLatLng(), line));
+      }
+      // the next line, measured again from here; the ones after it move by the same difference
+      const next = after(line), nr = next && byLine[next.line];
+      if (next && mileage != null && next.miles != null && !nr.zero) {
+        const d = await drive(where, next.where, 150);
+        if (d.ok) {
+          const delta = parseFloat(mileage) + d.miles - parseFloat(next.miles);
+          L.polyline(d.path, { color: '#1f5f93', weight: 4, opacity: 0.6, dashArray: '6 6' }).addTo(map);
+          if (d.seconds != null) setLeg(next.line, d.seconds, d.mph);
+          let n = 0, section = nr.section;
+          for (const row of rows) {
+            if (row.line < next.line) continue;
+            if (row.line > next.line && (row.zero || (row.section != null && row.section !== section))) break;
+            const g = got[row.line];
+            if (!g || g[0] == null) continue;
+            g[0] = fix(parseFloat(g[0]) + delta);
+            show(row.line, g[0], row.line === next.line ? 'measured again' : 'shifted', false);
+            n++;
+          }
+          if (Math.abs(delta) >= 0.005)
+            msgs.push('Line ' + (byLine[line].num || line) + (byLine[line].map_where ? ' moved' : ' placed') + '; ' + n +
+                      ' line' + (n === 1 ? '' : 's') + ' after it ' + (delta > 0 ? '+' : '') + delta.toFixed(2) + ' mi.');
+        } else msgs.push("Couldn't measure on to line " + (nr.num || next.line) + ' from there: check the lines after it.');
+      }
+    } catch (e) { msgs.push("Couldn't measure it just now."); }
+    results.value = JSON.stringify(got);
+    if (msgs.length) { note.hidden = false; note.textContent = msgs.join(' '); setTimeout(() => { note.hidden = true; }, 8000); }
   }
 
   // search: OpenStreetMap's Nominatim, as on the Positions page
