@@ -248,7 +248,8 @@ class Camera:
                 req = route.request
                 path = req.url.split(host, 1)[1]
                 r = client.c.open(path, method=req.method, data=req.post_data_buffer,
-                                  headers={k: v for k, v in req.headers.items() if k.lower() in ("accept", "content-type")})
+                                  headers={k: v for k, v in req.headers.items()
+                                           if k.lower() in ("accept", "content-type", "x-csrf-token")})
                 body = r.data
                 if r.mimetype == "text/html":
                     body = re.sub(r'<p class="flash"[^>]*>.*?</p>', "", body.decode(), flags=re.S).encode()

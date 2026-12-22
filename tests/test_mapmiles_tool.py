@@ -159,7 +159,8 @@ def test_only_the_ticked_lines(app, bob):
     form = dict(editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True)), start=START)
     page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
     ticked = re.findall(r'<input type="hidden" name="take" value="(\d+)"', page)
-    assert ticked == ["3", "4"]           # line 5 has a note (a similar road name): unticked; line 6 wasn't followed
+    assert ticked == ["2", "3", "4"]      # 2: the start line takes the start pin; 5 has a note (a similar road
+    assert "the start pin&#39;s position" in page or "the start pin's position" in page   # name): unticked; 6 not followed
     assert 'data-pick="5" aria-label' in page and 'data-pick="6"' not in page
     back = bob.post(f"/map-mileages/use?rid={rid}", dict(form, results=results_of(page), fill="all", positions="1",
                                                          take=["3", "5"])).get_data(as_text=True)
@@ -278,3 +279,69 @@ def test_a_tsd_speed_over_the_posted_limit_is_flagged(app, bob, tmp_path):
     assert "rally speed 45 mph is over the posted 35 mph on A Street" in page and "limit 35" in page
     assert "1 stretch</b> has a rally speed above the posted limit" in page
     assert 'name="take" value="3"' in page                                  # a speed note doesn't untick the line
+
+
+# ---------------------------------------------------------------- the gaps: Table editor, start view, Place
+
+TSD_GRID = ("[ODOMETER CHECK]\n | LEFT out of lot onto A St.\n | STRAIGHT at Bee Rd.\n"
+            "[RALLY]\nOUTPOINT | | RIGHT on Carbondale Rd. | TOD 09:50 | 30\n")
+
+
+def test_the_table_editor_has_it_too(app, bob):
+    import json
+    rid = make_route(bob, "Grid TSD", TSD_GRID, kind="tsd")
+    page = bob.get(f"/routes/{rid}/table").get_data(as_text=True)
+    assert f'formaction="/routes/{rid}/table/map-mileages"' in page
+    rows = json.loads(html.unescape(page.split('id="tt-data" type="application/json">')[1].split("</script>")[0]))
+    page = bob.post(f"/routes/{rid}/table/map-mileages", {"rows": json.dumps(rows)}).get_data(as_text=True)
+    assert "Click the map at the start" in page and f'href="/routes/{rid}/table">Grid TSD</a>' in page
+    form = {"data": html.unescape(re.search(r'<textarea name="data" hidden>(.*?)</textarea>', page, re.S).group(1)),
+            "back": "table", "start": START}
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    ticked = re.findall(r'<input type="hidden" name="take" value="(\d+)"', page)
+    back = bob.post(f"/map-mileages/use?rid={rid}", dict(form, results=results_of(page), fill="all", take=ticked,
+                                                         set_driving_time="1", map_driving_time="0:04")).get_data(as_text=True)
+    assert 'id="tt-data"' in back and 'id="from-map-note"' in back and 'name="from_map" value="1"' in back
+    rows = json.loads(html.unescape(back.split('id="tt-data" type="application/json">')[1].split("</script>")[0]))
+    assert [r.get("mileage") for r in rows if r.get("type") in ("line", "out")][:3] == ["0.00", "0.62", ""]   # 3rd: a note
+    saved = bob.post(f"/routes/{rid}/table", {"rows": json.dumps(rows), "from_map": "1", "driving_time": "0:04",
+                                              "note": "Mileages from the map (road data: OpenStreetMap)"})
+    assert saved.status_code == 302
+    r = row(app, "SELECT * FROM routes WHERE id = ?", rid)
+    assert r["mileages_from_map"] and r["driving_time_s"] == 240
+
+
+def test_the_start_map_opens_near_the_course(app, bob):
+    course = COURSE.replace("| RIGHT on Carbondale Rd.", "| RIGHT on Carbondale Rd. | | 0.018,0.0001")
+    rid = make_route(bob, "Grid", course, kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    assert "Click the map at the start" in page                              # a later line's position isn't the start
+    assert 'data-view="[0.0001, 0.018, 0.0001, 0.018]"' in page              # but the map opens on it
+    page = bob.post(f"/map-mileages?rid={rid}", dict(form, region=["999999"])).get_data(as_text=True)
+    assert 'data-view="[0.0001' in page
+
+
+def test_a_region_box_opens_the_map(app, bob):
+    import db
+    import regions
+    with app.app_context():
+        rid_region = db.one("SELECT id FROM regions WHERE box != '' ORDER BY id LIMIT 1")
+        box = db.one("SELECT box FROM regions WHERE id = ?", rid_region["id"])["box"]
+    rid = make_route(bob, "Grid", COURSE, kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    page = bob.post(f"/map-mileages?rid={rid}", dict(form, region=[str(rid_region["id"])])).get_data(as_text=True)
+    s, w, n, e = (float(v) for v in box.split(","))
+    assert f'data-view="[{w}, {s}, {e}, {n}]"' in page.replace(".0,", ",").replace(".0]", "]") or f"[{w:g}" in page
+
+
+def test_place_measures_along_the_roads(app, bob):
+    r = bob.c.post("/map-mileages/measure", json={"from": [0, 0], "to": [1990 * K, 20 * K]},
+                   headers={"X-CSRF-Token": bob.token()})
+    d = r.get_json()
+    assert d["ok"] and round(d["miles"] * 1609.344, -1) == 2000 and d["lat"] == pytest.approx(2000 * K, abs=1e-5)
+    assert len(d["path"]) == 3 and d["seconds"] > 0
+    far = bob.c.post("/map-mileages/measure", json={"from": [0, 0], "to": [0.5, 0.5]}, headers={"X-CSRF-Token": bob.token()})
+    assert far.get_json()["ok"] is False and "No road near that point" in far.get_json()["error"]
+    assert 'data-place="6"' in bob.post("/map-mileages", {"data": COURSE + "| LEFT on Nowhere Rd.\n", "kind": "drive",
+                                                         "start": START}).get_data(as_text=True)

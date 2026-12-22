@@ -46,7 +46,7 @@
   <strong style="font-size:18px">{{ {'A': 'Every turn followed', 'B': 'A few lines to check', 'C': 'Needs work'}[result.grade] }}</strong>
   <span class="muted">{{ result.followed }} of {{ result.turns }} turn{{ 's' if result.turns != 1 }} followed · {{ rows|selectattr('map_mileage')|list|length }} of {{ rows|length }} line{{ 's' if rows|length != 1 }} with a mileage · {{ '%.1f'|format(result.seconds) }} s</span>
  </div>
- <span class="small muted">Lines in orange have a note: the map guessed, matched a similar road name, or couldn't follow that part. Lines it couldn't follow keep what they have.</span>
+ <span class="small muted">Lines in orange have a note: the map guessed, matched a similar road name, or couldn't follow that part. Lines it couldn't follow keep what they have, or press <b>Place</b> on one and click the map where it is: it's measured along the roads from the line before.</span>
  {% if driving %}<div class="mm-grade" style="border-top:1px solid var(--line);padding-top:8px;margin-top:4px">
   <strong>About {{ driving.hm }} to drive</strong>
   <span class="muted">{{ '%.1f'|format(driving.miles) }} mi{% if not driving.whole %} of the parts the map followed{% endif %} at {{ driving.mph }} mph on average, with stops and turns</span>
@@ -61,7 +61,9 @@
  <div>
   <div class="mm-bar"><input type="search" id="mm-search" placeholder="Search for a place or address" aria-label="Search for a place" value="{{ start_address if not start else '' }}"></div>
   <div class="mm-results" id="mm-results"></div>
+  <p class="notice small" id="mm-placing" hidden role="status" style="margin:0 0 8px"></p>
   <div id="mm-map" data-area="{{ area|tojson|forceescape }}" data-start="{{ (start or first or None)|tojson|forceescape }}"
+       data-view="{{ view|tojson|forceescape }}" data-csrf="{{ csrf_token() }}" data-measure="{{ url_for('mapmiles.measure_point') }}"
        data-path="{{ (result.path if result else [])|tojson|forceescape }}"
        data-rows="{{ (rows or [])|tojson|forceescape }}"></div>
   <p class="small muted">Road data and search &copy; OpenStreetMap contributors. The map covers Northern California for now.</p>
@@ -86,8 +88,8 @@
    {% for r in rows %}<tr data-line="{{ r.line }}"{% if r.notes %} class="flag"{% endif %}>
     <td style="width:1.6rem">{% if r.map_mileage or r.map_where %}<input type="checkbox" data-pick="{{ r.line }}"{% if r.take %} checked{% endif %} aria-label="Use the map's figures for line {{ r.num or r.line }}">{% endif %}</td>
     <td class="n">{{ r.num or '' }}</td>
-    <td>{% if r.note %}NOTE: {% endif %}{{ r.text }}{% for n in r.notes %}<div class="notes">{{ n }}</div>{% endfor %}{% for n in r.speed_flags %}<div class="notes"><b>{{ n }}</b></div>{% endfor %}</td>
-    <td class="mi cur">{{ r.mileage }}</td><td class="mi map">{{ r.map_mileage or '' }}</td>
+    <td>{% if r.note %}NOTE: {% endif %}{{ r.text }}{% for n in r.notes %}<div class="notes">{{ n }}</div>{% endfor %}{% for n in r.speed_flags %}<div class="notes"><b>{{ n }}</b></div>{% endfor %}{% if r.remark %}<div class="tiny muted">{{ r.remark }}</div>{% endif %}</td>
+    <td class="mi cur">{{ r.mileage }}</td><td class="mi map">{% if r.map_mileage %}{{ r.map_mileage }}{% elif not r.map_where and not r.note %}<button type="button" class="small" data-place="{{ r.line }}" title="Click the map where this instruction is">Place</button>{% endif %}</td>
     <td class="mi" style="width:5.4rem">{% if r.time %}{{ r.time }}<div class="tiny muted">{{ r.mph }} mph{% if r.posted %} · <span title="Posted limit{{ 's' if '-' in r.posted }} on this stretch">limit {{ r.posted }}</span>{% endif %}</div>{% endif %}</td>
    </tr>{% endfor %}
    </tbody></table>

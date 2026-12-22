@@ -161,12 +161,35 @@ reading **a piece at a time**:
      filled in. Saving works as always (a public course's lock takes that note).
    - The TSD Table editor has no button yet: run the tool from the text editor.
 
-   **Gaps for later** (Dec 21):
-   - The TSD Table editor gets the button too.
-   - The start map opens on the whole map area, not near the course (its start address or regions).
-   - **Placing lines the map couldn't follow** (Bob): in the preview, pick a line with no position and
-     click the map where it is, so it gets a position (and, where the planner can measure to it, a
-     mileage).
+   **Gaps, built Dec 21 before merging:**
+   - **The TSD Table editor** has the button (`/routes/<id>/table/map-mileages`): its rows go to the tool as
+     text, and **Use these** comes back to the table, unsaved, with the notice; saving it marks the mileages
+     as from the map and takes the Driving time.
+   - **The start map opens near the course:** on the lines' own positions, else the smallest map box of the
+     course's regions (or a parent's), else on the start address's first search result, else the map's
+     area. Only the first line's position is taken as the start (another line's was, by mistake).
+   - **Place** (Bob): a line with no position has a Place button; click the map where it is and it's
+     measured along the roads from the nearest line above with a position (`mapmiles.measure_to`, the
+     planner's shortest drive), for its mileage; the click counts within about 12 pixels of a road at the
+     map's zoom (150 m to 2 km). A first line without a turn ("Start at the park-n-ride") takes the start
+     pin's position.
+
+   **Speeds and driving times** (Bob, Dec 21: all three uses):
+   - `build.py` keeps OpenStreetMap's posted limits (`maxspeed`). Bob's converted `foothills.map` has none
+     (the prototype didn't keep them), so its times use the usual speed for each road type until the map is
+     rebuilt from an extract.
+   - `speeds.py`: a road's speed is its posted limit, else a California default by road type (motorway 65,
+     trunk 55, primary 50, secondary 45, tertiary 40, unclassified 35, road 30, residential 25, living
+     street 15, ramps 25 to 40); a stretch adds 10 s per stop sign, 15 s per signal and 5 s for its turn.
+     The planner now reports the nodes it drove (`Plan.nodes`, joined into chains), and each line gets the
+     time, average speed and posted limits of the stretch that reaches it.
+   - **The preview** shows each line's time and speed ("limit 45" where posted), the course's driving time
+     and average, how much of it had posted limits, and a choice to set the course's **Driving time**.
+   - **TSD rallies:** a stretch whose rally speed (in effect from the line before) is above a posted limit
+     on more than 0.1 mile of it is noted "rally speed 45 mph is over the posted 35 mph on Latrobe Rd."; it
+     doesn't untick the line.
+   - On Bob's routes (defaults only): Latrobe 16.6 mi in 0:23, route 3 46.2 mi in 1:31, route 61 119.8 mi
+     in 2:54. Mileages unchanged: 575 of 575 lines still match the prototype.
    - Tests: `tests/test_mapmiles_tool.py`.
 3. **Estimated mileages** on the course, editor and event pages, cleared by measuring.
 

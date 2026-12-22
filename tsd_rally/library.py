@@ -1147,11 +1147,49 @@ def table_view(rid):
                         note=(request.form.get("note") or "").strip() or "Edited in the table",
                         created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
         positions.copy_forward(cur["id"], vid)
-        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp)
+        marks = {}
+        if request.form.get("from_map") == "1":       # back from Mileages from the map: estimates (mapmiles)
+            marks["mileages_from_map"] = perms.today()
+            secs = routeinfo.parse_duration(request.form.get("driving_time", ""))
+            if secs:
+                marks["driving_time_s"] = secs
+        db.update("routes", "id = ?", [rid], current_version_id=vid, updated_at=stamp, **marks)
         _, errors = tsd.parse_input(tsd.extract_header(text)[1])
         flash(f"Saved as version {number}.")
         for e in errors[:5]:
             flash(e)
         return redirect(url_for("library.table_view", rid=rid))
-    return render_template("route_table.html", route=route, version=cur, locked=locked,
-                           rows=course.table_rows(routeinfo.body(cur["text"])))
+    return table_page(route, routeinfo.body(cur["text"]))
+
+
+def table_page(route, body, from_map=None, note=""):
+    """The Table editor on this text: the current version's, or the text back from Mileages from the map
+    (not saved yet)."""
+    import course
+    import mapmiles.views
+    return render_template("route_table.html", route=route, version=version_of(route),
+                           locked=route["event_id"] is not None, rows=course.table_rows(body), from_map=from_map,
+                           version_note=note, map_tool=mapmiles.views.editor_button(route, g.user),
+                           estimated=_estimated_label(route))
+
+
+@bp.route("/routes/<int:rid>/table/map-mileages", methods=["POST"])
+@auth.login_required
+def table_map(rid):
+    """The Table editor's Mileages from the map: its rows as text, to the tool, and back to the table."""
+    import json
+    import course
+    import mapmiles.views
+    from werkzeug.datastructures import MultiDict
+    route = editable_route(rid)
+    if route["kind"] not in course.TSD_KINDS or route["event_id"] is not None:
+        abort(404)
+    if not mapmiles.views.can_use(g.user) or not mapmiles.available():
+        abort(403)
+    try:
+        rows = json.loads(request.form.get("rows", "[]"))
+    except ValueError:
+        abort(400)
+    body = course.table_text(rows if isinstance(rows, list) else [])
+    return mapmiles.views.run_tool(route, MultiDict([("data", body), ("back", "table"),
+                                                     ("note", request.form.get("note", ""))]))

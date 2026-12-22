@@ -143,6 +143,43 @@ def _timed_miles(out):
     return total
 
 
+SNAP_M = 150               # how far a point may be from a road, by default
+SNAP_MAX_M = 2000          # at most (a click on a map zoomed out: the page sends about 12 pixels' worth)
+
+
+def _nearest(roads, lat, lon, within=SNAP_M):
+    """The nearest road node to a point, within `within` metres, or None."""
+    import math
+    from .store import meters as _m
+    dlat = within / 111195
+    dlon = dlat / max(0.2, math.cos(math.radians(lat)))
+    near = [(n, p) for n, p in roads.near(lat, lon, dlat, dlon) if roads.adj.get(n)]
+    best = min(near, key=lambda x: _m(x[1], (lat, lon)), default=None)
+    return best if best and _m(best[1], (lat, lon)) <= within else None
+
+
+def measure_to(frm, to, path=None, limit_miles=30, within=SNAP_M):
+    """The shortest drive on the map's roads from frm to to (each (lat, lon), snapped to the nearest road):
+    {miles, seconds, lat, lon (to, on the road), path}, or None when either isn't near a road or there's no
+    drive under limit_miles. For placing a line the map couldn't follow (the preview)."""
+    from . import speeds
+    roads = StoredMap(path or map_path())
+    try:
+        a, b = _nearest(roads, *frm), _nearest(roads, *to, within=max(SNAP_M, min(within, SNAP_MAX_M)))
+        if a is None or b is None:
+            return None
+        p = _planner.Planner(roads, _names_for(roads))
+        got = p.drive(a[0], b[0], limit=limit_miles * speeds.MILE)
+        if got is None:
+            return None
+        length, nodes = got
+        st = speeds.summary(speeds.Drive(p, [nodes]).stretch((0, 0), (0, len(nodes) - 1)))
+        return {"miles": length / speeds.MILE, "seconds": st["seconds"] if st else None, "mph": st["mph"] if st else None,
+                "lat": b[1][0], "lon": b[1][1], "path": [roads.pos[n] for n in nodes]}
+    finally:
+        roads.close()
+
+
 def measure(lines, start=None, path=None, time_limit=TIME_LIMIT) -> Result:
     """Follow the instructions (one per line: 'mileage | text' or just text) from start (lat, lon).
     Raises TooSlow past time_limit seconds."""

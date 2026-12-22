@@ -150,10 +150,39 @@ def rows_for(kind, body, lines, result):
     return out
 
 
+def view_box(route, kind, f, lines):
+    """Where the start map opens when the start isn't known: the lines' own positions, else the course's
+    regions (their map boxes), else None (the whole map, or the start address's search)."""
+    wheres = [l["where"] for l in lines if l["where"]]
+    if wheres:
+        lats, lons = [w[0] for w in wheres], [w[1] for w in wheres]
+        return [min(lons), min(lats), max(lons), max(lats)]
+    import regions
+    ids = regions.ids_from(f.getlist("region")) if "region" in f else (
+        [r["id"] for r in regions.of_route(route["id"])] if route else [])
+    boxes = []
+    by_id = {n["id"]: n for n in regions.flat()}
+    for rid in ids:
+        node = by_id.get(rid)
+        while node is not None and not node.get("box"):        # a region without a box: its parent's
+            node = by_id.get(node.get("parent"))
+        if node is not None and node.get("box"):
+            try:
+                s, w, n, e = (float(v) for v in node["box"].split(","))
+                boxes.append((w, s, e, n))
+            except ValueError:
+                pass
+    if not boxes:
+        return None
+    small = min(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))      # the smallest: the most precise
+    return list(small)
+
+
 def _page(route, kind, f, start=None, error=None, result=None, rows=None, status=200):
     carried = [(k, v) for k, v in f.items(multi=True) if k not in STEP_FIELDS]
     w, s, e, n = area()
-    first = next((l["where"] for l in measuring.lines(kind, _body(f)) if l["where"]), None)
+    lines = measuring.lines(kind, _body(f))
+    first = lines[0]["where"] if lines and lines[0]["where"] else None
     return render_template(
         "map_mileages.html", route=route, kind=kind, kind_label=kinds.label(kind), carried=carried,
         start=start, error=error, result=result, rows=rows, area=[w, s, e, n], first=first,
@@ -162,8 +191,10 @@ def _page(route, kind, f, start=None, error=None, result=None, rows=None, status
         results_json=json.dumps({str(r["line"]): [r["map_mileage"], r["map_where"]] for r in rows or []
                                  if r["map_mileage"] or r["map_where"]}),
         driving=_driving(result, rows), speed_flagged=sum(1 for r in rows or [] if r.get("speed_flags")),
+        view=view_box(route, kind, f, lines) if not start else None,
         any_mileage=any(r["mileage"] for r in rows or []),
-        back=url_for("library.edit_route", rid=route["id"]) if route else url_for("library.new_route")), status
+        back=(url_for("library.table_view", rid=route["id"]) if f.get("back") == "table" and route else
+              url_for("library.edit_route", rid=route["id"]) if route else url_for("library.new_route"))), status
 
 
 def _driving(result, rows):
@@ -188,13 +219,16 @@ def tool():
         abort(403)
     if not available():
         abort(404)
-    f = request.form
+    return run_tool(route, request.form)
+
+
+def run_tool(route, f):
     kind = _kind(route, f)
     body = _body(f)
     lines = measuring.lines(kind, body)
     start = _start(f.get("start", ""))
     if start is None and f.get("map_step") != "start":
-        start = next((tuple(l["where"]) for l in lines if l["where"]), None)     # the first line's position
+        start = tuple(lines[0]["where"]) if lines and lines[0]["where"] else None   # the first line's position
     if not lines:
         return _page(route, kind, f, error="The course has no instructions to follow yet.")
     if start is None:
@@ -209,7 +243,12 @@ def tool():
     except TooSlow:
         return _page(route, kind, f, start, error="The course took too long to follow on the map. Try it in "
                      "two parts: the first half's instructions, then the rest from where the first half ends.")
-    return _page(route, kind, f, start, result=result, rows=rows_for(kind, body, lines, result))
+    rows = rows_for(kind, body, lines, result)
+    first = rows[0] if rows else None
+    if first and not first["map_where"] and not first["where"] and result.lines[0].turns == 0:
+        # a first line without a turn ("Start at the park-n-ride") is where the course starts: the start pin
+        first.update(map_where=[round(start[0], 5), round(start[1], 5)], take=True, remark="the start pin's position")
+    return _page(route, kind, f, start, result=result, rows=rows)
 
 
 @bp.route("/map-mileages/use", methods=["POST"])
@@ -254,4 +293,33 @@ def use():
                   note=f.get("note") or NOTE,
                   from_map={"miles": n_miles, "where": n_where, "driving": driving})
     version = library.version_of(route) if route else None
+    if f.get("back") == "table" and route is not None:
+        return library.table_page(route, body, from_map={"miles": n_miles, "where": n_where, "driving": driving},
+                                  note=f.get("note") or NOTE)
     return library.editor_page(route, version, values, kind=kind)
+
+
+@bp.route("/map-mileages/measure", methods=["POST"])
+@auth.login_required
+def measure_point():
+    """The preview's Place on the map: the drive along the roads from the line before to a clicked point."""
+    if not can_use(g.user) or not available():
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    try:
+        frm = (float(data["from"][0]), float(data["from"][1]))
+        to = (float(data["to"][0]), float(data["to"][1]))
+    except (KeyError, TypeError, ValueError, IndexError):
+        abort(400)
+    from . import SNAP_M, SNAP_MAX_M, measure_to
+    try:
+        within = max(SNAP_M, min(float(data.get("within") or SNAP_M), SNAP_MAX_M))
+    except (TypeError, ValueError):
+        within = SNAP_M
+    got = measure_to(frm, to, within=within)
+    if got is None:
+        return {"ok": False, "error": "No road near that point, or no drive to it from the line before: zoom in and "
+                                      "click on the road."}
+    return {"ok": True, "miles": round(got["miles"], 3), "seconds": got["seconds"], "mph": got["mph"],
+            "lat": round(got["lat"], 5), "lon": round(got["lon"], 5),
+            "path": [[round(a, 6), round(b, 6)] for a, b in got["path"]]}
