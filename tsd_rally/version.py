@@ -40,5 +40,7 @@ Courses saved with them say so until they're measured; a measuring drive from th
 measured. The road map is built on a computer with flask road-map and uploaded (RALLY_ROAD_MAP).
 1.6.1 adds Move in Mileages from the map: any line on the map can be moved, or its pin dragged, and
 the line after it is measured again, with the lines after that shifted by the difference.
+1.6.2 runs each map run in a child process (no more "Incomplete response" from the host's memory limit),
+shows a spinner while the map is followed, and keeps lines placed or moved earlier where they were put.
 """
-VERSION = "1.6.1"
+VERSION = "1.6.2"
