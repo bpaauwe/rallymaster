@@ -178,6 +178,19 @@ reading **a piece at a time**:
      and the lines after it shift by that difference until a zero line or a new section. The stretch times
      of the two re-measured lines, and the driving time with them, change too; shifted lines keep theirs.
      Ticks: a moved or placed line is ticked; the re-measured and shifted ones keep their ticks.
+   - **Kept positions** (Bob, Dec 22): a line with its own position in the course (from Place or Move used
+     earlier, or a measuring drive) more than 75 m (`KEEP_M`) from where the map puts it is put back at
+     its own position after the run (`mapmiles._keep`), the same way as Move: measured from the line above,
+     the next line measured again, later lines shifted. Within 75 m the map's figure stands. Its notes go,
+     it's ticked, and the preview says "at the course's own position".
+   - **Runs in a child process** (Dec 22): a run reads a few hundred MB of map, and Python keeps memory it
+     has used, so on the host each app process that ran one stayed at about 340 MB, and a second one
+     could push the account past its memory limit: Passenger's "Incomplete response received from
+     application". Each run, and each Place or Move, is now forked off (`mapmiles.in_child`) after the
+     parent has read the shared part once (`warm`, about 75 MB); the child's memory goes when it ends. A
+     child the host stops shows a message instead. `RALLY_MAP_IN_PROCESS=1` runs in the app process.
+   - **Busy veil** (`static/busy.js`, Dec 22): a button with `data-busy` shows a spinner over the page
+     until the next one arrives; Place and Move say "Measuring along the roads…".
 
    **Speeds and driving times** (Bob, Dec 21: all three uses):
    - `build.py` keeps OpenStreetMap's posted limits (`maxspeed`). Bob's converted `foothills.map` has none

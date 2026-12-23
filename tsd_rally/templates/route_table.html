@@ -39,7 +39,7 @@ table.tt .at[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-
  <input type="hidden" name="rows" id="tt-rows">
  {% if from_map %}<input type="hidden" name="from_map" value="1">{% if from_map.driving %}<input type="hidden" name="driving_time" value="{{ from_map.driving }}">{% endif %}{% endif %}
  {% if map_tool and not locked %}<div class="row" style="margin:0 0 10px;gap:10px;align-items:center">
-  {% if map_tool.ok %}<button class="btn" formaction="{{ url_for('library.table_map', rid=route.id) }}" data-save title="Follow the instructions on a road map, for a first mileage and position on each line">Mileages from the map</button>
+  {% if map_tool.ok %}<button class="btn" formaction="{{ url_for('library.table_map', rid=route.id) }}" data-save data-busy="Following the instructions on the map…" data-busy-more="This takes a few seconds, up to half a minute for a long course." title="Follow the instructions on a road map, for a first mileage and position on each line">Mileages from the map</button>
   <span class="small muted">A first mileage and position for each line, from the map. You see them first.</span>
   {% else %}<span class="btn" aria-disabled="true" style="opacity:.6">Mileages from the map</span><span class="small muted">{{ map_tool.why }}</span>{% endif %}
  </div>{% endif %}

@@ -9,6 +9,7 @@ instance/maps/norcal.sqlite. measure() reads only the cells a course drives thro
 from __future__ import annotations
 
 import os
+import pickle
 import time
 from dataclasses import dataclass, field
 
@@ -82,6 +83,7 @@ class LineResult:
     leg_mph: int | None = None      # average, with the stops and turns
     posted_share: float = 0.0       # of its distance with a posted limit
     limits: list = field(default_factory=list)   # [(road, posted mph, miles)], longest first
+    kept: str | None = None         # 'kept' (at the course's own position), 'measured again' or 'shifted'
 
 
 @dataclass
@@ -190,9 +192,70 @@ def measure_to(frm, to, path=None, limit_miles=30, within=SNAP_M):
         roads.close()
 
 
-def measure(lines, start=None, path=None, time_limit=TIME_LIMIT) -> Result:
+KEEP_M = 75                # a course's own position this far from the map's: the map's is moved there
+
+
+def _keep(p, roads, out, fixed, zeros, deadline):
+    """Put lines at the course's own positions (fixed: {index: (lat, lon)}), as the preview's Move does:
+    the line measured along the roads from the line above it with a position, the next such line measured
+    again from it, and the lines after that shifted by the difference, until the mileage starts again
+    (a zero line or a new section). So a line placed or moved earlier, then used in the editor, stays put."""
+    from . import speeds
+    from .store import meters as _m
+    MILE = speeds.MILE
+    for i in sorted(fixed):
+        if i == 0 or i >= len(out) or time.monotonic() > deadline:
+            continue
+        r = out[i]
+        want = fixed[i]
+        if r.lat is not None and _m((r.lat, r.lon), want) <= KEEP_M:
+            continue
+        b = _nearest(roads, *want)
+        if b is None:
+            continue
+        prev = next((x for x in reversed(out[:i]) if x.node is not None), None)
+        r.lat, r.lon, r.node, r.kept = b[1][0], b[1][1], b[0], "kept"
+        r.notes = [n for n in r.notes if n.startswith("this line has")]
+        r.leg_seconds = r.leg_mph = None
+        r.limits, r.posted_share = [], 0.0
+        got = p.drive(prev.node, b[0], limit=30 * MILE) if prev is not None else None
+        if got is None:
+            r.miles = None
+            continue
+        length, nodes = got
+        r.miles, r.section = (prev.miles + length / MILE, prev.section) if prev.miles is not None else (None, r.section)
+        st = speeds.summary(speeds.Drive(p, [nodes]).stretch((0, 0), (0, len(nodes) - 1)))
+        if st:
+            r.leg_seconds, r.leg_mph, r.posted_share, r.limits = st["seconds"], st["mph"], st["posted_share"], st["limits"]
+        k = next((j for j in range(i + 1, len(out)) if out[j].node is not None), None)
+        if k is None or r.miles is None or out[k].miles is None or k in zeros:
+            continue
+        got = p.drive(b[0], out[k].node, limit=30 * MILE)
+        if got is None:
+            continue
+        length, nodes = got
+        delta = r.miles + length / MILE - out[k].miles
+        st = speeds.summary(speeds.Drive(p, [nodes]).stretch((0, 0), (0, len(nodes) - 1)))
+        if st:
+            out[k].leg_seconds, out[k].leg_mph = st["seconds"], st["mph"]
+            out[k].posted_share, out[k].limits = st["posted_share"], st["limits"]
+        section = out[k].section
+        for j in range(k, len(out)):
+            x = out[j]
+            if j > k and (j in zeros or (x.miles is not None and x.section != section)):
+                break
+            if x.miles is None:
+                continue
+            x.miles += delta
+            x.section = r.section
+            if x.kept is None:
+                x.kept = "measured again" if j == k else "shifted"
+
+
+def measure(lines, start=None, path=None, time_limit=TIME_LIMIT, fixed=None, zeros=()) -> Result:
     """Follow the instructions (one per line: 'mileage | text' or just text) from start (lat, lon).
-    Raises TooSlow past time_limit seconds."""
+    fixed: {line index: (lat, lon)}, the course's own positions, kept (_keep); zeros: indexes of lines
+    where the mileage starts again from 0. Raises TooSlow past time_limit seconds."""
     t = time.monotonic()
     roads = StoredMap(path or map_path())
     try:
@@ -217,7 +280,65 @@ def measure(lines, start=None, path=None, time_limit=TIME_LIMIT) -> Result:
                 r.notes.insert(0, MULTI_TURN_NOTE.format(n=r.turns))
         letter, turns, followed = grade(res)
         drive_s, timed, all_timed = _time(p, res, out)
+        if fixed:
+            _keep(p, roads, out, fixed, set(zeros), t + time_limit)
+            drive_s = sum(r.leg_seconds or 0 for r in out)
+            timed = _timed_miles(out)
         return Result(out, res.path, letter, turns, followed, time.monotonic() - t, roads.cells_read,
                       drive_s, timed, all_timed)
     finally:
         roads.close()
+
+
+def warm(path=None):
+    """Read what every run shares (store._Shared, the name matcher) in this process, before a child is
+    forked for a run (in_child), so each child starts with it instead of reading it again."""
+    roads = StoredMap(path or map_path())
+    try:
+        _names_for(roads)
+    finally:
+        roads.close()
+
+
+class OutOfRoom(Exception):
+    """The run stopped before it finished: most likely the host stopped it for using too much memory."""
+
+
+def in_child(fn, *args, **kw):
+    """fn(*args, **kw) in a forked child process, its answer sent back pickled. A run reads a few hundred
+    MB of map, and Python keeps memory it has used, so every app process that ran one would stay that
+    big; in a child, it all goes when the child ends. A child stopped by the host (out of memory, say)
+    raises OutOfRoom here, where it would otherwise have taken the app process with it. Without fork
+    (Windows) or with RALLY_MAP_IN_PROCESS set, fn runs here."""
+    if not hasattr(os, "fork") or os.environ.get("RALLY_MAP_IN_PROCESS"):
+        return fn(*args, **kw)
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:                                    # the child: run, send the answer, and leave at once
+        code = 0
+        try:
+            os.close(r)
+            try:
+                out = ("ok", fn(*args, **kw))
+            except Exception as e:                  # noqa: BLE001  (sent back to be raised there)
+                out = ("error", e)
+            try:
+                data = pickle.dumps(out)
+            except Exception as e:                  # noqa: BLE001
+                data = pickle.dumps(("error", RuntimeError(f"the run's answer couldn't be sent back: {e}")))
+            with os.fdopen(w, "wb") as f:
+                f.write(data)
+        except BaseException:                       # noqa: BLE001
+            code = 1
+        finally:
+            os._exit(code)                          # no cleanup of the app's own state (its database etc.)
+    os.close(w)
+    with os.fdopen(r, "rb") as f:
+        data = f.read()
+    os.waitpid(pid, 0)
+    if not data:
+        raise OutOfRoom()
+    what, value = pickle.loads(data)
+    if what == "error":
+        raise value
+    return value

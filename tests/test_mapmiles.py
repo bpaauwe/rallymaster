@@ -288,3 +288,33 @@ def test_typical_posted_limits_fill_in(tmp_path):
     ramps.pos = {i: (i * 2000 * K, 0) for i in range(40)}
     ramps.add_way(list(range(40)), {"highway": "motorway_link", "maxspeed": "65 mph"}, 0)
     assert speeds.local_defaults(ramps.adj) == {}
+
+
+def test_the_courses_own_positions_are_kept(grid_file):
+    """A line placed or moved in the preview, then used in the editor, has its position in the course:
+    the next run keeps it there (as Move does), and measures the line after it again from it."""
+    text = "LEFT out of lot onto A St.\nSTRAIGHT at Bee Rd.\nRIGHT on Carbondale Rd.\nRIGHT on Nowhere Rd."
+    plain = drive(grid_file, text)
+    assert metres(plain) == [0, 1000, 2000, None]
+    res = mapmiles.measure(text.splitlines(), (0, -30 * K), path=grid_file,
+                           fixed={1: (1000 * K, 900 * K), 3: (2000 * K, 905 * K)})
+    assert metres(res) == [0, 1900, 3800, 4700]        # Bee Rd at its east end; Carbondale from there
+    assert [r.kept for r in res.lines] == [None, "kept", "measured again", "kept"]
+    assert res.lines[1].lat == pytest.approx(1000 * K) and res.lines[1].lon == pytest.approx(900 * K)
+    assert not res.lines[3].notes and res.lines[3].leg_seconds > 0
+    near = mapmiles.measure(text.splitlines(), (0, -30 * K), path=grid_file, fixed={2: (2000 * K, 40 * K)})
+    assert metres(near) == [0, 1000, 2000, None] and near.lines[2].kept is None     # close enough: as the map has it
+
+
+def test_a_run_in_a_child_process(grid_file):
+    import os
+    res = mapmiles.in_child(mapmiles.measure, ["LEFT out of lot onto A St.", "STRAIGHT at Bee Rd."], (0, -30 * K), path=grid_file)
+    assert metres(res) == [0, 1000]
+    with pytest.raises(mapmiles.TooSlow):
+        mapmiles.in_child(_too_slow)
+    with pytest.raises(mapmiles.OutOfRoom):              # stopped by the host (out of memory, say)
+        mapmiles.in_child(os._exit, 9)
+
+
+def _too_slow():
+    raise mapmiles.TooSlow()

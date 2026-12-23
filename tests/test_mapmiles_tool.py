@@ -353,3 +353,29 @@ def test_every_line_on_the_map_can_be_moved(app, bob):
     assert re.search(r'data-place="4"[^>]*>Move</button>', page)               # on the map: Move (or drag its pin)
     assert re.search(r'data-place="6"[^>]*>Place</button>', page)              # not on the map: Place
     assert '"section": 0' in html.unescape(page) and '"zero": false' in html.unescape(page)
+
+
+def test_lines_placed_before_stay_placed(app, bob):
+    """Place a line, use it in the editor, change some wording, and run the tool again: the line is where
+    it was put (its position is in the course now), not where the map would put it."""
+    where = f"{2000 * K:.7f},{900 * K:.7f}"
+    page = bob.post("/map-mileages", {"data": COURSE + f"| LEFT on Nowhere Rd. | | {where}\n", "kind": "drive",
+                                      "start": START}).get_data(as_text=True)
+    got = __import__("json").loads(results_of(page))
+    assert got["6"][0] == "1.80"                    # 2,900 m: Carbondale Rd, then 900 m on and "at the course&#39;s own position" in page
+    assert 'name="take" value="6"' in page
+
+
+def test_slow_steps_show_that_they_are_working(app, bob):
+    rid = make_route(bob, "Loop", COURSE, kind="drive")
+    page = bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
+    assert 'data-busy="Following the instructions on the map' in page and "busy.js" in page
+    run = bob.post("/map-mileages", {"data": COURSE, "kind": "drive", "start": START}).get_data(as_text=True)
+    assert re.search(r'id="mm-run" data-busy=', run)
+
+
+def test_a_run_the_host_stops_says_so(app, bob, monkeypatch):
+    from mapmiles import views
+    monkeypatch.setattr(views, "measure", lambda *a, **k: __import__("os")._exit(9))
+    page = bob.post("/map-mileages", {"data": COURSE, "kind": "drive", "start": START}).get_data(as_text=True)
+    assert "stopped following the course before it finished" in page
