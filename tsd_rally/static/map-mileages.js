@@ -150,6 +150,8 @@
     line = line || placing;
     const r = byLine[line], prev = before(line);
     stopPlacing();
+    note.hidden = false;
+    note.innerHTML = '<span class="busy-spin small" aria-hidden="true"></span>Measuring along the roads…';
     let where = [+ll.lat.toFixed(5), +ll.lng.toFixed(5)], mileage = null;
     const msgs = [];
     try {
@@ -197,6 +199,7 @@
     } catch (e) { msgs.push("Couldn't measure it just now."); }
     results.value = JSON.stringify(got);
     if (msgs.length) { note.hidden = false; note.textContent = msgs.join(' '); setTimeout(() => { note.hidden = true; }, 8000); }
+    else note.hidden = true;
   }
 
   // search: OpenStreetMap's Nominatim, as on the Positions page

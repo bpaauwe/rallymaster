@@ -20,7 +20,10 @@ import plans
 import routeinfo
 import tsd
 
-from . import MULTI_TURN_NOTE, TooSlow, area, available, measure
+from . import MULTI_TURN_NOTE, OutOfRoom, TooSlow, area, available, in_child, map_path, measure, warm
+
+STOPPED = ("The server stopped following the course before it finished, most likely for using too much "
+           "memory. Try again in a minute; if it keeps happening, try the course in two parts.")
 
 MULTI_TURN_START = MULTI_TURN_NOTE.split("{")[0]       # 'this line has ': only a remark, not a doubt
 
@@ -145,7 +148,11 @@ def rows_for(kind, body, lines, result):
                     "time": clock(r.leg_seconds), "mph": r.leg_mph, "seconds": r.leg_seconds,
                     "posted": (f"{min(posted)}-{max(posted)}" if min(posted) != max(posted) else f"{posted[0]}") if posted else "",
                     "posted_most": r.posted_share >= 0.5, "speed_flags": flags,
-                    "section": r.section if r.miles is not None else None, "zero": l["line"] in zeros})
+                    "section": r.section if r.miles is not None else None, "zero": l["line"] in zeros,
+                    "remark": {"kept": "at the course's own position", "measured again": "measured again from the line before",
+                               "shifted": "shifted with the line before"}.get(r.kept)})
+        if r.kept == "kept":
+            out[-1]["take"] = bool(miles or r.lat is not None)
         if r.node is not None:
             prev_line = l["line"]
     return out
@@ -241,14 +248,21 @@ def run_tool(route, f):
         return _page(route, kind, f, start, error="That start is outside the area the road map covers "
                      "(Northern California, for now).")
     texts = [(f"{l['mileage']} | " if l["mileage"] else "| ") + l["text"] for l in lines]
+    # the course's own positions (from Place or Move earlier, or a measuring drive) are kept: _keep
+    fixed = {i: tuple(l["where"]) for i, l in enumerate(lines) if l["where"]}
+    zeros = zero_lines(kind, body, lines)
+    zero_ix = [i for i, l in enumerate(lines) if l["line"] in zeros]
     try:
-        result = measure(texts, start)
+        warm()
+        result = in_child(measure, texts, start, path=map_path(), fixed=fixed, zeros=zero_ix)
     except TooSlow:
         return _page(route, kind, f, start, error="The course took too long to follow on the map. Try it in "
                      "two parts: the first half's instructions, then the rest from where the first half ends.")
+    except OutOfRoom:
+        return _page(route, kind, f, start, error=STOPPED)
     rows = rows_for(kind, body, lines, result)
     first = rows[0] if rows else None
-    if first and not first["map_where"] and not first["where"] and result.lines[0].turns == 0:
+    if first and not first["map_where"] and result.lines[0].turns == 0:
         # a first line without a turn ("Start at the park-n-ride") is where the course starts: the start pin
         first.update(map_where=[round(start[0], 5), round(start[1], 5)], take=True, remark="the start pin's position")
     return _page(route, kind, f, start, result=result, rows=rows)
@@ -319,7 +333,11 @@ def measure_point():
         within = max(SNAP_M, min(float(data.get("within") or SNAP_M), SNAP_MAX_M))
     except (TypeError, ValueError):
         within = SNAP_M
-    got = measure_to(frm, to, within=within)
+    try:
+        warm()
+        got = in_child(measure_to, frm, to, path=map_path(), within=within)
+    except OutOfRoom:
+        return {"ok": False, "error": "The server stopped measuring that before it finished: try again."}
     if got is None:
         return {"ok": False, "error": "No road near that point, or no drive to it from the line before: zoom in and "
                                       "click on the road."}

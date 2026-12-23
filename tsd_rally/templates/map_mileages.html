@@ -35,7 +35,7 @@
  <input type="hidden" name="start" id="mm-start" value="{{ '%.5f,%.5f'|format(start[0], start[1]) if start else '' }}">
  <div class="row between" style="gap:12px;flex-wrap:wrap;align-items:center">
   <div><b>Where it starts</b> <span class="muted small" id="mm-start-text">{% if start %}{{ '%.5f, %.5f'|format(start[0], start[1]) }}: drag the start pin, or click the map, to move it{% else %}Click the map at the start: the parking lot or the corner the first instruction leaves from{% endif %}</span></div>
-  <button class="{{ 'btn' if result else 'primary' }}" id="mm-run"{% if not start %} disabled{% endif %}>{{ 'Follow again from this start' if result else 'Follow the instructions' }}</button>
+  <button class="{{ 'btn' if result else 'primary' }}" id="mm-run" data-busy="Following the instructions on the map…" data-busy-more="This takes a few seconds, up to half a minute for a long course."{% if not start %} disabled{% endif %}>{{ 'Follow again from this start' if result else 'Follow the instructions' }}</button>
  </div>
  {% if not result %}<span class="small muted">Knowing the start makes the biggest difference: the map follows the first turn from there.{% if first %} The pin is on the first line's position.{% endif %}</span>{% endif %}
 </form>
@@ -80,7 +80,7 @@
    <label class="row" style="gap:8px"><input type="checkbox" name="positions" value="1" checked> Positions too (the same way){% if kind == 'tsd' %} <span class="muted small">checkpoint radius and direction are kept</span>{% endif %}</label>
    {% if driving %}<label class="row" style="gap:8px"><input type="checkbox" name="set_driving_time" value="1"{% if driving.whole %} checked{% endif %}> Set the course's Driving time to <span id="mm-drive-hm">{{ driving.hm }}</span>{% if not driving.whole %} <span class="muted small">(the parts followed only)</span>{% endif %}</label>
    <input type="hidden" name="map_driving_time" id="mm-drive-field" value="{{ driving.hm }}">{% endif %}
-   <div class="row" style="gap:8px"><button class="primary">Use these in the editor</button><a class="btn" href="{{ back }}">Cancel</a></div>
+   <div class="row" style="gap:8px"><button class="primary" data-busy="Back to the editor…">Use these in the editor</button><a class="btn" href="{{ back }}">Cancel</a></div>
    <span class="small muted">Only the ticked lines below are used. Lines with a note start unticked: tick one when the map's figure looks right. The editor shows the course with them, not yet saved; <b>Save</b> there keeps them, noted as mileages from the map.</span>
   </form>
   <section class="card mm-list" aria-label="Lines">
