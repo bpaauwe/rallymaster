@@ -1,0 +1,302 @@
+# Event registration (design)
+
+Dec 24, 2026 · Bob Paauwe · status: **decided, ready to build** (Bob's answers of Dec 24 folded in)
+
+Mock-ups: the "Event registration mockups" design canvas (10 screens), with screenshots in
+`docs/design/registration/`:
+
+- [1. Public event page](registration/1.%20Public%20event%20page.png)
+- [2. Register, car and people](registration/2.%20Register%2C%20car%20and%20people.png)
+- [3. Register, waiver and pay](registration/3.%20Register%2C%20waiver%20and%20pay.png)
+- [4. My registration](registration/4.%20My%20registration.png)
+- [5. Registration setup](registration/5.%20Registration%20setup.png)
+- [6. Registrations list](registration/6.%20Registrations%20list.png)
+- [7. Email teams](registration/7.%20Email%20teams.png)
+- [8. Check-in](registration/8.%20Check-in.png)
+- [9. Club waivers](registration/9.%20Club%20waivers.png)
+- [10. Premium RSVP](registration/10.%20Premium%20RSVP.png)
+
+## Goals
+
+Bob's requirements, in order:
+
+1. Register a **car**, with one or more people in it, some possibly under 18, who need a minor
+   liability release. A registered car becomes one of the event's **teams**.
+2. Registration is open only **between two dates**.
+3. Each event gets a **public page** with its details and the registration form, shown and active only
+   while registration is open.
+4. The form asks for at least the driver's name, email and phone. Passengers give the same, except
+   children: a yes/no and a few details. TSD events ask for a **class**.
+5. **Entry fees**, with a **CarRallys service fee** on top.
+6. **Meal choices** for events with a meal.
+7. **Electronically signed liability waivers**, which can be specific to a club.
+8. Organizers get a **list of registrations**, sortable and filterable, and can **email** selected teams
+   or all of them.
+
+Also, the process must be as easy as possible for people registering and for organizers.
+
+## Decided (Dec 24)
+
+- **No account needed to register.** The confirmation email links to a private "My registration" page
+  (a long random code in the address) to view, change or cancel. Signed-in members get the form filled
+  in, and their registrations show on My Dashboard.
+- **Waivers are signed by typing a name and ticking I agree.** Each signature is stored with the time,
+  IP address, device and the waiver's exact text, and a PDF copy is emailed to the signer. A parent or
+  guardian signs a minor release for each child.
+- **First version includes:** a car limit and a waitlist, price options (early bird, member price,
+  discount codes, extra people and meals at a price), cancelling and refunds, and check-in at the event.
+- **Payments:** Stripe Connect is recommended (see Payments). Online payment depends on a payments
+  foundation that the memberships need anyway. Everything else here can be built first, with
+  "pay at check-in" until a club has connected payments.
+- **CarRallys' fee is 12% of all money CarRallys collects** (entries and meals), taken from the club's
+  share; CarRallys pays the card fees from it. Nothing is added for the person registering. No money
+  collected, no fee. If a club charges $30 a car, the registrant pays $30, CarRallys keeps $3.60 and
+  the club gets $26.40.
+- **Refunds are full refunds** of what was paid. The card fee Stripe keeps on a refunded payment comes
+  out of the club's share.
+- **Children:** a first name and age for each child (needed for a release per child).
+- **Other adults' email is required.**
+- **Car numbers** in order of registration for now.
+- **Full registration is for clubs.** Premium members' own events get a public page and an RSVP only;
+  Free members get neither (see Plans).
+- **Member price** is the club's: members on the club's list, with the club deciding.
+- **The waitlist (48 h to take a spot) and the 20-minute hold** are fine.
+- **Contact details stay with the event** and go only when the event is deleted (see Keeping data).
+- **Pay at check-in and free events** keep full registration, with no fee, even once a club has
+  connected payments. If clubs use that to avoid the fee, it gets addressed then.
+- **Cancel, don't delete:** an event with online payments or signed releases can be cancelled but not
+  deleted.
+- **Premium RSVP** asks for name, email, people in the car and a note: no phone.
+- **Every club level** gets full registration.
+- **Refunds the club makes, after the event too, cost the club the card fee.** If CarRallys causes an
+  event to be cancelled, CarRallys refunds its whole fee and pays the card fees (a site admin refund
+  "at CarRallys' cost").
+- **No walk-up entries in registration.** CarRallys isn't at the event to take money. A club that takes
+  cars on the day does it outside registration, adding them as teams (or with self sign-up) as now.
+
+## For the person registering
+
+**Public event page** (screen 1), `/e/<slug>`:
+- The event's photo, title, type, date and check-in time, start and finish, what's included, classes,
+  and the organizers (with a contact form; their addresses aren't shown).
+- **Registration card**: open until the close date, cars left, the prices, **Register a car**, and
+  "Already registered? Find my registration", which emails the link again.
+- The card shows no CarRallys fee: the price is the price.
+- The card changes when registration is not open yet ("Email me when it opens"), full ("Join the
+  waitlist"), closed, or the event is over (results).
+- This page replaces the current announcement for events that use registration. It builds on event
+  visibility (`audience.py`): a public event, or one shared with clubs, gets the page.
+
+**The form** (screens 2–3), phone first, three steps:
+1. **Car and people:**
+   - The driver's name, email and phone.
+   - Other adults: name and email required (the email is for their release and the event emails);
+     phone as the organizer sets.
+   - "Anyone under 18?" yes/no; if yes, each child's first name and age.
+   - Class (TSD), one meal choice per person, the car (make, model, colour), an emergency contact,
+     and the organizer's own questions.
+   - The car is **held for 20 minutes** from here, so a full event can't be oversold while people type.
+2. **Waiver:**
+   - The club's release in a scroll box (full screen and PDF too).
+   - Each adult types their name and ticks; or "Email it to Casey", who signs from a link.
+   - A minor release for each child, signed by a parent or guardian chosen from the adults in the car.
+   - Releases not signed by the event can be signed at check-in.
+3. **Review and pay:**
+   - The charges line by line and a discount code. No fee is added.
+   - **Pay** goes to Stripe's hosted payment page (cards, Apple Pay, Google Pay); the entry goes to
+     the club.
+   - "Pay at check-in" appears only if the organizer allows it.
+
+**My registration** (screen 4):
+- Shows paid and release status per person, with "Send again" for an unsigned release.
+- On the day: add to calendar (.ics), directions.
+- Changes: change people, class, car or answers (charging or refunding the difference), change
+  meals, the receipt, and cancel (a full refund) until the change deadline.
+- Offers to make an account with the same email. Waitlisted cars see their place instead.
+
+**Emails:** confirmation (with the link and receipt); a release request for each adult with an email
+who hasn't signed; "a spot opened, finish within 48 hours" (waitlist); reminders a week and a day before
+(with anything unsigned or unpaid); the team's phone link before a live event.
+
+## For organizers
+
+**Registration setup** (screen 5): a Registration page on the event, in ten short sections, with a
+"Ready to open?" checklist:
+1. **When:** open and close dates and times; show the page before it opens.
+2. **Cars:** the most cars; when full, a waitlist or closed; how long a freed spot is offered (48 h);
+   car numbers in order of registration or set by hand.
+3. **Who's in the car:** the most people; under 18 allowed (with the minor release) or not; which
+   details are required for the driver and other adults.
+4. **Classes:** which of the club's classes are offered (TSD and any event with classes).
+5. **Prices and payment:**
+   - Entry per car and how many people it covers; each extra adult; each child.
+   - Early-bird price and date; club member discount; late price.
+   - Discount codes (amount or the whole entry, with a use limit).
+   - Where the money goes (the club's connected Stripe account), CarRallys' 12%, and whether to
+     allow pay at check-in (the club takes that money itself).
+6. **Meals:** one or more meals, each with choices, prices, who they're for (anyone or under 18), and
+   an optional limit per choice; a choice per person or a count per car.
+7. **Waivers:** the participant and minor releases (the club's, chosen from screen 9); every adult or
+   the driver only; signing at check-in allowed.
+8. **Questions:** car, emergency contact, T-shirt sizes, and the organizer's own (text, choice,
+   yes/no).
+9. **Changes and cancelling:** the deadline for teams to change or cancel themselves, with a full
+   refund. After it, the organizer refunds any amount by hand.
+10. **Emails:** a note added to the confirmation; reminders; email the organizers about each
+    registration.
+
+**Registrations list** (screen 6):
+- **Totals:** cars against the limit, waitlist, people (and children), money paid and due at check-in,
+  releases missing, and meal counts for the caterer.
+- **Filters:** search, status (registered, waitlist, cancelled), not paid, releases missing, with
+  minors, class. **Columns** adds phone, car, emergency contact and each question. Every column sorts.
+- **Bulk actions:** email selected or all, set class, mark paid, send release reminders.
+- **Other actions:** add a car by hand, download CSV, settings, close now or reopen.
+- **A car's page** has everything: answers, the receipt and payments, signed releases as PDFs, change
+  or move to the waitlist, set the car number, refund, cancel.
+
+**Email teams** (screen 7):
+- **To:** selected cars, all, the waitlist, not paid, releases missing or a class; everyone in each car
+  with an email, or drivers only.
+- **Message:** subject and message with fill-ins ({first name}, {car number}, {class},
+  {registration link}, {unsigned releases}), a test to yourself, and a copy.
+- Sent from CarRallys with replies to the event's contact; kept on the event's Messages list.
+
+**Check-in** (screen 8):
+- For organizers and helpers on a phone; works without signal like the stop editors.
+- Search or filter (not in, needs something, in); each car shows paid and release status.
+- "Casey signs on this phone", mark paid (pay at check-in), change class, and **Check in** (gives the
+  car its phone code).
+- No walk-up entries: cars entering on the day are added as teams, or use self sign-up, as now.
+
+**Club waivers** (screen 9):
+- The club's releases (participant, minor, optional others such as photo consent), each with its
+  versions and signature count; downloads of every signature.
+- **Editing:** text (the route sheets' markup) or an uploaded PDF, with fill-ins; who signs (each adult,
+  or a parent or guardian for each child); the signer's relationship to the child.
+- Saving makes a new version: everyone who signed keeps the words they signed.
+- CarRallys provides no legal text; the page says to have the club's insurer or lawyer check it.
+
+## Payments
+
+**Recommended: Stripe Connect.**
+- **Clubs:** each club connects a Stripe account from its club page (Stripe's own short onboarding
+  form). Payments go to the club, CarRallys' fee is taken off as an application fee, and the club is
+  paid by ACH to its bank.
+- **One account for everything:** the same Stripe account takes Premium and club plan subscriptions
+  (Stripe Billing).
+- **Square** works too, through each club's own Square account (OAuth and an app fee), but every club
+  needs a Square account and the fee has limits on small payments.
+- **Venmo:** neither pays clubs by Venmo.
+
+**How the money moves** (Stripe destination charges):
+- The registrant pays the total. Each payment carries an application fee of 12% for CarRallys; the
+  rest goes to the club's Stripe balance and on to its bank.
+- With destination charges, Stripe takes its card fee from the platform, so CarRallys pays it out of
+  its 12%. Online US card rate: 2.9% + 30¢, so on an $82 payment CarRallys keeps $9.84 and pays about
+  $2.68.
+- **Refunds:** the registrant gets back everything they paid. Stripe doesn't return its card fee on a
+  refund, so CarRallys hands back its 12% less that card fee, and the club's share pays the rest.
+  CarRallys neither gains nor loses on a refunded payment, and the club is out the card fee only.
+  (Stripe can refund part of an application fee, which is what this needs.)
+- A part refund (a person or a meal taken off) works the same way, in proportion.
+
+**Payment states:** unpaid, paid, at check-in, refunded, part refunded, waived (a 100% code).
+Webhooks record each charge and refund.
+
+**Before online payment:** an event's fee is "pay at check-in" (or free), and organizers mark cars
+paid. Online payment switches on per club once it has connected.
+
+## Data model (proposed)
+
+New tables (SQLite, in `db.py`):
+
+| Table | Holds |
+| --- | --- |
+| `event_registration` | One row per event: dates, car limit, waitlist rules, numbering, people limits, minors, required fields, classes offered, prices (JSON, in cents), pay at check-in, waiver and minor waiver ids, signing rules, change deadline, refund rule, confirmation note, reminders, the public slug |
+| `registrations` | One per car: event, secret code (the email link), status (`held`, `registered`, `waitlist`, `offered`, `cancelled`), held or offered until, team id, class id, car, emergency contact, answers (JSON), discount code, amount due and paid, pay status, account (if signed in), checked in at, timestamps |
+| `registrants` | One per person: registration, role (`driver`, `adult`, `child`), name, email, phone, age (children), position, account (if one) |
+| `meals`, `meal_choices`, `meal_orders` | Meals per event; choices with price, who for, limit; one order per person (or a count per car) |
+| `discount_codes` | Event, code, amount or whole entry, use limit, note |
+| `reg_questions` | Event, kind, label, choices, required, position (answers in `registrations.answers`) |
+| `waivers`, `waiver_versions` | Per club; versions keep the text (or PDF) and who saved it |
+| `signatures` | Waiver version, registration, signer (registrant), for (a child), typed name, relationship, signed at, IP, device, a hash of the text, the PDF |
+| `payments` | Registration, provider, provider id, amount, CarRallys fee, kind (charge, refund), status, time |
+| `event_messages`, `message_recipients` | What was sent, to whom, by whom |
+| `clubs` (new columns) | `stripe_account_id`, payments status |
+
+**Teams:** a registered car creates its team (name = the driver's name, driver and navigator filled in,
+class, car number when given), so the board, printing, timing and results work unchanged. Cancelling
+removes the team; the waitlist has no team. Self sign-up by event code stays for events without
+registration.
+
+## Plans and permissions
+
+**By plan** (Bob, Dec 24). What an event gets follows **whose event it is**: a club event gets the
+club's features, whoever organizes it; a personal event gets its owner's plan.
+
+| | Free | Premium (own events) | Club events |
+| --- | --- | --- | --- |
+| Public event page | No | Yes | Yes |
+| Taking names | No | RSVP: name, email, people in the car, a note; open and close dates; a car limit | Full registration |
+| Each RSVP or registration becomes a team | | Yes | Yes |
+| Fees, discount codes, member price | | No | Yes (once the club connects payments) |
+| Meals, waivers, classes, own questions | | No | Yes |
+| Emailing teams | | No (confirmation and reminder emails only) | Yes |
+| Waitlist, check-in | | No | Yes |
+
+**Changes to existing rules this needs:**
+- **Self sign-up and announcements:** a Premium or club event with an event page uses it in place of
+  the announcement page; self sign-up by code stays for events without registration or RSVP.
+- **Personal events on paper (Free):** unchanged, with no public page.
+- **A Premium member who organizes a club event** gets the club's full registration there, not RSVP.
+- **A club organizer on the Free plan** (a club seat holder) gets full registration on the club's
+  events, as seats already give club features.
+- **Club levels:** every club level gets full registration.
+
+**Who can do what:**
+- **Organizers** set up and see everything. **Helpers** use check-in and see names, status and
+  emergency contacts only.
+- **Club admins** keep the club's waivers and connect payments.
+- **Teams** see only their own registration (by link or account).
+- **Member price:** the club decides who is a member. Club admins keep the member list (the club's
+  members on CarRallys, with an optional "member until" date) and turn member prices on per event.
+  A member is recognized when signed in, or by an email on the list.
+
+## Keeping data
+
+- No card numbers ever reach CarRallys: Stripe's payment page takes them.
+- Names, emails, phone numbers, answers and meal orders stay with the event, for as long as the
+  event exists, and go when the event is deleted.
+- **Decided:** an event with online payments or signed releases can be cancelled but not deleted, so
+  the records for refunds, disputes and the club's accounts survive. Signed releases belong to the club
+  (its insurer may need them years later): they stay on the club's Waivers page even if the event goes.
+
+## Phases (proposed)
+
+0. **Payments foundation** (its own project): the CarRallys Stripe account, plan subscriptions, clubs
+   connecting Stripe.
+1. **Setup, public page, form, confirmation and My registration**, creating teams; free or pay at
+   check-in. Premium RSVP comes with it (a subset).
+2. **Waivers:** the club's waivers and versions, signing in the form and by email link, minors, PDFs.
+3. **The registrations list, a car's page, CSV, email teams, messages, reminders.**
+4. **Car limit, holds and waitlist; prices, codes and meals.**
+5. **Online payment:** Stripe Checkout, the service fee, refunds and cancelling (needs phase 0).
+6. **Check-in on a phone**, offline.
+7. **Tutorial and screenshots.**
+
+## Open questions
+
+None left: all answered Dec 24 (see Decided).
+
+## Suggested additions (beyond the list)
+
+- The **20-minute hold**, so a nearly full event can't be oversold.
+- An **emergency contact** and the **car**, for safety and check-in.
+- **Check-in** gives the car its number and the team's phone code.
+- **Reminders** with anything unsigned or unpaid.
+- **Calendar files.**
+- **Meal counts** for the caterer.
+- **Workers' discount codes.**
+- A **contact form** instead of showing the organizers' addresses.
+- **Deleting contact details** after the event.
