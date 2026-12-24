@@ -2,8 +2,19 @@
 
 Dec 24, 2026 · Bob Paauwe · status: **decided, ready to build** (Bob's answers of Dec 24 folded in)
 
-Mock-ups: the "Event registration mockups" design canvas (9 screens). Screenshots go in
-`docs/design/registration/` once the design settles.
+Mock-ups: the "Event registration mockups" design canvas (10 screens), with screenshots in
+`docs/design/registration/`:
+
+- [1. Public event page](registration/1.%20Public%20event%20page.png)
+- [2. Register, car and people](registration/2.%20Register%2C%20car%20and%20people.png)
+- [3. Register, waiver and pay](registration/3.%20Register%2C%20waiver%20and%20pay.png)
+- [4. My registration](registration/4.%20My%20registration.png)
+- [5. Registration setup](registration/5.%20Registration%20setup.png)
+- [6. Registrations list](registration/6.%20Registrations%20list.png)
+- [7. Email teams](registration/7.%20Email%20teams.png)
+- [8. Check-in](registration/8.%20Check-in.png)
+- [9. Club waivers](registration/9.%20Club%20waivers.png)
+- [10. Premium RSVP](registration/10.%20Premium%20RSVP.png)
 
 ## Goals
 
