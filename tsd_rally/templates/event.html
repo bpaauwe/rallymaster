@@ -596,6 +596,16 @@
 
  <aside class="side stack">
   {% if can_edit %}{% include '_event_next.html' %}{% endif %}
+  {% if registration and (can_edit or registration.set) %}<section class="card stack" id="registration-card" style="gap:8px">
+   <div class="row between"><h2 style="margin:0">{{ registration.label }}</h2>
+    <span class="badge {{ 'ok' if registration.state == 'open' else 'warn' if registration.state in ('full', 'soon') else '' }}">{{ registration.state_label }}</span></div>
+   {% if registration.set %}<span>{{ registration.n }}{% if registration.limit %} of {{ registration.limit }}{% endif %} car{{ 's' if registration.n != 1 }} {{ 'on the list' if registration.mode == 'rsvp' else 'registered' }}</span>
+   <div class="row" style="gap:8px"><a class="btn small primary" href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if registration.mode == 'rsvp' else 'Registrations' }}</a>
+    {% if can_edit %}<a class="btn small" href="{{ url_for('reg.setup', eid=e.id) }}">Settings</a>{% endif %}
+    <a class="btn small" href="{{ url_for('reg.public', slug=registration.slug) }}">Public page</a></div>
+   {% else %}<span class="small muted">{{ 'A public page where people RSVP: name, email and how many are coming.' if registration.mode == 'rsvp' else 'A public page where teams register their car: people, class, car and emergency contact. Each becomes a team.' }}</span>
+   <div><a class="btn small primary" href="{{ url_for('reg.setup', eid=e.id) }}">Set up {{ registration.label|lower }}</a></div>{% endif %}
+  </section>{% endif %}
 
   <section class="card stack" style="gap:10px">
    <h2 style="margin:0">Organizers</h2>

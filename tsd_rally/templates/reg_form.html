@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}{{ "RSVP" if mode == 'rsvp' else 'Register' }}: {{ e.title }} - CarRallys{% endblock %}
+{% macro v(name) %}{{ form.get(name, '') if form else '' }}{% endmacro %}
+{% block main %}
+<div style="max-width:560px;margin:0 auto" class="stack">
+ <div>
+  <p class="small muted" style="margin:0"><a href="{{ url_for('reg.public', slug=s.slug) if not reg else url_for('reg.mine', code=reg.code) }}">{{ e.title }}</a>{% if e.event_date %} · {{ e.event_date }}{% endif %}</p>
+  <h1 style="margin:4px 0 0">{{ ('Change your RSVP' if mode == 'rsvp' else 'Change your registration') if reg else ("RSVP" if mode == 'rsvp' else 'Register a car') }}</h1>
+ </div>
+ {% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
+ {% if not reg and not g.user %}<p class="notice small" style="margin:0">Have a CarRallys account? <a href="{{ url_for('auth.login', next=request.path) }}">Sign in</a> and we'll fill this in. You don't need one.</p>{% endif %}
+ <form method="post" class="stack" style="gap:14px" id="reg-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if mode == 'rsvp' %}
+  <section class="card stack" style="gap:12px">
+   <label class="f"><span>Your name</span><input name="name" value="{{ v('name') }}" autocomplete="name" required></label>
+   <label class="f"><span>Email</span><input type="email" name="email" value="{{ v('email') }}" autocomplete="email" required></label>
+   <label class="f"><span>People in your car</span><select name="people">{% for i in range(1, s.max_people + 1) %}<option{% if v('people')|string == i|string %} selected{% endif %}>{{ i }}</option>{% endfor %}</select></label>
+   <label class="f"><span>Note to the organizer <span class="muted" style="font-weight:400">(optional)</span></span><input name="note" value="{{ v('note') }}"></label>
+  </section>
+  {% else %}
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">Driver</h2>
+   <label class="f"><span>Name</span><input name="driver_name" value="{{ v('driver_name') }}" autocomplete="name" required></label>
+   <label class="f"><span>Email</span><input type="email" name="driver_email" value="{{ v('driver_email') }}" autocomplete="email" required></label>
+   <label class="f"><span>Mobile phone</span><input type="tel" name="driver_phone" value="{{ v('driver_phone') }}" autocomplete="tel" required><span class="small muted">For the organizers on the day only.</span></label>
+  </section>
+
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">Who else is in the car?</h2>
+   <div class="stack" style="gap:10px" data-rows="adult">
+    {% for a in (adults or [{}]) %}
+    <fieldset class="reg-person stack" style="gap:10px">
+     <legend class="vh">Another adult</legend>
+     <div class="row between"><b>Adult</b><button type="button" class="link small" data-remove>Remove</button></div>
+     <label class="f"><span>Name</span><input name="adult_name" value="{{ a.name or '' }}"></label>
+     <label class="f"><span>Email</span><input type="email" name="adult_email" value="{{ a.email or '' }}"><span class="small muted">Every adult gives an email, for the event's messages.</span></label>
+     {% if s.adult_phone != 'off' %}<label class="f"><span>Mobile phone{% if s.adult_phone == 'optional' %} <span class="muted" style="font-weight:400">(optional)</span>{% endif %}</span><input type="tel" name="adult_phone" value="{{ a.phone or '' }}"></label>{% endif %}
+    </fieldset>
+    {% endfor %}
+   </div>
+   <button type="button" class="btn" data-add="adult" hidden>+ Add another adult</button>
+   <span class="small muted">Up to {{ s.max_people }} people a car, children included. Leave the adult blank if it's just you.</span>
+
+   {% if s.minors != 'no' %}
+   <fieldset style="border:0;margin:0;padding:0" class="stack" >
+    <legend style="font-weight:600;margin-bottom:8px">Anyone under 18 riding along?</legend>
+    <div class="row" style="gap:10px">
+     <label class="row" style="gap:6px"><input type="radio" name="minors" value="no"{% if v('minors') != 'yes' %} checked{% endif %}> No</label>
+     <label class="row" style="gap:6px"><input type="radio" name="minors" value="yes"{% if v('minors') == 'yes' %} checked{% endif %}> Yes</label>
+    </div>
+   </fieldset>
+   <div class="stack" style="gap:10px" data-children>
+    <div class="stack" style="gap:10px" data-rows="child">
+     {% for c in (children or [{}]) %}
+     <div class="reg-person" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end">
+      <label class="f"><span>First name</span><input name="child_name" value="{{ c.name or '' }}"></label>
+      <label class="f"><span>Age</span><input name="child_age" inputmode="numeric" value="{{ c.age if c.age is not none else '' }}"></label>
+      <button type="button" class="link small" data-remove aria-label="Remove this child">Remove</button>
+     </div>
+     {% endfor %}
+    </div>
+    <button type="button" class="btn" data-add="child" hidden>+ Another child</button>
+   </div>
+   {% endif %}
+  </section>
+
+  {% if classes %}
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">Class</h2>
+   {% for c in classes %}<label class="row" style="gap:10px"><input type="radio" name="class_id" value="{{ c.id }}"{% if v('class_id')|string == c.id|string %} checked{% endif %} required> <b>{{ c.name }}</b></label>{% endfor %}
+  </section>
+  {% endif %}
+
+  {% if s.ask_car or s.ask_emergency %}
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">A few more things</h2>
+   {% if s.ask_car %}<label class="f"><span>Car (make, model, colour)</span><input name="car" value="{{ v('car') }}" placeholder="Blue 2019 Subaru Outback"></label>{% endif %}
+   {% if s.ask_emergency %}<label class="f"><span>Emergency contact, not in the car</span><input name="emergency" value="{{ v('emergency') }}" placeholder="Name and phone number" required></label>{% endif %}
+   <label class="f"><span>Anything we should know? <span class="muted" style="font-weight:400">(optional)</span></span><input name="note" value="{{ v('note') }}"></label>
+  </section>
+  {% endif %}
+  {% endif %}
+
+  {% if s.entry and not reg %}<p class="small" style="margin:0">Entry: <b>{{ s.entry }}</b></p>{% endif %}
+  <button class="cta" style="font-size:17px;padding:13px">{{ 'Save changes' if reg else ("I'm coming" if mode == 'rsvp' else 'Register') }}</button>
+ </form>
+</div>
+<template id="tpl-adult"><fieldset class="reg-person stack" style="gap:10px"><legend class="vh">Another adult</legend>
+ <div class="row between"><b>Adult</b><button type="button" class="link small" data-remove>Remove</button></div>
+ <label class="f"><span>Name</span><input name="adult_name"></label>
+ <label class="f"><span>Email</span><input type="email" name="adult_email"></label>
+ {% if mode != 'rsvp' and s.adult_phone != 'off' %}<label class="f"><span>Mobile phone{% if s.adult_phone == 'optional' %} <span class="muted" style="font-weight:400">(optional)</span>{% endif %}</span><input type="tel" name="adult_phone"></label>{% endif %}
+</fieldset></template>
+<template id="tpl-child"><div class="reg-person" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end">
+ <label class="f"><span>First name</span><input name="child_name"></label>
+ <label class="f"><span>Age</span><input name="child_age" inputmode="numeric"></label>
+ <button type="button" class="link small" data-remove aria-label="Remove this child">Remove</button>
+</div></template>
+<script src="{{ url_for('static', filename='registration.js') }}" data-max="{{ s.max_people }}"></script>
+{% endblock %}

@@ -21,6 +21,7 @@ Settings come from environment variables:
   RALLY_ADMIN_PASSWORD  its password, used only to create it if it doesn't exist yet
   RALLY_ADMIN_NAME      its display name when it is created (default "Site admin")
   RALLY_PUBLIC_URL      the https address printed in QR codes, e.g. https://example.com/rally
+  RALLY_TIMEZONE        the clubs' time zone, for registration dates (default America/Los_Angeles)
                         (blank: the address each request came in on)
   RALLY_TRUST_PROXY (0) 1 only if exactly one proxy in front of the app sets X-Forwarded-For
                         (the sign-in throttle counts failures per address)
@@ -100,7 +101,7 @@ def create_app(config=None):
         MAIL_SHARE_REPLY_TO=env("RALLY_MAIL_SHARE_REPLY_TO", "0") == "1",
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
-        PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
+        PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TIMEZONE=env("RALLY_TIMEZONE", "America/Los_Angeles"), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
         PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""), PHOTO_DIR=env("RALLY_PHOTOS", ""), PROOF_DIR=env("RALLY_PROOF", ""),
         ROUTE_PHOTO_DIR=env("RALLY_ROUTE_PHOTOS", ""), ROAD_MAP=env("RALLY_ROAD_MAP", ""),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
@@ -203,6 +204,8 @@ def create_app(config=None):
     import plans as _plans
     import seats as _seats
     app.register_blueprint(checkout.bp)
+    import registration
+    app.register_blueprint(registration.bp)
     import mapmiles.views
     app.register_blueprint(mapmiles.views.bp)
     app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,

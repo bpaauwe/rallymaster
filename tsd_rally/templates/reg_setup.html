@@ -1,0 +1,98 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}{{ 'RSVP' if mode == 'rsvp' else 'Registration' }}: {{ e.title }} - CarRallys{% endblock %}
+{% macro v(name, default='') %}{% if form %}{{ form.get(name, '') }}{% else %}{{ default if default is not none else '' }}{% endif %}{% endmacro %}
+{% macro on(name, current) %}{% if form %}{% if form.get(name) %} checked{% endif %}{% elif current %} checked{% endif %}{% endmacro %}
+{% block main %}
+<p class="small muted" style="margin:0"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / {{ 'RSVP' if mode == 'rsvp' else 'Registration' }}</p>
+<div class="row between" style="margin:6px 0 16px">
+ <div class="row" style="gap:12px"><h1 style="margin:0">{{ 'RSVP' if mode == 'rsvp' else 'Registration' }}</h1>
+  {% if s %}<span class="badge {{ 'ok' if st == 'open' else 'warn' }}">{{ STATES[st] }}</span>{% endif %}</div>
+ {% if s %}<div class="row" style="gap:8px"><a class="btn" href="{{ url_for('reg.public', slug=s.slug) }}">{{ 'Public page' if st != 'off' else 'Preview the public page' }}</a>
+  <a class="btn primary" href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }} ({{ n }})</a></div>{% endif %}
+</div>
+{% if not mode %}
+<section class="card stack" style="max-width:720px">
+ <p style="margin:0">Registration is for club events, and a Premium member's own events can take RSVPs. This is a Free member's own event: <a href="{{ url_for('checkout.checkout', plan='premium') }}">upgrade to Premium</a> for RSVPs, or run it as a club's event for full registration.</p>
+</section>
+{% else %}
+{% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
+<form method="post" class="cols">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <div class="main stack" style="gap:16px">
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">1. When</h2>
+   <label class="row" style="gap:8px"><input type="checkbox" name="enabled" value="1"{{ on('enabled', s and s.enabled) }}> <b>Take {{ 'RSVPs' if mode == 'rsvp' else 'registrations' }}</b> <span class="small muted">The public page goes up once the event is Open{% if event_status == 'draft' %} (it's a draft now){% endif %}.</span></label>
+   <div class="grid4">
+    <label class="f"><span>Opens</span><input type="date" name="opens_date" value="{{ v('opens_date', s.opens_at[:10] if s and s.opens_at else '') }}"></label>
+    <label class="f"><span>at</span><input name="opens_time" value="{{ v('opens_time', s.opens_at[11:] if s and s.opens_at else '9:00') }}"></label>
+    <label class="f"><span>Closes</span><input type="date" name="closes_date" value="{{ v('closes_date', s.closes_at[:10] if s and s.closes_at else '') }}"></label>
+    <label class="f"><span>at</span><input name="closes_time" value="{{ v('closes_time', s.closes_at[11:] if s and s.closes_at else '23:59') }}"></label>
+   </div>
+   <span class="small muted">Blank: open as soon as it's turned on, and until the event goes active. Times are Pacific.</span>
+   <label class="row" style="gap:8px"><input type="checkbox" name="show_before" value="1"{{ on('show_before', not s or s.show_before) }}> Show the public page before it opens</label>
+  </section>
+
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">2. Cars{% if mode == 'full' %} and people{% endif %}</h2>
+   <div class="grid3">
+    <label class="f"><span>Most cars</span><input name="car_limit" inputmode="numeric" value="{{ v('car_limit', s.car_limit if s and s.car_limit else '') }}" placeholder="No limit"></label>
+    <label class="f"><span>Most people a car</span><input name="max_people" inputmode="numeric" value="{{ v('max_people', s.max_people if s else 4) }}"></label>
+    {% if mode == 'full' %}<label class="f"><span>Under 18</span><select name="minors"><option value="allowed">Allowed</option><option value="no"{% if (form and form.get('minors') == 'no') or (not form and s and s.minors == 'no') %} selected{% endif %}>Not allowed</option></select></label>{% endif %}
+   </div>
+   {% if mode == 'full' %}
+   <label class="f" style="max-width:360px"><span>Other adults' phone</span><select name="adult_phone">
+    {% set ap = form.get('adult_phone') if form else (s.adult_phone if s else 'optional') %}
+    <option value="optional"{% if ap == 'optional' %} selected{% endif %}>Optional</option><option value="required"{% if ap == 'required' %} selected{% endif %}>Required</option><option value="off"{% if ap == 'off' %} selected{% endif %}>Don't ask</option></select></label>
+   <span class="small muted">The driver gives a name, email and mobile phone; other adults a name and email; children a first name and age. Cars are numbered in order of registration.</span>
+   {% endif %}
+  </section>
+
+  {% if mode == 'full' %}
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">3. Classes</h2>
+   {% if classes %}<span class="small muted">The club's classes. Teams choose one; untick any this event doesn't offer.</span>
+   <div class="row">{% for c in classes %}<label class="row" style="gap:6px"><input type="checkbox" name="class" value="{{ c.id }}"{% if not chosen or c.id in chosen %} checked{% endif %}> {{ c.name }}</label>{% endfor %}</div>
+   {% else %}<span class="small muted">The club has no classes, so teams aren't asked for one. Club admins set them on the club's page.</span>{% endif %}
+  </section>
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">4. Questions</h2>
+   <label class="row" style="gap:8px"><input type="checkbox" name="ask_car" value="1"{{ on('ask_car', not s or s.ask_car) }}> The car (make, model, colour)</label>
+   <label class="row" style="gap:8px"><input type="checkbox" name="ask_emergency" value="1"{{ on('ask_emergency', not s or s.ask_emergency) }}> An emergency contact who isn't in the car (required)</label>
+  </section>
+  {% endif %}
+
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">{{ '3' if mode == 'rsvp' else '5' }}. The public page</h2>
+   <label class="f"><span>About this event</span><textarea name="about" rows="5" placeholder="What it is, who it's for, what's included, what to bring">{{ v('about', s.about if s else (e.announcement or '')) }}</textarea></label>
+   {% if mode == 'full' %}<label class="f"><span>Entry <span class="muted" style="font-weight:400">(shown on the page)</span></span><input name="entry" value="{{ v('entry', s.entry if s else '') }}" placeholder="$45 a car, paid at check-in"><span class="small muted">Paying online comes later; for now teams pay the club at check-in.</span></label>{% endif %}
+  </section>
+
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">{{ '4' if mode == 'rsvp' else '6' }}. Changes and emails</h2>
+   <div class="grid4">
+    <label class="f"><span>Change or cancel until</span><input type="date" name="change_date" value="{{ v('change_date', s.change_until[:10] if s and s.change_until else '') }}"></label>
+    <label class="f"><span>at</span><input name="change_time" value="{{ v('change_time', s.change_until[11:] if s and s.change_until else '23:59') }}"></label>
+   </div>
+   <span class="small muted">Until then teams change or cancel their own registration. Blank: until registration closes.</span>
+   <label class="f"><span>Added to the confirmation email</span><input name="confirm_note" value="{{ v('confirm_note', s.confirm_note if s else '') }}" placeholder="Bring a pencil and a charged phone."></label>
+   <label class="row" style="gap:8px"><input type="checkbox" name="notify_organizers" value="1"{{ on('notify_organizers', not s or s.notify_organizers) }}> Email the organizers about each {{ 'RSVP' if mode == 'rsvp' else 'registration' }} and cancellation</label>
+  </section>
+ </div>
+
+ <aside class="side stack" style="gap:16px">
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">Save</h2>
+   <button class="cta">Save</button>
+   {% if s %}<div class="small" style="border-top:1px solid var(--line);padding-top:10px"><b>Public page</b><br><code style="font-size:13px;word-break:break-all">{{ url }}</code><br>
+    <button type="button" class="link small" data-copy="{{ url }}">Copy link</button></div>{% endif %}
+   <span class="small muted">{% if mode == 'rsvp' %}Each RSVP becomes a team, so drive mode and the print list work as now. Fees, meals, waivers and emailing everyone come with club events.{% else %}Each registration becomes one of the event's teams. Waivers, fees, meals, the waitlist and emailing teams come next.{% endif %}</span>
+  </section>
+ </aside>
+</form>
+{% endif %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch (e) { /* the link is shown */ }
+}));
+</script>
+{% endblock %}

@@ -505,7 +505,8 @@ def event(eid):
         route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
         own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
         source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,
-        results=_results_summary(e, route) if lv and st == "closed" else None)
+        results=_results_summary(e, route) if lv and st == "closed" else None,
+        registration=__import__("registration").setup_summary(e))
 
 
 def _uncancel_to(e):
@@ -819,7 +820,11 @@ def public_event(e):
                          "printable": k in SHEET_KINDS or (k == "cover" and not d["document_id"])})
     full = db.one("SELECT * FROM routes WHERE id = ?", route["id"])
     course = db.one("SELECT * FROM routes WHERE id = ?", full["copied_from_id"]) if full["event_id"] else full
+    import registration
+    rs = registration.settings(e["id"])
+    reg_link = url_for("reg.public", slug=rs["slug"]) if rs and registration.page_visible(e, rs) else None
     return render_template("event_public.html", e=e, club=None if club["personal_user_id"] else club, route=route,
+                           reg_link=reg_link,
                            level=level, docs=docs, kind_label=route_kinds.label(route["kind"]),
                            pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
                            course=course if course is not None and perms.can_view_route(course, g.user) else None,

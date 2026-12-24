@@ -272,6 +272,33 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
   the records for refunds, disputes and the club's accounts survive. Signed releases belong to the club
   (its insurer may need them years later): they stay on the club's Waivers page even if the event goes.
 
+## Built
+
+**Phase 1** (branch `registration`, Dec 24, 2026): `registration.py`, templates `reg_*.html`,
+`static/registration.js`, `tests/test_registration.py`.
+- **Settings** at `/events/<id>/registration` (organizers): take registrations, open and close dates and
+  times (the clubs' time zone, `RALLY_TIMEZONE`, default America/Los_Angeles), show the page before it
+  opens, the most cars, the most people a car, under 18 allowed or not, other adults' phone, the classes
+  offered, the car and emergency contact questions, the public page's words and the entry fee as text,
+  the change deadline, a note for the confirmation, and emails to organizers.
+- **The public page** `/e/<slug>`, up while the event is open (or later) and registration is on; the
+  card shows not open yet, open (cars left), full, closed or over. Organizers can preview it. The
+  audience's event page links to it.
+- **The form** `/e/<slug>/register`: no account needed (a signed-in member's name and email are filled
+  in). One registration per driver email: a second try emails the link again.
+- **Each registration becomes a team**, numbered in order (`teams.source = 'registration'`). A live
+  event's number of cars follows its teams; a printed event's grows to the highest car number.
+- **My registration** `/r/<code>`: change (people, class, car, answers) or cancel until the deadline;
+  cancelling takes the team off. "Find my registration" emails the link again, to the driver or another
+  adult in the car.
+- **The organizers' list** `/events/<id>/registrations`: totals, registered / cancelled / all, a CSV, and
+  cancel a car. A Registration card on the event page.
+- **Premium RSVP**: a Premium member's own event gets the same pages in RSVP form (name, email, people
+  in the car, a note).
+- Not yet: the organizer's own questions, waivers (phase 2), filters, bulk email and a car's page
+  (phase 3), the waitlist, holds, prices and meals (phase 4), online payment (phase 5), check-in
+  (phase 6).
+
 ## Phases (proposed)
 
 0. **Payments foundation** (its own project): the CarRallys Stripe account, plan subscriptions, clubs

@@ -859,3 +859,6 @@ a.hw-card:hover{border-color:var(--accent-line);box-shadow:var(--shadow-2)} .hw-
 .busy-spin.small{flex-basis:14px;width:14px;height:14px;border-width:2px;display:inline-block;vertical-align:-2px;margin-right:6px}
 @keyframes busy-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.busy-spin{animation-duration:2.4s}}
+
+/* Registration form (templates/reg_form.html): each other adult in a box of its own */
+fieldset.reg-person{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:0;min-width:0}

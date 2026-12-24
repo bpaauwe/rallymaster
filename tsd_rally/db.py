@@ -628,6 +628,8 @@ def init(app):
         course.migrate(con)             # after anything that rewrites version text
         import audience
         audience.migrate(con)
+        import registration
+        registration.migrate(con)
         con.commit()
         close()
 
