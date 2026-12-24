@@ -1,6 +1,6 @@
 # Event registration (design)
 
-Dec 24, 2026 · Bob Paauwe · status: **draft, for discussion**
+Dec 24, 2026 · Bob Paauwe · status: **draft, for discussion** (Bob's answers of Dec 24 folded in)
 
 Mock-ups: the "Event registration mockups" design canvas (9 screens). Screenshots go in
 `docs/design/registration/` once the design settles.
@@ -37,6 +37,22 @@ Also, the process must be as easy as possible for people registering and for org
 - **Payments:** Stripe Connect is recommended (see Payments). Online payment depends on a payments
   foundation that the memberships need anyway. Everything else here can be built first, with
   "pay at check-in" until a club has connected payments.
+- **CarRallys' fee is 12% of all money CarRallys collects** (entries and meals), taken from the club's
+  share; CarRallys pays the card fees from it. Nothing is added for the person registering. No money
+  collected, no fee. If a club charges $30 a car, the registrant pays $30, CarRallys keeps $3.60 and
+  the club gets $26.40.
+- **Refunds are full refunds** of what was paid. The card fee Stripe keeps on a refunded payment comes
+  out of the club's share.
+- **Children:** a first name and age for each child (needed for a release per child).
+- **Other adults' email is required.**
+- **Car numbers** in order of registration for now.
+- **Full registration is for clubs.** Premium members' own events get a public page and an RSVP only;
+  Free members get neither (see Plans).
+- **Member price** is the club's: members on the club's list, with the club deciding.
+- **The waitlist (48 h to take a spot) and the 20-minute hold** are fine.
+- **Contact details stay with the event** and go only when the event is deleted (see Keeping data).
+- **No walk-up entries in registration.** CarRallys isn't at the event to take money. A club that takes
+  cars on the day does it outside registration, adding them as teams (or with self sign-up) as now.
 
 ## For the person registering
 
@@ -45,6 +61,7 @@ Also, the process must be as easy as possible for people registering and for org
   and the organizers (with a contact form; their addresses aren't shown).
 - **Registration card**: open until the close date, cars left, the prices, **Register a car**, and
   "Already registered? Find my registration", which emails the link again.
+- The card shows no CarRallys fee: the price is the price.
 - The card changes when registration is not open yet ("Email me when it opens"), full ("Join the
   waitlist"), closed, or the event is over (results).
 - This page replaces the current announcement for events that use registration. It builds on event
@@ -53,8 +70,8 @@ Also, the process must be as easy as possible for people registering and for org
 **The form** (screens 2–3), phone first, three steps:
 1. **Car and people:**
    - The driver's name, email and phone.
-   - Other adults: name required, email and phone as the organizer sets. An email lets that person
-     sign the release on their own phone.
+   - Other adults: name and email required (the email is for their release and the event emails);
+     phone as the organizer sets.
    - "Anyone under 18?" yes/no; if yes, each child's first name and age.
    - Class (TSD), one meal choice per person, the car (make, model, colour), an emergency contact,
      and the organizer's own questions.
@@ -65,7 +82,7 @@ Also, the process must be as easy as possible for people registering and for org
    - A minor release for each child, signed by a parent or guardian chosen from the adults in the car.
    - Releases not signed by the event can be signed at check-in.
 3. **Review and pay:**
-   - The charges line by line, a discount code, and the CarRallys service fee.
+   - The charges line by line and a discount code. No fee is added.
    - **Pay** goes to Stripe's hosted payment page (cards, Apple Pay, Google Pay); the entry goes to
      the club.
    - "Pay at check-in" appears only if the organizer allows it.
@@ -74,7 +91,7 @@ Also, the process must be as easy as possible for people registering and for org
 - Shows paid and release status per person, with "Send again" for an unsigned release.
 - On the day: add to calendar (.ics), directions.
 - Changes: change people, class, car or answers (charging or refunding the difference), change
-  meals, the receipt, and cancel (refund by the event's rule) until the change deadline.
+  meals, the receipt, and cancel (a full refund) until the change deadline.
 - Offers to make an account with the same email. Waitlisted cars see their place instead.
 
 **Emails:** confirmation (with the link and receipt); a release request for each adult with an email
@@ -95,16 +112,16 @@ who hasn't signed; "a spot opened, finish within 48 hours" (waitlist); reminders
    - Entry per car and how many people it covers; each extra adult; each child.
    - Early-bird price and date; club member discount; late price.
    - Discount codes (amount or the whole entry, with a use limit).
-   - Where the money goes (the club's connected Stripe account), the service fee, and whether to
-     allow pay at check-in.
+   - Where the money goes (the club's connected Stripe account), CarRallys' 12%, and whether to
+     allow pay at check-in (the club takes that money itself).
 6. **Meals:** one or more meals, each with choices, prices, who they're for (anyone or under 18), and
    an optional limit per choice; a choice per person or a count per car.
 7. **Waivers:** the participant and minor releases (the club's, chosen from screen 9); every adult or
    the driver only; signing at check-in allowed.
 8. **Questions:** car, emergency contact, T-shirt sizes, and the organizer's own (text, choice,
    yes/no).
-9. **Changes and cancelling:** the deadline, and the refund rule (everything but the service fee,
-   half, none). After it, the organizer refunds by hand.
+9. **Changes and cancelling:** the deadline for teams to change or cancel themselves, with a full
+   refund. After it, the organizer refunds any amount by hand.
 10. **Emails:** a note added to the confirmation; reminders; email the organizers about each
     registration.
 
@@ -128,8 +145,9 @@ who hasn't signed; "a spot opened, finish within 48 hours" (waitlist); reminders
 **Check-in** (screen 8):
 - For organizers and helpers on a phone; works without signal like the stop editors.
 - Search or filter (not in, needs something, in); each car shows paid and release status.
-- "Casey signs on this phone", take payment (mark paid), change class, **Check in** (gives the car its
-  number, if not yet set, and its phone code), and **walk-up entry** with the same form.
+- "Casey signs on this phone", mark paid (pay at check-in), change class, and **Check in** (gives the
+  car its phone code).
+- No walk-up entries: cars entering on the day are added as teams, or use self sign-up, as now.
 
 **Club waivers** (screen 9):
 - The club's releases (participant, minor, optional others such as photo consent), each with its
@@ -151,8 +169,20 @@ who hasn't signed; "a spot opened, finish within 48 hours" (waitlist); reminders
   needs a Square account and the fee has limits on small payments.
 - **Venmo:** neither pays clubs by Venmo.
 
+**How the money moves** (Stripe destination charges):
+- The registrant pays the total. Each payment carries an application fee of 12% for CarRallys; the
+  rest goes to the club's Stripe balance and on to its bank.
+- With destination charges, Stripe takes its card fee from the platform, so CarRallys pays it out of
+  its 12%. Online US card rate: 2.9% + 30¢, so on an $82 payment CarRallys keeps $9.84 and pays about
+  $2.68.
+- **Refunds:** the registrant gets back everything they paid. Stripe doesn't return its card fee on a
+  refund, so CarRallys hands back its 12% less that card fee, and the club's share pays the rest.
+  CarRallys neither gains nor loses on a refunded payment, and the club is out the card fee only.
+  (Stripe can refund part of an application fee, which is what this needs.)
+- A part refund (a person or a meal taken off) works the same way, in proportion.
+
 **Payment states:** unpaid, paid, at check-in, refunded, part refunded, waived (a 100% code).
-CarRallys' fee is refunded or not per the event's rule. Webhooks record each charge and refund.
+Webhooks record each charge and refund.
 
 **Before online payment:** an event's fee is "pay at check-in" (or free), and organizers mark cars
 paid. Online payment switches on per club once it has connected.
@@ -182,55 +212,81 @@ registration.
 
 ## Plans and permissions
 
+**By plan** (Bob, Dec 24). What an event gets follows **whose event it is**: a club event gets the
+club's features, whoever organizes it; a personal event gets its owner's plan.
+
+| | Free | Premium (own events) | Club events |
+| --- | --- | --- | --- |
+| Public event page | No | Yes | Yes |
+| Taking names | No | RSVP: name, email, people in the car, a note; open and close dates; a car limit | Full registration |
+| Each RSVP or registration becomes a team | | Yes | Yes |
+| Fees, discount codes, member price | | No | Yes (once the club connects payments) |
+| Meals, waivers, classes, own questions | | No | Yes |
+| Emailing teams | | No (confirmation and reminder emails only) | Yes |
+| Waitlist, check-in | | No | Yes |
+
+**Changes to existing rules this needs:**
+- **Self sign-up and announcements:** a Premium or club event with an event page uses it in place of
+  the announcement page; self sign-up by code stays for events without registration or RSVP.
+- **Personal events on paper (Free):** unchanged, with no public page.
+- **A Premium member who organizes a club event** gets the club's full registration there, not RSVP.
+- **A club organizer on the Free plan** (a club seat holder) gets full registration on the club's
+  events, as seats already give club features.
+- **Club levels:** whether every club level gets registration, or only some, is for the plan levels
+  doc (`claude/Plan levels (draft).md`).
+
+**Who can do what:**
 - **Organizers** set up and see everything. **Helpers** use check-in and see names, status and
   emergency contacts only.
 - **Club admins** keep the club's waivers and connect payments.
 - **Teams** see only their own registration (by link or account).
-- **Plans:** proposed, registration for club events and Premium members' events, with fees only
-  where a club has connected payments. To decide.
-- **Privacy:** phone numbers and emergency contacts are deleted (or hidden) a set time after the event;
-  signatures are kept per the club's retention (7 years by default).
+- **Member price:** the club decides who is a member. Club admins keep the member list (the club's
+  members on CarRallys, with an optional "member until" date) and turn member prices on per event.
+  A member is recognized when signed in, or by an email on the list.
+
+## Keeping data
+
+- No card numbers ever reach CarRallys: Stripe's payment page takes them.
+- Names, emails, phone numbers, answers and meal orders stay with the event, for as long as the
+  event exists, and go when the event is deleted.
+- **Proposed:** an event with online payments or signed releases can be cancelled but not deleted, so
+  the records for refunds, disputes and the club's accounts survive. Signed releases belong to the club
+  (its insurer may need them years later): they stay on the club's Waivers page even if the event goes.
 
 ## Phases (proposed)
 
 0. **Payments foundation** (its own project): the CarRallys Stripe account, plan subscriptions, clubs
    connecting Stripe.
 1. **Setup, public page, form, confirmation and My registration**, creating teams; free or pay at
-   check-in.
+   check-in. Premium RSVP comes with it (a subset).
 2. **Waivers:** the club's waivers and versions, signing in the form and by email link, minors, PDFs.
 3. **The registrations list, a car's page, CSV, email teams, messages, reminders.**
 4. **Car limit, holds and waitlist; prices, codes and meals.**
 5. **Online payment:** Stripe Checkout, the service fee, refunds and cancelling (needs phase 0).
-6. **Check-in on a phone**, offline, with walk-up entries.
+6. **Check-in on a phone**, offline.
 7. **Tutorial and screenshots.**
 
 ## Open questions
 
-1. **Service fee:** a flat amount per car or a percentage? How much? Added for the registrant
-   (as mocked up) or taken from the club's share? Charged on free events or pay at check-in? Who pays
-   the card fees (mocked up: the club, from its share)?
-2. **Plans:** which plans can use registration, and can a Free member's personal event take free
-   registrations?
-3. **Car numbers:** in order of registration (mocked up as an option), or always at check-in?
-4. **Other adults:** is email optional (as mocked up) or required? It's needed for them to sign on their
-   own phone.
-5. **Children:** a first name and age for each child is needed to sign a release per child. OK, rather
-   than only a yes/no?
-6. **Member price:** does "club member" mean an active member of the club on CarRallys? Many clubs'
-   lists aren't on CarRallys yet.
-7. **Refunds:** does the default rule (everything but the service fee) suit? Stripe keeps its card fee
-   on a refund, so the club pays that.
-8. **Waitlist and holds:** 48 hours to take a spot, and a 20-minute hold while registering?
-9. **Retention:** how long to keep signatures (7 years proposed) and contact details (a year after the
-   event)?
-10. **Walk-ups:** pay on the day by card too (Stripe on the organizer's phone), or cash only for now?
+Answered Dec 24: the fee (12% of money collected, from the club's share), children's details, other
+adults' email, car numbers, plans, member price, refunds, waitlist and hold times, keeping data,
+walk-ups. Still open:
+
+1. **Pay at check-in:** that money doesn't go through CarRallys, so it carries no fee. Should clubs be
+   able to offer it once they have connected payments, or only until then? (Otherwise every club could
+   choose it to avoid the fee.)
+2. **Deleting events:** may an event with online payments or signed releases be deleted (taking the
+   records with it), or only cancelled, as proposed?
+3. **Premium RSVP:** is a car limit and a public page all it needs? Should it ask for a phone number?
+4. **Club levels:** do all club levels get full registration?
+5. **Fee on refunds after the event:** if an organizer refunds by hand after the event (a cancelled
+   event, say), the same rule (club pays the card fee) applies. Fine?
 
 ## Suggested additions (beyond the list)
 
 - The **20-minute hold**, so a nearly full event can't be oversold.
 - An **emergency contact** and the **car**, for safety and check-in.
 - **Check-in** gives the car its number and the team's phone code.
-- **Walk-up entries** at check-in.
 - **Reminders** with anything unsigned or unpaid.
 - **Calendar files.**
 - **Meal counts** for the caterer.
