@@ -1,6 +1,6 @@
 # Event registration (design)
 
-Dec 24, 2026 · Bob Paauwe · status: **draft, for discussion** (Bob's answers of Dec 24 folded in)
+Dec 24, 2026 · Bob Paauwe · status: **decided, ready to build** (Bob's answers of Dec 24 folded in)
 
 Mock-ups: the "Event registration mockups" design canvas (9 screens). Screenshots go in
 `docs/design/registration/` once the design settles.
@@ -51,6 +51,15 @@ Also, the process must be as easy as possible for people registering and for org
 - **Member price** is the club's: members on the club's list, with the club deciding.
 - **The waitlist (48 h to take a spot) and the 20-minute hold** are fine.
 - **Contact details stay with the event** and go only when the event is deleted (see Keeping data).
+- **Pay at check-in and free events** keep full registration, with no fee, even once a club has
+  connected payments. If clubs use that to avoid the fee, it gets addressed then.
+- **Cancel, don't delete:** an event with online payments or signed releases can be cancelled but not
+  deleted.
+- **Premium RSVP** asks for name, email, people in the car and a note: no phone.
+- **Every club level** gets full registration.
+- **Refunds the club makes, after the event too, cost the club the card fee.** If CarRallys causes an
+  event to be cancelled, CarRallys refunds its whole fee and pays the card fees (a site admin refund
+  "at CarRallys' cost").
 - **No walk-up entries in registration.** CarRallys isn't at the event to take money. A club that takes
   cars on the day does it outside registration, adding them as teams (or with self sign-up) as now.
 
@@ -232,8 +241,7 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 - **A Premium member who organizes a club event** gets the club's full registration there, not RSVP.
 - **A club organizer on the Free plan** (a club seat holder) gets full registration on the club's
   events, as seats already give club features.
-- **Club levels:** whether every club level gets registration, or only some, is for the plan levels
-  doc (`claude/Plan levels (draft).md`).
+- **Club levels:** every club level gets full registration.
 
 **Who can do what:**
 - **Organizers** set up and see everything. **Helpers** use check-in and see names, status and
@@ -249,7 +257,7 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 - No card numbers ever reach CarRallys: Stripe's payment page takes them.
 - Names, emails, phone numbers, answers and meal orders stay with the event, for as long as the
   event exists, and go when the event is deleted.
-- **Proposed:** an event with online payments or signed releases can be cancelled but not deleted, so
+- **Decided:** an event with online payments or signed releases can be cancelled but not deleted, so
   the records for refunds, disputes and the club's accounts survive. Signed releases belong to the club
   (its insurer may need them years later): they stay on the club's Waivers page even if the event goes.
 
@@ -268,19 +276,7 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 
 ## Open questions
 
-Answered Dec 24: the fee (12% of money collected, from the club's share), children's details, other
-adults' email, car numbers, plans, member price, refunds, waitlist and hold times, keeping data,
-walk-ups. Still open:
-
-1. **Pay at check-in:** that money doesn't go through CarRallys, so it carries no fee. Should clubs be
-   able to offer it once they have connected payments, or only until then? (Otherwise every club could
-   choose it to avoid the fee.)
-2. **Deleting events:** may an event with online payments or signed releases be deleted (taking the
-   records with it), or only cancelled, as proposed?
-3. **Premium RSVP:** is a car limit and a public page all it needs? Should it ask for a phone number?
-4. **Club levels:** do all club levels get full registration?
-5. **Fee on refunds after the event:** if an organizer refunds by hand after the event (a cancelled
-   event, say), the same rule (club pays the card fee) applies. Fine?
+None left: all answered Dec 24 (see Decided).
 
 ## Suggested additions (beyond the list)
 
