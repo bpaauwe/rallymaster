@@ -357,11 +357,51 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
   not taken lapses (the hourly check) and goes to the next car. Raising the limit offers spots too.
   Organizers can register a waitlisted car now (even past the limit), offer it the next spot, take it off,
   and email the waitlist. A Waitlist tab on the list.
-- The **20-minute hold** while registering waits for online payment (phase 5): with one-step registration
-  the transaction already stops overselling.
-- Not yet: online payment (phase 5), the tutorial (phase 7).
+- The **20-minute hold** while registering came with online payment (phase 5).
+- Not yet: the tutorial (phase 7).
 
-**Phase 6, check-in on a phone** (Dec 24): `checkin.py`, `templates/checkin.html`, `static/checkin.js`,
+**Phase 5, online payment** (Dec 24): `payments.py`, `templates/club_payments.html`, `templates/reg_pay.html`,
+`static/club-payments.js`, `static/reg-pay.js`, `tests/test_payments.py` (against `tests/stripe_fake.py`),
+`tsd_rally/.env.example`. Stripe Connect exactly as agreed with Stripe: Accounts v2, Express dashboard,
+the recipient configuration (`stripe_balance.stripe_transfers`), CarRallys collecting fees and covering
+losses, destination charges, embedded onboarding. The API version is pinned (`2026-12-16.endive`); only
+sandbox keys are accepted for now.
+- **The club's account:** club admins, `/clubs/<slug>/payments` (linked from the club page). Set up payments
+  makes the account (once, prefilled with the club's name and the admin's email), then Stripe's embedded
+  onboarding and notification banner, styled with the site's colours. The club is ready when
+  `stripe_transfers` is active; when Stripe needs more, club admins are emailed and the page shows the form
+  again. Online payment for the club's events pauses (they fall back to check-in) until it's fixed.
+- **The event:** registration settings, Prices: How teams pay, at check-in or online (online only once the
+  club is ready).
+- **Registering:** a car with money due is held for 20 minutes (`held`, counted toward the car limit) and the
+  driver goes to `/r/<code>/pay`: Stripe's Payment Element (cards, Apple Pay, Google Pay; no slow methods),
+  for a PaymentIntent made on the server with the amount, a 12% `application_fee_amount`, the club's account
+  as `transfer_data.destination`, and an idempotency key. Pressing Pay checks the hold (and keeps it 10 more
+  minutes for the bank's check). The return page asks Stripe whether it went through; so does the
+  `payment_intent.succeeded` webhook, whichever is first. Then the car is registered and confirmed. A hold
+  not paid in time is released (`unpaid`) and the driver emailed; a payment that arrives after that is
+  registered if there's room, otherwise refunded in full at CarRallys' cost.
+- **Waitlist:** taking an offered spot means paying first; the offer's own deadline holds the spot.
+- **Changes:** one that costs less refunds the difference; one that costs more shows Pay the difference on
+  My registration (or it's paid at check-in).
+- **Refunds:** cancelling (team or organizers) refunds everything paid online. Each refund reverses the
+  transfer, then hands back CarRallys' fee less Stripe's card fee (an application fee refund), so the club is
+  out the card fee and CarRallys nets nothing. A site admin can tick "CarRallys caused this": its whole fee
+  goes back. Organizers can refund part from the car's page. Refunds made in Stripe's Dashboard are
+  recorded from `charge.refunded`.
+- **Disputes:** `charge.dispute.created` records it and tells the club admins and the site admin, who answers
+  it in Stripe. `charge.dispute.closed` (also handled): if lost, the club's share is taken back (a transfer
+  reversal) and Stripe's dispute fee comes out of what CarRallys hands back; won costs the club nothing.
+- **Webhooks:** `/stripe/webhook` (snapshot events of this account and connected accounts) and
+  `/stripe/webhook/thin` (v2 thin events: the club's account is looked up again). Both check Stripe's
+  signature and refuse when their secret isn't set; each event is handled once (`stripe_events`).
+  `payout.failed` emails the club admins.
+- **Tables:** `payments`, `refunds`, `disputes`, `stripe_events`; columns `clubs.stripe_account_id`,
+  `stripe_ready`, `stripe_needs`; `event_registration.pay_online`; `registrations.held_until`.
+- An event with payments can be cancelled but not deleted.
+- `passenger_wsgi.py` reads a `.env` next to it (kept out of git), for the Stripe keys on GoDaddy.
+
+ `checkin.py`, `templates/checkin.html`, `static/checkin.js`,
 `static/checkin-sw.js`, `tests/test_checkin.py`.
 - `/checkin/<event id>` for organizers and helpers (linked from the event page's Registration card and the
   list): search by name or car number; Not in / Needs something / In / All. Tap a car for its car,
@@ -388,7 +428,8 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 2. **Waivers:** the club's waivers and versions, signing in the form and by email link, minors, PDFs.
 3. **The registrations list, a car's page, CSV, email teams, messages, reminders.**
 4. **Car limit, holds and waitlist; prices, codes and meals.**
-5. **Online payment:** Stripe Checkout, the service fee, refunds and cancelling (needs phase 0).
+5. **Online payment:** Stripe Connect (embedded onboarding, Payment Element, destination charges), the fee,
+   refunds, disputes and cancelling. Built (above); the plan subscriptions of phase 0 are still to do.
 6. **Check-in on a phone**, offline.
 7. **Tutorial and screenshots.**
 
