@@ -226,8 +226,7 @@ def ensure_account(club, user):
     """The club's connected account, made once with the agreed configuration."""
     if club["stripe_account_id"]:
         return club["stripe_account_id"]
-    import registration
-    params = {
+    params = {                             # (no business_url: Stripe rejects addresses it can't check, and asks itself)
         "display_name": club["name"][:100],
         "contact_email": user["email"],
         "dashboard": "express",
@@ -240,9 +239,6 @@ def ensure_account(club, user):
         "include": ["configuration.recipient", "requirements", "identity", "defaults"],
         "metadata": {"club_id": str(club["id"]), "club_slug": club["slug"]},
     }
-    url = registration.public_url(url_for("clubs.club", slug=club["slug"]))
-    if url.startswith("https://") and "localhost" not in url:
-        params["defaults"]["profile"]["business_url"] = url
     acct = _d(_call("create account", client().v2.core.accounts.create, params,
                     {"idempotency_key": f"club-account-{club['id']}-{db.now()[:10]}"}))
     db.update("clubs", "id = ?", [club["id"]], stripe_account_id=acct["id"])
@@ -264,8 +260,8 @@ def _save_status(club_id, acct):
     before = db.one("SELECT * FROM clubs WHERE id = ?", club_id)
     db.update("clubs", "id = ?", [club_id], stripe_ready=1 if ready else 0, stripe_needs=needs,
               stripe_checked_at=db.now())
-    if before and before["stripe_account_id"] and (needs and needs != before["stripe_needs"] or
-                                                    (before["stripe_ready"] and not ready)):
+    # a club that was taking payments and now needs something (while it's onboarding, the page says it)
+    if before and before["stripe_ready"] and (not ready or (needs and needs != before["stripe_needs"])):
         _tell_club_admins(before, "Stripe needs more from the club",
                           "Stripe needs more information about the club before it can keep paying out entry fees"
                           + (" (online payment is paused until then)" if not ready else "") + ".\n\nFinish it here:\n"
