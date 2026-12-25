@@ -238,6 +238,8 @@ def purge_now_and_then():
         regmail.send_reminders()           # registration reminders, a week and a day before
         import registration
         registration.expire_offers()       # waitlist offers not taken in time go to the next car
+        import payments
+        payments.expire_holds()            # cars held for payment too long (also checked as pages need it)
     except Exception:                      # never let housekeeping break a page
         current_app.logger.exception("purge_proofs failed")
 

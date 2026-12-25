@@ -9,12 +9,20 @@
  </div>
  {% if reg.status == 'cancelled' %}
  <p class="notice warn" style="margin:0">This {{ word }} is cancelled.{% if s.enabled %} <a href="{{ url_for('reg.public', slug=s.slug) }}">The event's page</a>.{% endif %}</p>
+ {% elif reg.status == 'unpaid' %}
+ <p class="notice warn" style="margin:0">This registration wasn't paid in time, so the car we were holding was released. Nothing was charged.{% if s.enabled %} <a href="{{ url_for('reg.register', slug=s.slug) }}">Register again</a>.{% endif %}</p>
+ {% elif reg.status == 'held' %}
+ <section class="card stack" style="gap:10px;border-color:var(--cta)">
+  <h2 style="margin:0">Pay to finish registering</h2>
+  <p style="margin:0">Your car is held{% if held_until %} until {{ held_until }}{% endif %}. Pay {{ money(due) }} to register it.</p>
+  <div><a class="btn cta" style="font-size:17px;padding:12px 18px" href="{{ url_for('payments.pay', code=reg.code) }}">Pay {{ money(due) }}</a></div>
+ </section>
  {% elif reg.status == 'lapsed' %}
  <p class="notice warn" style="margin:0">The spot offered to you wasn't taken in time, so it went to the next car on the waitlist.</p>
  {% elif reg.status == 'offered' %}
  <section class="card stack" style="gap:10px;border-color:var(--cta)">
   <h2 style="margin:0">A spot is yours</h2>
-  <p style="margin:0">A car dropped out. Take the spot{% if offered_until %} by {{ offered_until }}{% endif %}, or it goes to the next car on the waitlist.</p>
+  <p style="margin:0">A car dropped out. Take the spot{% if offered_until %} by {{ offered_until }}{% endif %}, or it goes to the next car on the waitlist.{% if can_pay and due %} Taking it means paying {{ money(due) }} online.{% endif %}</p>
   <form method="post" action="{{ url_for('reg.accept', code=reg.code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cta" style="font-size:17px;padding:12px 18px">Take the spot</button></form>
   <span class="small muted">Don't want it? Cancel below and it goes to the next car.</span>
  </section>
@@ -26,7 +34,7 @@
 
  <section class="card stack" style="gap:10px">
   <div class="row between"><h2 style="margin:0">{% if reg.car_no %}Car {{ reg.car_no }}{% else %}Your car{% endif %}</h2>
-   <span class="badge {{ 'ok' if reg.status == 'registered' else 'warn' if reg.status in ('waitlist', 'offered') else 'danger' }}">{{ STATUS_WORDS[reg.status] }}</span></div>
+   <span class="badge {{ 'ok' if reg.status == 'registered' else 'warn' if reg.status in ('waitlist', 'offered', 'held') else 'danger' }}">{{ STATUS_WORDS[reg.status] }}</span></div>
   {% if reg.kind == 'rsvp' %}
   <p style="margin:0"><b>{{ driver.name }}</b>, {{ reg.people }} in the car{% if reg.note %}<br><span class="muted">{{ reg.note }}</span>{% endif %}</p>
   {% else %}
@@ -41,8 +49,18 @@
   {% endif %}
   {% if lines %}<table class="list small" style="margin-top:6px"><tbody>
    {% for l, c in lines %}<tr><td>{{ l }}</td><td style="text-align:right">{{ money(c) }}</td></tr>{% endfor %}
-   <tr><td><b>{{ ('Paid' if reg.amount_cents and reg.paid_cents >= reg.amount_cents else 'Due at check-in') if reg.status == 'registered' else 'Due if you get a spot' if reg.status in ('waitlist', 'offered') else 'Total' }}</b></td><td style="text-align:right"><b>{{ money(reg.amount_cents) or '$0' }}</b></td></tr>
-  </tbody></table>{% endif %}
+   <tr><td><b>Total</b></td><td style="text-align:right"><b>{{ money(reg.amount_cents) or '$0' }}</b></td></tr>
+   {% if reg.status in ('waitlist', 'offered') %}<tr><td>Due if you get a spot</td><td style="text-align:right">{{ money(due) }}</td></tr>
+   {% else %}
+   {% for p in pays %}<tr><td>Paid online {{ p.paid_at[:10] }}</td><td style="text-align:right">{{ money(p.amount_cents) }}</td></tr>{% endfor %}
+   {% if reg.paid_how == 'at check-in' and reg.paid_cents %}<tr><td>Paid at check-in</td><td style="text-align:right">{{ money(reg.paid_cents) }}</td></tr>{% endif %}
+   {% for r in refunds %}<tr><td>Refunded {{ r.created_at[:10] }}</td><td style="text-align:right">−{{ money(r.amount_cents) }}</td></tr>{% endfor %}
+   {% if reg.status == 'registered' and due %}<tr><td><b>{{ 'Still to pay' if pays else 'Due at check-in' }}</b></td><td style="text-align:right"><b>{{ money(due) }}</b></td></tr>
+   {% elif reg.status == 'registered' and reg.amount_cents %}<tr><td><b>Paid</b></td><td style="text-align:right" class="ok-text"><b>✓</b></td></tr>{% endif %}
+   {% endif %}
+  </tbody></table>
+  {% if reg.status == 'registered' and due and can_pay %}<div class="row" style="gap:8px;align-items:center"><a class="btn primary small" href="{{ url_for('payments.pay', code=reg.code) }}">Pay {{ money(due) }} now</a><span class="small muted">or at check-in</span></div>{% endif %}
+  {% endif %}
   {% if s.entry and reg.status in ('registered', 'waitlist', 'offered') %}<div class="small">{{ s.entry }}</div>{% endif %}
  </section>
 
@@ -59,7 +77,7 @@
   {% if left %}<div><a class="btn primary small" href="{{ url_for('waivers.sign_car', code=reg.code) }}">Sign now</a></div>{% endif %}
  </section>
  {% endif %}
- {% if reg.status in ('registered', 'waitlist', 'offered') %}
+ {% if reg.status in ('registered', 'waitlist', 'offered', 'held') %}
  {% if reg.status == 'registered' %}<section class="card stack" style="gap:8px">
   <h2 style="margin:0">On the day</h2>
   <p style="margin:0">{{ e.title }}, {{ pretty_date or 'date to be announced' }}.{% if s.confirm_note %} {{ s.confirm_note }}{% endif %}</p>
@@ -69,7 +87,7 @@
   <h2 style="margin:0">Changes</h2>
   {% if can_change %}
   <div class="row" style="gap:10px"><a class="btn" href="{{ url_for('reg.change', code=reg.code) }}">Change my {{ word }}</a>
-   <form method="post" action="{{ url_for('reg.cancel', code=reg.code) }}" class="inline" onsubmit="return confirm('Cancel this {{ word }}? Your car\'s place goes to someone else.')">
+   <form method="post" action="{{ url_for('reg.cancel', code=reg.code) }}" class="inline" onsubmit="return confirm('Cancel this {{ word }}? Your car\'s place goes to someone else.{% if refundable %} {{ money(refundable) }} paid online is refunded to your card.{% endif %}')">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Cancel my {{ word }}</button></form></div>
   {% if until %}<span class="small muted">Until {{ until }}. After that, ask the organizers.</span>{% endif %}
   {% else %}

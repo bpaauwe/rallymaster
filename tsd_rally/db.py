@@ -638,6 +638,8 @@ def init(app):
         regmail.migrate(con)
         import checkin
         checkin.migrate(con)
+        import payments
+        payments.migrate(con)
         con.commit()
         close()
 

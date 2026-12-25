@@ -76,7 +76,15 @@
    <label class="f"><span>Discount codes <span class="muted" style="font-weight:400">(one a line: CODE | $10 or entry | most uses | note)</span></span>
     <textarea name="codes" rows="3" placeholder="WORKER | entry | 6 | Course workers ride free&#10;NEWBIE10 | $10 | | First rally">{{ form.get('codes', '') if form else codes_text }}</textarea>
     {% if code_uses %}<span class="small muted">Used so far: {% for c, n in code_uses.items() %}{{ c }} {{ n }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</label>
-   <span class="small muted">Teams pay at check-in for now, so the list shows what each car owes. Paying online comes next.</span>
+   {% set pay_now = (form.get('pay') if form else ('online' if s and s.pay_online else 'checkin')) %}
+   <fieldset class="stack" style="gap:6px;border:0;padding:0;margin:0">
+    <legend style="font-weight:600;margin-bottom:4px">How teams pay</legend>
+    <label class="row" style="gap:8px"><input type="radio" name="pay" value="checkin"{% if pay_now != 'online' %} checked{% endif %}> At check-in (the club takes the money on the day)</label>
+    <label class="row" style="gap:8px"><input type="radio" name="pay" value="online"{% if pay_now == 'online' %} checked{% endif %}{% if not pay.ready and pay_now != 'online' %} disabled{% endif %}> Online, by card, when they register</label>
+    {% if not pay.site %}<span class="small muted">Online payment isn't turned on for this site yet.</span>
+    {% elif not pay.ready %}<span class="small {{ 'warn-text' if pay_now == 'online' else 'muted' }}">{% if pay_now == 'online' %}Online payment is paused: {% endif %}{% if pay.account %}the club's Stripe account needs more information{% else %}the club needs a Stripe account first{% endif %}{% if is_club_admin %}: <a href="{{ pay.url }}">set up payments</a>{% else %} (a club admin sets it up){% endif %}. Until then teams pay at check-in.</span>
+    {% else %}<span class="small muted">The money goes to the club's bank through Stripe, less CarRallys' {{ '%g'|format(pay.pct) }}% (CarRallys pays the card fees). The car is held for 20 minutes while they pay; cancelling refunds them in full, and the card fee Stripe keeps comes out of the club's share.</span>{% endif %}
+   </fieldset>
   </section>
 
   <section class="card stack" style="gap:12px">

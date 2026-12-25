@@ -1086,6 +1086,10 @@ def delete(eid):
     if waivers.has_signatures(eid):
         flash("This event has signed releases, so it can't be deleted: cancel it instead. The club keeps the releases.")
         return redirect(url_for("events.event", eid=eid))
+    import payments
+    if payments.has_payments(eid):
+        flash("This event has payments, so it can't be deleted: cancel it instead.")
+        return redirect(url_for("events.event", eid=eid))
     db.run("DELETE FROM documents WHERE club_id IS NULL AND id IN (SELECT document_id FROM event_documents "
            "WHERE event_id = ?) AND id NOT IN (SELECT document_id FROM event_documents WHERE event_id != ? "
            "AND document_id IS NOT NULL)", eid, eid)

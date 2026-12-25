@@ -106,6 +106,11 @@
    <div><h2 style="margin:0">Waivers</h2><span class="small muted">The club's releases, signed by teams when they register for its events.</span></div>
    <div><a class="btn small" href="{{ url_for('waivers.club_list', slug=club.slug) }}">The club's waivers</a></div>
   </section>{% endif %}
+  {% if admin and club.plan == 'club' %}<section class="card stack" id="payments" style="gap:8px">
+   <div class="row between"><h2 style="margin:0">Payments</h2>{% if club.stripe_ready %}<span class="badge ok">Taking payments</span>{% elif club.stripe_account_id %}<span class="badge warn">Needs information</span>{% endif %}</div>
+   <span class="small muted">Take entry fees and meals online when teams register, paid out to the club's bank by Stripe.</span>
+   <div><a class="btn small" href="{{ url_for('payments.club_page', slug=club.slug) }}">{{ 'Payments' if club.stripe_account_id else 'Set up payments' }}</a></div>
+  </section>{% endif %}
   {% if admin or classes %}<section class="card stack" id="classes" style="gap:10px">
    <div><h2 style="margin:0">Classes</h2><span class="small muted">For TSD rallies timed by CarRallys: each team is given one, and each class has its own results{% if not classes %}, as well as all cars together{% endif %}.</span></div>
    {% for c in classes %}

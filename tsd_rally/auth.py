@@ -33,7 +33,7 @@ RESET_MAX_AGE = 2 * 3600
 # post to them (including ones without an account) carry no token.
 # run.mark, run.answer and run.fixes take JSON from a phone's offline queue, possibly long after the
 # page was loaded; each accepts only an application/json body, which a form on another site can't send (run.py).
-CSRF_EXEMPT = {"generate", "pdf", "export_csv", "library.print_map", "library.paper_sheet", "library.paper_pdf", "run.mark", "run.answer", "run.fixes", "run.trail_start", "run.trail_found",
+CSRF_EXEMPT = {"payments.webhook", "payments.webhook_thin", "generate", "pdf", "export_csv", "library.print_map", "library.paper_sheet", "library.paper_pdf", "run.mark", "run.answer", "run.fixes", "run.trail_start", "run.trail_found",
                "run.trail_lost", "run.trail_help", "tsd_live.phone_out", "tsd_live.phone_times", "tsd_live.phone_start", "tsd_live.phone_restart"}   # JSON only: no other site can send it
 
 

@@ -67,7 +67,7 @@
   {% for x in rows %}{% set r = x.r %}
   <tr>
    {% if can_edit and status == 'registered' %}<td><input type="checkbox" name="id" value="{{ r.id }}" aria-label="Select car {{ r.car_no }}"></td>{% endif %}
-   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ r.car_no or '–' }}</b></a>{% if r.checked_in_at %}<div><span class="badge ok">In</span></div>{% endif %}{% if r.status != 'registered' %}<div><span class="badge {{ 'warn' if r.status in ('waitlist', 'offered') else 'danger' }}">{{ STATUS_WORDS[r.status] }}</span></div>{% endif %}</td>
+   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ r.car_no or '–' }}</b></a>{% if r.checked_in_at %}<div><span class="badge ok">In</span></div>{% endif %}{% if r.status != 'registered' %}<div><span class="badge {{ 'warn' if r.status in ('waitlist', 'offered', 'held') else 'danger' }}">{{ STATUS_WORDS[r.status] }}</span></div>{% endif %}</td>
    <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ x.driver.name if x.driver else '' }}</b></a><div class="small muted">{{ x.driver.email if x.driver else '' }}{% if x.driver and x.driver.phone %}<br>{{ x.driver.phone }}{% endif %}</div></td>
    {% if mode == 'rsvp' %}<td>{{ r.people }}</td><td class="small">{{ r.note }}</td>
    {% else %}

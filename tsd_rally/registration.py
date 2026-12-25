@@ -42,8 +42,8 @@ PHONE_RE = re.compile(r"^[0-9+()./\- ]{7,25}$")
 STATES = {"off": "Not taking registrations", "soon": "Not open yet", "open": "Registration open",
           "full": "Full", "closed": "Registration closed", "over": "Event over"}
 STATUS_WORDS = {"registered": "Registered", "waitlist": "Waitlist", "offered": "Offered a spot",
-                "cancelled": "Cancelled", "lapsed": "Offer lapsed"}
-LIVE = ("registered", "waitlist", "offered")        # still in: counted for meals, codes and duplicates
+                "cancelled": "Cancelled", "lapsed": "Offer lapsed", "held": "Paying now", "unpaid": "Not paid in time"}
+LIVE = ("registered", "waitlist", "offered", "held")  # still in: counted for meals, codes and duplicates
 CODE_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
 
 
@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS registrations (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     code TEXT NOT NULL UNIQUE,                -- My registration: /r/<code>
     kind TEXT NOT NULL DEFAULT 'full',        -- full | rsvp
-    status TEXT NOT NULL DEFAULT 'registered',-- registered | cancelled
+    status TEXT NOT NULL DEFAULT 'registered',-- registered | waitlist | offered | held | cancelled | lapsed | unpaid
     team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,
     car_no INTEGER,
     class_id INTEGER REFERENCES club_classes(id) ON DELETE SET NULL,
@@ -136,8 +136,9 @@ def active_regs(eid):
 
 
 def cars_taken(eid):
-    """Cars registered, and spots offered to the waitlist (held for them)."""
-    return db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('registered', 'offered')", eid)["n"]
+    """Cars registered, spots offered to the waitlist, and cars held while their driver pays."""
+    return db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('registered', 'offered', 'held')",
+                  eid)["n"]
 
 
 def waitlist(eid):
@@ -165,8 +166,11 @@ def state(e, s=None):
         return "soon"
     if s["closes_at"] and now >= s["closes_at"]:
         return "closed"
-    if s["car_limit"] and cars_taken(e["id"]) >= s["car_limit"]:
-        return "full"
+    if s["car_limit"]:
+        import payments
+        payments.expire_holds()            # a car held too long for payment frees its spot
+        if cars_taken(e["id"]) >= s["car_limit"]:
+            return "full"
     return "open"
 
 
@@ -329,7 +333,8 @@ def setup(eid):
                 about=(f.get("about") or "").strip()[:4000], confirm_note=(f.get("confirm_note") or "").strip()[:1000],
                 notify_organizers=1 if f.get("notify_organizers") else 0, updated_at=db.now(),
                 remind_week=1 if f.get("remind_week") else 0, remind_day=1 if f.get("remind_day") else 0,
-                when_full="closed" if f.get("when_full") == "closed" else "waitlist", offer_hours=int(hours))
+                when_full="closed" if f.get("when_full") == "closed" else "waitlist", offer_hours=int(hours),
+                pay_online=1 if f.get("pay") == "online" and mode == "full" else 0)
             if mode == "full":
                 values.update(entry_cents=money["entry"], extra_cents=money["extra"] or 0, child_cents=money["child"] or 0,
                               early_cents=money["early"], early_until=money["early_until"], late_cents=money["late"],
@@ -361,7 +366,16 @@ def setup(eid):
                            url=public_url(url_for("reg.public", slug=s["slug"])) if s else None,
                            event_status=stages.status(e), waiver_list=_waiver_list(e) if mode == "full" else [],
                            club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]), **_setup_texts(e, mode),
-                           is_club_admin=perms.is_club_admin(g.user, e["club_id"]))
+                           is_club_admin=perms.is_club_admin(g.user, e["club_id"]), pay=_pay_setup(e))
+
+
+def _pay_setup(e):
+    """For the settings page: can this club take money online, and why not."""
+    import payments
+    club = payments.club_of_event(e)
+    return {"site": payments.enabled(), "ready": payments.club_ready(club), "account": bool(club["stripe_account_id"]),
+            "needs": club["stripe_needs"], "pct": payments.fee_percent(),
+            "url": url_for("payments.club_page", slug=club["slug"])}
 
 
 def _setup_texts(e, mode):
@@ -397,8 +411,8 @@ def people_of(reg_id):
     return db.all("SELECT * FROM registrants WHERE registration_id = ? ORDER BY position, id", reg_id)
 
 
-TABS = {"registered": ("registered",), "waitlist": ("waitlist", "offered"), "cancelled": ("cancelled", "lapsed"),
-        "all": ("registered", "waitlist", "offered", "cancelled", "lapsed")}
+TABS = {"registered": ("registered",), "waitlist": ("waitlist", "offered", "held"), "cancelled": ("cancelled", "lapsed", "unpaid"),
+        "all": ("registered", "waitlist", "offered", "held", "cancelled", "lapsed", "unpaid")}
 
 
 def rows_for(e, status="registered"):
@@ -582,7 +596,7 @@ def car(eid, rid):
     return render_template("reg_car.html", e=e, s=s, reg=reg, people=people, cls=cls, items=waivers.needed(reg, s),
                            orders=regextras.orders_of(rid), answers=regextras.answers_of(reg, eid), money=regextras.money,
                            lines=_lines_of(e, s, reg)[0], STATUS_WORDS=STATUS_WORDS, offered_until=_pretty_utc(reg["offered_until"]),
-                           mode=mode_for(e), can_edit=perms.can_edit_event(e, g.user),
+                           mode=mode_for(e), can_edit=perms.can_edit_event(e, g.user), **_money_of(e, s, reg),
                            driver=next((p for p in people if p["role"] == "driver"), None),
                            link=public_url(url_for("reg.mine", code=reg["code"])))
 
@@ -666,9 +680,22 @@ def organizer_cancel(eid, rid):
     if reg is None:
         abort(404)
     if reg["status"] in LIVE:
-        _cancel(e, reg)
-        flash(f"Car {reg['car_no']} cancelled. Its team is gone from the event." if reg["car_no"] else
-              "Taken off the waitlist.")
+        ours = bool(request.form.get("carrallys")) and bool(g.user["is_site_admin"])
+        refunded, trouble = cancel_and_refund(e, reg, "Cancelled by the organizers", by_user=g.user["id"],
+                                              carrallys_pays=ours)
+        import payments
+        import regextras
+        flash((f"Car {reg['car_no']} cancelled. Its team is gone from the event." if reg["car_no"] else
+               "Taken off the waitlist.") + (f" Refunded {regextras.money(refunded)}." if refunded else "")
+              + (f" The refund didn't go through: {trouble} Try again from the car's page." if trouble else ""))
+        if refunded:
+            d = next((p for p in people_of(reg["id"]) if p["role"] == "driver"), None)
+            if d:
+                auth.send_mail(d["email"], f"{e['title']}: cancelled",
+                               f"The organizers have cancelled your registration for {e['title']}. "
+                               + payments.refund_text(refunded) + "\n\nCarRallys")
+        if trouble:
+            return redirect(url_for("reg.car", eid=eid, rid=rid) + "#money")
     return redirect(url_for("reg.registrations", eid=eid))
 
 
@@ -874,6 +901,8 @@ def _register(e, s, mode, values, people):
     import regextras
     orders, code = values.pop("_orders", []), values.pop("_code", None)
     lines, total, member = _price(e, s, {"_orders": orders, "_code": code}, people)
+    import payments
+    hold = total > 0 and payments.online_for(e, s)       # paid online: held while the driver pays
     stamp = db.now()
     row = dict(event_id=e["id"], code=new_code(), kind=mode, user_id=g.user["id"] if g.user else None,
                created_at=stamp, updated_at=stamp, amount_cents=total, member=1 if member else 0,
@@ -885,7 +914,9 @@ def _register(e, s, mode, values, people):
         if full and s["when_full"] != "waitlist":
             con.rollback()
             return None
-        row["status"] = "waitlist" if full else "registered"
+        row["status"] = "waitlist" if full else "held" if hold else "registered"
+        if row["status"] == "held":
+            row["held_until"] = payments.held_until()
         cur = con.execute(f"INSERT INTO registrations ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
                           list(row.values()))
         rid = cur.lastrowid
@@ -918,13 +949,34 @@ def _seat(e, rid):
 
 def _cancel(e, reg):
     stamp = db.now()
+    if reg["status"] == "held":
+        import payments
+        for p in db.all("SELECT * FROM payments WHERE registration_id = ? AND status = 'open'", reg["id"]):
+            try:
+                payments._call("cancel payment", payments.client().v1.payment_intents.cancel, p["intent_id"])
+                db.update("payments", "id = ?", [p["id"]], status="cancelled", updated_at=stamp)
+            except payments.PaymentError:
+                pass
     db.update("registrations", "id = ?", [reg["id"]], status="cancelled", cancelled_at=stamp, updated_at=stamp,
               team_id=None, offered_until=None)
     if reg["team_id"]:
         db.run("DELETE FROM teams WHERE id = ?", reg["team_id"])
     _sync(e)
-    if reg["status"] in ("registered", "offered"):
+    if reg["status"] in ("registered", "offered", "held"):
         promote(e)
+
+
+def cancel_and_refund(e, reg, reason, by_user=None, carrallys_pays=False):
+    """Cancel a car and refund all it paid online. (refunded cents, problem or None)."""
+    _cancel(e, reg)
+    import payments
+    owed = payments.refundable(reg["id"])
+    if not owed:
+        return 0, None
+    try:
+        return payments.refund(reg, owed, reason, by_user=by_user, carrallys_pays=carrallys_pays), None
+    except payments.PaymentError as err:
+        return 0, str(err)
 
 
 def promote(e):
@@ -1013,8 +1065,13 @@ def send_confirmation(e, s, reg, changed=False, organizers=True):
     place = next((i + 1 for i, r in enumerate(waitlist(e["id"])) if r["id"] == reg["id"]), None) if waiting else None
     lines, total = _lines_of(e, s, reg)
     import regextras
+    paid = reg["paid_cents"] or 0
+    due = max(total - paid, 0)
     money_text = ("".join(f"  {l}: {regextras.money(v)}\n" for l, v in lines)
-                  + f"  {'Due at check-in' if not waiting else 'Due if you get a spot'}: {regextras.money(total)}\n\n") if lines else ""
+                  + (f"  Due if you get a spot: {regextras.money(total)}\n" if waiting else
+                     (f"  Paid: {regextras.money(paid)}\n" if paid else "")
+                     + (f"  Due at check-in: {regextras.money(due)}\n" if due else ""))
+                  + "\n") if lines else ""
     body = (f"Hi {driver['name'].split()[0]},\n\n"
             + (f"Your {word} for {e['title']} ({date}) has been changed." if changed else
                f"You're number {place} on the waitlist for {e['title']} ({date}). If a car drops out, we'll email "
@@ -1053,8 +1110,11 @@ def register(slug):
         values, people, problem = _form_values(form, e, s, mode)
         if not problem:
             dup = db.one("SELECT r.* FROM registrations r JOIN registrants p ON p.registration_id = r.id "
-                         "WHERE r.event_id = ? AND r.status IN ('registered', 'waitlist', 'offered') AND p.role = 'driver' "
-                         "AND LOWER(p.email) = LOWER(?)", e["id"], people[0]["email"])
+                         "WHERE r.event_id = ? AND r.status IN ('registered', 'waitlist', 'offered', 'held') "
+                         "AND p.role = 'driver' AND LOWER(p.email) = LOWER(?)", e["id"], people[0]["email"])
+            if dup and dup["status"] == "held":
+                flash("You've already started registering: finish paying here, or cancel it from My registration.")
+                return redirect(url_for("payments.pay", code=dup["code"]))
             if dup:
                 send_confirmation(e, s, dup)
                 flash(f"{people[0]['email']} is already registered for this event, so we've emailed its link again: "
@@ -1064,6 +1124,8 @@ def register(slug):
             if reg is None:
                 flash("Sorry: the last car was just taken.")
                 return redirect(url_for("reg.public", slug=slug))
+            if reg["status"] == "held":         # the confirmation goes when the payment is through
+                return redirect(url_for("payments.pay", code=reg["code"]))
             send_confirmation(e, s, reg)
             if reg["status"] == "waitlist":
                 return redirect(url_for("reg.mine", code=reg["code"], new=1))
@@ -1184,7 +1246,18 @@ def mine(code):
                            offered_until=_pretty_utc(reg["offered_until"]),
                            can_change=can_change(e, s, reg), pretty_date=sheet.pretty_date(e["event_date"] or ""),
                            until=pretty_when(s["change_until"] or s["closes_at"]),
-                           driver=next((p for p in people if p["role"] == "driver"), None))
+                           driver=next((p for p in people if p["role"] == "driver"), None), **_money_of(e, s, reg))
+
+
+def _money_of(e, s, reg):
+    """What a car has paid, owes, and got back, for My registration and the car's page."""
+    import payments
+    pays = [p for p in payments.payments_of(reg["id"]) if p["status"] == "succeeded"]
+    return {"due": payments.due_of(reg), "can_pay": payments.online_for(e, s), "pays": pays,
+            "refunds": db.all("SELECT * FROM refunds WHERE registration_id = ? AND status = 'done' ORDER BY id", reg["id"]),
+            "disputes": db.all("SELECT d.* FROM disputes d JOIN payments p ON p.id = d.payment_id "
+                               "WHERE p.registration_id = ? ORDER BY d.id", reg["id"]),
+            "refundable": payments.refundable(reg["id"]), "held_until": _pretty_utc(reg["held_until"])}
 
 
 @bp.route("/r/<code>/change", methods=["GET", "POST"])
@@ -1217,11 +1290,23 @@ def _edit(e, s, reg, organizer):
             if reg["team_id"]:
                 db.update("teams", "id = ?", [reg["team_id"]], updated_at=stamp, **_team_fields(new_people, values))
             reg = db.one("SELECT * FROM registrations WHERE id = ?", reg["id"])
+            import payments
+            extra = ""
+            over = min((reg["paid_cents"] or 0) - total, payments.refundable(reg["id"]))
+            if over > 0:
+                try:
+                    n = payments.refund(reg, over, "The change cost less", by_user=g.user["id"] if g.user else None)
+                    extra = " " + payments.refund_text(n)
+                except payments.PaymentError as err:
+                    extra = f" The refund of the difference didn't go through ({err}); the organizers will make it."
+                reg = db.one("SELECT * FROM registrations WHERE id = ?", reg["id"])
+            elif payments.due_of(reg) > 0 and reg["paid_how"] == "online" and payments.online_for(e, s):
+                extra = " The change costs more: pay the difference from your registration page, or at check-in."
             send_confirmation(e, s, reg, changed=True)
             import waivers
             waivers.email_others(e, s, reg)
-            flash("Saved, and the driver is emailed the details." if organizer else
-                  "Your changes are saved. We've emailed you the details.")
+            flash(("Saved, and the driver is emailed the details." if organizer else
+                   "Your changes are saved. We've emailed you the details.") + extra)
             return redirect(back)
         form = request.form
     else:
@@ -1272,6 +1357,9 @@ def accept(code):
         expire_offers()
         flash("Sorry: the offer lapsed.")
         return redirect(url_for("reg.mine", code=code))
+    import payments
+    if payments.due_of(reg) > 0 and payments.online_for(e, s):
+        return redirect(url_for("payments.pay", code=code))      # registered when the payment is through
     reg = _seat(e, reg["id"])
     send_confirmation(e, s, reg)
     import waivers
@@ -1301,14 +1389,23 @@ def cancel(code):
     if not can_change(e, s, reg):
         flash("It's too late to cancel here: ask the organizers.")
         return redirect(url_for("reg.mine", code=code))
-    _cancel(e, reg)
+    refunded, trouble = cancel_and_refund(e, reg, "Cancelled by the team")
+    import payments
     people = people_of(reg["id"])
     driver = next(p for p in people if p["role"] == "driver")
     auth.send_mail(driver["email"], f"{e['title']}: cancelled",
-                   f"Your registration for {e['title']} (car {reg['car_no']}) is cancelled.\n\nCarRallys")
+                   f"Your registration for {e['title']}" + (f" (car {reg['car_no']})" if reg["car_no"] else "")
+                   + " is cancelled." + (" " + payments.refund_text(refunded) if refunded else "")
+                   + ("\n\nThe refund didn't go through yet; the organizers will make it." if trouble else "")
+                   + "\n\nCarRallys")
+    if trouble:
+        for to in _organizer_emails(e):
+            auth.send_mail(to, f"{e['title']}: a refund to make",
+                           f"{driver['name']} cancelled, but the online refund failed ({trouble}). Refund it from the car's "
+                           "page:\n" + public_url(url_for("reg.car", eid=e["id"], rid=reg["id"])) + "\n\nCarRallys")
     if s["notify_organizers"]:
         for to in _organizer_emails(e):
             auth.send_mail(to, f"{e['title']}: car {reg['car_no']} cancelled",
                            f"{driver['name']} cancelled car {reg['car_no']}.\n\nCarRallys")
-    flash("Your registration is cancelled.")
+    flash("Your registration is cancelled." + (" " + payments.refund_text(refunded) if refunded else ""))
     return redirect(url_for("reg.mine", code=code))

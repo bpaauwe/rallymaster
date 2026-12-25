@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Payments: {{ club.name }} - CarRallys{% endblock %}
+{% block main %}
+<p class="small muted" style="margin:0"><a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> / Payments</p>
+<div class="row between" style="margin:6px 0 4px">
+ <h1 style="margin:0">Payments</h1>
+ {% if club.stripe_ready %}<span class="badge ok">Taking payments</span>{% elif club.stripe_account_id %}<span class="badge warn">{{ 'Stripe needs more information' if club.stripe_needs else 'Being checked by Stripe' }}</span>{% endif %}
+</div>
+<p class="muted" style="margin:0 0 16px;max-width:820px">Teams pay entry fees and meals by card when they register for the club's events. Stripe, the payment service, pays the money out to the club's bank. Club admins only.</p>
+{% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
+<div class="cols">
+ <div class="main stack" style="gap:16px">
+  {% if not on %}
+  <section class="card stack" style="gap:8px">
+   <h2 style="margin:0">Not available yet</h2>
+   <p style="margin:0">Online payment isn't turned on for this site yet. Events take money at check-in.</p>
+  </section>
+  {% elif not club.stripe_account_id %}
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">Set up payments</h2>
+   <p style="margin:0">Stripe asks for the club's details once: its legal name and EIN (or, for a club that isn't incorporated, the treasurer's details), an address, the person responsible, and the bank account for payouts. It takes about ten minutes, here on this page.</p>
+   <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cta">Set up payments</button></form>
+  </section>
+  {% else %}
+  <div id="pay-banner"></div>
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">{{ 'The club\'s details with Stripe' if club.stripe_ready else 'Finish with Stripe' }}</h2>
+   {% if club.stripe_ready %}<p style="margin:0" class="small muted">Everything Stripe needs is in. Change the bank account or the club's details here.</p>
+   {% elif club.stripe_needs %}<p style="margin:0">Stripe needs some more information before the club can take payments. Events take money at check-in until then.</p>{% endif %}
+   <div id="pay-onboarding" data-session="{{ url_for('payments.club_session', slug=club.slug) }}" data-key="{{ publishable }}" data-back="{{ url_for('payments.club_page', slug=club.slug) }}" data-csrf="{{ csrf_token() }}">
+    <p class="muted small" id="pay-loading">Loading Stripe…</p>
+   </div>
+   <p class="notice warn small" id="pay-error" role="alert" hidden></p>
+  </section>
+  {% endif %}
+ </div>
+ <aside class="side stack" style="gap:16px">
+  <section class="card stack" style="gap:8px">
+   <h2 style="margin:0">How it works</h2>
+   <p style="margin:0" class="small">Turn on <b>Online, by card</b> in an event's registration settings. A team's car is held while they pay; when the payment goes through, they're registered.</p>
+   <p style="margin:0" class="small">The club gets the money less CarRallys' {{ '%g'|format(pct) }}%. CarRallys pays the card fees. Payouts go to the club's bank a few days later.</p>
+   <p style="margin:0" class="small">Cancelling refunds the team in full. Stripe keeps its card fee on a refund, and that comes out of the club's share. If a card holder disputes a payment and the bank decides for them, the club's share is taken back with Stripe's dispute fee.</p>
+  </section>
+  {% if totals.n %}<section class="card stack" style="gap:6px">
+   <h2 style="margin:0">So far</h2>
+   <dl class="facts" style="margin:0"><dt>Payments</dt><dd>{{ totals.n }}</dd><dt>Taken, less refunds</dt><dd>{{ money(totals.net) }}</dd><dt>CarRallys' fee</dt><dd>{{ money(totals.fees) }}</dd></dl>
+  </section>{% endif %}
+ </aside>
+</div>
+{% if on and club.stripe_account_id %}
+<script src="{{ url_for('static', filename='club-payments.js') }}"></script>
+<script src="https://connect-js.stripe.com/v1.0/connect.js" async></script>
+{% endif %}
+{% endblock %}
