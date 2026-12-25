@@ -25,7 +25,7 @@ import re
 import secrets
 from datetime import datetime, timedelta
 
-from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request,
+from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session,
                    url_for)
 
 import auth
@@ -370,7 +370,7 @@ def setup(eid):
                            event_status=stages.status(e), waiver_list=_waiver_list(e) if mode == "full" else [],
                            club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]), **_setup_texts(e, mode),
                            is_club_admin=perms.is_club_admin(g.user, e["club_id"]), pay=_pay_setup(e),
-                           photo=event_photo(s, _route_of(e)))
+                           photo=event_photo(s, _route_of(e)), photo_note=session.pop("photo_note", None))
 
 
 def _pay_setup(e):
@@ -767,27 +767,34 @@ def photo(eid):
     if request.form.get("action") == "remove":
         db.update("event_registration", "event_id = ?", [eid], photo=None)
         routephoto.forget(old)
-        flash("Photo removed." + (" The page shows the course's photo." if event_photo(settings(eid), _route_of(e)) else ""))
-        return redirect(url_for("reg.setup", eid=eid) + "#photo")
+        return _photo_done(eid, "Photo removed." + (" The page shows the course's photo."
+                                                    if event_photo(settings(eid), _route_of(e)) else ""), True)
     f = request.files.get("photo")
     if f is None or not f.filename:
-        flash("Choose a photo.")
+        return _photo_done(eid, "Choose a photo first.", False)
     elif request.form.get("rights") != "1":
-        flash("Tick the box to confirm you took the photo or have permission to use it.")
+        return _photo_done(eid, "Tick the box to confirm you took the photo or have permission to use it, then "
+                                "choose the photo again.", False)
     else:
         data = f.read(routephoto.MAX_BYTES + 1)
         if len(data) > routephoto.MAX_BYTES:
-            flash("That photo is over 12 MB. Use a smaller copy.")
+            return _photo_done(eid, "That photo is over 12 MB. Use a smaller copy.", False)
         else:
             try:
                 name = routephoto.save(data)
             except ValueError as err:
-                flash(str(err))
+                return _photo_done(eid, str(err), False)
             else:
                 db.update("event_registration", "event_id = ?", [eid], photo=name)
                 if old != name:
                     routephoto.forget(old)
-                flash("Photo saved.")
+                return _photo_done(eid, "Photo saved.", True)
+    return _photo_done(eid, "Choose a photo first.", False)
+
+
+def _photo_done(eid, words, ok):
+    """Back to the settings, with what happened shown beside the photo (not at the top of a long page)."""
+    session["photo_note"] = [words, ok]
     return redirect(url_for("reg.setup", eid=eid) + "#photo")
 
 

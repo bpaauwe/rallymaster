@@ -40,8 +40,12 @@ def process(data):
         im.load()
     except Exception:
         raise ValueError("That file isn't a picture we can read. Use a JPEG, PNG or WebP photo.")
-    if im.format not in ("JPEG", "PNG", "WEBP"):
+    # MPO: a phone's JPEG carrying a second picture (an HDR gain map or depth); it's still a .jpg, and the
+    # first picture is the photo
+    if im.format not in ("JPEG", "MPO", "PNG", "WEBP"):
         raise ValueError("Use a JPEG, PNG or WebP photo.")
+    if getattr(im, "n_frames", 1) > 1:
+        im.seek(0)
     im = ImageOps.exif_transpose(im)              # upright, as the camera held it
     if im.mode != "RGB":                          # transparency on white
         bg = Image.new("RGB", im.size, (255, 255, 255))

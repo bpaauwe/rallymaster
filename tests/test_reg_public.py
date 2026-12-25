@@ -82,7 +82,9 @@ def test_event_photo(app, client, club_event):
     assert "No photo yet" not in client().get(f"/e/{slug}").get_data(as_text=True)   # visitors don't
     r = bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(jpeg()), "p.jpg")}, follow_redirects=True)
     assert b"Tick the box" in r.data
-    bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(jpeg()), "p.jpg"), "rights": "1"})
+    r = bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(jpeg()), "p.jpg"), "rights": "1"},
+                 follow_redirects=True)
+    assert b"Photo saved." in r.data                                          # said beside the photo
     name = row(app, "SELECT photo FROM event_registration")["photo"]
     assert name
     v = client()
@@ -92,4 +94,14 @@ def test_event_photo(app, client, club_event):
     assert f"/route-photos/{name}-sm.jpg" in v.get("/events").get_data(as_text=True)
     bob.post(f"/events/{eid}/registration/photo", {"action": "remove"})
     assert row(app, "SELECT photo FROM event_registration")["photo"] is None
+    # a phone's 4032 x 3024 JPEG with a second picture inside
+    from test_route_photo import phone_jpeg
+    r = bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(phone_jpeg()), "IMG_0001.jpg"), "rights": "1"},
+                 follow_redirects=True)
+    assert b"Photo saved." in r.data and row(app, "SELECT photo FROM event_registration")["photo"]
+    # a file that isn't a picture: the reason shows beside the photo
+    r = bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(b"not a picture"), "x.jpg"), "rights": "1"},
+                 follow_redirects=True)
+    page = r.get_data(as_text=True)
+    assert page.index("isn&#39;t a picture we can read") > page.index('id="photo"')
     assert v.get(f"/route-photos/{name}.jpg").status_code == 404

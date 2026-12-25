@@ -87,3 +87,22 @@ def test_unused_photo_files_are_deleted(app, client):
     bob.post(f"/routes/{rid}/photo", data={"action": "remove"})                       # removed
     assert files(now) == [False, False]
     assert db and client().get(second["large"]).status_code == 404
+
+
+def phone_jpeg(w=4032, h=3024):
+    """A phone's JPEG with a second picture inside (an HDR gain map): Pillow calls it MPO."""
+    main = Image.new("RGB", (w, h), (90, 130, 80))
+    extra = Image.new("RGB", (w // 4, h // 4), (0, 0, 0))
+    buf = io.BytesIO()
+    main.save(buf, "MPO", save_all=True, append_images=[extra])
+    assert Image.open(io.BytesIO(buf.getvalue())).format == "MPO"
+    return buf.getvalue()
+
+
+def test_a_phone_jpeg_with_a_second_picture(app, client):
+    bob = client().signup("Bob", "bob@example.com")
+    rid = make_route(bob, "Fall Colors", DRIVE, kind="drive", visibility="public")
+    r = upload(bob, rid, phone_jpeg()).get_json()
+    assert r["ok"], r
+    im = Image.open(io.BytesIO(client().get(r["large"]).data))
+    assert im.format == "JPEG" and im.width == 2048 and im.getpixel((10, 10)) != (0, 0, 0)   # the photo, not the map
