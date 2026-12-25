@@ -636,6 +636,8 @@ def init(app):
         waivers.migrate(con)
         import regmail
         regmail.migrate(con)
+        import checkin
+        checkin.migrate(con)
         con.commit()
         close()
 

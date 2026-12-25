@@ -56,7 +56,8 @@
   {% else %}
   <p class="notice" style="margin:0">Everything here is signed. Thank you.</p>
   {% endif %}
-  {% if code %}<a class="small" href="{{ url_for('reg.mine', code=code, new=new) }}">{{ 'Skip for now' if items|selectattr('signature', 'none')|list else 'Back to my registration' }}</a>{% endif %}
+  {% if code and request.args.get('back') == 'checkin' %}<a class="small" href="{{ url_for('checkin.page', eid=e.id) }}">Back to check-in</a>
+  {% elif code %}<a class="small" href="{{ url_for('reg.mine', code=code, new=new) }}">{{ 'Skip for now' if items|selectattr('signature', 'none')|list else 'Back to my registration' }}</a>{% endif %}
  </form>
 </div>
 {% endblock %}

@@ -44,6 +44,8 @@
  <aside class="side stack" style="gap:16px">
   <section class="card stack" style="gap:10px">
    <h2 style="margin:0">The registration</h2>
+   {% if reg.checked_in_at %}<span class="badge ok" style="align-self:flex-start">Checked in {{ reg.checked_in_at[11:16] }} UTC</span>{% endif %}
+   {% if reg.paid_cents and reg.paid_cents >= reg.amount_cents %}<span class="small ok-text">Paid {{ money(reg.paid_cents) }}{% if reg.paid_how %} {{ reg.paid_how }}{% endif %}</span>{% endif %}
    <span class="small">Registered {{ reg.created_at[:10] }}{% if reg.updated_at[:16] != reg.created_at[:16] %} · changed {{ reg.updated_at[:10] }}{% endif %}{% if reg.cancelled_at %} · cancelled {{ reg.cancelled_at[:10] }}{% endif %}</span>
    {% if reg.status == 'offered' %}<span class="small">Offered a spot{% if offered_until %}, until {{ offered_until }}{% endif %}.</span>{% endif %}
    {% if can_edit and reg.status in ('waitlist', 'offered', 'lapsed') %}

@@ -360,6 +360,8 @@ def sign_car(code):
             left = sum(1 for x in needed(reg, s) if not x["signature"])
             flash((f"Signed {done}. " if done else "") + (f"{left} still to sign: the other adults have their own links by email, "
                                                           "or sign here any time from My registration." if left else "Every release is signed."))
+            if request.args.get("back") == "checkin" and perms.can_view_event(e, g.user):
+                return redirect(url_for("checkin.page", eid=e["id"]))
             return redirect(url_for("reg.mine", code=code, new=request.args.get("new")))
     return _sign_page(e, s, reg, items, problem, code=code, signer=None)
 

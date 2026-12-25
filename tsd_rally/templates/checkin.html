@@ -1,0 +1,40 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Check-in: {{ e.title }} - CarRallys{% endblock %}
+{% block main %}
+<div id="ci" class="stack" style="gap:12px;max-width:640px;margin:0 auto"
+     data-event="{{ e.id }}" data-csrf="{{ csrf_token() }}" data-act="{{ url_for('checkin.act', eid=e.id) }}"
+     data-data="{{ url_for('checkin.data', eid=e.id) }}" data-live="{{ 1 if live else 0 }}"
+     data-cars="{{ cars|tojson|forceescape }}" data-classes="{{ classes|tojson|forceescape }}">
+ <div>
+  <p class="small muted" style="margin:0"><a href="{{ url_for('reg.registrations', eid=e.id) }}">{{ e.title }}</a></p>
+  <div class="row between"><h1 style="margin:2px 0 0">Check-in</h1><span class="badge" id="ci-net" aria-live="polite">…</span></div>
+  <span class="small" id="ci-count"></span>
+ </div>
+ <input type="search" id="ci-search" placeholder="Name or car number" aria-label="Search by name or car number" style="font-size:17px;padding:12px 14px">
+ <div class="row" style="gap:6px" role="group" aria-label="Show">
+  <button type="button" class="small primary" data-show="todo">Not in</button>
+  <button type="button" class="small" data-show="needs">Needs something</button>
+  <button type="button" class="small" data-show="in">In</button>
+  <button type="button" class="small" data-show="all">All</button>
+ </div>
+ <div id="ci-list" class="stack" style="gap:10px"></div>
+ <p class="small muted" style="margin:0">Works without signal: check-ins made offline are kept on this phone and sent when there's signal again. Signing a release needs signal.
+  Entering on the day? That's outside registration: add the car as a team on the event page, or let it use self sign-up, as before. The club takes any money itself.</p>
+</div>
+<template id="ci-row">
+ <article class="card ci-car stack" style="gap:8px;padding:12px 14px">
+  <div class="row" style="gap:12px;flex-wrap:nowrap;align-items:center">
+   <div class="ci-num" data-f="car"></div>
+   <div style="flex:1;min-width:0"><b data-f="driver"></b> <span class="small muted" data-f="class"></span>
+    <div class="small muted" data-f="others"></div></div>
+   <span class="badge" data-f="state"></span>
+  </div>
+  <div class="ci-more stack" style="gap:8px" hidden>
+   <div class="small" data-f="detail"></div>
+   <div class="stack" style="gap:4px" data-f="needs"></div>
+   <div class="row" style="gap:8px" data-f="buttons"></div>
+  </div>
+ </article>
+</template>
+<script src="{{ url_for('static', filename='checkin.js') }}"></script>
+{% endblock %}

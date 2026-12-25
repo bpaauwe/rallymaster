@@ -8,6 +8,7 @@
 <div class="row between" style="margin:6px 0 14px">
  <div class="row" style="gap:12px"><h1 style="margin:0">{{ word }}</h1><span class="badge {{ 'ok' if st == 'open' else 'warn' }}">{{ STATES[st] }}</span></div>
  <div class="row" style="gap:8px">
+  {% if mode == 'full' %}<a class="btn primary" href="{{ url_for('checkin.page', eid=e.id) }}">Check-in</a>{% endif %}
   {% if can_edit %}<a class="btn" href="{{ url_for('regmail.compose', eid=e.id, to='all') }}">Email {{ 'everyone' if mode == 'rsvp' else 'teams' }}</a>{% endif %}
   <a class="btn" href="{{ url_for('reg.registrations', eid=e.id, format='csv', **keep) }}">Download CSV</a>
   {% if can_edit %}<a class="btn" href="{{ url_for('reg.setup', eid=e.id) }}">Settings</a>{% endif %}
@@ -20,7 +21,7 @@
  <div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.people }}</b><div class="small muted">people{% if totals.children %}, {{ totals.children }} under 18{% endif %}</div></div>
  {% if waivers_on %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.unsigned }}</b><div class="small muted">releases not signed, in {{ totals.missing }} car{{ 's' if totals.missing != 1 }}</div></div>
  {% else %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.cancelled }}</b><div class="small muted">cancelled</div></div>{% endif %}
- {% if priced %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ money(totals.due) or '$0' }}</b><div class="small muted">due at check-in{% if totals.waiting %} · {{ totals.waiting }} waiting{% endif %}</div></div>
+ {% if priced %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ money(totals.due) or '$0' }}</b><div class="small muted">still due{% if totals.in %} · {{ totals.in }} in{% endif %}{% if totals.waiting %} · {{ totals.waiting }} waiting{% endif %}</div></div>
  {% else %}<div class="card" style="padding:12px 14px"><b style="font-size:15px;color:var(--heading);word-break:break-all">{{ url }}</b><div class="small muted">the public page{% if totals.waiting %} · {{ totals.waiting }} waiting{% endif %}</div></div>{% endif %}
 </div>
 {% if meal_totals %}<div class="card row" style="gap:18px;padding:10px 14px;margin-bottom:14px">
@@ -66,7 +67,7 @@
   {% for x in rows %}{% set r = x.r %}
   <tr>
    {% if can_edit and status == 'registered' %}<td><input type="checkbox" name="id" value="{{ r.id }}" aria-label="Select car {{ r.car_no }}"></td>{% endif %}
-   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ r.car_no or '–' }}</b></a>{% if r.status != 'registered' %}<div><span class="badge {{ 'warn' if r.status in ('waitlist', 'offered') else 'danger' }}">{{ STATUS_WORDS[r.status] }}</span></div>{% endif %}</td>
+   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ r.car_no or '–' }}</b></a>{% if r.checked_in_at %}<div><span class="badge ok">In</span></div>{% endif %}{% if r.status != 'registered' %}<div><span class="badge {{ 'warn' if r.status in ('waitlist', 'offered') else 'danger' }}">{{ STATUS_WORDS[r.status] }}</span></div>{% endif %}</td>
    <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ x.driver.name if x.driver else '' }}</b></a><div class="small muted">{{ x.driver.email if x.driver else '' }}{% if x.driver and x.driver.phone %}<br>{{ x.driver.phone }}{% endif %}</div></td>
    {% if mode == 'rsvp' %}<td>{{ r.people }}</td><td class="small">{{ r.note }}</td>
    {% else %}
@@ -74,7 +75,7 @@
    {% if classes %}<td>{{ r.class_name or '' }}</td>{% endif %}
    <td class="small">{{ r.car }}{% if r.emergency %}<div class="muted">{{ r.emergency }}</div>{% endif %}{% if r.note %}<div><i>{{ r.note }}</i></div>{% endif %}</td>
    {% if waivers_on %}<td class="small">{% if x.total %}<a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}#releases" class="{{ 'ok-text' if x.signed == x.total else 'warn-text' }}">{{ x.signed }} of {{ x.total }}</a>{% endif %}</td>{% endif %}
-   {% if priced %}<td class="small">{{ money(r.amount_cents) or '$0' }}{% if x.meals %}<div class="muted">{{ x.meals }}</div>{% endif %}</td>{% endif %}
+   {% if priced %}<td class="small">{{ money(r.amount_cents) or '$0' }}{% if r.amount_cents and r.paid_cents >= r.amount_cents %} <span class="ok-text">paid</span>{% endif %}{% if x.meals %}<div class="muted">{{ x.meals }}</div>{% endif %}</td>{% endif %}
    {% endif %}
    <td class="small" style="white-space:nowrap">{{ r.created_at[:10] }}</td>
   </tr>

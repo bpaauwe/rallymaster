@@ -359,7 +359,22 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
   and email the waitlist. A Waitlist tab on the list.
 - The **20-minute hold** while registering waits for online payment (phase 5): with one-step registration
   the transaction already stops overselling.
-- Not yet: online payment (phase 5), check-in (phase 6), the tutorial (phase 7).
+- Not yet: online payment (phase 5), the tutorial (phase 7).
+
+**Phase 6, check-in on a phone** (Dec 24): `checkin.py`, `templates/checkin.html`, `static/checkin.js`,
+`static/checkin-sw.js`, `tests/test_checkin.py`.
+- `/checkin/<event id>` for organizers and helpers (linked from the event page's Registration card and the
+  list): search by name or car number; Not in / Needs something / In / All. Tap a car for its car,
+  phone, emergency contact, meals and (live events) team code, what it still needs (money due, releases
+  to sign), and **Paid**, a class, **Check in** or **Undo check-in**.
+- **Without signal:** a service worker (`/checkin/sw.js`, scope `/checkin/`) keeps the page and its
+  files; the cars as last seen are kept on the phone; each change is shown at once and queued on the phone,
+  then sent in order when there's signal (each says what it sets, so a repeat does no harm). Every 20
+  seconds with signal, the page sends what's waiting and fetches the other phones' check-ins.
+- **Sign on this phone** opens the car's signing page (needs signal) and comes back to check-in.
+- Paying at check-in sets `registrations.paid_cents` (`paid_how` 'at check-in'); the list shows paid and
+  what's still due, and the In badge.
+- No walk-ups: cars entering on the day are added as teams on the event page, or use self sign-up.
 
   (phase 3), the waitlist, holds, prices and meals (phase 4), online payment (phase 5), check-in
   (phase 6).

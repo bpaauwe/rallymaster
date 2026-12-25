@@ -41,7 +41,7 @@
   {% endif %}
   {% if lines %}<table class="list small" style="margin-top:6px"><tbody>
    {% for l, c in lines %}<tr><td>{{ l }}</td><td style="text-align:right">{{ money(c) }}</td></tr>{% endfor %}
-   <tr><td><b>{{ 'Due at check-in' if reg.status == 'registered' else 'Due if you get a spot' if reg.status in ('waitlist', 'offered') else 'Total' }}</b></td><td style="text-align:right"><b>{{ money(reg.amount_cents) or '$0' }}</b></td></tr>
+   <tr><td><b>{{ ('Paid' if reg.amount_cents and reg.paid_cents >= reg.amount_cents else 'Due at check-in') if reg.status == 'registered' else 'Due if you get a spot' if reg.status in ('waitlist', 'offered') else 'Total' }}</b></td><td style="text-align:right"><b>{{ money(reg.amount_cents) or '$0' }}</b></td></tr>
   </tbody></table>{% endif %}
   {% if s.entry and reg.status in ('registered', 'waitlist', 'offered') %}<div class="small">{{ s.entry }}</div>{% endif %}
  </section>

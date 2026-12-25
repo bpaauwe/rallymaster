@@ -384,7 +384,9 @@ def setup_summary(e):
     if not mode:
         return None
     s = settings(e["id"])
+    import checkin
     return {"mode": mode, "label": MODES[mode], "set": s is not None, "state": state(e, s) if s else "off",
+            "checkin": checkin.summary(e["id"]) if s and stages.status(e) in ("open", "active") else None,
             "state_label": STATES[state(e, s)] if s else "Not set up", "n": cars_taken(e["id"]),
             "limit": s["car_limit"] if s else None, "slug": s["slug"] if s else None}
 
@@ -473,7 +475,8 @@ def registrations(eid):
               "unsigned": sum(x["total"] - x["signed"] for x in every),
               "cancelled": db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('cancelled', 'lapsed')", eid)["n"],
               "waiting": db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('waitlist', 'offered')", eid)["n"],
-              "due": sum(x["r"]["amount_cents"] for x in every)}
+              "due": sum(max(x["r"]["amount_cents"] - x["r"]["paid_cents"], 0) for x in every),
+              "in": sum(1 for x in every if x["r"]["checked_in_at"])}
     mode = mode_for(e)
     import regextras
     keep = {k: v for k, v in a.items() if k in ("status", "q", "missing", "minors", "cls") and v}
