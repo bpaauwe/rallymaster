@@ -156,7 +156,7 @@ def test_page_needs_the_event_open(app, client, club_event):
     setup(bob, eid)
     slug = slug_of(app, eid)
     assert client().get(f"/e/{slug}").status_code == 404
-    assert b"isn't up yet" in bob.get(f"/e/{slug}").data                 # organizers preview it
+    assert b"the event is still a draft" in bob.get(f"/e/{slug}").data                 # organizers preview it
     set_stage(bob, eid, "active")
     assert b"Registration closed" in client().get(f"/e/{slug}").data
 
