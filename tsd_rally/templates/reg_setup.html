@@ -54,21 +54,37 @@
    <div class="row">{% for c in classes %}<label class="row" style="gap:6px"><input type="checkbox" name="class" value="{{ c.id }}"{% if not chosen or c.id in chosen %} checked{% endif %}> {{ c.name }}</label>{% endfor %}</div>
    {% else %}<span class="small muted">The club has no classes, so teams aren't asked for one. Club admins set them on the club's page.</span>{% endif %}
   </section>
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">4. Waivers</h2>
+   {% set adult_w = waiver_list|selectattr('kind', 'equalto', 'adult')|list %}{% set minor_w = waiver_list|selectattr('kind', 'equalto', 'minor')|list %}
+   {% if waiver_list %}
+   <div class="grid2">
+    <label class="f"><span>Participant release</span><select name="waiver_id"><option value="">None</option>
+     {% for w in adult_w %}<option value="{{ w.id }}"{% if (form and form.get('waiver_id')|string == w.id|string) or (not form and s and s.waiver_id == w.id) %} selected{% endif %}>{{ w.name }}</option>{% endfor %}</select></label>
+    <label class="f"><span>Minor release</span><select name="minor_waiver_id"><option value="">None</option>
+     {% for w in minor_w %}<option value="{{ w.id }}"{% if (form and form.get('minor_waiver_id')|string == w.id|string) or (not form and s and s.minor_waiver_id == w.id) %} selected{% endif %}>{{ w.name }}</option>{% endfor %}</select></label>
+   </div>
+   <label class="row" style="gap:8px"><input type="checkbox" name="signers" value="driver"{% if (form and form.get('signers') == 'driver') or (not form and s and s.signers == 'driver') %} checked{% endif %}> Only the driver signs (else every adult in the car)</label>
+   <span class="small muted">Teams sign right after registering; the other adults are emailed their own link. A parent or guardian signs the minor release for each child.</span>
+   {% else %}<span class="small muted">The club has no waivers yet.{% if is_club_admin %} <a href="{{ url_for('waivers.club_list', slug=club.slug, new=1) }}">Add the club's waivers</a>.{% else %} A club admin adds them on the club's page.{% endif %}</span>{% endif %}
+   {% if waiver_list and is_club_admin %}<a class="small" href="{{ url_for('waivers.club_list', slug=club.slug) }}">The club's waivers</a>{% endif %}
+  </section>
+
   <section class="card stack" style="gap:10px">
-   <h2 style="margin:0">4. Questions</h2>
+   <h2 style="margin:0">5. Questions</h2>
    <label class="row" style="gap:8px"><input type="checkbox" name="ask_car" value="1"{{ on('ask_car', not s or s.ask_car) }}> The car (make, model, colour)</label>
    <label class="row" style="gap:8px"><input type="checkbox" name="ask_emergency" value="1"{{ on('ask_emergency', not s or s.ask_emergency) }}> An emergency contact who isn't in the car (required)</label>
   </section>
   {% endif %}
 
   <section class="card stack" style="gap:12px">
-   <h2 style="margin:0">{{ '3' if mode == 'rsvp' else '5' }}. The public page</h2>
+   <h2 style="margin:0">{{ '3' if mode == 'rsvp' else '6' }}. The public page</h2>
    <label class="f"><span>About this event</span><textarea name="about" rows="5" placeholder="What it is, who it's for, what's included, what to bring">{{ v('about', s.about if s else (e.announcement or '')) }}</textarea></label>
    {% if mode == 'full' %}<label class="f"><span>Entry <span class="muted" style="font-weight:400">(shown on the page)</span></span><input name="entry" value="{{ v('entry', s.entry if s else '') }}" placeholder="$45 a car, paid at check-in"><span class="small muted">Paying online comes later; for now teams pay the club at check-in.</span></label>{% endif %}
   </section>
 
   <section class="card stack" style="gap:12px">
-   <h2 style="margin:0">{{ '4' if mode == 'rsvp' else '6' }}. Changes and emails</h2>
+   <h2 style="margin:0">{{ '4' if mode == 'rsvp' else '7' }}. Changes and emails</h2>
    <div class="grid4">
     <label class="f"><span>Change or cancel until</span><input type="date" name="change_date" value="{{ v('change_date', s.change_until[:10] if s and s.change_until else '') }}"></label>
     <label class="f"><span>at</span><input name="change_time" value="{{ v('change_time', s.change_until[11:] if s and s.change_until else '23:59') }}"></label>
@@ -85,7 +101,7 @@
    <button class="cta">Save</button>
    {% if s %}<div class="small" style="border-top:1px solid var(--line);padding-top:10px"><b>Public page</b><br><code style="font-size:13px;word-break:break-all">{{ url }}</code><br>
     <button type="button" class="link small" data-copy="{{ url }}">Copy link</button></div>{% endif %}
-   <span class="small muted">{% if mode == 'rsvp' %}Each RSVP becomes a team, so drive mode and the print list work as now. Fees, meals, waivers and emailing everyone come with club events.{% else %}Each registration becomes one of the event's teams. Waivers, fees, meals, the waitlist and emailing teams come next.{% endif %}</span>
+   <span class="small muted">{% if mode == 'rsvp' %}Each RSVP becomes a team, so drive mode and the print list work as now. Fees, meals, waivers and emailing everyone come with club events.{% else %}Each registration becomes one of the event's teams. Fees, meals, the waitlist and emailing teams come next.{% endif %}</span>
   </section>
  </aside>
 </form>

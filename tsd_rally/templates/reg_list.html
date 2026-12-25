@@ -29,7 +29,7 @@
 <table class="list">
  <thead><tr><th scope="col">Car</th><th scope="col">{{ 'Name' if mode == 'rsvp' else 'Driver' }}</th>
   {% if mode == 'rsvp' %}<th scope="col">People</th><th scope="col">Note</th>
-  {% else %}<th scope="col">Others</th><th scope="col">Class</th><th scope="col">Car and emergency contact</th>{% endif %}
+  {% else %}<th scope="col">Others</th><th scope="col">Class</th><th scope="col">Car and emergency contact</th>{% if s.waiver_id or s.minor_waiver_id %}<th scope="col">Releases</th>{% endif %}{% endif %}
   <th scope="col">Registered</th>{% if can_edit %}<th scope="col"><span class="vh">Actions</span></th>{% endif %}</tr></thead>
  <tbody>
  {% for x in rows %}{% set r = x.r %}
@@ -41,6 +41,7 @@
   <td class="small">{% for a in x.adults %}{{ a.name }}{% if a.phone %} <span class="muted">{{ a.phone }}</span>{% endif %}<br>{% endfor %}{% for c in x.children %}{{ c.name }} ({{ c.age }})<br>{% endfor %}</td>
   <td>{{ r.class_name or '' }}</td>
   <td class="small">{{ r.car }}{% if r.emergency %}<div class="muted">{{ r.emergency }}</div>{% endif %}{% if r.note %}<div><i>{{ r.note }}</i></div>{% endif %}</td>
+  {% if s.waiver_id or s.minor_waiver_id %}<td class="small">{% if x.total %}<a href="{{ url_for('reg.releases', eid=e.id, rid=r.id) }}" class="{{ 'ok-text' if x.signed == x.total else 'warn-text' }}">{{ x.signed }} of {{ x.total }}</a>{% endif %}</td>{% endif %}
   {% endif %}
   <td class="small">{{ r.created_at[:10] }}</td>
   {% if can_edit %}<td>{% if r.status == 'registered' %}<form method="post" action="{{ url_for('reg.organizer_cancel', eid=e.id, rid=r.id) }}" class="inline" onsubmit="return confirm('Cancel car {{ r.car_no }}? Its team is taken off the event.')">
@@ -53,5 +54,5 @@
 {% else %}
 <p class="muted">{{ 'No RSVPs' if mode == 'rsvp' else 'No registrations' }} {{ 'yet' if status == 'registered' else 'here' }}.{% if st == 'off' and can_edit %} Registration is turned off: <a href="{{ url_for('reg.setup', eid=e.id) }}">open it in Settings</a>.{% endif %}</p>
 {% endif %}
-<p class="small muted">Each {{ 'RSVP' if mode == 'rsvp' else 'registration' }} is one of the event's teams, numbered in order. Emailing teams, waivers and fees come next.</p>
+<p class="small muted">Each {{ 'RSVP' if mode == 'rsvp' else 'registration' }} is one of the event's teams, numbered in order. Emailing teams and fees come next.</p>
 {% endblock %}

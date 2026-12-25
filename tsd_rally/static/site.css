@@ -862,3 +862,12 @@ a.hw-card:hover{border-color:var(--accent-line);box-shadow:var(--shadow-2)} .hw-
 
 /* Registration form (templates/reg_form.html): each other adult in a box of its own */
 fieldset.reg-person{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:0;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+/* A waiver's words (templates/waivers.html, waiver_sign.html): a scroll box when signing */
+.waiver-text{font-size:15px;line-height:1.55}
+.waiver-text h3{font-size:16px;margin:12px 0 6px}
+.waiver-text p,.waiver-text ul{margin:0 0 10px}
+.waiver-box{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;background:var(--bg)}
+.ok-text{color:var(--ok);font-weight:600}
+.warn-text{color:var(--warn);font-weight:600}

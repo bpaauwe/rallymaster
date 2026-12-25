@@ -102,6 +102,10 @@
     <tr><td>{{ what }}</td><td>{{ m }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</tbody></table>
    <p class="tiny muted" style="margin:12px 0 0">Separately, every course has its own owner and editors, and every event its own organizers and helpers. Club admins are made by the site's administrators, who also create clubs.</p>
   </section>
+  {% if admin %}<section class="card stack" id="waivers" style="gap:8px">
+   <div><h2 style="margin:0">Waivers</h2><span class="small muted">The club's releases, signed by teams when they register for its events.</span></div>
+   <div><a class="btn small" href="{{ url_for('waivers.club_list', slug=club.slug) }}">The club's waivers</a></div>
+  </section>{% endif %}
   {% if admin or classes %}<section class="card stack" id="classes" style="gap:10px">
    <div><h2 style="margin:0">Classes</h2><span class="small muted">For TSD rallies timed by CarRallys: each team is given one, and each class has its own results{% if not classes %}, as well as all cars together{% endif %}.</span></div>
    {% for c in classes %}

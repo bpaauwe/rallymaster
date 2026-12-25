@@ -295,7 +295,31 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
   cancel a car. A Registration card on the event page.
 - **Premium RSVP**: a Premium member's own event gets the same pages in RSVP form (name, email, people
   in the car, a note).
-- Not yet: the organizer's own questions, waivers (phase 2), filters, bulk email and a car's page
+**Phase 2, waivers** (Dec 24): `waivers.py`, templates `waivers.html`, `waiver_sign.html`, `reg_releases.html`,
+`tests/test_waivers.py`.
+- **The club's waivers** at `/clubs/<slug>/waivers` (club admins, linked from the club page): for adults
+  (each signs for themselves) or for minors (a parent or guardian, for each child, with the relationship
+  asked). The words use simple markup (paragraphs, `# ` headings, `- ` bullets, `**bold**`) and
+  fill-ins ({event} {date} {club} {child} {age}). Changing the words saves a new version. A waiver can be
+  put away; its signatures stay. Each waiver's signatures download as a CSV.
+- **The event's settings** pick a participant release and a minor release, and every adult or the
+  driver only.
+- **Signing:** after registering, the car goes to `/r/<code>/sign`. Each adult there types their name as
+  registered and ticks I agree; a parent or guardian chosen from the car's adults signs for each child.
+  The other adults are emailed their own link, `/sign/<token>`, once (Send again on My registration
+  sends it again), which also offers the children's releases. Nothing about signing stops a
+  registration.
+- **Each signature** keeps the words signed (fill-ins in) and their SHA-256, the typed name, the child
+  and age, the relationship, the time, the IP address and the device; the signer is emailed a PDF.
+  `/signatures/<id>.pdf` is for the club's admins, the event's organizers and helpers, and the car (with
+  its code).
+- **Status:** My registration shows each release (with PDFs and Send again); the organizers' list has a
+  Releases column, with a page per car. Changing a registration keeps everyone who stays, and their
+  signatures.
+- **Cancel, don't delete:** an event with signatures can't be deleted.
+- Not in yet: an uploaded PDF as a waiver's words, signing at check-in (phase 6).
+
+- Not yet: the organizer's own questions, filters, bulk email and a car's page
   (phase 3), the waitlist, holds, prices and meals (phase 4), online payment (phase 5), check-in
   (phase 6).
 

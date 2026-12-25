@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Sign: {{ e.title }} - CarRallys{% endblock %}
+{% block main %}
+<div style="max-width:620px;margin:0 auto" class="stack">
+ <div>
+  <p class="small muted" style="margin:0">{% if code %}<a href="{{ url_for('reg.mine', code=code) }}">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %} · {{ pretty_date or 'Date to be announced' }}</p>
+  <h1 style="margin:4px 0 0">{{ 'Sign the release' if signer else 'Sign the releases' }}</h1>
+ </div>
+ {% if new %}<p class="notice" style="margin:0"><b>Your car is registered.</b> One more step: the club asks everyone to sign its release. The other adults in your car are emailed their own link, or can sign here now.</p>{% endif %}
+ {% if signer %}<p style="margin:0">Hi {{ signer.name.split()[0] }}: you're in car {{ reg.car_no }}{% if club %}, registered with {{ club.name }}{% endif %}.</p>{% endif %}
+ {% if problem %}<p class="notice warn" role="alert" style="margin:0">{{ problem }}</p>{% endif %}
+ <form method="post" class="stack" style="gap:14px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% set shown = namespace(adult=false) %}
+  {% for x in items %}
+  {% if x.kind == 'adult' and not shown.adult %}{% set shown.adult = true %}
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">{{ x.waiver.name }}</h2>
+   <span class="small muted">{{ club.name if club else '' }} · <span style="white-space:nowrap">version of {{ x.waiver.created_at[:10] }}</span></span>
+   <div class="waiver-text waiver-box" tabindex="0" aria-label="The release's words">{{ x.text }}</div>
+   {% for y in items if y.kind == 'adult' %}
+   <div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:10px">
+    <b>{{ y.person.name }}{% if y.person.role == 'driver' %} (driver){% endif %}</b>
+    {% if y.signature %}<span class="ok-text">✓ Signed {{ y.signature.signed_at[:10] }}</span>
+    {% else %}
+    <label class="f"><span>Type your full name to sign</span><input name="{{ y.key }}_name" autocomplete="off" class="sig-name"></label>
+    <label class="row top" style="gap:10px;flex-wrap:nowrap"><input type="checkbox" name="{{ y.key }}_agree" value="1" style="width:20px;height:20px;margin:2px 0 0;flex:none"> <span style="flex:1;min-width:0">I have read the release and agree to it, and I am 18 or older.</span></label>
+    {% if not signer and y.person.role == 'adult' %}<span class="small muted">Not here? Leave it blank: {{ y.person.name.split()[0] }} has their own link by email.</span>{% endif %}
+    {% endif %}
+   </div>
+   {% endfor %}
+  </section>
+  {% endif %}
+  {% endfor %}
+
+  {% for x in items if x.kind == 'minor' %}
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">{{ x.waiver.name }}: {{ x.child.name }} ({{ x.child.age }})</h2>
+   <div class="waiver-text waiver-box" tabindex="0" aria-label="The minor release's words">{{ x.text }}</div>
+   {% if x.signature %}<span class="ok-text">✓ Signed by {{ x.signature.signer_name }} {{ x.signature.signed_at[:10] }}</span>
+   {% else %}
+   {% if signer %}<input type="hidden" name="{{ x.key }}_guardian" value="{{ signer.id }}"><span>Signing as <b>{{ signer.name }}</b>.</span>
+   {% else %}
+   <label class="f"><span>Parent or legal guardian</span><select name="{{ x.key }}_guardian">{% for a in adults %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
+   {% endif %}
+   {% if x.waiver.ask_relationship %}<label class="f"><span>Relationship to {{ x.child.name }}</span><select name="{{ x.key }}_rel"><option value="">Choose…</option>{% for r in RELATIONSHIPS %}<option>{{ r }}</option>{% endfor %}</select></label>{% endif %}
+   <label class="f"><span>Type your full name to sign</span><input name="{{ x.key }}_name" autocomplete="off" class="sig-name"></label>
+   <label class="row top" style="gap:10px;flex-wrap:nowrap"><input type="checkbox" name="{{ x.key }}_agree" value="1" style="width:20px;height:20px;margin:2px 0 0;flex:none"> <span style="flex:1;min-width:0">I am {{ x.child.name }}'s parent or legal guardian, and I agree to this release for {{ x.child.name }}.</span></label>
+   {% endif %}
+  </section>
+  {% endfor %}
+
+  {% if items|selectattr('signature', 'none')|list %}
+  <button class="cta" style="font-size:17px;padding:13px">Sign</button>
+  <span class="small muted">Your typed name is your signature. We keep it with the time, your IP address and device, and the exact words, and email you a PDF copy.</span>
+  {% else %}
+  <p class="notice" style="margin:0">Everything here is signed. Thank you.</p>
+  {% endif %}
+  {% if code %}<a class="small" href="{{ url_for('reg.mine', code=code, new=new) }}">{{ 'Skip for now' if items|selectattr('signature', 'none')|list else 'Back to my registration' }}</a>{% endif %}
+ </form>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Waivers: {{ c.name }} - CarRallys{% endblock %}
+{% macro v(name, default='') %}{% if form %}{{ form.get(name, '') }}{% else %}{{ default }}{% endif %}{% endmacro %}
+{% block main %}
+<p class="small muted" style="margin:0"><a href="{{ url_for('clubs.club', slug=c.slug) }}">{{ c.name }}</a> / Waivers</p>
+<h1 style="margin:6px 0 4px">Waivers</h1>
+<p class="muted" style="margin:0 0 16px;max-width:820px">The club's releases, for its events to ask for when teams register. Club admins only. The club writes the words: have your insurer or lawyer check them.</p>
+<div class="cols">
+ <div class="side stack" style="gap:12px;order:0">
+  <section class="card stack" style="gap:10px">
+   {% if waivers %}
+   <table class="list"><thead><tr><th scope="col">Waiver</th><th scope="col">Signed</th></tr></thead><tbody>
+   {% for x in waivers %}<tr{% if w and w.id == x.id %} class="selected"{% endif %}>
+    <td><a href="{{ url_for('waivers.club_list', slug=c.slug, w=x.id) }}"><b>{{ x.name }}</b></a>
+     <div class="small muted">{{ 'For minors' if x.kind == 'minor' else 'For adults' }} · version of {{ (x.changed or '')[:10] }}{% if x.versions > 1 %} · {{ x.versions - 1 }} earlier{% endif %}</div></td>
+    <td class="small">{{ x.signed }}{% if x.signed %}<div><a href="{{ url_for('waivers.signatures_csv', slug=c.slug, wid=x.id) }}">CSV</a></div>{% endif %}</td></tr>{% endfor %}
+   </tbody></table>
+   {% else %}<p class="muted" style="margin:0">No waivers yet.</p>{% endif %}
+   <a class="btn" href="{{ url_for('waivers.club_list', slug=c.slug, new=1) }}">+ New waiver</a>
+  </section>
+ </div>
+
+ <div class="main stack" style="gap:16px">
+  {% if w or new or problem %}
+  <form method="post" class="card stack" style="gap:12px" action="{{ url_for('waivers.club_list', slug=c.slug, w=w.id if w else None) }}">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <h2 style="margin:0">{{ w.name if w else 'New waiver' }}</h2>
+   {% if problem %}<p class="notice warn" role="alert" style="margin:0">{{ problem }}</p>{% endif %}
+   <div class="grid2">
+    <label class="f"><span>Name</span><input name="name" value="{{ v('name', w.name if w else '') }}" placeholder="Participant release" required></label>
+    <label class="f"><span>Who signs</span><select name="kind">{% set k = form.get('kind') if form else (w.kind if w else 'adult') %}
+     {% for key, label in KINDS.items() %}<option value="{{ key }}"{% if k == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+   </div>
+   <label class="f"><span>The words</span><textarea name="body" rows="14" placeholder="Paste the club's release here.">{{ form.get('body', '') if form else (ver.body if ver else '') }}</textarea>
+    <span class="small muted">A blank line starts a paragraph; <code># </code> a heading, <code>- </code> a bullet, <code>**bold**</code>. Fill-ins: {{ FILLINS }} (child and age on a minor waiver).</span></label>
+   <label class="row" style="gap:8px"><input type="checkbox" name="ask_relationship" value="1"{% if (form and form.get('ask_relationship')) or (not form and (not w or w.ask_relationship)) %} checked{% endif %}> On a minor waiver, ask the signer's relationship to the child (parent or legal guardian)</label>
+   {% if w %}<p class="notice small" style="margin:0">Changing the words saves a new version. Events ask for the new version from then on; everyone who signed before keeps the exact words they signed.</p>{% endif %}
+   <div class="row" style="gap:10px"><button class="cta">{{ 'Save' if w else 'Save the waiver' }}</button></div>
+  </form>
+  {% if w %}
+  <section class="card stack" style="gap:8px">
+   <h2 style="margin:0">As a signer sees it</h2>
+   <div class="waiver-text">{{ preview }}</div>
+  </section>
+  <section class="card stack" style="gap:8px">
+   <h2 style="margin:0">Versions</h2>
+   <ul style="margin:0;padding-left:20px">{% for h in history %}<li>{{ h.created_at[:10] }}{% if loop.first %} (current){% endif %}</li>{% endfor %}</ul>
+   <form method="post" action="{{ url_for('waivers.retire', slug=c.slug, wid=w.id) }}" onsubmit="return confirm('Put this waiver away? Events stop asking for it; its signatures are kept.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small danger">Put this waiver away</button></form>
+   <span class="small muted">Each signature keeps the signer's typed name, the child, the time, IP address and device, the event, and the words signed, as a PDF the signer is emailed too.</span>
+  </section>
+  {% endif %}
+  {% else %}
+  <section class="card stack" style="gap:8px">
+   <h2 style="margin:0">How it works</h2>
+   <p style="margin:0">Make a waiver for adults (each signs for themselves) and one for minors (a parent or guardian signs for each child). Then pick them in an event's registration settings. Teams sign when they register; the other adults in a car get their own link by email.</p>
+  </section>
+  {% endif %}
+ </div>
+</div>
+{% endblock %}

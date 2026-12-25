@@ -29,6 +29,19 @@
   {% if s.entry and reg.status == 'registered' %}<div class="small">Entry: <b>{{ s.entry }}</b></div>{% endif %}
  </section>
 
+ {% if reg.status == 'registered' and releases %}
+ {% set left = releases|selectattr('signature', 'none')|list %}
+ <section class="card stack" style="gap:8px" id="releases">
+  <div class="row between"><h2 style="margin:0">Releases</h2><span class="badge {{ 'ok' if not left else 'warn' }}">{{ releases|length - left|length }} of {{ releases|length }} signed</span></div>
+  <table class="list"><tbody>
+  {% for x in releases %}<tr><td>{% if x.child %}<b>{{ x.child.name }}</b> <span class="small muted">{{ x.waiver.name|lower }}</span>{% else %}<b>{{ x.person.name }}</b>{% endif %}</td>
+   <td style="text-align:right" class="small">{% if x.signature %}<span class="ok-text">Signed</span>{% if x.child %} by {{ x.signature.signer_name }}{% endif %} · <a href="{{ url_for('waivers.signature_pdf', sid=x.signature.id, code=reg.code) }}">PDF</a>
+    {% else %}<span class="warn-text">Not signed</span>{% if x.person and x.person.role == 'adult' and can_change %}
+     <form method="post" action="{{ url_for('reg.remind', code=reg.code, pid=x.person.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small">Send again</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if left %}<div><a class="btn primary small" href="{{ url_for('waivers.sign_car', code=reg.code) }}">Sign now</a></div>{% endif %}
+ </section>
+ {% endif %}
  {% if reg.status == 'registered' %}
  <section class="card stack" style="gap:8px">
   <h2 style="margin:0">On the day</h2>

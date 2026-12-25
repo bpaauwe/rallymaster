@@ -284,6 +284,13 @@ def setup(eid):
                 entry=(f.get("entry") or "").strip()[:120], change_until=change,
                 about=(f.get("about") or "").strip()[:4000], confirm_note=(f.get("confirm_note") or "").strip()[:1000],
                 notify_organizers=1 if f.get("notify_organizers") else 0, updated_at=db.now())
+            if mode == "full":
+                import waivers
+                ours = {w["id"]: w for w in waivers.club_waivers(e["club_id"])}
+                wid, mid = f.get("waiver_id", type=int), f.get("minor_waiver_id", type=int)
+                values.update(waiver_id=wid if wid in ours and ours[wid]["kind"] == "adult" else None,
+                              minor_waiver_id=mid if mid in ours and ours[mid]["kind"] == "minor" else None,
+                              signers="driver" if f.get("signers") == "driver" else "all")
             if s is None:
                 db.insert("event_registration", event_id=eid, slug=new_slug(e), **values)
             else:
@@ -296,7 +303,14 @@ def setup(eid):
                            chosen={int(x) for x in (s["classes"] or "").split(",") if x.strip().isdigit()} if s else set(),
                            st=state(e, s) if s else "off", STATES=STATES, n=cars_taken(eid),
                            url=public_url(url_for("reg.public", slug=s["slug"])) if s else None,
-                           event_status=stages.status(e))
+                           event_status=stages.status(e), waiver_list=_waiver_list(e) if mode == "full" else [],
+                           club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]),
+                           is_club_admin=perms.is_club_admin(g.user, e["club_id"]))
+
+
+def _waiver_list(e):
+    import waivers
+    return waivers.club_waivers(e["club_id"])
 
 
 def setup_summary(e):
@@ -324,7 +338,10 @@ def rows_for(e, status="registered"):
     for r in regs:
         ppl = people_of(r["id"])
         driver = next((p for p in ppl if p["role"] == "driver"), None)
-        out.append({"r": r, "driver": driver, "adults": [p for p in ppl if p["role"] == "adult"],
+        import waivers
+        s = settings(e["id"])
+        signed, total = waivers.counts(r, s) if s else (0, 0)
+        out.append({"r": r, "driver": driver, "adults": [p for p in ppl if p["role"] == "adult"], "signed": signed, "total": total,
                     "children": [p for p in ppl if p["role"] == "child"],
                     "count": r["people"] if r["kind"] == "rsvp" else len(ppl)})
     return out
@@ -367,6 +384,21 @@ def _csv(e, rows):
     name = re.sub(r"[^A-Za-z0-9]+", "-", e["title"]).strip("-") or "event"
     return Response(out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{name}-registrations.csv"'})
+
+
+@bp.route("/events/<int:eid>/registrations/<int:rid>/releases")
+@auth.login_required
+def releases(eid, rid):
+    """A car's releases: who has signed, with each signed PDF."""
+    e = _event(eid)
+    if not perms.can_view_event(e, g.user):
+        abort(403)
+    reg = db.one("SELECT * FROM registrations WHERE id = ? AND event_id = ?", rid, eid)
+    if reg is None:
+        abort(404)
+    import waivers
+    return render_template("reg_releases.html", e=e, reg=reg, items=waivers.needed(reg, settings(eid)),
+                           driver=next((p for p in people_of(rid) if p["role"] == "driver"), None))
 
 
 @bp.route("/events/<int:eid>/registrations/<int:rid>/cancel", methods=["POST"])
@@ -487,9 +519,22 @@ def _team_fields(people, values):
 
 
 def _save_people(rid, people):
-    db.run("DELETE FROM registrants WHERE registration_id = ?", rid)
+    """Save the car's people, keeping each one who stays (same role and name, or same email) as the same
+    row, so their signatures still count."""
+    import waivers
+    old = db.all("SELECT * FROM registrants WHERE registration_id = ?", rid)
+    kept = set()
     for i, p in enumerate(people):
-        db.insert("registrants", registration_id=rid, position=i, **p)
+        same = next((o for o in old if o["id"] not in kept and o["role"] == p["role"] and
+                     (waivers.norm(o["name"]) == waivers.norm(p["name"]) or (p["email"] and o["email"].lower() == p["email"].lower()))), None)
+        if same:
+            kept.add(same["id"])
+            db.update("registrants", "id = ?", [same["id"]], position=i, **p)
+        else:
+            db.insert("registrants", registration_id=rid, position=i, **p)
+    for o in old:
+        if o["id"] not in kept:
+            db.run("DELETE FROM registrants WHERE id = ?", o["id"])
 
 
 def _sync(e):
@@ -550,6 +595,16 @@ def _summary_text(e, reg, people):
     return "\n".join(lines)
 
 
+def _unsigned_text(e, s, reg):
+    import waivers
+    left = [x for x in waivers.needed(reg, s) if not x["signature"]]
+    if not left:
+        return ""
+    names = ", ".join(x["person"]["name"] if x["person"] else f"{x['child']['name']} (by a parent or guardian)" for x in left)
+    return (f"Releases still to sign: {names}. Sign here:\n{public_url(url_for('waivers.sign_car', code=reg['code']))}\n"
+            "(The other adults are emailed their own links.)\n\n")
+
+
 def send_confirmation(e, s, reg, changed=False):
     people = people_of(reg["id"])
     driver = next(p for p in people if p["role"] == "driver")
@@ -562,6 +617,7 @@ def send_confirmation(e, s, reg, changed=False):
             + f"\n\nCar {reg['car_no']}\n{_summary_text(e, reg, people)}\n\n"
             + (f"Entry: {s['entry']}\n\n" if s["entry"] else "")
             + (s["confirm_note"] + "\n\n" if s["confirm_note"] else "")
+            + _unsigned_text(e, s, reg)
             + f"To see, change or cancel your {word}, keep this link:\n{link}\n\nCarRallys")
     auth.send_mail(driver["email"], f"{e['title']}: {'changed' if changed else 'you are ' + ('on the list' if reg['kind'] == 'rsvp' else 'registered')}",
                    body, link=link)
@@ -596,6 +652,10 @@ def register(slug):
                 return redirect(url_for("reg.public", slug=slug))
             reg = _register(e, s, mode, values, people)
             send_confirmation(e, s, reg)
+            import waivers
+            waivers.email_others(e, s, reg)
+            if waivers.needed(reg, s):
+                return redirect(url_for("waivers.sign_car", code=reg["code"], new=1))
             return redirect(url_for("reg.mine", code=reg["code"], new=1))
     elif g.user:                       # signed in: start with their own details
         form = {"driver_name": g.user["name"], "driver_email": g.user["email"], "name": g.user["name"],
@@ -671,7 +731,9 @@ def mine(code):
     import sheet
     people = people_of(reg["id"])
     cls = db.one("SELECT name FROM club_classes WHERE id = ?", reg["class_id"]) if reg["class_id"] else None
+    import waivers
     return render_template("reg_mine.html", e=e, s=s, reg=reg, people=people, cls=cls, new=request.args.get("new"),
+                           releases=waivers.needed(reg, s),
                            can_change=can_change(e, s, reg), pretty_date=sheet.pretty_date(e["event_date"] or ""),
                            until=pretty_when(s["change_until"] or s["closes_at"]),
                            driver=next((p for p in people if p["role"] == "driver"), None))
@@ -696,6 +758,8 @@ def change(code):
                 db.update("teams", "id = ?", [reg["team_id"]], updated_at=stamp, **_team_fields(new_people, values))
             reg = db.one("SELECT * FROM registrations WHERE id = ?", reg["id"])
             send_confirmation(e, s, reg, changed=True)
+            import waivers
+            waivers.email_others(e, s, reg)
             flash("Your changes are saved. We've emailed you the details.")
             return redirect(url_for("reg.mine", code=code))
         form = request.form
@@ -710,6 +774,19 @@ def change(code):
     return render_template("reg_form.html", e=e, s=s, mode=mode, form=form, problem=problem, reg=reg,
                            classes=offered_classes(e, s), adults=_form_rows(form, "adult"),
                            children=_form_rows(form, "child")), 400 if problem else 200
+
+
+@bp.route("/r/<code>/remind/<int:pid>", methods=["POST"])
+def remind(code, pid):
+    """Send an adult in the car their signing link again."""
+    e, s, reg = _by_code(code)
+    import waivers
+    item = next((x for x in waivers.needed(reg, s) if x["kind"] == "adult" and x["person"]["id"] == pid
+                 and not x["signature"]), None)
+    if item and item["person"]["email"] and _allow(f"remind:{pid}", 3, 3600):
+        waivers.send_link(e, item, item["person"])
+        flash(f"Sent {item['person']['name']} the link again.")
+    return redirect(url_for("reg.mine", code=code))
 
 
 @bp.route("/r/<code>/cancel", methods=["POST"])
