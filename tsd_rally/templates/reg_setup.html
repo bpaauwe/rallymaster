@@ -10,6 +10,7 @@
  {% if s %}<div class="row" style="gap:8px"><a class="btn" href="{{ url_for('reg.public', slug=s.slug) }}">{{ 'Public page' if st != 'off' else 'Preview the public page' }}</a>
   <a class="btn primary" href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }} ({{ n }})</a></div>{% endif %}
 </div>
+{% if hidden %}<div class="notice warn row" style="gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px"><b>{{ hidden[0] }}</b>{% if hidden[1] == 'open' %}<form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="forward"><button class="small primary">Open the event</button></form>{% endif %}</div>{% endif %}
 {% if not mode %}
 <section class="card stack" style="max-width:720px">
  <p style="margin:0">Registration is for club events, and a Premium member's own events can take RSVPs. This is a Free member's own event: <a href="{{ url_for('checkout.checkout', plan='premium') }}">upgrade to Premium</a> for RSVPs, or run it as a club's event for full registration.</p>

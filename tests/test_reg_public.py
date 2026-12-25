@@ -105,3 +105,23 @@ def test_event_photo(app, client, club_event):
     page = r.get_data(as_text=True)
     assert page.index("isn&#39;t a picture we can read") > page.index('id="photo"')
     assert v.get(f"/route-photos/{name}.jpg").status_code == 404
+
+
+def test_organizers_are_told_why_visitors_cant_see_the_page(app, client, club_event):
+    from conftest import set_stage
+    bob, eid = club_event
+    set_stage(bob, eid, "draft")
+    page = setup(bob, eid, opens_date="2020-01-01", show_before="1").get_data(as_text=True)
+    assert "the event is still a draft" in page and "Open the event" in page
+    slug = slug_of(app, eid)
+    assert client().get(f"/e/{slug}").status_code == 404                        # visitors: not there
+    assert "Gold Country Classic" not in client().get("/events").get_data(as_text=True)
+    pub = bob.get(f"/e/{slug}").get_data(as_text=True)                          # the organizer sees why
+    assert "the event is still a draft" in pub and "Open the event" in pub
+    bob.post(f"/events/{eid}/stage", {"action": "forward"})                     # the button
+    assert client().get(f"/e/{slug}").status_code == 200
+    assert "Gold Country Classic" in client().get("/events").get_data(as_text=True)
+    assert "the event is still a draft" not in bob.get(f"/events/{eid}/registration").get_data(as_text=True)
+    # hidden until it opens
+    page = setup(bob, eid, opens_date="2031-01-01", show_before="").get_data(as_text=True)
+    assert "until registration opens" in page

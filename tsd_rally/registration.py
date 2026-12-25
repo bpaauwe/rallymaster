@@ -185,6 +185,29 @@ def page_visible(e, s=None):
     return st != "off" and (st != "soon" or bool(s["show_before"]))
 
 
+def hidden_reason(e, s=None):
+    """For organizers: why visitors can't see the public page, or why it isn't in the Events list; None when
+    it's up and listed. Returns (words, fix) where fix is 'open' when opening the event would put it up."""
+    s = s if s is not None else settings(e["id"])
+    st = stages.status(e)
+    if s is None or not s["enabled"]:
+        return ("Visitors can't see the public page: Take registrations isn't ticked.", None)
+    if not mode_for(e):
+        return ("Visitors can't see the public page: only a club's events (on the club plan) and Premium "
+                "members' own events have one.", None)
+    if st == "draft":
+        return ("Visitors can't see the public page yet: the event is still a draft. Open it to put the page up; "
+                "registration then follows its own dates.", "open")
+    if st == "cancelled":
+        return ("Visitors can't see the public page: the event is cancelled.", None)
+    if state(e, s) == "soon" and not s["show_before"]:
+        return ("Visitors can't see the public page until registration opens, " + pretty_when(s["opens_at"])
+                + " (Show the public page before it opens isn't ticked).", None)
+    if e["event_date"] and e["event_date"] < local_now()[:10]:
+        return ("The public page is up, but it isn't in the Events list: the event's date has passed.", None)
+    return None
+
+
 def can_change(e, s, reg):
     """May a team still change or cancel its own registration?"""
     if reg["status"] not in LIVE or stages.status(e) != "open":
@@ -370,7 +393,8 @@ def setup(eid):
                            event_status=stages.status(e), waiver_list=_waiver_list(e) if mode == "full" else [],
                            club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]), **_setup_texts(e, mode),
                            is_club_admin=perms.is_club_admin(g.user, e["club_id"]), pay=_pay_setup(e),
-                           photo=event_photo(s, _route_of(e)), photo_note=session.pop("photo_note", None))
+                           photo=event_photo(s, _route_of(e)), photo_note=session.pop("photo_note", None),
+                           hidden=hidden_reason(e, s) if s else None)
 
 
 def _pay_setup(e):
@@ -844,6 +868,7 @@ def public(slug):
     return render_template("reg_public.html", e=e, s=s, st=state(e, s), STATES=STATES, mode=mode_for(e),
                            photo=event_photo(s, route), about=about_html(s["about"] or e["announcement"] or ""),
                            organizers=organizer_names(e), host=_host_name(club), drive=_drive_words(route),
+                           hidden=hidden_reason(e, s) if perms.can_edit_event(e, g.user) else None,
                            n=cars_taken(e["id"]), route=route, club=None if club["personal_user_id"] else club,
                            kind_label=route_kinds.label(route["kind"]), pretty_date=sheet.pretty_date(e["event_date"] or ""),
                            logo=events.event_logo(e, club), classes=offered_classes(e, s), when=pretty_when,

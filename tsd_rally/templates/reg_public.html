@@ -2,7 +2,9 @@
 {% block title %}{{ e.title }} - CarRallys{% endblock %}
 {% set word = 'RSVP' if mode == 'rsvp' else 'Registration' %}
 {% block main %}
-{% if organizer %}<p class="notice" style="margin:0 0 14px">You're an organizer: this is the public page{% if st == 'off' %}, which isn't up yet{% endif %}. <a href="{{ url_for('reg.setup', eid=e.id) }}">Settings</a> · <a href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }}</a></p>{% endif %}
+{% if organizer %}<div class="notice{{ ' warn' if hidden else '' }}" style="margin:0 0 14px">You're an organizer: this is the public page. {% if hidden %}<b>{{ hidden[0] }}</b>{% endif %}
+ {% if hidden and hidden[1] == 'open' %}<form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="forward"><button class="small primary">Open the event</button></form>{% endif %}
+ <a href="{{ url_for('reg.setup', eid=e.id) }}">Settings</a> · <a href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }}</a></div>{% endif %}
 <p class="small muted" style="margin:0 0 8px">{% if club %}<a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> / {% endif %}<a href="{{ url_for('reg.upcoming') }}">Events</a></p>
 <div class="cols">
  <div class="main stack" style="gap:16px">
