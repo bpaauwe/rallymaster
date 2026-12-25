@@ -360,6 +360,20 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 - The **20-minute hold** while registering came with online payment (phase 5).
 - Not yet: the tutorial (phase 7).
 
+**After trying it (Dec 25):**
+- The emergency contact is asked for but optional.
+- Club payments page: once the club is set up it shows a short summary and **Change the club's details**,
+  which opens Stripe's account management (each part with its own Edit), not the onboarding form's
+  Review and confirm.
+- **Events** (`/events`, in the menu): every upcoming event whose public page is up, soonest first, with its
+  photo, date, club and where registration stands; search by event, club or town, and by route type. A
+  club's page lists its own under **Coming up**, for visitors too.
+- The public page follows the mock-up more closely: the event's photo (uploaded in the settings, under The
+  public page; otherwise the course's photo when the course is public; organizers see a placeholder),
+  About with headings (`## `), lists, bold and italic, Map and directions, the driving time, and
+  **Organizers** with **contact the organizers**: a form that emails them with Reply-To the sender, without
+  showing their addresses (rate-limited, with a hidden field for scripts).
+
 **Phase 5, online payment** (Dec 24): `payments.py`, `templates/club_payments.html`, `templates/reg_pay.html`,
 `static/club-payments.js`, `static/reg-pay.js`, `tests/test_payments.py` (against `tests/stripe_fake.py`),
 `tsd_rally/.env.example`. Stripe Connect exactly as agreed with Stripe: Accounts v2, Express dashboard,
