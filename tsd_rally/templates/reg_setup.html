@@ -39,6 +39,12 @@
     <label class="f"><span>Most people a car</span><input name="max_people" inputmode="numeric" value="{{ v('max_people', s.max_people if s else 4) }}"></label>
     {% if mode == 'full' %}<label class="f"><span>Under 18</span><select name="minors"><option value="allowed">Allowed</option><option value="no"{% if (form and form.get('minors') == 'no') or (not form and s and s.minors == 'no') %} selected{% endif %}>Not allowed</option></select></label>{% endif %}
    </div>
+   <div class="grid3">
+    <label class="f"><span>When it's full</span><select name="when_full">{% set wf = form.get('when_full') if form else (s.when_full if s else 'waitlist') %}
+     <option value="waitlist"{% if wf != 'closed' %} selected{% endif %}>Waitlist</option><option value="closed"{% if wf == 'closed' %} selected{% endif %}>Closed</option></select></label>
+    <label class="f"><span>Hours to take a freed spot</span><input name="offer_hours" inputmode="numeric" value="{{ v('offer_hours', s.offer_hours if s else 48) }}"></label>
+   </div>
+   <span class="small muted">When a car cancels, the next car on the waitlist is emailed and has that long to take the spot; then it goes to the next.</span>
    {% if mode == 'full' %}
    <label class="f" style="max-width:360px"><span>Other adults' phone</span><select name="adult_phone">
     {% set ap = form.get('adult_phone') if form else (s.adult_phone if s else 'optional') %}
@@ -55,7 +61,33 @@
    {% else %}<span class="small muted">The club has no classes, so teams aren't asked for one. Club admins set them on the club's page.</span>{% endif %}
   </section>
   <section class="card stack" style="gap:12px">
-   <h2 style="margin:0">4. Waivers</h2>
+   <h2 style="margin:0">4. Prices</h2>
+   <div class="grid4">
+    <label class="f"><span>Entry, per car ($)</span><input name="price_entry" inputmode="decimal" value="{{ v('price_entry', money_field(s.entry_cents) if s else '') }}" placeholder="Free"></label>
+    <label class="f"><span>Adults it covers</span><input name="included_people" inputmode="numeric" value="{{ v('included_people', s.included_people if s else 2) }}"></label>
+    <label class="f"><span>Each extra adult ($)</span><input name="price_extra" inputmode="decimal" value="{{ v('price_extra', money_field(s.extra_cents) if s and s.extra_cents else '') }}"></label>
+    <label class="f"><span>Each child ($)</span><input name="price_child" inputmode="decimal" value="{{ v('price_child', money_field(s.child_cents) if s and s.child_cents else '') }}" placeholder="0"></label>
+    <label class="f"><span>Early-bird entry ($)</span><input name="price_early" inputmode="decimal" value="{{ v('price_early', money_field(s.early_cents) if s else '') }}"></label>
+    <label class="f"><span>Until (not including)</span><input type="date" name="early_date" value="{{ v('early_date', s.early_until[:10] if s and s.early_until else '') }}"></label>
+    <label class="f"><span>Late entry ($)</span><input name="price_late" inputmode="decimal" value="{{ v('price_late', money_field(s.late_cents) if s else '') }}"></label>
+    <label class="f"><span>From</span><input type="date" name="late_date" value="{{ v('late_date', s.late_after[:10] if s and s.late_after else '') }}"></label>
+   </div>
+   <label class="f" style="max-width:260px"><span>Club members, off the entry ($)</span><input name="price_member_off" inputmode="decimal" value="{{ v('price_member_off', money_field(s.member_off_cents) if s and s.member_off_cents else '') }}"><span class="small muted">Members on the club's list, signed in or registering with a member's email.</span></label>
+   <label class="f"><span>Discount codes <span class="muted" style="font-weight:400">(one a line: CODE | $10 or entry | most uses | note)</span></span>
+    <textarea name="codes" rows="3" placeholder="WORKER | entry | 6 | Course workers ride free&#10;NEWBIE10 | $10 | | First rally">{{ form.get('codes', '') if form else codes_text }}</textarea>
+    {% if code_uses %}<span class="small muted">Used so far: {% for c, n in code_uses.items() %}{{ c }} {{ n }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</label>
+   <span class="small muted">Teams pay at check-in for now, so the list shows what each car owes. Paying online comes next.</span>
+  </section>
+
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">5. Meals</h2>
+   <label class="f"><span>Meals and choices <span class="muted" style="font-weight:400">([Meal name], then one choice a line: Name | price | most | under 18)</span></span>
+    <textarea name="meals" rows="6" placeholder="[Lunch at the Old Mill]&#10;Tri-tip sandwich | $18&#10;Vegetarian pasta | $16 | 20&#10;Kids' grilled cheese | $8 | | under 18">{{ form.get('meals', '') if form else meals_text }}</textarea>
+    <span class="small muted">Each person chooses one of each meal, or none. "20" is the most of that choice; "under 18" offers it to children only.</span></label>
+  </section>
+
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">6. Waivers</h2>
    {% set adult_w = waiver_list|selectattr('kind', 'equalto', 'adult')|list %}{% set minor_w = waiver_list|selectattr('kind', 'equalto', 'minor')|list %}
    {% if waiver_list %}
    <div class="grid2">
@@ -71,20 +103,22 @@
   </section>
 
   <section class="card stack" style="gap:10px">
-   <h2 style="margin:0">5. Questions</h2>
+   <h2 style="margin:0">7. Questions</h2>
    <label class="row" style="gap:8px"><input type="checkbox" name="ask_car" value="1"{{ on('ask_car', not s or s.ask_car) }}> The car (make, model, colour)</label>
    <label class="row" style="gap:8px"><input type="checkbox" name="ask_emergency" value="1"{{ on('ask_emergency', not s or s.ask_emergency) }}> An emergency contact who isn't in the car (required)</label>
+   <label class="f"><span>Your own questions <span class="muted" style="font-weight:400">(one a line: Question | text, choice or yes/no | choices with / between | required)</span></span>
+    <textarea name="questions" rows="4" placeholder="Is this your first rally? | choice | Yes, first one / A few / Lots | required&#10;T-shirt size | choice | S / M / L / XL&#10;Bringing a dog? | yes/no">{{ form.get('questions', '') if form else questions_text }}</textarea></label>
   </section>
   {% endif %}
 
   <section class="card stack" style="gap:12px">
-   <h2 style="margin:0">{{ '3' if mode == 'rsvp' else '6' }}. The public page</h2>
+   <h2 style="margin:0">{{ '3' if mode == 'rsvp' else '8' }}. The public page</h2>
    <label class="f"><span>About this event</span><textarea name="about" rows="5" placeholder="What it is, who it's for, what's included, what to bring">{{ v('about', s.about if s else (e.announcement or '')) }}</textarea></label>
-   {% if mode == 'full' %}<label class="f"><span>Entry <span class="muted" style="font-weight:400">(shown on the page)</span></span><input name="entry" value="{{ v('entry', s.entry if s else '') }}" placeholder="$45 a car, paid at check-in"><span class="small muted">Paying online comes later; for now teams pay the club at check-in.</span></label>{% endif %}
+   {% if mode == 'full' %}<label class="f"><span>About paying <span class="muted" style="font-weight:400">(shown with the prices)</span></span><input name="entry" value="{{ v('entry', s.entry if s else '') }}" placeholder="Pay at check-in: cash or check to the club"></label>{% endif %}
   </section>
 
   <section class="card stack" style="gap:12px">
-   <h2 style="margin:0">{{ '4' if mode == 'rsvp' else '7' }}. Changes and emails</h2>
+   <h2 style="margin:0">{{ '4' if mode == 'rsvp' else '9' }}. Changes and emails</h2>
    <div class="grid4">
     <label class="f"><span>Change or cancel until</span><input type="date" name="change_date" value="{{ v('change_date', s.change_until[:10] if s and s.change_until else '') }}"></label>
     <label class="f"><span>at</span><input name="change_time" value="{{ v('change_time', s.change_until[11:] if s and s.change_until else '23:59') }}"></label>

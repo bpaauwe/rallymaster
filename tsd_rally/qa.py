@@ -236,6 +236,8 @@ def purge_now_and_then():
         checkins_auto.purge()              # automatic check-ins' positions, on the same keep days
         import regmail
         regmail.send_reminders()           # registration reminders, a week and a day before
+        import registration
+        registration.expire_offers()       # waitlist offers not taken in time go to the next car
     except Exception:                      # never let housekeeping break a page
         current_app.logger.exception("purge_proofs failed")
 

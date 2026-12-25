@@ -337,7 +337,30 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 - **Reminders** a week and a day before (each a setting, on by default), once per car, with any release
   still to sign; a week before also sends unsigned adults their link again. They run from the hourly
   housekeeping check (`qa.purge_now_and_then`), as the host has no scheduler, and show under Sent before.
-- Not yet: the organizer's own questions
+**Phase 4, prices, meals, questions and the waitlist** (Dec 24): `regextras.py`, `tests/test_reg_phase4.py`.
+- **Prices:** an entry per car covering N adults, each extra adult, each child, an early-bird price (until a
+  date), a late price (from a date), a club member discount (members on the club's list, signed in or with a
+  member's email) and discount codes (an amount or the whole entry, with a most uses). A car's price is
+  worked out from when it registered, so a change after the early bird keeps it; a car keeps its code
+  through changes. Until online payment it's **due at check-in**: on My registration, the confirmation,
+  the list (a Due column and a total) and the CSV. The form shows a running estimate (`registration.js`).
+- **Meals:** written as lines (`[Meal]`, then `Choice | price | most | under 18`); each person picks one of
+  each meal or none; "most" limits a choice (none left shows on the form); "under 18" is for children
+  only. Totals for the caterer head the list. Saving keeps choices that stay; removed ones with orders are
+  put away.
+- **Questions:** written as lines (`Question | text, choice or yes/no | choices / … | required`); answers
+  show on My registration, the car's page and as CSV columns.
+- **Car limit and waitlist:** checking the limit and saving happen in one database transaction, so two
+  people can't both take the last car. When full, the form puts the car on the **waitlist** (or says it's
+  closed). A cancellation offers the spot to the oldest waitlisted car, held for it for `offer_hours`
+  (48 by default); **Take the spot** on My registration registers it (team, car number, releases). An offer
+  not taken lapses (the hourly check) and goes to the next car. Raising the limit offers spots too.
+  Organizers can register a waitlisted car now (even past the limit), offer it the next spot, take it off,
+  and email the waitlist. A Waitlist tab on the list.
+- The **20-minute hold** while registering waits for online payment (phase 5): with one-step registration
+  the transaction already stops overselling.
+- Not yet: online payment (phase 5), check-in (phase 6), the tutorial (phase 7).
+
   (phase 3), the waitlist, holds, prices and meals (phase 4), online payment (phase 5), check-in
   (phase 6).
 

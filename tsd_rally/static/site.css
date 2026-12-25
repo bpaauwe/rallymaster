@@ -875,5 +875,5 @@ fieldset.reg-person{border:1px solid var(--line);border-radius:var(--radius);pad
 dl.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px}
 dl.facts dt{font-weight:600;color:var(--muted)}
 dl.facts dd{margin:0}
-a.sort{color:inherit;text-decoration:none}
+a.sort{color:inherit;text-decoration:none;white-space:nowrap}
 a.sort:hover{text-decoration:underline}

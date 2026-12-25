@@ -20,8 +20,12 @@
  <div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.people }}</b><div class="small muted">people{% if totals.children %}, {{ totals.children }} under 18{% endif %}</div></div>
  {% if waivers_on %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.unsigned }}</b><div class="small muted">releases not signed, in {{ totals.missing }} car{{ 's' if totals.missing != 1 }}</div></div>
  {% else %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.cancelled }}</b><div class="small muted">cancelled</div></div>{% endif %}
- <div class="card" style="padding:12px 14px"><b style="font-size:15px;color:var(--heading);word-break:break-all">{{ url }}</b><div class="small muted">the public page</div></div>
+ {% if priced %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ money(totals.due) or '$0' }}</b><div class="small muted">due at check-in{% if totals.waiting %} · {{ totals.waiting }} waiting{% endif %}</div></div>
+ {% else %}<div class="card" style="padding:12px 14px"><b style="font-size:15px;color:var(--heading);word-break:break-all">{{ url }}</b><div class="small muted">the public page{% if totals.waiting %} · {{ totals.waiting }} waiting{% endif %}</div></div>{% endif %}
 </div>
+{% if meal_totals %}<div class="card row" style="gap:18px;padding:10px 14px;margin-bottom:14px">
+ {% for name, choices in meal_totals %}<span class="small"><b>{{ name }}:</b> {% for c, n in choices %}{{ c }} <b>{{ n }}</b>{{ ' · ' if not loop.last }}{% endfor %}</span>{% endfor %}
+</div>{% endif %}
 
 <form method="get" class="row" style="gap:8px;margin-bottom:10px" role="search" id="reg-filters">
  <input type="hidden" name="status" value="{{ status }}">{% if args.sort %}<input type="hidden" name="sort" value="{{ args.sort }}">{% endif %}
@@ -34,7 +38,7 @@
  <button class="small">Search</button>
  {% if filtered %}<a class="small" href="{{ url_for('reg.registrations', eid=e.id, status=status) }}">Clear</a>{% endif %}
  <span style="flex:1"></span>
- {% for k, l in [('registered', 'Registered'), ('cancelled', 'Cancelled (' ~ totals.cancelled ~ ')'), ('all', 'All')] %}
+ {% for k, l in [('registered', 'Registered'), ('waitlist', 'Waitlist (' ~ totals.waiting ~ ')'), ('cancelled', 'Cancelled (' ~ totals.cancelled ~ ')'), ('all', 'All')] %}
  <a class="btn small{{ ' primary' if status == k }}" href="{{ url_for('reg.registrations', eid=e.id, status=k) }}"{% if status == k %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}
 </form>
 
@@ -55,14 +59,14 @@
    {% if can_edit and status == 'registered' %}<th scope="col" style="width:32px"><input type="checkbox" aria-label="Select all" data-all></th>{% endif %}
    {{ th('car', 'Car') }}{{ th('driver', 'Name' if mode == 'rsvp' else 'Driver') }}
    {% if mode == 'rsvp' %}{{ th('people', 'People') }}<th scope="col">Note</th>
-   {% else %}<th scope="col">Others</th>{% if classes %}{{ th('class', 'Class') }}{% endif %}<th scope="col">Car and emergency contact</th>{% if waivers_on %}{{ th('releases', 'Releases') }}{% endif %}{% endif %}
+   {% else %}<th scope="col">Others</th>{% if classes %}{{ th('class', 'Class') }}{% endif %}<th scope="col">Car and emergency contact</th>{% if waivers_on %}{{ th('releases', 'Releases') }}{% endif %}{% if priced %}{{ th('due', 'Due') }}{% endif %}{% endif %}
    {{ th('registered', 'Registered') }}
   </tr></thead>
   <tbody>
   {% for x in rows %}{% set r = x.r %}
   <tr>
    {% if can_edit and status == 'registered' %}<td><input type="checkbox" name="id" value="{{ r.id }}" aria-label="Select car {{ r.car_no }}"></td>{% endif %}
-   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ r.car_no or '–' }}</b></a>{% if r.status == 'cancelled' %}<div><span class="badge danger">Cancelled</span></div>{% endif %}</td>
+   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ r.car_no or '–' }}</b></a>{% if r.status != 'registered' %}<div><span class="badge {{ 'warn' if r.status in ('waitlist', 'offered') else 'danger' }}">{{ STATUS_WORDS[r.status] }}</span></div>{% endif %}</td>
    <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ x.driver.name if x.driver else '' }}</b></a><div class="small muted">{{ x.driver.email if x.driver else '' }}{% if x.driver and x.driver.phone %}<br>{{ x.driver.phone }}{% endif %}</div></td>
    {% if mode == 'rsvp' %}<td>{{ r.people }}</td><td class="small">{{ r.note }}</td>
    {% else %}
@@ -70,8 +74,9 @@
    {% if classes %}<td>{{ r.class_name or '' }}</td>{% endif %}
    <td class="small">{{ r.car }}{% if r.emergency %}<div class="muted">{{ r.emergency }}</div>{% endif %}{% if r.note %}<div><i>{{ r.note }}</i></div>{% endif %}</td>
    {% if waivers_on %}<td class="small">{% if x.total %}<a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}#releases" class="{{ 'ok-text' if x.signed == x.total else 'warn-text' }}">{{ x.signed }} of {{ x.total }}</a>{% endif %}</td>{% endif %}
+   {% if priced %}<td class="small">{{ money(r.amount_cents) or '$0' }}{% if x.meals %}<div class="muted">{{ x.meals }}</div>{% endif %}</td>{% endif %}
    {% endif %}
-   <td class="small">{{ r.created_at[:10] }}</td>
+   <td class="small" style="white-space:nowrap">{{ r.created_at[:10] }}</td>
   </tr>
   {% endfor %}
   </tbody>

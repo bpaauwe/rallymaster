@@ -3,9 +3,9 @@
 {% block main %}
 <p class="small muted" style="margin:0"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / <a href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }}</a> / Car {{ reg.car_no }}</p>
 <div class="row between" style="margin:6px 0 14px">
- <div class="row" style="gap:12px"><h1 style="margin:0">Car {{ reg.car_no }}{% if driver %}: {{ driver.name }}{% endif %}</h1>
-  <span class="badge {{ 'ok' if reg.status == 'registered' else 'danger' }}">{{ 'Registered' if reg.status == 'registered' else 'Cancelled' }}</span></div>
- {% if can_edit and reg.status == 'registered' %}<div class="row" style="gap:8px">
+ <div class="row" style="gap:12px"><h1 style="margin:0">{% if reg.car_no %}Car {{ reg.car_no }}{% else %}Waitlist{% endif %}{% if driver %}: {{ driver.name }}{% endif %}</h1>
+  <span class="badge {{ 'ok' if reg.status == 'registered' else 'warn' if reg.status in ('waitlist', 'offered') else 'danger' }}">{{ STATUS_WORDS[reg.status] }}</span></div>
+ {% if can_edit and reg.status in ('registered', 'waitlist', 'offered') %}<div class="row" style="gap:8px">
   <a class="btn" href="{{ url_for('regmail.compose', eid=e.id, to='selected', ids=reg.id) }}">Email this car</a>
   <a class="btn primary" href="{{ url_for('reg.organizer_edit', eid=e.id, rid=reg.id) }}">Change</a></div>{% endif %}
 </div>
@@ -14,7 +14,8 @@
   <section class="card stack" style="gap:10px">
    <h2 style="margin:0">{{ 'Who' if mode == 'rsvp' else 'In the car' }}</h2>
    <table class="list"><tbody>
-   {% for p in people %}<tr><td><b>{{ p.name }}</b>{% if p.role == 'driver' %}, driver{% elif p.role == 'child' %}, {{ p.age }}{% endif %}</td>
+   {% for p in people %}<tr><td><b>{{ p.name }}</b>{% if p.role == 'driver' %}, driver{% elif p.role == 'child' %}, {{ p.age }}{% endif %}
+    {% set mine = orders|selectattr('registrant_id', 'equalto', p.id)|list %}{% if mine %}<div class="small">{{ mine|map(attribute='name')|join(', ') }}</div>{% endif %}</td>
     <td class="small">{% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% endif %}{% if p.phone %}<br><a href="tel:{{ p.phone }}">{{ p.phone }}</a>{% endif %}</td></tr>{% endfor %}
    </tbody></table>
    {% if mode == 'rsvp' %}<span>{{ reg.people }} in the car{% if reg.note %}. <i>{{ reg.note }}</i>{% endif %}</span>
@@ -24,7 +25,10 @@
     {% if reg.car %}<dt>Car</dt><dd>{{ reg.car }}</dd>{% endif %}
     {% if reg.emergency %}<dt>Emergency contact</dt><dd>{{ reg.emergency }}</dd>{% endif %}
     {% if reg.note %}<dt>Note</dt><dd>{{ reg.note }}</dd>{% endif %}
+    {% for q, a in answers %}<dt>{{ q }}</dt><dd>{{ a }}</dd>{% endfor %}
    </dl>
+   {% if lines %}<table class="list small"><tbody>{% for l, c in lines %}<tr><td>{{ l }}</td><td style="text-align:right">{{ money(c) }}</td></tr>{% endfor %}
+    <tr><td><b>Due at check-in</b></td><td style="text-align:right"><b>{{ money(reg.amount_cents) or '$0' }}</b></td></tr></tbody></table>{% endif %}
    {% endif %}
   </section>
   {% if items %}
@@ -41,6 +45,16 @@
   <section class="card stack" style="gap:10px">
    <h2 style="margin:0">The registration</h2>
    <span class="small">Registered {{ reg.created_at[:10] }}{% if reg.updated_at[:16] != reg.created_at[:16] %} · changed {{ reg.updated_at[:10] }}{% endif %}{% if reg.cancelled_at %} · cancelled {{ reg.cancelled_at[:10] }}{% endif %}</span>
+   {% if reg.status == 'offered' %}<span class="small">Offered a spot{% if offered_until %}, until {{ offered_until }}{% endif %}.</span>{% endif %}
+   {% if can_edit and reg.status in ('waitlist', 'offered', 'lapsed') %}
+   <form method="post" action="{{ url_for('reg.seat', eid=e.id, rid=reg.id) }}" class="stack" style="gap:6px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="primary small" name="how" value="seat">Register now{% if s.car_limit %} (even past {{ s.car_limit }} cars){% endif %}</button>
+    {% if reg.status != 'offered' %}<button class="small" name="how" value="offer">Offer the next spot ({{ s.offer_hours }} hours to take it)</button>{% endif %}
+   </form>
+   {% if reg.status != 'lapsed' %}<form method="post" action="{{ url_for('reg.organizer_cancel', eid=e.id, rid=reg.id) }}" onsubmit="return confirm('Take this car off the waitlist?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small danger">Take off the waitlist</button></form>{% endif %}
+   {% endif %}
    {% if can_edit and reg.status == 'registered' %}
    <form method="post" action="{{ url_for('reg.set_number', eid=e.id, rid=reg.id) }}" class="row" style="gap:8px;flex-wrap:nowrap;align-items:center">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

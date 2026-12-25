@@ -30,12 +30,14 @@
     {% if s.closes_at %}<span class="small">Until {{ when(s.closes_at) }}</span>{% endif %}
     {% if s.car_limit %}<div><div class="row between small"><b>{{ n }} of {{ s.car_limit }} cars</b><span class="muted">{{ s.car_limit - n }} left</span></div>
      <div style="height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:6px"><div style="width:{{ (100 * n / s.car_limit)|round|int }}%;height:100%;background:var(--navy)"></div></div></div>{% endif %}
-    {% if s.entry %}<div><span class="small muted">Entry</span><br><b>{{ s.entry }}</b></div>{% endif %}
+    {% if prices %}<table class="list small"><tbody>{% for l, v in prices %}<tr><td>{{ l }}</td><td style="text-align:right;white-space:nowrap"><b>{{ v }}</b></td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if s.entry %}<div><span class="small muted">{{ 'Paying' if prices else 'Entry' }}</span><br><b>{{ s.entry }}</b></div>{% endif %}
     <a class="btn cta" style="text-align:center;font-size:17px;padding:13px" href="{{ url_for('reg.register', slug=s.slug) }}">{{ "I'm coming" if mode == 'rsvp' else 'Register a car' }}</a>
    {% elif st == 'soon' %}
     <span>Opens {{ when(s.opens_at) }}.</span>
    {% elif st == 'full' %}
-    <span>All {{ s.car_limit }} cars are taken.</span>
+    <span>All {{ s.car_limit }} cars are taken.{% if can_join %} Join the waitlist{% if waiting %} ({{ waiting }} waiting){% endif %}: if a car drops out, we'll email you, and you'll have {{ s.offer_hours }} hours to take the spot.{% endif %}</span>
+    {% if can_join %}<a class="btn primary" style="text-align:center;padding:12px" href="{{ url_for('reg.register', slug=s.slug) }}">Join the waitlist</a>{% endif %}
    {% elif st == 'closed' %}
     <span>{{ 'RSVPs' if mode == 'rsvp' else 'Registration' }} closed{% if s.closes_at %} {{ when(s.closes_at) }}{% endif %}. Ask the organizers about entering.</span>
    {% elif st == 'over' %}

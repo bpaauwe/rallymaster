@@ -1,6 +1,12 @@
 {% extends 'base.html' %}
 {% block title %}{{ "RSVP" if mode == 'rsvp' else 'Register' }}: {{ e.title }} - CarRallys{% endblock %}
 {% macro v(name) %}{{ form.get(name, '') if form else '' }}{% endmacro %}
+{% macro meal_selects(role, pidx, lidx, child) %}{% for m in meals %}
+ {% set picked = (form.getlist('meal_%d_%s'|format(m.id, role))[lidx] if form and form.getlist is defined and form.getlist('meal_%d_%s'|format(m.id, role))|length > lidx else chosen.get((m.id, pidx), '')) %}
+ <label class="f"><span>{{ m.name }}</span><select name="meal_{{ m.id }}_{{ role }}" data-meal>
+  <option value="" data-price="0">No {{ m.name|lower if m.name|length < 24 else 'thanks' }}</option>
+  {% for c in m.choices if child or not c.for_children %}<option value="{{ c.id }}" data-price="{{ c.price_cents }}"{% if picked|string == c.id|string %} selected{% endif %}{% if c.left == 0 and picked|string != c.id|string %} disabled{% endif %}>{{ c.label }}{% if c.left == 0 %} (none left){% elif c.left is not none and c.left <= 5 %} ({{ c.left }} left){% endif %}</option>{% endfor %}
+ </select></label>{% endfor %}{% endmacro %}
 {% block main %}
 <div style="max-width:560px;margin:0 auto" class="stack">
  <div>
@@ -9,6 +15,7 @@
  </div>
  {% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
  {% if organizer %}<p class="notice small" style="margin:0">You're changing this as an organizer: the driver is emailed the new details.</p>{% endif %}
+ {% if waitlisting %}<p class="notice warn" style="margin:0"><b>Every car is taken.</b> This puts you on the waitlist: if a car drops out we'll email you, and you'll have {{ s.offer_hours }} hours to take the spot. Nothing is due until then.</p>{% endif %}
  {% if not reg and not g.user %}<p class="notice small" style="margin:0">Have a CarRallys account? <a href="{{ url_for('auth.login', next=request.path) }}">Sign in</a> and we'll fill this in. You don't need one.</p>{% endif %}
  <form method="post" class="stack" style="gap:14px" id="reg-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -25,6 +32,7 @@
    <label class="f"><span>Name</span><input name="driver_name" value="{{ v('driver_name') }}" autocomplete="name" required></label>
    <label class="f"><span>Email</span><input type="email" name="driver_email" value="{{ v('driver_email') }}" autocomplete="email" required></label>
    <label class="f"><span>Mobile phone</span><input type="tel" name="driver_phone" value="{{ v('driver_phone') }}" autocomplete="tel" required><span class="small muted">For the organizers on the day only.</span></label>
+   {{ meal_selects('driver', 0, 0, false) }}
   </section>
 
   <section class="card stack" style="gap:12px">
@@ -37,6 +45,7 @@
      <label class="f"><span>Name</span><input name="adult_name" value="{{ a.name or '' }}"></label>
      <label class="f"><span>Email</span><input type="email" name="adult_email" value="{{ a.email or '' }}"><span class="small muted">Every adult gives an email, for the event's messages.</span></label>
      {% if s.adult_phone != 'off' %}<label class="f"><span>Mobile phone{% if s.adult_phone == 'optional' %} <span class="muted" style="font-weight:400">(optional)</span>{% endif %}</span><input type="tel" name="adult_phone" value="{{ a.phone or '' }}"></label>{% endif %}
+     {{ meal_selects('adult', loop.index, loop.index0, false) }}
     </fieldset>
     {% endfor %}
    </div>
@@ -54,10 +63,13 @@
    <div class="stack" style="gap:10px" data-children>
     <div class="stack" style="gap:10px" data-rows="child">
      {% for c in (children or [{}]) %}
-     <div class="reg-person" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end">
-      <label class="f"><span>First name</span><input name="child_name" value="{{ c.name or '' }}"></label>
-      <label class="f"><span>Age</span><input name="child_age" inputmode="numeric" value="{{ c.age if c.age is not none else '' }}"></label>
-      <button type="button" class="link small" data-remove aria-label="Remove this child">Remove</button>
+     <div class="reg-person stack" style="gap:8px">
+      <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end">
+       <label class="f"><span>First name</span><input name="child_name" value="{{ c.name or '' }}"></label>
+       <label class="f"><span>Age</span><input name="child_age" inputmode="numeric" value="{{ c.age if c.age is not none else '' }}"></label>
+       <button type="button" class="link small" data-remove aria-label="Remove this child">Remove</button>
+      </div>
+      {{ meal_selects('child', 1 + (adults|length) + loop.index0, loop.index0, true) }}
      </div>
      {% endfor %}
     </div>
@@ -81,10 +93,29 @@
    <label class="f"><span>Anything we should know? <span class="muted" style="font-weight:400">(optional)</span></span><input name="note" value="{{ v('note') }}"></label>
   </section>
   {% endif %}
+  {% if questions %}
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">{{ 'A few questions' if not (s.ask_car or s.ask_emergency) else 'From the organizers' }}</h2>
+   {% for q in questions %}{% set cur = (form.get('q%d'|format(q.id)) if form and form.getlist is defined else answers.get(q.id|string, '')) or '' %}
+   {% if q.kind == 'text' %}<label class="f"><span>{{ q.label }}{% if not q.required %} <span class="muted" style="font-weight:400">(optional)</span>{% endif %}</span><input name="q{{ q.id }}" value="{{ cur }}"{% if q.required %} required{% endif %}></label>
+   {% else %}<label class="f"><span>{{ q.label }}{% if not q.required %} <span class="muted" style="font-weight:400">(optional)</span>{% endif %}</span><select name="q{{ q.id }}"{% if q.required %} required{% endif %}><option value="">Choose…</option>
+    {% for o in (q.options.split('/') if q.kind == 'choice' else ['Yes', 'No']) %}<option{% if cur == o.strip() %} selected{% endif %}>{{ o.strip() }}</option>{% endfor %}</select></label>{% endif %}
+   {% endfor %}
+  </section>
+  {% endif %}
+  {% if pricing or meals or has_codes %}
+  <section class="card stack" style="gap:10px" id="reg-price" {% if pricing %}data-entry="{{ pricing.entry }}" data-included="{{ pricing.included }}" data-extra="{{ pricing.extra }}" data-child="{{ pricing.child }}"{% endif %}>
+   <h2 style="margin:0">{{ 'Price' if not reg else 'The price' }}</h2>
+   {% if pricing %}<span class="small muted">{{ pricing.label }} {{ pricing.money(pricing.entry) }} a car{% if pricing.included %}, {{ pricing.included }} adults{% endif %}{% if pricing.extra %}; each extra adult {{ pricing.money(pricing.extra) }}{% endif %}{% if pricing.child %}; each child {{ pricing.money(pricing.child) }}{% endif %}.{% if pricing.member_off %} Club members {{ pricing.money(pricing.member_off) }} off.{% endif %}</span>{% endif %}
+   {% if has_codes %}<label class="f" style="max-width:260px"><span>Discount code <span class="muted" style="font-weight:400">(optional)</span></span><input name="code" value="{{ v('code') }}" autocomplete="off"></label>{% endif %}
+   <div class="row between"><b>Estimate</b><b data-total>–</b></div>
+   <span class="small muted">{% if s.entry %}{{ s.entry }} {% endif %}Codes and member prices are taken off when you {{ 'save' if reg else 'register' }}; the confirmation shows the total.</span>
+  </section>
+  {% endif %}
   {% endif %}
 
-  {% if s.entry and not reg %}<p class="small" style="margin:0">Entry: <b>{{ s.entry }}</b></p>{% endif %}
-  <button class="cta" style="font-size:17px;padding:13px">{{ 'Save changes' if reg else ("I'm coming" if mode == 'rsvp' else 'Register') }}</button>
+  {% if s.entry and not reg and not (pricing or meals or has_codes) %}<p class="small" style="margin:0">Entry: <b>{{ s.entry }}</b></p>{% endif %}
+  <button class="cta" style="font-size:17px;padding:13px">{{ 'Save changes' if reg else ("I'm coming" if mode == 'rsvp' else ('Join the waitlist' if waitlisting else 'Register')) }}</button>
  </form>
 </div>
 <template id="tpl-adult"><fieldset class="reg-person stack" style="gap:10px"><legend class="vh">Another adult</legend>
@@ -92,11 +123,12 @@
  <label class="f"><span>Name</span><input name="adult_name"></label>
  <label class="f"><span>Email</span><input type="email" name="adult_email"></label>
  {% if mode != 'rsvp' and s.adult_phone != 'off' %}<label class="f"><span>Mobile phone{% if s.adult_phone == 'optional' %} <span class="muted" style="font-weight:400">(optional)</span>{% endif %}</span><input type="tel" name="adult_phone"></label>{% endif %}
+ {{ meal_selects('adult', -1, 999, false) }}
 </fieldset></template>
-<template id="tpl-child"><div class="reg-person" style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end">
+<template id="tpl-child"><div class="reg-person stack" style="gap:8px"><div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end">
  <label class="f"><span>First name</span><input name="child_name"></label>
  <label class="f"><span>Age</span><input name="child_age" inputmode="numeric"></label>
  <button type="button" class="link small" data-remove aria-label="Remove this child">Remove</button>
-</div></template>
+</div>{{ meal_selects('child', -1, 999, true) }}</div></template>
 <script src="{{ url_for('static', filename='registration.js') }}" data-max="{{ s.max_people }}"></script>
 {% endblock %}

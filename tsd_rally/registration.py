@@ -20,9 +20,10 @@ emails to teams and check-in.
 """
 import csv
 import io
+import json
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request,
                    url_for)
@@ -40,6 +41,9 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_RE = re.compile(r"^[0-9+()./\- ]{7,25}$")
 STATES = {"off": "Not taking registrations", "soon": "Not open yet", "open": "Registration open",
           "full": "Full", "closed": "Registration closed", "over": "Event over"}
+STATUS_WORDS = {"registered": "Registered", "waitlist": "Waitlist", "offered": "Offered a spot",
+                "cancelled": "Cancelled", "lapsed": "Offer lapsed"}
+LIVE = ("registered", "waitlist", "offered")        # still in: counted for meals, codes and duplicates
 CODE_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
 
 
@@ -132,7 +136,18 @@ def active_regs(eid):
 
 
 def cars_taken(eid):
-    return db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status = 'registered'", eid)["n"]
+    """Cars registered, and spots offered to the waitlist (held for them)."""
+    return db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('registered', 'offered')", eid)["n"]
+
+
+def waitlist(eid):
+    return db.all("SELECT * FROM registrations WHERE event_id = ? AND status = 'waitlist' ORDER BY created_at, id", eid)
+
+
+def can_join(e, s, st=None):
+    """Can someone use the form now: registration open, or full with a waitlist."""
+    st = st or state(e, s)
+    return st == "open" or (st == "full" and s["when_full"] == "waitlist")
 
 
 def state(e, s=None):
@@ -165,7 +180,7 @@ def page_visible(e, s=None):
 
 def can_change(e, s, reg):
     """May a team still change or cancel its own registration?"""
-    if reg["status"] != "registered" or stages.status(e) != "open":
+    if reg["status"] not in LIVE or stages.status(e) != "open":
         return False
     until = s["change_until"] or s["closes_at"]
     return not until or local_now() < until
@@ -270,6 +285,35 @@ def setup(eid):
             problem = "The most cars is a whole number."
         elif not (people.isdigit() and 1 <= int(people) <= 12):
             problem = "The most people a car is a number from 1 to 12."
+        money, parsed = {}, {}
+        if problem is None and mode == "full":
+            import regextras
+            for k in ("entry", "extra", "child", "early", "late", "member_off"):
+                v = regextras.cents(f.get(f"price_{k}"))
+                if v is False:
+                    problem = f"\"{f.get(f'price_{k}')}\" isn't an amount like 45 or 45.50."
+                    break
+                money[k] = v
+            early_until = _clean_when(f.get("early_date"), "", "00:00")
+            late_after = _clean_when(f.get("late_date"), "", "00:00")
+            incl = (f.get("included_people") or "2").strip()
+            if problem is None and (early_until is False or late_after is False):
+                problem = "Give the early-bird and late dates as YYYY-MM-DD."
+            elif problem is None and not (incl.isdigit() and int(incl) <= 12):
+                problem = "People included is a number."
+            elif problem is None and money["early"] is not None and not early_until:
+                problem = "Give the early-bird price's last day."
+            elif problem is None and money["late"] is not None and not late_after:
+                problem = "Give the day the late price starts."
+            for key, parse in (("meals", regextras.parse_meals), ("codes", regextras.parse_codes),
+                               ("questions", regextras.parse_questions)):
+                if problem is None:
+                    parsed[key], problem = parse(f.get(key))
+            if problem is None:
+                money.update(early_until=early_until, late_after=late_after, included=int(incl))
+        hours = (f.get("offer_hours") or "48").strip()
+        if problem is None and not (hours.isdigit() and 1 <= int(hours) <= 336):
+            problem = "Hours to take an offered spot: 1 to 336."
         if problem is None:
             classes = ",".join(c for c in f.getlist("class") if c.isdigit())
             all_ids = [str(c["id"]) for c in db.all("SELECT id FROM club_classes WHERE club_id = ?", e["club_id"])]
@@ -284,7 +328,13 @@ def setup(eid):
                 entry=(f.get("entry") or "").strip()[:120], change_until=change,
                 about=(f.get("about") or "").strip()[:4000], confirm_note=(f.get("confirm_note") or "").strip()[:1000],
                 notify_organizers=1 if f.get("notify_organizers") else 0, updated_at=db.now(),
-                remind_week=1 if f.get("remind_week") else 0, remind_day=1 if f.get("remind_day") else 0)
+                remind_week=1 if f.get("remind_week") else 0, remind_day=1 if f.get("remind_day") else 0,
+                when_full="closed" if f.get("when_full") == "closed" else "waitlist", offer_hours=int(hours))
+            if mode == "full":
+                values.update(entry_cents=money["entry"], extra_cents=money["extra"] or 0, child_cents=money["child"] or 0,
+                              early_cents=money["early"], early_until=money["early_until"], late_cents=money["late"],
+                              late_after=money["late_after"], member_off_cents=money["member_off"] or 0,
+                              included_people=money["included"])
             if mode == "full":
                 import waivers
                 ours = {w["id"]: w for w in waivers.club_waivers(e["club_id"])}
@@ -296,7 +346,12 @@ def setup(eid):
                 db.insert("event_registration", event_id=eid, slug=new_slug(e), **values)
             else:
                 db.update("event_registration", "event_id = ?", [eid], **values)
+            if mode == "full":
+                regextras.save_meals(eid, parsed["meals"])
+                regextras.save_codes(eid, parsed["codes"])
+                regextras.save_questions(eid, parsed["questions"])
             s = settings(eid)
+            promote(e)                         # a higher car limit offers spots to the waitlist
             flash("Registration saved." + ("" if s["enabled"] else " It's turned off: tick Take registrations to open it."))
             return redirect(url_for("reg.setup", eid=eid))
     return render_template("reg_setup.html", e=e, s=s, mode=mode, problem=problem, form=request.form if problem else None,
@@ -305,8 +360,17 @@ def setup(eid):
                            st=state(e, s) if s else "off", STATES=STATES, n=cars_taken(eid),
                            url=public_url(url_for("reg.public", slug=s["slug"])) if s else None,
                            event_status=stages.status(e), waiver_list=_waiver_list(e) if mode == "full" else [],
-                           club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]),
+                           club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]), **_setup_texts(e, mode),
                            is_club_admin=perms.is_club_admin(g.user, e["club_id"]))
+
+
+def _setup_texts(e, mode):
+    if mode != "full":
+        return {"meals_text": "", "codes_text": "", "questions_text": "", "money_field": str}
+    import regextras
+    return {"meals_text": regextras.meals_text(e["id"]), "codes_text": regextras.codes_text(e["id"]),
+            "questions_text": regextras.questions_text(e["id"]), "money_field": regextras.money_field,
+            "code_uses": {c["code"]: regextras.uses_of(c["id"]) for c in regextras.codes(e["id"])}}
 
 
 def _waiver_list(e):
@@ -331,18 +395,26 @@ def people_of(reg_id):
     return db.all("SELECT * FROM registrants WHERE registration_id = ? ORDER BY position, id", reg_id)
 
 
+TABS = {"registered": ("registered",), "waitlist": ("waitlist", "offered"), "cancelled": ("cancelled", "lapsed"),
+        "all": ("registered", "waitlist", "offered", "cancelled", "lapsed")}
+
+
 def rows_for(e, status="registered"):
+    want = TABS.get(status, ("registered",))
     regs = db.all("SELECT r.*, c.name AS class_name FROM registrations r LEFT JOIN club_classes c ON c.id = r.class_id "
-                  "WHERE r.event_id = ? AND (? = 'all' OR r.status = ?) ORDER BY r.status, r.car_no, r.id",
-                  e["id"], status, status)
+                  f"WHERE r.event_id = ? AND r.status IN ({','.join('?' * len(want))}) ORDER BY r.status, r.car_no, r.created_at, r.id",
+                  e["id"], *want)
     out = []
+    import regextras
     import waivers
     s = settings(e["id"])
     for r in regs:
         ppl = people_of(r["id"])
         driver = next((p for p in ppl if p["role"] == "driver"), None)
         signed, total = waivers.counts(r, s) if s else (0, 0)
+        orders = regextras.orders_of(r["id"])
         out.append({"r": r, "driver": driver, "adults": [p for p in ppl if p["role"] == "adult"], "signed": signed, "total": total,
+                    "meals": ", ".join(o["name"] for o in orders), "answers": regextras.answers_of(r, e["id"]),
                     "children": [p for p in ppl if p["role"] == "child"],
                     "count": r["people"] if r["kind"] == "rsvp" else len(ppl)})
     return out
@@ -353,7 +425,8 @@ SORTS = {"car": lambda x: (x["r"]["car_no"] or 10 ** 6, x["r"]["id"]),
          "class": lambda x: ((x["r"]["class_name"] or "~").lower(), x["r"]["car_no"] or 0),
          "releases": lambda x: (x["signed"] - x["total"], x["r"]["car_no"] or 0),
          "people": lambda x: (x["count"], x["r"]["car_no"] or 0),
-         "registered": lambda x: (x["r"]["created_at"], x["r"]["id"])}
+         "registered": lambda x: (x["r"]["created_at"], x["r"]["id"]),
+         "due": lambda x: (x["r"]["amount_cents"], x["r"]["car_no"] or 0)}
 
 
 def _filtered(rows, a):
@@ -386,7 +459,7 @@ def registrations(eid):
     if s is None:
         return redirect(url_for("reg.setup", eid=eid))
     a = request.args
-    status = a.get("status") if a.get("status") in ("registered", "cancelled", "all") else "registered"
+    status = a.get("status") if a.get("status") in TABS else "registered"
     if a.get("format") == "csv":
         return _csv(e, _filtered(rows_for(e, "all"), a) if any(a.get(k) for k in ("q", "missing", "minors", "cls"))
                     else rows_for(e, "all"))
@@ -398,8 +471,11 @@ def registrations(eid):
               "children": sum(len(x["children"]) for x in every),
               "missing": sum(1 for x in every if x["signed"] < x["total"]),
               "unsigned": sum(x["total"] - x["signed"] for x in every),
-              "cancelled": db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status = 'cancelled'", eid)["n"]}
+              "cancelled": db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('cancelled', 'lapsed')", eid)["n"],
+              "waiting": db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status IN ('waitlist', 'offered')", eid)["n"],
+              "due": sum(x["r"]["amount_cents"] for x in every)}
     mode = mode_for(e)
+    import regextras
     keep = {k: v for k, v in a.items() if k in ("status", "q", "missing", "minors", "cls") and v}
 
     def sort_url(key):
@@ -409,6 +485,8 @@ def registrations(eid):
                            sort=sort, desc=bool(a.get("desc")), sort_url=sort_url,
                            classes=offered_classes(e, s) if mode == "full" else [],
                            filtered=any(a.get(k) for k in ("q", "missing", "minors", "cls")),
+                           money=regextras.money, meal_totals=regextras.meal_totals(eid) if mode == "full" else [],
+                           STATUS_WORDS=STATUS_WORDS, priced=s["entry_cents"] is not None or bool(regextras.meals(eid)),
                            url=public_url(url_for("reg.public", slug=s["slug"])))
 
 
@@ -450,15 +528,22 @@ def bulk(eid):
 def _csv(e, rows):
     out = io.StringIO()
     w = csv.writer(out)
+    qs = []
+    for x in rows:
+        for label, _ in x["answers"]:
+            if label not in qs:
+                qs.append(label)
     w.writerow(["Car", "Status", "Driver", "Email", "Phone", "Other adults", "Their emails", "Children",
-                "People", "Class", "Car (make, model, colour)", "Emergency contact", "Note", "Registered"])
+                "People", "Class", "Car (make, model, colour)", "Emergency contact", "Note", "Meals", "Due", "Registered"] + qs)
     for x in rows:
         r, d = x["r"], x["driver"]
         w.writerow([r["car_no"] or "", r["status"], d["name"] if d else "", d["email"] if d else "",
                     d["phone"] if d else "", "; ".join(a["name"] for a in x["adults"]),
                     "; ".join(a["email"] for a in x["adults"]),
                     "; ".join(f"{c['name']} ({c['age']})" for c in x["children"]), x["count"],
-                    r["class_name"] or "", r["car"], r["emergency"], r["note"], r["created_at"][:10]])
+                    r["class_name"] or "", r["car"], r["emergency"], r["note"], x["meals"],
+                    f"{r['amount_cents'] / 100:.2f}" if r["amount_cents"] else "", r["created_at"][:10]]
+                   + [dict(x["answers"]).get(q, "") for q in qs])
     name = re.sub(r"[^A-Za-z0-9]+", "-", e["title"]).strip("-") or "event"
     return Response(out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{name}-registrations.csv"'})
@@ -490,7 +575,10 @@ def car(eid, rid):
     import waivers
     people = people_of(rid)
     cls = db.one("SELECT name FROM club_classes WHERE id = ?", reg["class_id"]) if reg["class_id"] else None
+    import regextras
     return render_template("reg_car.html", e=e, s=s, reg=reg, people=people, cls=cls, items=waivers.needed(reg, s),
+                           orders=regextras.orders_of(rid), answers=regextras.answers_of(reg, eid), money=regextras.money,
+                           lines=_lines_of(e, s, reg)[0], STATUS_WORDS=STATUS_WORDS, offered_until=_pretty_utc(reg["offered_until"]),
                            mode=mode_for(e), can_edit=perms.can_edit_event(e, g.user),
                            driver=next((p for p in people if p["role"] == "driver"), None),
                            link=public_url(url_for("reg.mine", code=reg["code"])))
@@ -529,6 +617,30 @@ def set_number(eid, rid):
     return redirect(url_for("reg.car", eid=eid, rid=rid))
 
 
+@bp.route("/events/<int:eid>/registrations/<int:rid>/seat", methods=["POST"])
+@auth.login_required
+def seat(eid, rid):
+    """Organizers: register a waitlisted (or offered) car now, past the car limit if need be, or offer it
+    the next spot."""
+    e = _event(eid)
+    if not perms.can_edit_event(e, g.user):
+        abort(403)
+    reg = _reg_of(eid, rid)
+    s = settings(eid)
+    if reg["status"] not in ("waitlist", "offered", "lapsed"):
+        abort(400)
+    if request.form.get("how") == "offer":
+        offer(e, s, reg)
+        flash("Offered the spot: the driver is emailed.")
+    else:
+        reg = _seat(e, rid)
+        send_confirmation(e, s, reg, organizers=False)
+        import waivers
+        waivers.email_others(e, s, reg)
+        flash(f"Registered as car {reg['car_no']}: the driver is emailed.")
+    return redirect(url_for("reg.car", eid=eid, rid=rid))
+
+
 @bp.route("/events/<int:eid>/registrations/<int:rid>/resend", methods=["POST"])
 @auth.login_required
 def resend(eid, rid):
@@ -550,9 +662,10 @@ def organizer_cancel(eid, rid):
     reg = db.one("SELECT * FROM registrations WHERE id = ? AND event_id = ?", rid, eid)
     if reg is None:
         abort(404)
-    if reg["status"] == "registered":
+    if reg["status"] in LIVE:
         _cancel(e, reg)
-        flash(f"Car {reg['car_no'] or ''} cancelled. Its team is gone from the event.".replace("Car  ", "The car "))
+        flash(f"Car {reg['car_no']} cancelled. Its team is gone from the event." if reg["car_no"] else
+              "Taken off the waitlist.")
     return redirect(url_for("reg.registrations", eid=eid))
 
 
@@ -570,11 +683,46 @@ def public(slug):
                            n=cars_taken(e["id"]), route=route, club=None if club["personal_user_id"] else club,
                            kind_label=route_kinds.label(route["kind"]), pretty_date=sheet.pretty_date(e["event_date"] or ""),
                            logo=events.event_logo(e, club), classes=offered_classes(e, s), when=pretty_when,
-                           organizer=perms.can_edit_event(e, g.user))
+                           organizer=perms.can_edit_event(e, g.user), prices=_price_list(e, s),
+                           can_join=can_join(e, s), waiting=len(waitlist(e["id"])))
 
 
-def _form_values(f, e, s, mode):
-    """(values, people, problem) from the registration form."""
+def _price_list(e, s):
+    """[(label, amount)] for the public page."""
+    if mode_for(e) != "full" or s["entry_cents"] is None:
+        out = []
+    else:
+        import regextras
+        m = regextras.money
+        now = local_now()
+        out = []
+        if s["early_cents"] is not None and s["early_until"] and now < s["early_until"]:
+            out.append((f"Entry, per car ({s['included_people']} adults)" if s["included_people"] else "Entry, per car", m(s["entry_cents"])))
+            out.append((f"Early bird, until {pretty_when(s['early_until']).split(' at ')[0]}", m(s["early_cents"])))
+        else:
+            entry, label = regextras.entry_for(s, now)
+            out.append((f"{label}, per car ({s['included_people']} adults)" if s["included_people"] else f"{label}, per car", m(entry)))
+        if s["late_cents"] is not None and s["late_after"] and now < s["late_after"]:
+            out.append((f"From {pretty_when(s['late_after']).split(' at ')[0]}", m(s["late_cents"])))
+        if s["extra_cents"]:
+            out.append(("Each extra adult", m(s["extra_cents"])))
+        if s["child_cents"]:
+            out.append(("Each child", m(s["child_cents"])))
+        if s["member_off_cents"]:
+            out.append(("Club members", m(s["member_off_cents"]) + " off"))
+    if mode_for(e) == "full":
+        import regextras
+        for meal in regextras.meals(e["id"]):
+            ps = [c["price_cents"] for c in meal["choices"] if c["price_cents"]]
+            if ps:
+                lo, hi = min(ps), max(ps)
+                out.append((meal["name"], regextras.money(lo) + (f"–{regextras.money(hi)}" if hi != lo else "")))
+    return out
+
+
+def _form_values(f, e, s, mode, reg=None):
+    """(values, people, problem) from the registration form. values carries _orders (meal choices) and
+    _code (a discount code) to be taken out before saving."""
     if mode == "rsvp":
         name, email = (f.get("name") or "").strip()[:80], (f.get("email") or "").strip()[:120]
         n = (f.get("people") or "1").strip()
@@ -640,7 +788,32 @@ def _form_values(f, e, s, mode):
         if not values["emergency"]:
             return None, None, "Give an emergency contact who isn't in the car: a name and phone number."
     values["note"] = (f.get("note") or "").strip()[:500]
+    import regextras
+    answers, problem = regextras.parse_answers(f, e["id"])
+    if problem:
+        return None, None, problem
+    orders, problem = regextras.parse_orders(f, e["id"], people, reg["id"] if reg else None)
+    if problem:
+        return None, None, problem
+    code, problem = regextras.find_code(e["id"], f.get("code"), reg["id"] if reg else None)
+    if problem:
+        return None, None, problem
+    if reg is not None and not (f.get("code") or "").strip() and reg["code_id"]:
+        code = db.one("SELECT * FROM discount_codes WHERE id = ?", reg["code_id"])      # keeps its code
+    values.update(answers=json.dumps(answers), code_id=code["id"] if code else None, _orders=orders, _code=code)
     return values, people, None
+
+
+def _price(e, s, values, people, reg=None):
+    """(lines, total, member) for a full registration (an RSVP is free)."""
+    if (reg["kind"] if reg else mode_for(e)) != "full":
+        return [], 0, False
+    import regextras
+    user = g.user if reg is None else (db.one("SELECT * FROM users WHERE id = ?", reg["user_id"]) if reg["user_id"] else None)
+    member = regextras.is_member(e, user, people[0]["email"])
+    when = reg["priced_at"] if reg is not None and reg["priced_at"] else local_now()
+    lines, total = regextras.quote(s, people, values.get("_orders", []), values.get("_code"), member, when)
+    return lines, total, member
 
 
 def _next_car(eid):
@@ -692,15 +865,50 @@ def _sync(e):
 
 
 def _register(e, s, mode, values, people):
-    """Save a registration and its team. Returns the registration."""
+    """Save a registration: registered with its team, or on the waitlist when the cars are all taken
+    (checked and saved in one step, so two people can't take the last car). None when it's full and has
+    no waitlist."""
+    import regextras
+    orders, code = values.pop("_orders", []), values.pop("_code", None)
+    lines, total, member = _price(e, s, {"_orders": orders, "_code": code}, people)
+    stamp = db.now()
+    row = dict(event_id=e["id"], code=new_code(), kind=mode, user_id=g.user["id"] if g.user else None,
+               created_at=stamp, updated_at=stamp, amount_cents=total, member=1 if member else 0,
+               priced_at=local_now(), **values)
+    con = db.get()
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        full = bool(s["car_limit"]) and cars_taken(e["id"]) >= s["car_limit"]
+        if full and s["when_full"] != "waitlist":
+            con.rollback()
+            return None
+        row["status"] = "waitlist" if full else "registered"
+        cur = con.execute(f"INSERT INTO registrations ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
+                          list(row.values()))
+        rid = cur.lastrowid
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    _save_people(rid, people)
+    regextras.save_orders(rid, orders)
+    if row["status"] == "registered":
+        _seat(e, rid)
+    return db.one("SELECT * FROM registrations WHERE id = ?", rid)
+
+
+def _seat(e, rid):
+    """Give a registration its team and car number: registered."""
     import live
     stamp = db.now()
+    reg = db.one("SELECT * FROM registrations WHERE id = ?", rid)
+    people = people_of(rid)
     car = _next_car(e["id"])
     tid = db.insert("teams", event_id=e["id"], car_no=car, join_code=live.new_code(), source="registration",
-                    created_at=stamp, updated_at=stamp, **_team_fields(people, values))
-    rid = db.insert("registrations", event_id=e["id"], code=new_code(), kind=mode, team_id=tid, car_no=car,
-                    user_id=g.user["id"] if g.user else None, created_at=stamp, updated_at=stamp, **values)
-    _save_people(rid, people)
+                    created_at=stamp, updated_at=stamp,
+                    **_team_fields(people, {"class_id": reg["class_id"]}))
+    db.update("registrations", "id = ?", [rid], status="registered", team_id=tid, car_no=car, offered_until=None,
+              updated_at=stamp)
     _sync(e)
     return db.one("SELECT * FROM registrations WHERE id = ?", rid)
 
@@ -708,10 +916,57 @@ def _register(e, s, mode, values, people):
 def _cancel(e, reg):
     stamp = db.now()
     db.update("registrations", "id = ?", [reg["id"]], status="cancelled", cancelled_at=stamp, updated_at=stamp,
-              team_id=None)
+              team_id=None, offered_until=None)
     if reg["team_id"]:
         db.run("DELETE FROM teams WHERE id = ?", reg["team_id"])
     _sync(e)
+    if reg["status"] in ("registered", "offered"):
+        promote(e)
+
+
+def promote(e):
+    """Offer freed spots to the waitlist, oldest first: each is held for offer_hours."""
+    s = settings(e["id"])
+    if s is None or s["when_full"] != "waitlist" or stages.status(e) != "open":
+        return 0
+    n = 0
+    while True:
+        if s["car_limit"] and cars_taken(e["id"]) >= s["car_limit"]:
+            return n
+        nxt = waitlist(e["id"])
+        if not nxt:
+            return n
+        offer(e, s, nxt[0])
+        n += 1
+
+
+def offer(e, s, reg):
+    until = (db.parse_ts(db.now()) + timedelta(hours=s["offer_hours"] or 48)).strftime("%Y-%m-%d %H:%M:%S")
+    db.update("registrations", "id = ?", [reg["id"]], status="offered", offered_until=until, updated_at=db.now())
+    d = next((p for p in people_of(reg["id"]) if p["role"] == "driver"), None)
+    if d:
+        link = public_url(url_for("reg.mine", code=reg["code"]))
+        auth.send_mail(d["email"], f"{e['title']}: a spot is yours",
+                       f"Hi {d['name'].split()[0]},\n\nA car dropped out of {e['title']}, and the spot is yours if you "
+                       f"want it. Take it within {s['offer_hours'] or 48} hours:\n{link}\n\nIf you don't, it goes to "
+                       "the next car on the waitlist.\n\nCarRallys", link=link)
+
+
+def expire_offers():
+    """Offers not taken in time lapse, and their spots go to the next car (the hourly check)."""
+    stamp = db.now()
+    rows = db.all("SELECT * FROM registrations WHERE status = 'offered' AND offered_until < ?", stamp)
+    for reg in rows:
+        db.update("registrations", "id = ?", [reg["id"]], status="lapsed", updated_at=stamp, offered_until=None)
+        d = next((p for p in people_of(reg["id"]) if p["role"] == "driver"), None)
+        e = db.one("SELECT * FROM events WHERE id = ?", reg["event_id"])
+        if d and e:
+            auth.send_mail(d["email"], f"{e['title']}: the offered spot has gone",
+                           f"The spot offered to you for {e['title']} wasn't taken in time, so it has gone to the next "
+                           "car on the waitlist.\n\nCarRallys")
+        if e:
+            promote(e)
+    return len(rows)
 
 
 def _organizer_emails(e):
@@ -751,19 +1006,31 @@ def send_confirmation(e, s, reg, changed=False, organizers=True):
     link = public_url(url_for("reg.mine", code=reg["code"]))
     word = "RSVP" if reg["kind"] == "rsvp" else "registration"
     date = e["event_date"] or "date to be announced"
+    waiting = reg["status"] == "waitlist"
+    place = next((i + 1 for i, r in enumerate(waitlist(e["id"])) if r["id"] == reg["id"]), None) if waiting else None
+    lines, total = _lines_of(e, s, reg)
+    import regextras
+    money_text = ("".join(f"  {l}: {regextras.money(v)}\n" for l, v in lines)
+                  + f"  {'Due at check-in' if not waiting else 'Due if you get a spot'}: {regextras.money(total)}\n\n") if lines else ""
     body = (f"Hi {driver['name'].split()[0]},\n\n"
             + (f"Your {word} for {e['title']} ({date}) has been changed." if changed else
+               f"You're number {place} on the waitlist for {e['title']} ({date}). If a car drops out, we'll email "
+               f"you, and you'll have {s['offer_hours'] or 48} hours to take the spot. Nothing is due until then."
+               if waiting else
                f"You're {'on the list' if reg['kind'] == 'rsvp' else 'registered'} for {e['title']} ({date}).")
-            + f"\n\nCar {reg['car_no']}\n{_summary_text(e, reg, people)}\n\n"
-            + (f"Entry: {s['entry']}\n\n" if s["entry"] else "")
+            + (f"\n\nCar {reg['car_no']}" if reg["car_no"] else "") + f"\n{_summary_text(e, reg, people)}\n\n"
+            + money_text
+            + (f"{s['entry']}\n\n" if s["entry"] else "")
             + (s["confirm_note"] + "\n\n" if s["confirm_note"] else "")
             + _unsigned_text(e, s, reg)
             + f"To see, change or cancel your {word}, keep this link:\n{link}\n\nCarRallys")
-    auth.send_mail(driver["email"], f"{e['title']}: {'changed' if changed else 'you are ' + ('on the list' if reg['kind'] == 'rsvp' else 'registered')}",
+    auth.send_mail(driver["email"], f"{e['title']}: " + ("changed" if changed else "on the waitlist" if waiting else
+                                                     "you are " + ("on the list" if reg["kind"] == "rsvp" else "registered")),
                    body, link=link)
     if s["notify_organizers"] and not changed and organizers:
         for to in _organizer_emails(e):
-            auth.send_mail(to, f"{e['title']}: car {reg['car_no']} {'RSVPed' if reg['kind'] == 'rsvp' else 'registered'}",
+            auth.send_mail(to, f"{e['title']}: " + ("a car joined the waitlist" if waiting else
+                                                     f"car {reg['car_no']} {'RSVPed' if reg['kind'] == 'rsvp' else 'registered'}"),
                            f"{driver['name']} {'RSVPed' if reg['kind'] == 'rsvp' else 'registered'} for {e['title']}.\n\n"
                            f"{_summary_text(e, reg, people)}\n\n{cars_taken(e['id'])} cars so far.\n"
                            + public_url(url_for("reg.registrations", eid=e["id"])) + "\n\nCarRallys")
@@ -774,7 +1041,7 @@ def register(slug):
     e, s = _by_slug(slug)
     mode = mode_for(e)
     st = state(e, s)
-    if st != "open":
+    if not can_join(e, s, st):
         flash({"soon": "Registration isn't open yet.", "full": "Sorry: every car is taken.",
                "closed": "Registration has closed.", "over": "The event is over."}.get(st, "Registration isn't open."))
         return redirect(url_for("reg.public", slug=slug))
@@ -783,7 +1050,7 @@ def register(slug):
         values, people, problem = _form_values(form, e, s, mode)
         if not problem:
             dup = db.one("SELECT r.* FROM registrations r JOIN registrants p ON p.registration_id = r.id "
-                         "WHERE r.event_id = ? AND r.status = 'registered' AND p.role = 'driver' "
+                         "WHERE r.event_id = ? AND r.status IN ('registered', 'waitlist', 'offered') AND p.role = 'driver' "
                          "AND LOWER(p.email) = LOWER(?)", e["id"], people[0]["email"])
             if dup:
                 send_confirmation(e, s, dup)
@@ -791,7 +1058,12 @@ def register(slug):
                       "use it to make changes.")
                 return redirect(url_for("reg.public", slug=slug))
             reg = _register(e, s, mode, values, people)
+            if reg is None:
+                flash("Sorry: the last car was just taken.")
+                return redirect(url_for("reg.public", slug=slug))
             send_confirmation(e, s, reg)
+            if reg["status"] == "waitlist":
+                return redirect(url_for("reg.mine", code=reg["code"], new=1))
             import waivers
             waivers.email_others(e, s, reg)
             if waivers.needed(reg, s):
@@ -800,9 +1072,35 @@ def register(slug):
     elif g.user:                       # signed in: start with their own details
         form = {"driver_name": g.user["name"], "driver_email": g.user["email"], "name": g.user["name"],
                 "email": g.user["email"]}
-    return render_template("reg_form.html", e=e, s=s, mode=mode, form=form, problem=problem,
+    return render_template("reg_form.html", e=e, s=s, mode=mode, form=form, problem=problem, waitlisting=st == "full",
                            classes=offered_classes(e, s), reg=None, adults=_form_rows(form, "adult"),
-                           children=_form_rows(form, "child")), 400 if problem else 200
+                           children=_form_rows(form, "child"), **_form_extras(e, s, mode, None)), 400 if problem else 200
+
+
+def _form_extras(e, s, mode, reg):
+    """Meals, questions and prices for the form."""
+    if mode != "full":
+        return {"meals": [], "questions": [], "pricing": None, "chosen": {}, "answers": {}, "has_codes": False}
+    import regextras
+    chosen = {}
+    if reg is not None:
+        ppl = [p["id"] for p in people_of(reg["id"])]
+        for o in regextras.orders_of(reg["id"]):
+            if o["registrant_id"] in ppl:
+                chosen[(o["meal_id"], ppl.index(o["registrant_id"]))] = o["choice_id"]
+    counts = regextras.ordered_counts(e["id"], reg["id"] if reg else None)
+    ms = regextras.meals(e["id"])
+    for m in ms:
+        for c in m["choices"]:
+            c["left"] = None if not c["most"] else max(c["most"] - counts.get(c["id"], 0), 0)
+            c["label"] = c["name"] + (f", {regextras.money(c['price_cents'])}" if c["price_cents"] else "")
+    entry, label = regextras.entry_for(s, reg["priced_at"] if reg is not None and reg["priced_at"] else local_now())
+    pricing = None if entry is None else {"entry": entry, "label": label, "included": s["included_people"],
+                                          "extra": s["extra_cents"], "child": s["child_cents"],
+                                          "member_off": s["member_off_cents"], "money": regextras.money}
+    return {"meals": ms, "questions": regextras.questions(e["id"]), "pricing": pricing, "chosen": chosen,
+            "answers": json.loads(reg["answers"] or "{}") if reg is not None else {},
+            "has_codes": bool(regextras.codes(e["id"]))}
 
 
 def _form_rows(form, role):
@@ -871,9 +1169,16 @@ def mine(code):
     import sheet
     people = people_of(reg["id"])
     cls = db.one("SELECT name FROM club_classes WHERE id = ?", reg["class_id"]) if reg["class_id"] else None
+    import regextras
     import waivers
+    place = None
+    if reg["status"] == "waitlist":
+        place = next((i + 1 for i, r in enumerate(waitlist(e["id"])) if r["id"] == reg["id"]), None)
     return render_template("reg_mine.html", e=e, s=s, reg=reg, people=people, cls=cls, new=request.args.get("new"),
-                           releases=waivers.needed(reg, s),
+                           releases=waivers.needed(reg, s), place=place, STATUS_WORDS=STATUS_WORDS,
+                           orders=regextras.orders_of(reg["id"]), answers=regextras.answers_of(reg, e["id"]),
+                           money=regextras.money, lines=_lines_of(e, s, reg)[0],
+                           offered_until=_pretty_utc(reg["offered_until"]),
                            can_change=can_change(e, s, reg), pretty_date=sheet.pretty_date(e["event_date"] or ""),
                            until=pretty_when(s["change_until"] or s["closes_at"]),
                            driver=next((p for p in people if p["role"] == "driver"), None))
@@ -895,11 +1200,17 @@ def _edit(e, s, reg, organizer):
     people = people_of(reg["id"])
     back = url_for("reg.car", eid=e["id"], rid=reg["id"]) if organizer else url_for("reg.mine", code=reg["code"])
     if request.method == "POST":
-        values, new_people, problem = _form_values(request.form, e, s, mode)
+        values, new_people, problem = _form_values(request.form, e, s, mode, reg)
         if not problem:
+            import regextras
             stamp = db.now()
-            db.update("registrations", "id = ?", [reg["id"]], updated_at=stamp, **values)
+            lines, total, member = _price(e, s, values, new_people, reg)
+            orders = values.pop("_orders", [])
+            values.pop("_code", None)
+            db.update("registrations", "id = ?", [reg["id"]], updated_at=stamp, amount_cents=total,
+                      member=1 if member else 0, **values)
             _save_people(reg["id"], new_people)
+            regextras.save_orders(reg["id"], orders)
             if reg["team_id"]:
                 db.update("teams", "id = ?", [reg["team_id"]], updated_at=stamp, **_team_fields(new_people, values))
             reg = db.one("SELECT * FROM registrations WHERE id = ?", reg["id"])
@@ -920,7 +1231,52 @@ def _edit(e, s, reg, organizer):
                 "childs": [dict(p) for p in people if p["role"] == "child"]}
     return render_template("reg_form.html", e=e, s=s, mode=mode, form=form, problem=problem, reg=reg, back=back,
                            organizer=organizer, classes=offered_classes(e, s), adults=_form_rows(form, "adult"),
-                           children=_form_rows(form, "child")), 400 if problem else 200
+                           children=_form_rows(form, "child"), waitlisting=False,
+                           **_form_extras(e, s, mode, reg)), 400 if problem else 200
+
+
+def _lines_of(e, s, reg):
+    """The price lines of a saved registration."""
+    if reg["kind"] != "full":
+        return [], 0
+    import regextras
+    people = people_of(reg["id"])
+    orders = [(0, dict(o)) for o in regextras.orders_of(reg["id"])]
+    code = db.one("SELECT * FROM discount_codes WHERE id = ?", reg["code_id"]) if reg["code_id"] else None
+    return regextras.quote(s, people, orders, code, bool(reg["member"]), reg["priced_at"] or local_now())
+
+
+def _pretty_utc(stamp):
+    if not stamp:
+        return ""
+    name = current_app.config.get("TIMEZONE") or "America/Los_Angeles"
+    try:
+        from zoneinfo import ZoneInfo
+        local = db.parse_ts(stamp).astimezone(ZoneInfo(name))
+    except Exception:                      # noqa: BLE001
+        local = db.parse_ts(stamp)
+    return pretty_when(local.strftime("%Y-%m-%d %H:%M"))
+
+
+@bp.route("/r/<code>/accept", methods=["POST"])
+def accept(code):
+    """Take a spot offered from the waitlist."""
+    e, s, reg = _by_code(code)
+    if reg["status"] != "offered":
+        flash("There's no spot offered to take." if reg["status"] != "lapsed" else "The offer has lapsed.")
+        return redirect(url_for("reg.mine", code=code))
+    if reg["offered_until"] and reg["offered_until"] < db.now():
+        expire_offers()
+        flash("Sorry: the offer lapsed.")
+        return redirect(url_for("reg.mine", code=code))
+    reg = _seat(e, reg["id"])
+    send_confirmation(e, s, reg)
+    import waivers
+    waivers.email_others(e, s, reg)
+    if waivers.needed(reg, s):
+        return redirect(url_for("waivers.sign_car", code=code, new=1))
+    flash("You're registered: car " + str(reg["car_no"]) + ".")
+    return redirect(url_for("reg.mine", code=code))
 
 
 @bp.route("/r/<code>/remind/<int:pid>", methods=["POST"])

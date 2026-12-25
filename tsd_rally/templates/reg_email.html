@@ -13,6 +13,7 @@
    <div class="row" style="gap:8px">
     {% if ids %}<label class="row" style="gap:6px"><input type="radio" name="to" value="selected"{% if to == 'selected' %} checked{% endif %}> Selected cars ({{ ids.split(',')|length }})</label>{% endif %}
     <label class="row" style="gap:6px"><input type="radio" name="to" value="all"{% if to == 'all' %} checked{% endif %}> All cars ({{ n_all }})</label>
+    {% if n_wait %}<label class="row" style="gap:6px"><input type="radio" name="to" value="waitlist"{% if to == 'waitlist' %} checked{% endif %}> The waitlist ({{ n_wait }})</label>{% endif %}
     {% if mode == 'full' and (s.waiver_id or s.minor_waiver_id) %}<label class="row" style="gap:6px"><input type="radio" name="to" value="missing"{% if to == 'missing' %} checked{% endif %}> Releases to sign ({{ missing }})</label>{% endif %}
     {% for c in classes %}<label class="row" style="gap:6px"><input type="radio" name="to" value="class:{{ c.id }}"{% if to == 'class:' ~ c.id %} checked{% endif %}> {{ c.name }}</label>{% endfor %}
    </div>

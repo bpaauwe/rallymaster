@@ -630,6 +630,8 @@ def init(app):
         audience.migrate(con)
         import registration
         registration.migrate(con)
+        import regextras
+        regextras.migrate(con)
         import waivers
         waivers.migrate(con)
         import regmail

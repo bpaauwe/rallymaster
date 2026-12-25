@@ -59,7 +59,10 @@ def audience(e, to, ids=()):
     regs = registration.active_regs(e["id"])
     if to == "selected":
         want = {int(i) for i in ids}
-        return [r for r in regs if r["id"] in want]
+        return [r for r in db.all("SELECT * FROM registrations WHERE event_id = ? AND status IN ('registered', 'waitlist', 'offered') "
+                                  "ORDER BY car_no, created_at", e["id"]) if r["id"] in want]
+    if to == "waitlist":
+        return db.all("SELECT * FROM registrations WHERE event_id = ? AND status IN ('waitlist', 'offered') ORDER BY created_at", e["id"])
     if to == "missing":
         return [r for r in regs if any(not x["signature"] for x in waivers.needed(r, s))]
     if to.startswith("class:"):
@@ -84,7 +87,8 @@ def audience_words(e, to, n_cars, who):
         c = db.one("SELECT name FROM club_classes WHERE id = ?", to.split(":", 1)[1])
         what = f"the {c['name'] if c else ''} class"
     else:
-        what = {"selected": "selected cars", "all": "all cars", "missing": "cars with releases to sign"}.get(to, "cars")
+        what = {"selected": "selected cars", "all": "all cars", "missing": "cars with releases to sign",
+                "waitlist": "the waitlist"}.get(to, "cars")
     return f"{what} ({n_cars}), {'everyone' if who == 'everyone' else 'drivers only'}"
 
 
@@ -181,7 +185,8 @@ def _page(e, s, to, ids, who, regs, pairs, problem, f):
                 classes=registration.offered_classes(e, s) if registration.mode_for(e) == "full" else [],
                 sent=db.all("SELECT m.*, u.name AS by_name FROM event_messages m LEFT JOIN users u ON u.id = m.sent_by "
                             "WHERE m.event_id = ? ORDER BY m.id DESC LIMIT 30", e["id"]),
-                missing=len(audience(e, "missing")), n_all=len(registration.active_regs(e["id"])))
+                missing=len(audience(e, "missing")), n_all=len(registration.active_regs(e["id"])),
+                n_wait=len(audience(e, "waitlist")))
 
 
 @bp.route("/events/<int:eid>/messages/<int:mid>")
