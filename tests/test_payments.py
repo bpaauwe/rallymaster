@@ -83,7 +83,8 @@ def test_account_is_made_exactly_as_agreed(app, client, club_event, fake):
     assert params["defaults"]["responsibilities"] == {"fees_collector": "application", "losses_collector": "application"}
     assert params["configuration"] == {"recipient": {"capabilities": {"stripe_balance": {"stripe_transfers": {"requested": True}}}}}
     assert params["identity"] == {"country": "US"} and params["contact_email"] == "bob@example.com"
-    assert options["idempotency_key"].startswith("club-account-1-")
+    site = row(app, "SELECT id FROM payments_site")["id"]
+    assert options["idempotency_key"].startswith(f"carrallys-{site}-club-account-1-")
     club = row(app, "SELECT * FROM clubs WHERE id = 1")
     assert club["stripe_account_id"].startswith("acct_") and not club["stripe_ready"]
     # a second press doesn't make another account
@@ -156,7 +157,7 @@ def test_register_hold_pay_and_confirm(app, client, club_event, fake):
     assert "on_behalf_of" not in params and params["metadata"]["registration_id"] == str(reg["id"])
     assert "payment_method_types" not in params                              # not taken by this API version
     pay = row(app, "SELECT * FROM payments")
-    assert options["idempotency_key"].startswith(f"payment-{pay['id']}-{reg['id']}-") and pay["intent_id"] in page
+    assert options["idempotency_key"].endswith(f"-payment-{pay['id']}-{reg['id']}") and pay["intent_id"] in page
     # reloading the page reuses the PaymentIntent
     v.get(f"/r/{reg['code']}/pay")
     assert len(fake.called("v1.payment_intents.create")) == 1
@@ -259,10 +260,10 @@ def test_team_cancel_refunds_in_full_club_pays_the_card_fee(app, client, club_ev
     v.post(f"/r/{reg['code']}/cancel")
     (rp, ro), = fake.called("v1.refunds.create")
     assert rp["amount"] == 4500 and rp["reverse_transfer"] is True and rp["refund_application_fee"] is False
-    assert ro["idempotency_key"].startswith("refund-")
+    assert "-refund-" in ro["idempotency_key"]
     (fid, fp, fo), = fake.called("v1.application_fees.refunds.create")
     assert fp["amount"] == 540 - card_fee(4500)                              # the club is out only the card fee
-    assert fo["idempotency_key"].startswith("fee-refund-")
+    assert "-fee-refund-" in fo["idempotency_key"]
     reg = row(app, "SELECT * FROM registrations")
     assert reg["status"] == "cancelled" and reg["paid_cents"] == 0
     mail = [m for m in app.extensions["outbox"] if m["to"] == "jordan@example.com" and "cancelled" in m["subject"]][-1]
@@ -350,7 +351,7 @@ def test_dispute_lost_takes_back_the_clubs_share(app, client, club_event, fake):
     assert not fake.called("v1.transfers.reversals.create")                  # nothing taken while it's challenged
     event(app, snapshot("charge.dispute.closed", dict(dispute, status="lost")))
     (tr, rp, ro), = fake.called("v1.transfers.reversals.create")
-    assert tr == pay["transfer_id"] and rp["amount"] == 4500 and ro["idempotency_key"] == "dispute-1"
+    assert tr == pay["transfer_id"] and rp["amount"] == 4500 and ro["idempotency_key"].endswith("-dispute-1")
     assert not fake.called("v1.application_fees.refunds.create")             # the $15 fee eats CarRallys' $3.79
     d = row(app, "SELECT * FROM disputes")
     assert (d["status"], d["recovered_cents"], d["fee_cents"]) == ("lost", 4500, 1500)
@@ -418,3 +419,17 @@ def test_event_with_payments_cant_be_deleted(app, client, club_event, fake):
     r = bob.post(f"/events/{eid}/delete", follow_redirects=True)
     assert b"has payments" in r.data
     assert row(app, "SELECT id FROM events WHERE id = ?", eid)
+
+
+def test_keys_differ_between_sites_sharing_a_stripe_account(app, tmp_path):
+    """A test copy and the real site both have a club 1: Stripe must not see the same key from both."""
+    import app as app_module
+    import payments
+    other = app_module.create_app({"TESTING": True, "DATABASE": str(tmp_path / "other.sqlite3"), "SECRET_KEY": "x"})
+    with app.app_context():
+        mine = payments._key("club-account", 1, "same")
+    with other.app_context():
+        theirs = payments._key("club-account", 1, "same")
+    assert mine != theirs
+    with app.app_context():
+        assert payments._key("club-account", 1, "same") == mine          # the same site keeps its key (retries)

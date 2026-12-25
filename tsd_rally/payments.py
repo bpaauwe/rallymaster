@@ -112,12 +112,17 @@ CREATE TABLE IF NOT EXISTS disputes (
     created_at TEXT NOT NULL,
     closed_at TEXT
 );
+CREATE TABLE IF NOT EXISTS payments_site (
+    id TEXT NOT NULL                          -- random, made once: starts every idempotency key from this site
+);
 CREATE TABLE IF NOT EXISTS stripe_events (
     id TEXT PRIMARY KEY,
     type TEXT NOT NULL,
     received_at TEXT NOT NULL
 );
 """)
+    if con.execute("SELECT COUNT(*) FROM payments_site").fetchone()[0] == 0:
+        con.execute("INSERT INTO payments_site (id) VALUES (?)", (uuid.uuid4().hex[:12],))
     for table, col, decl in (("clubs", "stripe_account_id", "TEXT"), ("clubs", "stripe_ready", "INTEGER NOT NULL DEFAULT 0"),
                              ("clubs", "stripe_needs", "TEXT NOT NULL DEFAULT ''"),   # '' | due | past_due
                              ("clubs", "stripe_checked_at", "TEXT"),
@@ -157,6 +162,13 @@ def client():
         import stripe
         _clients[key] = stripe.StripeClient(key, stripe_version=API_VERSION, max_network_retries=3)
     return _clients[key]
+
+
+def _key(*parts):
+    """An idempotency key: the same request from this site (a retry, a double click) gets the same key, and no
+    other site or database sharing the Stripe account (a test copy, a rebuilt database) can collide with it."""
+    row = db.one("SELECT id FROM payments_site")
+    return "-".join(["carrallys", row["id"] if row else "x"] + [str(p) for p in parts])
 
 
 def fee_percent():
@@ -241,10 +253,15 @@ def ensure_account(club, user):
         "metadata": {"club_id": str(club["id"]), "club_slug": club["slug"]},
     }
     acct = _d(_call("create account", client().v2.core.accounts.create, params,
-                    {"idempotency_key": f"club-account-{club['id']}-{db.now()[:10]}"}))
+                    {"idempotency_key": _key("club-account", club["id"], _digest(params))}))
     db.update("clubs", "id = ?", [club["id"]], stripe_account_id=acct["id"])
     _save_status(club["id"], acct)
     return acct["id"]
+
+
+def _digest(params):
+    import hashlib
+    return hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def account_status(acct):
@@ -282,7 +299,7 @@ def account_session(club):
     s = _call("create account session", client().v1.account_sessions.create,
               {"account": club["stripe_account_id"],
                "components": {"account_onboarding": {"enabled": True}, "notification_banner": {"enabled": True}}},
-              {"idempotency_key": f"acctsess-{uuid.uuid4()}"})
+              {"idempotency_key": _key("account-session", uuid.uuid4().hex)})
     return _d(s)["client_secret"]
 
 
@@ -426,7 +443,7 @@ def start_payment(e, reg):
     if driver and driver["email"]:
         params["receipt_email"] = driver["email"]
     try:
-        pi = _d(_call("create payment", c.v1.payment_intents.create, params, {"idempotency_key": f"payment-{pid}-{reg['id']}-{stamp.replace(' ', 'T')}"}))
+        pi = _d(_call("create payment", c.v1.payment_intents.create, params, {"idempotency_key": _key("payment", pid, reg["id"])}))
     except PaymentError as err:            # kept (not deleted), so its id and idempotency key are never reused
         db.update("payments", "id = ?", [pid], status="cancelled", error=str(err)[:300], updated_at=db.now())
         raise
@@ -660,7 +677,7 @@ def refund(reg, amount, reason, by_user=None, carrallys_pays=False):
                          {"payment_intent": p["intent_id"], "amount": x, "reverse_transfer": True,
                           "refund_application_fee": False,
                           "metadata": {"carrallys_refund": str(rid), "registration_id": str(reg["id"])}},
-                         {"idempotency_key": f"refund-{rid}"}))
+                         {"idempotency_key": _key("refund", rid)}))
         except PaymentError:
             db.update("refunds", "id = ?", [rid], status="failed")
             raise
@@ -672,7 +689,7 @@ def refund(reg, amount, reason, by_user=None, carrallys_pays=False):
             try:
                 _call("refund fee", c.v1.application_fees.refunds.create, p["application_fee_id"],
                       {"amount": fee_back, "metadata": {"carrallys_refund": str(rid)}},
-                      {"idempotency_key": f"fee-refund-{rid}"})
+                      {"idempotency_key": _key("fee-refund", rid)})
                 db.run("UPDATE payments SET fee_refunded_cents = fee_refunded_cents + ? WHERE id = ?", fee_back, p["id"])
             except PaymentError:
                 db.update("refunds", "id = ?", [rid], fee_refund_cents=0)
@@ -878,13 +895,13 @@ def _dispute_closed(d):
         back = min(amount, t["amount"] - (t.get("amount_reversed") or 0))
         if back > 0:
             _call("reverse transfer", c.v1.transfers.reversals.create, pay["transfer_id"],
-                  {"amount": back, "metadata": {"dispute": d["id"]}}, {"idempotency_key": f"dispute-{row['id']}"})
+                  {"amount": back, "metadata": {"dispute": d["id"]}}, {"idempotency_key": _key("dispute", row["id"])})
             recovered = back
     share = (pay["fee_cents"] - (pay["stripe_fee_cents"] or 0)) * amount / pay["amount_cents"] if pay["amount_cents"] else 0
     fee_back = max(min(int(share + 0.5) - row["fee_cents"], pay["fee_cents"] - pay["fee_refunded_cents"]), 0)
     if fee_back and pay["application_fee_id"]:
         _call("refund fee", c.v1.application_fees.refunds.create, pay["application_fee_id"],
-              {"amount": fee_back, "metadata": {"dispute": d["id"]}}, {"idempotency_key": f"dispute-fee-{row['id']}"})
+              {"amount": fee_back, "metadata": {"dispute": d["id"]}}, {"idempotency_key": _key("dispute-fee", row["id"])})
         db.run("UPDATE payments SET fee_refunded_cents = fee_refunded_cents + ? WHERE id = ?", fee_back, pay["id"])
     db.update("disputes", "id = ?", [row["id"]], recovered_cents=recovered, fee_back_cents=fee_back)
     db.run("UPDATE payments SET disputed_cents = disputed_cents + ?, updated_at = ? WHERE id = ?", amount, db.now(), pay["id"])
