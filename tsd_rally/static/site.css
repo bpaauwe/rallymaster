@@ -881,3 +881,22 @@ a.sort:hover{text-decoration:underline}
 .ci-car{cursor:pointer}
 .ci-car.ci-in{background:var(--ok-bg-soft)}
 .ci-num{width:44px;height:44px;border-radius:10px;background:var(--navy-50);color:var(--navy);font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;flex:none}
+
+/* Event pages: the public page's photo and About text, and the list of upcoming events (reg_events.html) */
+.ev-photo{width:100%;aspect-ratio:8/3;object-fit:cover;border-radius:var(--radius);display:block;background:var(--line)}
+.ev-photo-empty{display:flex;align-items:center;justify-content:center;border:2px dashed var(--line2);background:transparent;padding:20px;text-align:center;color:var(--muted)}
+.ev-text p{margin:0 0 10px}
+.ev-text p:last-child{margin-bottom:0}
+.ev-text ul{margin:0 0 10px;padding-left:22px}
+.ev-text li{margin:2px 0}
+.ev-about h3,.ev-text h3{margin:6px 0 4px;font-size:17px;color:var(--navy)}
+.ev-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.site a.ev-card{display:flex;flex-direction:column;padding:0;overflow:hidden;text-decoration:none;color:var(--ink)}
+.ev-card:hover h2{text-decoration:underline}
+.ev-card:hover{border-color:var(--accent)}
+.ev-card img,.ev-card .ev-noimg{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;background:var(--line)}
+.ev-card .ev-noimg{display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:600;font-size:13px}
+.ev-card .ev-body{padding:14px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ev-card h2{margin:0;font-size:19px}
+.ev-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--warn);margin-right:6px}
+.ev-dot.open{background:var(--ok)}

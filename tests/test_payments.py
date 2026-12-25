@@ -95,10 +95,14 @@ def test_account_is_made_exactly_as_agreed(app, client, club_event, fake):
     assert r.get_json()["client_secret"] == "accs_secret_" + club["stripe_account_id"]
     (sp, _), = fake.called("v1.account_sessions.create")
     assert sp["account"] == club["stripe_account_id"]
-    assert sp["components"] == {"account_onboarding": {"enabled": True}, "notification_banner": {"enabled": True}}
+    assert sp["components"] == {"account_onboarding": {"enabled": True}, "notification_banner": {"enabled": True},
+                                "account_management": {"enabled": True}}
     # ready only when stripe_transfers is active
     fake.transfers_status = "active"
-    assert "Taking payments" in bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
+    page = bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
+    assert "Taking payments" in page
+    # set up: a summary and a Change button for Stripe's account management, not the onboarding form
+    assert 'data-component="account-management"' in page and "Change the club" in page and "The club is set up" in page
     assert row(app, "SELECT stripe_ready FROM clubs WHERE id = 1")["stripe_ready"] == 1
     # club admins only
     other = client()

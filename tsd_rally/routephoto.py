@@ -75,7 +75,8 @@ def save(data):
 def forget(name):
     """Delete a photo's files once no route uses it (a copied route shares its photo, so a file can still be
     in use after one route lets it go). Call after the route's row has been changed or deleted."""
-    if not name or not FILE.match(f"{name}.jpg") or db.one("SELECT 1 FROM routes WHERE photo = ?", name):
+    if not name or not FILE.match(f"{name}.jpg") or db.one("SELECT 1 FROM routes WHERE photo = ?", name) \
+            or db.one("SELECT 1 FROM event_registration WHERE photo = ?", name):   # an event page's own photo
         return
     for suffix in ("", "-sm"):
         try:
@@ -97,12 +98,24 @@ def get(file):
         abort(404)
     routes = db.all("SELECT * FROM routes WHERE photo = ?", m.group(1))
     seen = [r for r in routes if perms.can_view_route(r, g.user)]
-    if not seen:
+    pages = _event_pages(m.group(1))       # an event's public page uses it as its own photo
+    if not seen and not pages:
         abort(404)
     resp = send_from_directory(photo_dir(), file)
-    public = any(r["visibility"] == "public" for r in seen)
+    public = bool(pages) or any(r["visibility"] == "public" for r in seen)
     resp.headers["Cache-Control"] = f"{'public' if public else 'private'}, max-age=604800"   # the name changes with the photo
     return resp
+
+
+def _event_pages(name):
+    """Event registration pages that show this photo as their own and can be seen by this visitor."""
+    import registration
+    out = []
+    for s in db.all("SELECT * FROM event_registration WHERE photo = ?", name):
+        e = db.one("SELECT * FROM events WHERE id = ?", s["event_id"])
+        if e is not None and (registration.page_visible(e, s) or perms.can_view_event(e, g.user)):
+            out.append(s)
+    return out
 
 
 @bp.route("/routes/<int:rid>/photo", methods=["POST"])

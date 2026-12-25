@@ -113,7 +113,7 @@
   <section class="card stack" style="gap:10px">
    <h2 style="margin:0">7. Questions</h2>
    <label class="row" style="gap:8px"><input type="checkbox" name="ask_car" value="1"{{ on('ask_car', not s or s.ask_car) }}> The car (make, model, colour)</label>
-   <label class="row" style="gap:8px"><input type="checkbox" name="ask_emergency" value="1"{{ on('ask_emergency', not s or s.ask_emergency) }}> An emergency contact who isn't in the car (required)</label>
+   <label class="row" style="gap:8px"><input type="checkbox" name="ask_emergency" value="1"{{ on('ask_emergency', not s or s.ask_emergency) }}> An emergency contact who isn't in the car (optional for teams)</label>
    <label class="f"><span>Your own questions <span class="muted" style="font-weight:400">(one a line: Question | text, choice or yes/no | choices with / between | required)</span></span>
     <textarea name="questions" rows="4" placeholder="Is this your first rally? | choice | Yes, first one / A few / Lots | required&#10;T-shirt size | choice | S / M / L / XL&#10;Bringing a dog? | yes/no">{{ form.get('questions', '') if form else questions_text }}</textarea></label>
   </section>
@@ -121,7 +121,21 @@
 
   <section class="card stack" style="gap:12px">
    <h2 style="margin:0">{{ '3' if mode == 'rsvp' else '8' }}. The public page</h2>
-   <label class="f"><span>About this event</span><textarea name="about" rows="5" placeholder="What it is, who it's for, what's included, what to bring">{{ v('about', s.about if s else (e.announcement or '')) }}</textarea></label>
+   <label class="f"><span>About this event</span><textarea name="about" rows="8" placeholder="What it is, who it's for, what's included, what to bring">{{ v('about', s.about if s else (e.announcement or '')) }}</textarea></label>
+   <span class="small muted" style="margin-top:-6px">A blank line starts a new paragraph. <code>## What's included</code> makes a heading, lines starting with <code>- </code> make a list, <code>**bold**</code>, <code>*italic*</code>.</span>
+   <div class="stack" id="photo" style="gap:8px">
+    <span style="font-weight:600">Photo</span>
+    {% if photo %}<img src="{{ photo }}" alt="" style="width:100%;max-width:520px;aspect-ratio:8/3;object-fit:cover;border-radius:var(--radius)">{% endif %}
+    {% if s %}
+    <span class="small muted">{% if s.photo %}The event's own photo.{% elif photo %}The course's photo, shown until you add one of your own.{% else %}None yet. A wide landscape photo looks best (1600 by 600 or more).{% endif %}</span>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+     <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" form="photo-form">
+     <label class="row small" style="gap:6px"><input type="checkbox" name="rights" value="1" form="photo-form"> I took it or have permission to use it</label>
+     <button class="small" form="photo-form">Upload</button>
+     {% if s.photo %}<button class="link small danger" form="photo-form" name="action" value="remove" formnovalidate>Remove</button>{% endif %}
+    </div>
+    {% else %}<span class="small muted">Save the settings first, then add a photo.</span>{% endif %}
+   </div>
    {% if mode == 'full' %}<label class="f"><span>About paying <span class="muted" style="font-weight:400">(shown with the prices)</span></span><input name="entry" value="{{ v('entry', s.entry if s else '') }}" placeholder="Pay at check-in: cash or check to the club"></label>{% endif %}
   </section>
 
@@ -149,6 +163,7 @@
   </section>
  </aside>
 </form>
+<form id="photo-form" method="post" enctype="multipart/form-data" action="{{ url_for('reg.photo', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
 {% endif %}
 <script>
 document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {

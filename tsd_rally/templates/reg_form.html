@@ -89,7 +89,7 @@
   <section class="card stack" style="gap:12px">
    <h2 style="margin:0">A few more things</h2>
    {% if s.ask_car %}<label class="f"><span>Car (make, model, colour)</span><input name="car" value="{{ v('car') }}" placeholder="Blue 2019 Subaru Outback"></label>{% endif %}
-   {% if s.ask_emergency %}<label class="f"><span>Emergency contact, not in the car</span><input name="emergency" value="{{ v('emergency') }}" placeholder="Name and phone number" required></label>{% endif %}
+   {% if s.ask_emergency %}<label class="f"><span>Emergency contact, not in the car <span class="muted">(optional)</span></span><input name="emergency" value="{{ v('emergency') }}" placeholder="Name and phone number"></label>{% endif %}
    <label class="f"><span>Anything we should know? <span class="muted" style="font-weight:400">(optional)</span></span><input name="note" value="{{ v('note') }}"></label>
   </section>
   {% endif %}

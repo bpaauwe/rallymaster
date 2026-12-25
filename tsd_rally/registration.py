@@ -101,6 +101,9 @@ CREATE TABLE IF NOT EXISTS registrants (
 );
 CREATE INDEX IF NOT EXISTS ix_registrants_reg ON registrants(registration_id);
 """)
+    if "photo" not in {r[1] for r in con.execute("PRAGMA table_info(event_registration)")}:
+        # the public page's photo (routephoto.py's files); none: the course's photo when the course is public
+        con.execute("ALTER TABLE event_registration ADD COLUMN photo TEXT")
 
 
 # ---------------------------------------------------------------- rules
@@ -366,7 +369,8 @@ def setup(eid):
                            url=public_url(url_for("reg.public", slug=s["slug"])) if s else None,
                            event_status=stages.status(e), waiver_list=_waiver_list(e) if mode == "full" else [],
                            club=db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"]), **_setup_texts(e, mode),
-                           is_club_admin=perms.is_club_admin(g.user, e["club_id"]), pay=_pay_setup(e))
+                           is_club_admin=perms.is_club_admin(g.user, e["club_id"]), pay=_pay_setup(e),
+                           photo=event_photo(s, _route_of(e)))
 
 
 def _pay_setup(e):
@@ -701,6 +705,127 @@ def organizer_cancel(eid, rid):
 
 # ---------------------------------------------------------------- anyone: the public page and the form
 
+@bp.route("/events")
+def upcoming():
+    """Every upcoming event with a public registration page, soonest first; q searches the title, the club
+    and the start, kind narrows to one route type."""
+    import kinds as route_kinds
+    q, kind = (request.args.get("q") or "").strip(), request.args.get("kind") or ""
+    found = public_events(q=q, kind=kind)
+    return render_template("reg_events.html", found=found, q=q, kind=kind, nav="events",
+                           kinds=[(k.key, k.label) for k in route_kinds.KINDS.values()], when=pretty_when)
+
+
+def public_events(club_id=None, q="", kind="", limit=200):
+    """Upcoming events whose public page is up: [{e, s, st, route, club, host, photo, left, date}]."""
+    import events
+    import sheet
+    today = local_now()[:10]
+    rows = db.all("SELECT e.* FROM events e JOIN event_registration s ON s.event_id = e.id "
+                  "WHERE s.enabled = 1 AND e.status NOT IN ('draft', 'cancelled') "
+                  "AND (e.event_date IS NULL OR e.event_date = '' OR e.event_date >= ?)"
+                  + (" AND e.club_id = ?" if club_id else "")
+                  + " ORDER BY (e.event_date IS NULL OR e.event_date = ''), e.event_date, e.title",
+                  *([today, club_id] if club_id else [today]))
+    words = q.lower().split()
+    out = []
+    for e in rows:
+        s = settings(e["id"])
+        if not page_visible(e, s):
+            continue
+        route = events.route_for_version(e["route_version_id"])
+        if kind and route["kind"] != kind:
+            continue
+        club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
+        host = _host_name(club)
+        hay = " ".join([e["title"], e["subtitle"] or "", host or club["name"], route["start_address"] or ""]).lower()
+        if words and not all(w in hay for w in words):
+            continue
+        st = state(e, s)
+        out.append({"e": e, "s": s, "st": st, "route": route, "club": None if host else club, "host": host,
+                    "photo": event_photo(s, route, small=True), "date": sheet.pretty_date(e["event_date"] or ""),
+                    "left": (s["car_limit"] - cars_taken(e["id"])) if s["car_limit"] and st == "open" else None,
+                    "mode": mode_for(e)})
+        if len(out) >= limit:
+            break
+    return out
+
+
+@bp.route("/events/<int:eid>/registration/photo", methods=["POST"])
+@auth.login_required
+def photo(eid):
+    """The public page's own photo: upload (with the rights box ticked) or remove (action=remove)."""
+    import routephoto
+    e = _event(eid)
+    if not perms.can_edit_event(e, g.user):
+        abort(403)
+    s = settings(eid)
+    if s is None:
+        flash("Save the registration settings first.")
+        return redirect(url_for("reg.setup", eid=eid))
+    old = s["photo"]
+    if request.form.get("action") == "remove":
+        db.update("event_registration", "event_id = ?", [eid], photo=None)
+        routephoto.forget(old)
+        flash("Photo removed." + (" The page shows the course's photo." if event_photo(settings(eid), _route_of(e)) else ""))
+        return redirect(url_for("reg.setup", eid=eid) + "#photo")
+    f = request.files.get("photo")
+    if f is None or not f.filename:
+        flash("Choose a photo.")
+    elif request.form.get("rights") != "1":
+        flash("Tick the box to confirm you took the photo or have permission to use it.")
+    else:
+        data = f.read(routephoto.MAX_BYTES + 1)
+        if len(data) > routephoto.MAX_BYTES:
+            flash("That photo is over 12 MB. Use a smaller copy.")
+        else:
+            try:
+                name = routephoto.save(data)
+            except ValueError as err:
+                flash(str(err))
+            else:
+                db.update("event_registration", "event_id = ?", [eid], photo=name)
+                if old != name:
+                    routephoto.forget(old)
+                flash("Photo saved.")
+    return redirect(url_for("reg.setup", eid=eid) + "#photo")
+
+
+def _route_of(e):
+    import events
+    return events.route_for_version(e["route_version_id"])
+
+
+@bp.route("/e/<slug>/contact", methods=["GET", "POST"])
+def contact(slug):
+    """Write to the organizers without seeing their addresses: the message goes to them with Reply-To the
+    sender."""
+    e, s = _by_slug(slug)
+    to = _organizer_emails(e)
+    sent, problem = False, None
+    f = request.form
+    if request.method == "POST":
+        name, email, text = (f.get("name") or "").strip()[:80], (f.get("email") or "").strip()[:120], (f.get("message") or "").strip()
+        if not name or not EMAIL_RE.match(email) or len(text) < 5:
+            problem = "Give your name, your email address and a message."
+        elif len(text) > 4000:
+            problem = "That message is too long: keep it under 4,000 characters."
+        elif f.get("website"):                 # a field people don't see: a script filled it in
+            sent = True
+        elif not _allow(("contact", request.remote_addr), 5, 3600) or not _allow(("contact", e["id"]), 40, 3600):
+            problem = "Too many messages from here just now. Try again later."
+        elif not to:
+            problem = "This event has no organizers to write to yet."
+        else:
+            for addr in to:
+                auth.send_mail(addr, f"{e['title']}: a question from {name}",
+                               f"{name} ({email}) wrote from the event's public page:\n\n{text}\n\n"
+                               "Reply to this email to answer them.\n\nCarRallys", reply_to=email)
+            sent = True
+    return render_template("reg_contact.html", e=e, s=s, sent=sent, problem=problem, form=f if problem else None,
+                           names=organizer_names(e))
+
+
 @bp.route("/e/<slug>")
 def public(slug):
     e, s = _by_slug(slug)
@@ -710,11 +835,69 @@ def public(slug):
     club = db.one("SELECT * FROM clubs WHERE id = ?", e["club_id"])
     import kinds as route_kinds
     return render_template("reg_public.html", e=e, s=s, st=state(e, s), STATES=STATES, mode=mode_for(e),
+                           photo=event_photo(s, route), about=about_html(s["about"] or e["announcement"] or ""),
+                           organizers=organizer_names(e), host=_host_name(club), drive=_drive_words(route),
                            n=cars_taken(e["id"]), route=route, club=None if club["personal_user_id"] else club,
                            kind_label=route_kinds.label(route["kind"]), pretty_date=sheet.pretty_date(e["event_date"] or ""),
                            logo=events.event_logo(e, club), classes=offered_classes(e, s), when=pretty_when,
                            organizer=perms.can_edit_event(e, g.user), prices=_price_list(e, s),
                            can_join=can_join(e, s), waiting=len(waitlist(e["id"])))
+
+
+def event_photo(s, route, small=False):
+    """The public page's photo: the event's own, or else its course's when the course is public."""
+    import routephoto
+    if s is not None and s["photo"]:
+        return url_for("routephoto.get", file=f"{s['photo']}{'-sm' if small else ''}.jpg")
+    if route is not None and route["photo"] and route["visibility"] == "public":
+        return routephoto.url(route, small=small)
+    return None
+
+
+def about_html(text):
+    """The About words as HTML: the sheets' markup (paragraphs, '- ' lists, **bold**, *italic*) plus
+    '## ' (or '# ') at the start of a line for a heading."""
+    from markupsafe import Markup, escape
+    from app import formatted, rich
+    out, chunk = [], []
+    for line in (text or "").splitlines():
+        m = re.match(r"^\s*#{1,3}\s+(.+)$", line)
+        if m:
+            if chunk:
+                out.append(formatted("\n".join(chunk)))
+                chunk = []
+            out.append(Markup("<h3>") + rich(m.group(1).strip()) + Markup("</h3>"))
+        else:
+            chunk.append(line)
+    if chunk:
+        out.append(formatted("\n".join(chunk)))
+    return Markup("").join(out)
+
+
+def organizer_names(e):
+    """The event's organizers' names, for the public page (never their email addresses)."""
+    return [r["name"] for r in db.all("SELECT u.name FROM event_organizers o JOIN users u ON u.id = o.user_id "
+                                      "WHERE o.event_id = ? AND o.role = 'organizer' ORDER BY u.name", e["id"])]
+
+
+def _host_name(club):
+    """Who runs a Premium member's own event (its club is personal): the member's name."""
+    if club is None or not club["personal_user_id"]:
+        return None
+    u = db.one("SELECT name FROM users WHERE id = ?", club["personal_user_id"])
+    return u["name"] if u else None
+
+
+def _drive_words(route):
+    secs = route["driving_time_s"] if route is not None and "driving_time_s" in route.keys() else None
+    if not secs:
+        return None
+    mins = int(round(secs / 60 / 15) * 15) or 15
+    h, m = divmod(mins, 60)
+    if not h:
+        return f"About {m} minutes of driving"
+    return "About " + (f"{h} hour{'s' if h != 1 else ''}" if not m else f"{h}{'½' if m == 30 else ''}" + (
+        f" hours" if m == 30 else f" h {m} min")) + " of driving"
 
 
 def _price_list(e, s):
@@ -814,9 +997,7 @@ def _form_values(f, e, s, mode, reg=None):
     if s["ask_car"]:
         values["car"] = (f.get("car") or "").strip()[:120]
     if s["ask_emergency"]:
-        values["emergency"] = (f.get("emergency") or "").strip()[:160]
-        if not values["emergency"]:
-            return None, None, "Give an emergency contact who isn't in the car: a name and phone number."
+        values["emergency"] = (f.get("emergency") or "").strip()[:160]      # optional
     values["note"] = (f.get("note") or "").strip()[:500]
     import regextras
     answers, problem = regextras.parse_answers(f, e["id"])

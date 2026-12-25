@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Events - CarRallys{% endblock %}
+{% block main %}
+<div class="row between" style="margin:0 0 6px;flex-wrap:wrap;gap:10px">
+ <h1 style="margin:0">Events</h1>
+</div>
+<p class="muted" style="margin:0 0 16px;max-width:760px">Rallies, drives and runs coming up, from clubs and members on CarRallys. Open one to see the details and register.</p>
+<form method="get" class="row" style="gap:10px;margin:0 0 20px;flex-wrap:wrap;align-items:end" role="search">
+ <label class="f" style="flex:1;min-width:220px"><span>Search</span><input name="q" value="{{ q }}" placeholder="Event, club or town" type="search"></label>
+ <label class="f" style="width:220px"><span>Type</span><select name="kind"><option value="">Any type</option>{% for k, l in kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+ <button class="primary">Search</button>
+ {% if q or kind %}<a class="small" href="{{ url_for('reg.upcoming') }}">Show all</a>{% endif %}
+</form>
+{% if found %}
+<div class="ev-list">
+ {% for x in found %}
+ <a class="card ev-card" href="{{ url_for('reg.public', slug=x.s.slug) }}">
+  {% if x.photo %}<img src="{{ x.photo }}" alt="" loading="lazy">{% else %}<div class="ev-noimg">{{ x.route.kind|replace('tsd', 'TSD rally') if x.route.kind == 'tsd' else '' }}</div>{% endif %}
+  <div class="ev-body">
+   <span class="small muted" style="font-weight:600">{{ x.date or 'Date to be announced' }}</span>
+   <h2>{{ x.e.title }}</h2>
+   {% if x.e.subtitle %}<span class="small">{{ x.e.subtitle }}</span>{% endif %}
+   <span class="small muted">{{ x.club.name if x.club else x.host }}{% if x.route.start_address %} · {{ x.route.start_address }}{% endif %}</span>
+   <span class="small" style="margin-top:auto;padding-top:6px"><span class="ev-dot{{ ' open' if x.st == 'open' else '' }}" aria-hidden="true"></span>
+    {%- if x.st == 'open' %}{{ 'RSVP open' if x.mode == 'rsvp' else 'Registration open' }}{% if x.left is not none %} · {{ x.left }} car{{ '' if x.left == 1 else 's' }} left{% endif %}
+    {%- elif x.st == 'soon' %}Opens {{ when(x.s.opens_at) }}
+    {%- elif x.st == 'full' %}Full{% if x.s.when_full != 'closed' %} · waitlist{% endif %}
+    {%- else %}{{ 'RSVPs' if x.mode == 'rsvp' else 'Registration' }} closed{% endif %}</span>
+  </div>
+ </a>
+ {% endfor %}
+</div>
+{% else %}
+<section class="card"><p style="margin:0">{% if q or kind %}No upcoming events match that. <a href="{{ url_for('reg.upcoming') }}">Show all events</a>.{% else %}No events are taking registrations just now. Check back soon.{% endif %}</p></section>
+{% endif %}
+{% endblock %}

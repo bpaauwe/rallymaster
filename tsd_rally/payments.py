@@ -279,7 +279,7 @@ def account_details(acct):
         else:
             from_club.append(words)
             deadlines.append(when)
-    return {"status": status or "", "from_club": from_club, "checking": checking,
+    return {"status": status or "", "from_club": from_club, "checking": checking, "name": acct.get("display_name") or "",
             "needs": "past_due" if "past_due" in deadlines else "due" if deadlines else ""}
 
 
@@ -319,7 +319,8 @@ def refresh_account(club):
 def account_session(club):
     s = _call("create account session", client().v1.account_sessions.create,
               {"account": club["stripe_account_id"],
-               "components": {"account_onboarding": {"enabled": True}, "notification_banner": {"enabled": True}}},
+               "components": {"account_onboarding": {"enabled": True}, "notification_banner": {"enabled": True},
+                              "account_management": {"enabled": True}}},
               {"idempotency_key": _key("account-session", uuid.uuid4().hex)})
     return _d(s)["client_secret"]
 

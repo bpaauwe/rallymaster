@@ -3,6 +3,15 @@
 {% block title %}{{ club.name }} - CarRallys{% endblock %}
 {% from '_avatar.html' import avatar %}
 {% from '_icons.html' import icon %}
+{% macro coming_up(public_events) %}
+  {% if public_events %}<section class="card" id="coming-up">
+   <h2 style="margin:0 0 10px">Coming up</h2>
+   <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+    {% for x in public_events %}<li class="row between"><span><a href="{{ url_for('reg.public', slug=x.s.slug) }}">{{ x.e.title }}</a><br><span class="small muted">{{ x.date or 'Date to be announced' }}</span></span>
+     <span class="badge {{ 'ok' if x.st == 'open' else 'plain' }}">{{ {'open': 'Registration open', 'soon': 'Opens soon', 'full': 'Full', 'closed': 'Registration closed'}[x.st] }}</span></li>{% endfor %}
+   </ul>
+  </section>{% endif %}
+{% endmacro %}
 {% block main %}
 {% if site_admin %}<p style="margin:0 0 12px"><a class="small row" style="gap:6px;display:inline-flex" href="{{ url_for('admin.club_list') }}#club-{{ club.id }}">{{ icon('arrow-left') }} Site admin: Clubs</a></p>{% endif %}
 <div class="row between" style="align-items:flex-end;margin-bottom:20px">
@@ -32,6 +41,7 @@
     <div><button class="primary">Add to the club</button></div>
    </form>
   </section>{% endif %}
+  {{ coming_up(public_events) }}
   {% if club_events %}<section class="card" id="club-events">
    <h2 style="margin:0 0 10px">Events</h2>
    <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
@@ -148,6 +158,8 @@
   </section>{% endif %}
  </aside>
 </div>
+{% elif public_events %}
+<div style="max-width:760px">{{ coming_up(public_events) }}</div>
 {% endif %}
 {% if admin %}<script src="{{ url_for('static', filename='region-picker.js') }}" defer></script>{% endif %}
 {% endblock %}

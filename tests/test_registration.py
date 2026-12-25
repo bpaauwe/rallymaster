@@ -101,7 +101,6 @@ def _all(app, sql, *args):
     ({"child_age": "19"}, "Maya's age"),
     ({"child_name": "", "child_age": ""}, "or answer No"),
     ({"class_id": ""}, "Choose your class"),
-    ({"emergency": ""}, "emergency contact"),
 ])
 def test_form_problems(app, client, club_event, change, problem):
     bob, eid = club_event

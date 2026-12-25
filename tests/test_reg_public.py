@@ -1,0 +1,95 @@
+"""The public side of event registration: the events list, the public page (photo, About formatting,
+organizers), writing to the organizers, and the optional emergency contact."""
+import io
+
+from test_registration import club_event, entry, setup, slug_of  # noqa: F401  (fixture)
+from test_route_management import row
+
+
+def jpeg(size=(1600, 600), color=(40, 90, 140)):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", size, color).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def test_emergency_contact_is_optional(app, client, club_event):
+    bob, eid = club_event
+    setup(bob, eid)
+    slug = slug_of(app, eid)
+    form = client().get(f"/e/{slug}/register").get_data(as_text=True)
+    assert "(optional)" in form and 'name="emergency" value="" placeholder="Name and phone number">' in form
+    r = client().post(f"/e/{slug}/register", entry(emergency=""))
+    assert r.status_code == 302
+    assert row(app, "SELECT emergency FROM registrations")["emergency"] == ""
+
+
+def test_events_list_and_search(app, client, club_event):
+    bob, eid = club_event
+    anyone = client()
+    assert "No events are taking registrations" in anyone.get("/events").get_data(as_text=True)
+    setup(bob, eid)
+    page = anyone.get("/events").get_data(as_text=True)
+    assert "Gold Country Classic" in page and f"/e/{slug_of(app, eid)}" in page and "Registration open" in page
+    assert "Gold Country RC" in page
+    assert "Gold Country Classic" in anyone.get("/events?q=gold+rc").get_data(as_text=True)
+    assert "No upcoming events match" in anyone.get("/events?q=sacramento").get_data(as_text=True)
+    assert "No upcoming events match" in anyone.get("/events?kind=poker").get_data(as_text=True)
+    assert "Gold Country Classic" in anyone.get("/events?kind=tsd").get_data(as_text=True)
+    assert 'href="/events"' in anyone.get("/").get_data(as_text=True)             # in the menu
+    # the club's page lists it too
+    assert "Coming up" in anyone.get("/clubs/gold-country-rc").get_data(as_text=True)
+    # a page that isn't up yet (opens later, hidden until then) isn't listed
+    setup(bob, eid, opens_date="2029-01-01", show_before="")
+    assert "Gold Country Classic" not in anyone.get("/events").get_data(as_text=True)
+    setup(bob, eid, opens_date="2029-01-01")
+    assert "Opens" in anyone.get("/events").get_data(as_text=True)
+    # past events aren't listed
+    with app.app_context():
+        import db
+        db.run("UPDATE events SET event_date = '2001-01-01'")
+    assert "Gold Country Classic" not in anyone.get("/events").get_data(as_text=True)
+
+
+def test_public_page_about_organizers_and_contact(app, client, club_event):
+    bob, eid = club_event
+    setup(bob, eid, about="Our spring classic.\n\n## What's included\n- Route sheets\n- **Lunch** at the Old Mill\n\n<script>x</script>")
+    slug = slug_of(app, eid)
+    v = client()
+    page = v.get(f"/e/{slug}").get_data(as_text=True)
+    assert "<h3>What&#39;s included</h3>" in page or "<h3>What's included</h3>" in page
+    assert "<li>Route sheets</li>" in page and "<strong>Lunch</strong>" in page
+    assert "<script>x</script>" not in page and "&lt;script&gt;" in page
+    assert "Organizers" in page and "Bob." in page and "bob@example.com" not in page
+    assert f"/e/{slug}/contact" in page
+    r = v.post(f"/e/{slug}/contact", {"name": "Jordan", "email": "nope", "message": "Is there a novice class?"})
+    assert b"Give your name" in r.data
+    v.post(f"/e/{slug}/contact", {"name": "Jordan Lee", "email": "jordan@example.com", "message": "Is there a novice class?"})
+    mail = app.extensions["outbox"][-1]
+    assert mail["to"] == "bob@example.com" and mail["reply_to"] == "jordan@example.com"
+    assert "Is there a novice class?" in mail["body"]
+    # a script filling the hidden field: looks sent, nothing goes
+    n = len(app.extensions["outbox"])
+    r = v.post(f"/e/{slug}/contact", {"name": "Bot", "email": "b@x.io", "message": "Buy things", "website": "x"})
+    assert b"Sent." in r.data and len(app.extensions["outbox"]) == n
+
+
+def test_event_photo(app, client, club_event):
+    bob, eid = club_event
+    setup(bob, eid)
+    slug = slug_of(app, eid)
+    assert "No photo yet" in bob.get(f"/e/{slug}").get_data(as_text=True)          # organizers see the spot
+    assert "No photo yet" not in client().get(f"/e/{slug}").get_data(as_text=True)   # visitors don't
+    r = bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(jpeg()), "p.jpg")}, follow_redirects=True)
+    assert b"Tick the box" in r.data
+    bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(jpeg()), "p.jpg"), "rights": "1"})
+    name = row(app, "SELECT photo FROM event_registration")["photo"]
+    assert name
+    v = client()
+    page = v.get(f"/e/{slug}").get_data(as_text=True)
+    assert f"/route-photos/{name}.jpg" in page
+    assert v.get(f"/route-photos/{name}.jpg").status_code == 200                  # anyone can see it
+    assert f"/route-photos/{name}-sm.jpg" in v.get("/events").get_data(as_text=True)
+    bob.post(f"/events/{eid}/registration/photo", {"action": "remove"})
+    assert row(app, "SELECT photo FROM event_registration")["photo"] is None
+    assert v.get(f"/route-photos/{name}.jpg").status_code == 404
