@@ -4,10 +4,11 @@
 {% block main %}
 <div style="max-width:560px;margin:0 auto" class="stack">
  <div>
-  <p class="small muted" style="margin:0"><a href="{{ url_for('reg.public', slug=s.slug) if not reg else url_for('reg.mine', code=reg.code) }}">{{ e.title }}</a>{% if e.event_date %} · {{ e.event_date }}{% endif %}</p>
-  <h1 style="margin:4px 0 0">{{ ('Change your RSVP' if mode == 'rsvp' else 'Change your registration') if reg else ("RSVP" if mode == 'rsvp' else 'Register a car') }}</h1>
+  <p class="small muted" style="margin:0"><a href="{{ back if reg else url_for('reg.public', slug=s.slug) }}">{{ e.title }}</a>{% if e.event_date %} · {{ e.event_date }}{% endif %}</p>
+  <h1 style="margin:4px 0 0">{% if organizer %}Change car {{ reg.car_no }}{% else %}{{ ('Change your RSVP' if mode == 'rsvp' else 'Change your registration') if reg else ("RSVP" if mode == 'rsvp' else 'Register a car') }}{% endif %}</h1>
  </div>
  {% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
+ {% if organizer %}<p class="notice small" style="margin:0">You're changing this as an organizer: the driver is emailed the new details.</p>{% endif %}
  {% if not reg and not g.user %}<p class="notice small" style="margin:0">Have a CarRallys account? <a href="{{ url_for('auth.login', next=request.path) }}">Sign in</a> and we'll fill this in. You don't need one.</p>{% endif %}
  <form method="post" class="stack" style="gap:14px" id="reg-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

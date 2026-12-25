@@ -1,0 +1,57 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Car {{ reg.car_no }}: {{ e.title }} - CarRallys{% endblock %}
+{% block main %}
+<p class="small muted" style="margin:0"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / <a href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }}</a> / Car {{ reg.car_no }}</p>
+<div class="row between" style="margin:6px 0 14px">
+ <div class="row" style="gap:12px"><h1 style="margin:0">Car {{ reg.car_no }}{% if driver %}: {{ driver.name }}{% endif %}</h1>
+  <span class="badge {{ 'ok' if reg.status == 'registered' else 'danger' }}">{{ 'Registered' if reg.status == 'registered' else 'Cancelled' }}</span></div>
+ {% if can_edit and reg.status == 'registered' %}<div class="row" style="gap:8px">
+  <a class="btn" href="{{ url_for('regmail.compose', eid=e.id, to='selected', ids=reg.id) }}">Email this car</a>
+  <a class="btn primary" href="{{ url_for('reg.organizer_edit', eid=e.id, rid=reg.id) }}">Change</a></div>{% endif %}
+</div>
+<div class="cols">
+ <div class="main stack" style="gap:16px">
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">{{ 'Who' if mode == 'rsvp' else 'In the car' }}</h2>
+   <table class="list"><tbody>
+   {% for p in people %}<tr><td><b>{{ p.name }}</b>{% if p.role == 'driver' %}, driver{% elif p.role == 'child' %}, {{ p.age }}{% endif %}</td>
+    <td class="small">{% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% endif %}{% if p.phone %}<br><a href="tel:{{ p.phone }}">{{ p.phone }}</a>{% endif %}</td></tr>{% endfor %}
+   </tbody></table>
+   {% if mode == 'rsvp' %}<span>{{ reg.people }} in the car{% if reg.note %}. <i>{{ reg.note }}</i>{% endif %}</span>
+   {% else %}
+   <dl class="facts" style="margin:0">
+    {% if cls %}<dt>Class</dt><dd>{{ cls.name }}</dd>{% endif %}
+    {% if reg.car %}<dt>Car</dt><dd>{{ reg.car }}</dd>{% endif %}
+    {% if reg.emergency %}<dt>Emergency contact</dt><dd>{{ reg.emergency }}</dd>{% endif %}
+    {% if reg.note %}<dt>Note</dt><dd>{{ reg.note }}</dd>{% endif %}
+   </dl>
+   {% endif %}
+  </section>
+  {% if items %}
+  <section class="card stack" style="gap:8px" id="releases">
+   <h2 style="margin:0">Releases</h2>
+   <table class="list"><tbody>
+   {% for x in items %}<tr><td><b>{{ x.child.name ~ ' (' ~ x.child.age ~ ')' if x.child else x.person.name }}</b> <span class="small muted">{{ x.waiver.name }}</span></td>
+    <td class="small" style="text-align:right">{% if x.signature %}<span class="ok-text">Signed {{ x.signature.signed_at[:10] }}</span>{% if x.child %} by {{ x.signature.signer_name }}{% if x.signature.relationship %} ({{ x.signature.relationship|lower }}){% endif %}{% endif %} · <a href="{{ url_for('waivers.signature_pdf', sid=x.signature.id) }}">PDF</a>{% else %}<span class="warn-text">Not signed</span>{% endif %}</td></tr>{% endfor %}
+   </tbody></table>
+  </section>
+  {% endif %}
+ </div>
+ <aside class="side stack" style="gap:16px">
+  <section class="card stack" style="gap:10px">
+   <h2 style="margin:0">The registration</h2>
+   <span class="small">Registered {{ reg.created_at[:10] }}{% if reg.updated_at[:16] != reg.created_at[:16] %} · changed {{ reg.updated_at[:10] }}{% endif %}{% if reg.cancelled_at %} · cancelled {{ reg.cancelled_at[:10] }}{% endif %}</span>
+   {% if can_edit and reg.status == 'registered' %}
+   <form method="post" action="{{ url_for('reg.set_number', eid=e.id, rid=reg.id) }}" class="row" style="gap:8px;flex-wrap:nowrap;align-items:center">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="car_no" style="font-weight:600">Car number</label><input id="car_no" name="car_no" inputmode="numeric" value="{{ reg.car_no or '' }}" style="width:80px">
+    <button class="small">Set</button></form>
+   <form method="post" action="{{ url_for('reg.resend', eid=e.id, rid=reg.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small">Send the confirmation again</button></form>
+   <span class="small muted">The team's own page (keep it private):<br><code style="word-break:break-all;font-size:12px">{{ link }}</code></span>
+   <form method="post" action="{{ url_for('reg.organizer_cancel', eid=e.id, rid=reg.id) }}" onsubmit="return confirm('Cancel car {{ reg.car_no }}? Its team is taken off the event.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small danger">Cancel this car</button></form>
+   {% endif %}
+  </section>
+ </aside>
+</div>
+{% endblock %}

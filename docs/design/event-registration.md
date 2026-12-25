@@ -319,7 +319,25 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 - **Cancel, don't delete:** an event with signatures can't be deleted.
 - Not in yet: an uploaded PDF as a waiver's words, signing at check-in (phase 6).
 
-- Not yet: the organizer's own questions, filters, bulk email and a car's page
+**Phase 3, the list and emails** (Dec 24): `regmail.py`, templates `reg_car.html`, `reg_email.html`,
+`reg_message.html`, `tests/test_regmail.py`.
+- **The list:** search (names, emails, phones, car, emergency contact, note), Releases missing, With
+  children, a class; every heading sorts; totals include the releases not signed; the CSV follows the
+  filters. Tick cars for **Email selected**, **Send release reminders** (each unsigned adult's link
+  again, and the driver the list) and **Set class** (the team's too).
+- **A car's page** `/events/<id>/registrations/<rid>` for organizers and helpers: everyone in it with
+  email and phone, class, car, emergency contact, releases with PDFs; organizers can **Change** it (the
+  same form, any time; the driver is emailed), set the car number (no two alike), send the confirmation
+  again, email the car and cancel it.
+- **Email teams** `/events/<id>/registrations/email`: to the selected cars, all, the cars with releases
+  to sign, or a class; everyone in each car with an email or the drivers only. Fill-ins: {first name}
+  {car number} {class} {registration link} {unsigned releases} {event} {date}. A test to yourself,
+  a copy. The email says it's from the organizer with their address (Reply-To too with
+  `RALLY_MAIL_SHARE_REPLY_TO=1`). At most 400 people a send. Each send is kept under **Sent before**.
+- **Reminders** a week and a day before (each a setting, on by default), once per car, with any release
+  still to sign; a week before also sends unsigned adults their link again. They run from the hourly
+  housekeeping check (`qa.purge_now_and_then`), as the host has no scheduler, and show under Sent before.
+- Not yet: the organizer's own questions
   (phase 3), the waitlist, holds, prices and meals (phase 4), online payment (phase 5), check-in
   (phase 6).
 

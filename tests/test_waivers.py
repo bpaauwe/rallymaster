@@ -108,7 +108,7 @@ def test_organizers_see_releases_and_event_cannot_be_deleted(app, client, signin
     lst = bob.get(f"/events/{eid}/registrations").get_data(as_text=True)
     assert "1 of 3" in lst
     rid = row(app, "SELECT id FROM registrations")["id"]
-    rel = bob.get(f"/events/{eid}/registrations/{rid}/releases").get_data(as_text=True)
+    rel = bob.get(f"/events/{eid}/registrations/{rid}").get_data(as_text=True)
     assert "Participant release" in rel and "Not signed" in rel and "PDF" in rel
     sid = row(app, "SELECT id FROM signatures")["id"]
     assert bob.get(f"/signatures/{sid}.pdf").status_code == 200

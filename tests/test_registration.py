@@ -26,7 +26,8 @@ def club_event(app, client, make_club):
 def setup(bob, eid, **extra):
     data = {"enabled": "1", "opens_date": "", "closes_date": "", "max_people": "4", "minors": "allowed",
             "adult_phone": "optional", "ask_car": "1", "ask_emergency": "1", "show_before": "1",
-            "notify_organizers": "1", "entry": "$45 a car, at check-in", "about": "Our spring classic."}
+            "notify_organizers": "1", "entry": "$45 a car, at check-in", "about": "Our spring classic.",
+            "remind_week": "1", "remind_day": "1"}
     data.update(extra)
     return bob.post(f"/events/{eid}/registration", data, follow_redirects=True)
 

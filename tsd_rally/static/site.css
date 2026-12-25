@@ -871,3 +871,9 @@ fieldset.reg-person{border:1px solid var(--line);border-radius:var(--radius);pad
 .waiver-box{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;background:var(--bg)}
 .ok-text{color:var(--ok);font-weight:600}
 .warn-text{color:var(--warn);font-weight:600}
+/* Label and value pairs (templates/reg_car.html) */
+dl.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px}
+dl.facts dt{font-weight:600;color:var(--muted)}
+dl.facts dd{margin:0}
+a.sort{color:inherit;text-decoration:none}
+a.sort:hover{text-decoration:underline}

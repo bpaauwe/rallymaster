@@ -283,7 +283,8 @@ def setup(eid):
                 classes=classes, ask_car=1 if f.get("ask_car") else 0, ask_emergency=1 if f.get("ask_emergency") else 0,
                 entry=(f.get("entry") or "").strip()[:120], change_until=change,
                 about=(f.get("about") or "").strip()[:4000], confirm_note=(f.get("confirm_note") or "").strip()[:1000],
-                notify_organizers=1 if f.get("notify_organizers") else 0, updated_at=db.now())
+                notify_organizers=1 if f.get("notify_organizers") else 0, updated_at=db.now(),
+                remind_week=1 if f.get("remind_week") else 0, remind_day=1 if f.get("remind_day") else 0)
             if mode == "full":
                 import waivers
                 ours = {w["id"]: w for w in waivers.club_waivers(e["club_id"])}
@@ -335,16 +336,44 @@ def rows_for(e, status="registered"):
                   "WHERE r.event_id = ? AND (? = 'all' OR r.status = ?) ORDER BY r.status, r.car_no, r.id",
                   e["id"], status, status)
     out = []
+    import waivers
+    s = settings(e["id"])
     for r in regs:
         ppl = people_of(r["id"])
         driver = next((p for p in ppl if p["role"] == "driver"), None)
-        import waivers
-        s = settings(e["id"])
         signed, total = waivers.counts(r, s) if s else (0, 0)
         out.append({"r": r, "driver": driver, "adults": [p for p in ppl if p["role"] == "adult"], "signed": signed, "total": total,
                     "children": [p for p in ppl if p["role"] == "child"],
                     "count": r["people"] if r["kind"] == "rsvp" else len(ppl)})
     return out
+
+
+SORTS = {"car": lambda x: (x["r"]["car_no"] or 10 ** 6, x["r"]["id"]),
+         "driver": lambda x: (x["driver"]["name"].lower() if x["driver"] else "", x["r"]["id"]),
+         "class": lambda x: ((x["r"]["class_name"] or "~").lower(), x["r"]["car_no"] or 0),
+         "releases": lambda x: (x["signed"] - x["total"], x["r"]["car_no"] or 0),
+         "people": lambda x: (x["count"], x["r"]["car_no"] or 0),
+         "registered": lambda x: (x["r"]["created_at"], x["r"]["id"])}
+
+
+def _filtered(rows, a):
+    """The list's filters: q (names, emails, car, emergency contact), missing (releases to sign), minors,
+    cls (a class id)."""
+    q = (a.get("q") or "").strip().lower()
+    if q:
+        def hit(x):
+            ppl = [x["driver"]] + x["adults"] + x["children"]
+            hay = " ".join([(p["name"] + " " + p["email"] + " " + p["phone"]) for p in ppl if p]
+                           + [x["r"]["car"], x["r"]["emergency"], x["r"]["note"], str(x["r"]["car_no"] or "")])
+            return q in hay.lower()
+        rows = [x for x in rows if hit(x)]
+    if a.get("missing"):
+        rows = [x for x in rows if x["signed"] < x["total"]]
+    if a.get("minors"):
+        rows = [x for x in rows if x["children"]]
+    if (a.get("cls") or "").isdigit():
+        rows = [x for x in rows if x["r"]["class_id"] == int(a["cls"])]
+    return rows
 
 
 @bp.route("/events/<int:eid>/registrations")
@@ -356,17 +385,66 @@ def registrations(eid):
     s = settings(eid)
     if s is None:
         return redirect(url_for("reg.setup", eid=eid))
-    status = request.args.get("status") if request.args.get("status") in ("registered", "cancelled", "all") else "registered"
-    rows = rows_for(e, status)
-    if request.args.get("format") == "csv":
-        return _csv(e, rows_for(e, "all"))
-    reg_rows = rows_for(e) if status != "registered" else rows
-    totals = {"cars": len(reg_rows), "people": sum(x["count"] for x in reg_rows),
-              "children": sum(len(x["children"]) for x in reg_rows),
+    a = request.args
+    status = a.get("status") if a.get("status") in ("registered", "cancelled", "all") else "registered"
+    if a.get("format") == "csv":
+        return _csv(e, _filtered(rows_for(e, "all"), a) if any(a.get(k) for k in ("q", "missing", "minors", "cls"))
+                    else rows_for(e, "all"))
+    every = rows_for(e)
+    rows = _filtered(rows_for(e, status) if status != "registered" else every, a)
+    sort = a.get("sort") if a.get("sort") in SORTS else "car"
+    rows.sort(key=SORTS[sort], reverse=bool(a.get("desc")))
+    totals = {"cars": len(every), "people": sum(x["count"] for x in every),
+              "children": sum(len(x["children"]) for x in every),
+              "missing": sum(1 for x in every if x["signed"] < x["total"]),
+              "unsigned": sum(x["total"] - x["signed"] for x in every),
               "cancelled": db.one("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status = 'cancelled'", eid)["n"]}
-    return render_template("reg_list.html", e=e, s=s, rows=rows, status=status, totals=totals, mode=mode_for(e),
-                           st=state(e, s), STATES=STATES, can_edit=perms.can_edit_event(e, g.user),
+    mode = mode_for(e)
+    keep = {k: v for k, v in a.items() if k in ("status", "q", "missing", "minors", "cls") and v}
+
+    def sort_url(key):
+        return url_for("reg.registrations", eid=eid, sort=key, desc=1 if sort == key and not a.get("desc") else None, **keep)
+    return render_template("reg_list.html", e=e, s=s, rows=rows, status=status, totals=totals, mode=mode,
+                           st=state(e, s), STATES=STATES, can_edit=perms.can_edit_event(e, g.user), args=a, keep=keep,
+                           sort=sort, desc=bool(a.get("desc")), sort_url=sort_url,
+                           classes=offered_classes(e, s) if mode == "full" else [],
+                           filtered=any(a.get(k) for k in ("q", "missing", "minors", "cls")),
                            url=public_url(url_for("reg.public", slug=s["slug"])))
+
+
+@bp.route("/events/<int:eid>/registrations/bulk", methods=["POST"])
+@auth.login_required
+def bulk(eid):
+    """The list's bulk bar: email the ticked cars, set their class, or send their release reminders."""
+    e = _event(eid)
+    if not perms.can_edit_event(e, g.user):
+        abort(403)
+    s = settings(eid)
+    f = request.form
+    ids = [int(i) for i in f.getlist("id") if i.isdigit()]
+    regs = [r for r in active_regs(eid) if r["id"] in ids]
+    action = f.get("action")
+    if action == "email" or action == "email_all":
+        return redirect(url_for("regmail.compose", eid=eid, to="selected" if action == "email" else "all",
+                                ids=",".join(str(r["id"]) for r in regs) if action == "email" else None))
+    if not regs:
+        flash("Tick the cars first.")
+        return redirect(url_for("reg.registrations", eid=eid))
+    if action == "class":
+        cid = f.get("class_id", type=int)
+        if cid not in {c["id"] for c in offered_classes(e, s)}:
+            flash("Choose a class.")
+        else:
+            for r in regs:
+                db.update("registrations", "id = ?", [r["id"]], class_id=cid, updated_at=db.now())
+                if r["team_id"]:
+                    db.update("teams", "id = ?", [r["team_id"]], class_id=cid, updated_at=db.now())
+            flash(f"Class set for {len(regs)} car{'s' if len(regs) != 1 else ''}.")
+    elif action == "remind":
+        import regmail
+        n = regmail.remind_releases(e, s, regs)
+        flash(f"Sent {n} release reminder{'s' if n != 1 else ''}." if n else "Those cars have nothing left to sign.")
+    return redirect(url_for("reg.registrations", eid=eid))
 
 
 def _csv(e, rows):
@@ -386,19 +464,81 @@ def _csv(e, rows):
                     headers={"Content-Disposition": f'attachment; filename="{name}-registrations.csv"'})
 
 
-@bp.route("/events/<int:eid>/registrations/<int:rid>/releases")
-@auth.login_required
-def releases(eid, rid):
-    """A car's releases: who has signed, with each signed PDF."""
-    e = _event(eid)
-    if not perms.can_view_event(e, g.user):
-        abort(403)
+def _reg_of(eid, rid):
     reg = db.one("SELECT * FROM registrations WHERE id = ? AND event_id = ?", rid, eid)
     if reg is None:
         abort(404)
+    return reg
+
+
+@bp.route("/events/<int:eid>/registrations/<int:rid>/releases")
+@auth.login_required
+def releases(eid, rid):
+    return redirect(url_for("reg.car", eid=eid, rid=rid) + "#releases")
+
+
+@bp.route("/events/<int:eid>/registrations/<int:rid>")
+@auth.login_required
+def car(eid, rid):
+    """A car's page for organizers and helpers: everyone in it, the answers, the releases (with PDFs),
+    the emails sent to the event, and (organizers) change, car number, resend, email, cancel."""
+    e = _event(eid)
+    if not perms.can_view_event(e, g.user):
+        abort(403)
+    reg = _reg_of(eid, rid)
+    s = settings(eid)
     import waivers
-    return render_template("reg_releases.html", e=e, reg=reg, items=waivers.needed(reg, settings(eid)),
-                           driver=next((p for p in people_of(rid) if p["role"] == "driver"), None))
+    people = people_of(rid)
+    cls = db.one("SELECT name FROM club_classes WHERE id = ?", reg["class_id"]) if reg["class_id"] else None
+    return render_template("reg_car.html", e=e, s=s, reg=reg, people=people, cls=cls, items=waivers.needed(reg, s),
+                           mode=mode_for(e), can_edit=perms.can_edit_event(e, g.user),
+                           driver=next((p for p in people if p["role"] == "driver"), None),
+                           link=public_url(url_for("reg.mine", code=reg["code"])))
+
+
+@bp.route("/events/<int:eid>/registrations/<int:rid>/edit", methods=["GET", "POST"])
+@auth.login_required
+def organizer_edit(eid, rid):
+    e = _event(eid)
+    if not perms.can_edit_event(e, g.user):
+        abort(403)
+    reg = _reg_of(eid, rid)
+    if reg["status"] != "registered":
+        abort(404)
+    return _edit(e, settings(eid), reg, organizer=True)
+
+
+@bp.route("/events/<int:eid>/registrations/<int:rid>/number", methods=["POST"])
+@auth.login_required
+def set_number(eid, rid):
+    e = _event(eid)
+    if not perms.can_edit_event(e, g.user):
+        abort(403)
+    reg = _reg_of(eid, rid)
+    n = (request.form.get("car_no") or "").strip()
+    if not (n.isdigit() and 0 < int(n) <= 9999):
+        flash("A car number is a whole number.")
+    elif db.one("SELECT 1 FROM teams WHERE event_id = ? AND car_no = ? AND id IS NOT ?", eid, int(n), reg["team_id"]):
+        flash(f"Car {n} is taken.")
+    else:
+        db.update("registrations", "id = ?", [rid], car_no=int(n), updated_at=db.now())
+        if reg["team_id"]:
+            db.update("teams", "id = ?", [reg["team_id"]], car_no=int(n), updated_at=db.now())
+        _sync(e)
+        flash(f"Now car {n}.")
+    return redirect(url_for("reg.car", eid=eid, rid=rid))
+
+
+@bp.route("/events/<int:eid>/registrations/<int:rid>/resend", methods=["POST"])
+@auth.login_required
+def resend(eid, rid):
+    e = _event(eid)
+    if not perms.can_edit_event(e, g.user):
+        abort(403)
+    reg = _reg_of(eid, rid)
+    send_confirmation(e, settings(eid), reg, changed=False, organizers=False)
+    flash("Sent the confirmation again, with the registration's link.")
+    return redirect(url_for("reg.car", eid=eid, rid=rid))
 
 
 @bp.route("/events/<int:eid>/registrations/<int:rid>/cancel", methods=["POST"])
@@ -605,7 +745,7 @@ def _unsigned_text(e, s, reg):
             "(The other adults are emailed their own links.)\n\n")
 
 
-def send_confirmation(e, s, reg, changed=False):
+def send_confirmation(e, s, reg, changed=False, organizers=True):
     people = people_of(reg["id"])
     driver = next(p for p in people if p["role"] == "driver")
     link = public_url(url_for("reg.mine", code=reg["code"]))
@@ -621,7 +761,7 @@ def send_confirmation(e, s, reg, changed=False):
             + f"To see, change or cancel your {word}, keep this link:\n{link}\n\nCarRallys")
     auth.send_mail(driver["email"], f"{e['title']}: {'changed' if changed else 'you are ' + ('on the list' if reg['kind'] == 'rsvp' else 'registered')}",
                    body, link=link)
-    if s["notify_organizers"] and not changed:
+    if s["notify_organizers"] and not changed and organizers:
         for to in _organizer_emails(e):
             auth.send_mail(to, f"{e['title']}: car {reg['car_no']} {'RSVPed' if reg['kind'] == 'rsvp' else 'registered'}",
                            f"{driver['name']} {'RSVPed' if reg['kind'] == 'rsvp' else 'registered'} for {e['title']}.\n\n"
@@ -745,9 +885,15 @@ def change(code):
     if not can_change(e, s, reg):
         flash("Changes are closed: ask the organizers.")
         return redirect(url_for("reg.mine", code=code))
+    return _edit(e, s, reg, organizer=False)
+
+
+def _edit(e, s, reg, organizer):
+    """Change a registration: the team itself (until the deadline) or an organizer (any time)."""
     mode = reg["kind"]
     problem = None
     people = people_of(reg["id"])
+    back = url_for("reg.car", eid=e["id"], rid=reg["id"]) if organizer else url_for("reg.mine", code=reg["code"])
     if request.method == "POST":
         values, new_people, problem = _form_values(request.form, e, s, mode)
         if not problem:
@@ -760,8 +906,9 @@ def change(code):
             send_confirmation(e, s, reg, changed=True)
             import waivers
             waivers.email_others(e, s, reg)
-            flash("Your changes are saved. We've emailed you the details.")
-            return redirect(url_for("reg.mine", code=code))
+            flash("Saved, and the driver is emailed the details." if organizer else
+                  "Your changes are saved. We've emailed you the details.")
+            return redirect(back)
         form = request.form
     else:
         d = next(p for p in people if p["role"] == "driver")
@@ -771,8 +918,8 @@ def change(code):
                 "minors": "yes" if any(p["role"] == "child" for p in people) else "no",
                 "adults": [dict(p) for p in people if p["role"] == "adult"],
                 "childs": [dict(p) for p in people if p["role"] == "child"]}
-    return render_template("reg_form.html", e=e, s=s, mode=mode, form=form, problem=problem, reg=reg,
-                           classes=offered_classes(e, s), adults=_form_rows(form, "adult"),
+    return render_template("reg_form.html", e=e, s=s, mode=mode, form=form, problem=problem, reg=reg, back=back,
+                           organizer=organizer, classes=offered_classes(e, s), adults=_form_rows(form, "adult"),
                            children=_form_rows(form, "child")), 400 if problem else 200
 
 

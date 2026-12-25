@@ -1,12 +1,15 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
 {% set word = 'RSVPs' if mode == 'rsvp' else 'Registrations' %}
+{% set waivers_on = mode == 'full' and (s.waiver_id or s.minor_waiver_id) %}
 {% block title %}{{ word }}: {{ e.title }} - CarRallys{% endblock %}
+{% macro th(key, label) %}<th scope="col"{% if sort == key %} aria-sort="{{ 'descending' if desc else 'ascending' }}"{% endif %}><a href="{{ sort_url(key) }}" class="sort">{{ label }}{% if sort == key %} {{ '▼' if desc else '▲' }}{% endif %}</a></th>{% endmacro %}
 {% block main %}
 <p class="small muted" style="margin:0"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / {{ word }}</p>
 <div class="row between" style="margin:6px 0 14px">
  <div class="row" style="gap:12px"><h1 style="margin:0">{{ word }}</h1><span class="badge {{ 'ok' if st == 'open' else 'warn' }}">{{ STATES[st] }}</span></div>
  <div class="row" style="gap:8px">
-  <a class="btn" href="{{ url_for('reg.registrations', eid=e.id, format='csv') }}">Download CSV</a>
+  {% if can_edit %}<a class="btn" href="{{ url_for('regmail.compose', eid=e.id, to='all') }}">Email {{ 'everyone' if mode == 'rsvp' else 'teams' }}</a>{% endif %}
+  <a class="btn" href="{{ url_for('reg.registrations', eid=e.id, format='csv', **keep) }}">Download CSV</a>
   {% if can_edit %}<a class="btn" href="{{ url_for('reg.setup', eid=e.id) }}">Settings</a>{% endif %}
   <a class="btn" href="{{ url_for('reg.public', slug=s.slug) }}">Public page</a>
  </div>
@@ -15,44 +18,83 @@
 <div class="grid4" style="margin-bottom:14px">
  <div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.cars }}{% if s.car_limit %} / {{ s.car_limit }}{% endif %}</b><div class="small muted">cars</div></div>
  <div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.people }}</b><div class="small muted">people{% if totals.children %}, {{ totals.children }} under 18{% endif %}</div></div>
- <div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.cancelled }}</b><div class="small muted">cancelled</div></div>
+ {% if waivers_on %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.unsigned }}</b><div class="small muted">releases not signed, in {{ totals.missing }} car{{ 's' if totals.missing != 1 }}</div></div>
+ {% else %}<div class="card" style="padding:12px 14px"><b style="font-size:22px;color:var(--heading)">{{ totals.cancelled }}</b><div class="small muted">cancelled</div></div>{% endif %}
  <div class="card" style="padding:12px 14px"><b style="font-size:15px;color:var(--heading);word-break:break-all">{{ url }}</b><div class="small muted">the public page</div></div>
 </div>
 
-<div class="row" style="gap:8px;margin-bottom:10px" role="group" aria-label="Show">
- {% for k, l in [('registered', 'Registered'), ('cancelled', 'Cancelled'), ('all', 'All')] %}
+<form method="get" class="row" style="gap:8px;margin-bottom:10px" role="search" id="reg-filters">
+ <input type="hidden" name="status" value="{{ status }}">{% if args.sort %}<input type="hidden" name="sort" value="{{ args.sort }}">{% endif %}
+ <input type="search" name="q" value="{{ args.q or '' }}" placeholder="Names, emails, cars" aria-label="Search" style="width:220px">
+ {% if mode == 'full' %}
+ {% if waivers_on %}<label class="row" style="gap:6px"><input type="checkbox" name="missing" value="1"{% if args.missing %} checked{% endif %} data-submit> Releases missing</label>{% endif %}
+ {% if s.minors != 'no' %}<label class="row" style="gap:6px"><input type="checkbox" name="minors" value="1"{% if args.minors %} checked{% endif %} data-submit> With children</label>{% endif %}
+ {% if classes %}<select name="cls" aria-label="Class" data-submit><option value="">Every class</option>{% for c in classes %}<option value="{{ c.id }}"{% if args.cls == c.id|string %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>{% endif %}
+ {% endif %}
+ <button class="small">Search</button>
+ {% if filtered %}<a class="small" href="{{ url_for('reg.registrations', eid=e.id, status=status) }}">Clear</a>{% endif %}
+ <span style="flex:1"></span>
+ {% for k, l in [('registered', 'Registered'), ('cancelled', 'Cancelled (' ~ totals.cancelled ~ ')'), ('all', 'All')] %}
  <a class="btn small{{ ' primary' if status == k }}" href="{{ url_for('reg.registrations', eid=e.id, status=k) }}"{% if status == k %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}
-</div>
+</form>
 
 {% if rows %}
-<div class="card" style="padding:0;overflow-x:auto">
-<table class="list">
- <thead><tr><th scope="col">Car</th><th scope="col">{{ 'Name' if mode == 'rsvp' else 'Driver' }}</th>
-  {% if mode == 'rsvp' %}<th scope="col">People</th><th scope="col">Note</th>
-  {% else %}<th scope="col">Others</th><th scope="col">Class</th><th scope="col">Car and emergency contact</th>{% if s.waiver_id or s.minor_waiver_id %}<th scope="col">Releases</th>{% endif %}{% endif %}
-  <th scope="col">Registered</th>{% if can_edit %}<th scope="col"><span class="vh">Actions</span></th>{% endif %}</tr></thead>
- <tbody>
- {% for x in rows %}{% set r = x.r %}
- <tr>
-  <td><b>{{ r.car_no or '' }}</b>{% if r.status == 'cancelled' %}<div><span class="badge danger">Cancelled</span></div>{% endif %}</td>
-  <td><b>{{ x.driver.name if x.driver else '' }}</b><div class="small muted">{{ x.driver.email if x.driver else '' }}{% if x.driver and x.driver.phone %}<br>{{ x.driver.phone }}{% endif %}</div></td>
-  {% if mode == 'rsvp' %}<td>{{ r.people }}</td><td class="small">{{ r.note }}</td>
-  {% else %}
-  <td class="small">{% for a in x.adults %}{{ a.name }}{% if a.phone %} <span class="muted">{{ a.phone }}</span>{% endif %}<br>{% endfor %}{% for c in x.children %}{{ c.name }} ({{ c.age }})<br>{% endfor %}</td>
-  <td>{{ r.class_name or '' }}</td>
-  <td class="small">{{ r.car }}{% if r.emergency %}<div class="muted">{{ r.emergency }}</div>{% endif %}{% if r.note %}<div><i>{{ r.note }}</i></div>{% endif %}</td>
-  {% if s.waiver_id or s.minor_waiver_id %}<td class="small">{% if x.total %}<a href="{{ url_for('reg.releases', eid=e.id, rid=r.id) }}" class="{{ 'ok-text' if x.signed == x.total else 'warn-text' }}">{{ x.signed }} of {{ x.total }}</a>{% endif %}</td>{% endif %}
-  {% endif %}
-  <td class="small">{{ r.created_at[:10] }}</td>
-  {% if can_edit %}<td>{% if r.status == 'registered' %}<form method="post" action="{{ url_for('reg.organizer_cancel', eid=e.id, rid=r.id) }}" class="inline" onsubmit="return confirm('Cancel car {{ r.car_no }}? Its team is taken off the event.')">
-   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small danger">Cancel</button></form>{% endif %}</td>{% endif %}
- </tr>
- {% endfor %}
- </tbody>
-</table>
-</div>
+<form method="post" action="{{ url_for('reg.bulk', eid=e.id) }}" id="reg-bulk">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ {% if can_edit and status == 'registered' %}
+ <div class="card row" style="gap:8px;padding:10px 14px;margin-bottom:10px">
+  <b data-count>0 selected</b>
+  <button name="action" value="email" class="small" data-needs>Email selected</button>
+  {% if waivers_on %}<button name="action" value="remind" class="small" data-needs>Send release reminders</button>{% endif %}
+  {% if classes %}<span class="row" style="gap:6px"><select name="class_id" aria-label="Class to set"><option value="">Class…</option>{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select><button name="action" value="class" class="small" data-needs>Set class</button></span>{% endif %}
+ </div>
+ {% endif %}
+ <div class="card" style="padding:0;overflow-x:auto">
+ <table class="list">
+  <thead><tr>
+   {% if can_edit and status == 'registered' %}<th scope="col" style="width:32px"><input type="checkbox" aria-label="Select all" data-all></th>{% endif %}
+   {{ th('car', 'Car') }}{{ th('driver', 'Name' if mode == 'rsvp' else 'Driver') }}
+   {% if mode == 'rsvp' %}{{ th('people', 'People') }}<th scope="col">Note</th>
+   {% else %}<th scope="col">Others</th>{% if classes %}{{ th('class', 'Class') }}{% endif %}<th scope="col">Car and emergency contact</th>{% if waivers_on %}{{ th('releases', 'Releases') }}{% endif %}{% endif %}
+   {{ th('registered', 'Registered') }}
+  </tr></thead>
+  <tbody>
+  {% for x in rows %}{% set r = x.r %}
+  <tr>
+   {% if can_edit and status == 'registered' %}<td><input type="checkbox" name="id" value="{{ r.id }}" aria-label="Select car {{ r.car_no }}"></td>{% endif %}
+   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ r.car_no or '–' }}</b></a>{% if r.status == 'cancelled' %}<div><span class="badge danger">Cancelled</span></div>{% endif %}</td>
+   <td><a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}"><b>{{ x.driver.name if x.driver else '' }}</b></a><div class="small muted">{{ x.driver.email if x.driver else '' }}{% if x.driver and x.driver.phone %}<br>{{ x.driver.phone }}{% endif %}</div></td>
+   {% if mode == 'rsvp' %}<td>{{ r.people }}</td><td class="small">{{ r.note }}</td>
+   {% else %}
+   <td class="small">{% for a in x.adults %}{{ a.name }}<br>{% endfor %}{% for c in x.children %}{{ c.name }} ({{ c.age }})<br>{% endfor %}</td>
+   {% if classes %}<td>{{ r.class_name or '' }}</td>{% endif %}
+   <td class="small">{{ r.car }}{% if r.emergency %}<div class="muted">{{ r.emergency }}</div>{% endif %}{% if r.note %}<div><i>{{ r.note }}</i></div>{% endif %}</td>
+   {% if waivers_on %}<td class="small">{% if x.total %}<a href="{{ url_for('reg.car', eid=e.id, rid=r.id) }}#releases" class="{{ 'ok-text' if x.signed == x.total else 'warn-text' }}">{{ x.signed }} of {{ x.total }}</a>{% endif %}</td>{% endif %}
+   {% endif %}
+   <td class="small">{{ r.created_at[:10] }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+ </table>
+ </div>
+</form>
 {% else %}
-<p class="muted">{{ 'No RSVPs' if mode == 'rsvp' else 'No registrations' }} {{ 'yet' if status == 'registered' else 'here' }}.{% if st == 'off' and can_edit %} Registration is turned off: <a href="{{ url_for('reg.setup', eid=e.id) }}">open it in Settings</a>.{% endif %}</p>
+<p class="muted">{% if filtered %}No cars match.{% else %}{{ 'No RSVPs' if mode == 'rsvp' else 'No registrations' }} {{ 'yet' if status == 'registered' else 'here' }}.{% endif %}{% if st == 'off' and can_edit %} Registration is turned off: <a href="{{ url_for('reg.setup', eid=e.id) }}">open it in Settings</a>.{% endif %}</p>
 {% endif %}
-<p class="small muted">Each {{ 'RSVP' if mode == 'rsvp' else 'registration' }} is one of the event's teams, numbered in order. Emailing teams and fees come next.</p>
+<p class="small muted">Click a car for everything about it. Each {{ 'RSVP' if mode == 'rsvp' else 'registration' }} is one of the event's teams, numbered in order. Headings sort.</p>
+<script>
+(function () {
+  document.querySelectorAll('#reg-filters [data-submit]').forEach(el => el.addEventListener('change', () => el.form.submit()));
+  const f = document.getElementById('reg-bulk'); if (!f) return;
+  const boxes = () => [...f.querySelectorAll('input[name="id"]')];
+  const all = f.querySelector('[data-all]');
+  function refresh() {
+    const n = boxes().filter(b => b.checked).length;
+    const c = f.querySelector('[data-count]'); if (c) c.textContent = n + ' selected';
+    f.querySelectorAll('[data-needs]').forEach(b => { b.disabled = !n; });
+  }
+  if (all) all.addEventListener('change', () => { boxes().forEach(b => { b.checked = all.checked; }); refresh(); });
+  f.addEventListener('change', refresh); refresh();
+})();
+</script>
 {% endblock %}

@@ -92,6 +92,8 @@
    <span class="small muted">Until then teams change or cancel their own registration. Blank: until registration closes.</span>
    <label class="f"><span>Added to the confirmation email</span><input name="confirm_note" value="{{ v('confirm_note', s.confirm_note if s else '') }}" placeholder="Bring a pencil and a charged phone."></label>
    <label class="row" style="gap:8px"><input type="checkbox" name="notify_organizers" value="1"{{ on('notify_organizers', not s or s.notify_organizers) }}> Email the organizers about each {{ 'RSVP' if mode == 'rsvp' else 'registration' }} and cancellation</label>
+   <label class="row" style="gap:8px"><input type="checkbox" name="remind_week" value="1"{{ on('remind_week', not s or s.remind_week) }}> Remind each car a week before{% if mode == 'full' %}, with any release still to sign{% endif %}</label>
+   <label class="row" style="gap:8px"><input type="checkbox" name="remind_day" value="1"{{ on('remind_day', not s or s.remind_day) }}> Remind each car the day before</label>
   </section>
  </div>
 

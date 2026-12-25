@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}Email: {{ e.title }} - CarRallys{% endblock %}
+{% block main %}
+<p class="small muted" style="margin:0"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / <a href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }}</a> / Email</p>
+<h1 style="margin:6px 0 16px">Email {{ 'everyone' if mode == 'rsvp' else 'teams' }}</h1>
+{% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
+<div class="cols">
+ <form method="post" class="main card stack" style="gap:14px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="ids" value="{{ ids }}">
+  <fieldset class="stack" style="border:0;margin:0;padding:0;gap:8px">
+   <legend style="font-weight:600;margin-bottom:6px">To</legend>
+   <div class="row" style="gap:8px">
+    {% if ids %}<label class="row" style="gap:6px"><input type="radio" name="to" value="selected"{% if to == 'selected' %} checked{% endif %}> Selected cars ({{ ids.split(',')|length }})</label>{% endif %}
+    <label class="row" style="gap:6px"><input type="radio" name="to" value="all"{% if to == 'all' %} checked{% endif %}> All cars ({{ n_all }})</label>
+    {% if mode == 'full' and (s.waiver_id or s.minor_waiver_id) %}<label class="row" style="gap:6px"><input type="radio" name="to" value="missing"{% if to == 'missing' %} checked{% endif %}> Releases to sign ({{ missing }})</label>{% endif %}
+    {% for c in classes %}<label class="row" style="gap:6px"><input type="radio" name="to" value="class:{{ c.id }}"{% if to == 'class:' ~ c.id %} checked{% endif %}> {{ c.name }}</label>{% endfor %}
+   </div>
+   {% if mode == 'full' %}<select name="who" aria-label="Who in each car" style="max-width:420px">
+    <option value="everyone"{% if who == 'everyone' %} selected{% endif %}>Everyone in each car with an email</option>
+    <option value="drivers"{% if who == 'drivers' %} selected{% endif %}>Drivers only</option></select>{% endif %}
+   <span class="small muted" data-count>{{ pairs|length }} {{ 'person' if pairs|length == 1 else 'people' }} in {{ regs|length }} car{{ 's' if regs|length != 1 }}. <button class="link small" name="action" value="count">Count again</button></span>
+  </fieldset>
+  <label class="f"><span>Subject</span><input name="subject" value="{{ form.get('subject', '') }}" required></label>
+  <label class="f"><span>Message</span><textarea name="body" rows="10" required>{{ form.get('body', '') or 'Hi {first name},\n\n' }}</textarea></label>
+  <span class="small muted">Fill-ins: {{ FILLINS|join(' ') }}</span>
+  <label class="row" style="gap:8px"><input type="checkbox" name="copy" value="1" checked> Send me a copy</label>
+  <div class="row" style="gap:10px">
+   <button class="cta" name="action" value="send">Send to {{ pairs|length }} {{ 'person' if pairs|length == 1 else 'people' }}</button>
+   <button name="action" value="test">Send me a test</button>
+  </div>
+  <span class="small muted">Sent from CarRallys, saying it's from you with your email address, so replies come to you. Each send is kept under Sent before.</span>
+ </form>
+ <aside class="side card stack" style="gap:10px">
+  <h2 style="margin:0">Sent before</h2>
+  {% for m in sent %}<div class="small" style="border-bottom:1px solid var(--line);padding-bottom:8px"><a href="{{ url_for('regmail.message', eid=e.id, mid=m.id) }}"><b>{{ m.subject }}</b></a><br>
+   <span class="muted">{{ m.sent_at[:10] }} · {{ m.recipients }} {{ 'person' if m.recipients == 1 else 'people' }} · {{ 'automatic' if m.automatic else (m.by_name or '') }}<br>{{ m.audience }}</span></div>
+  {% else %}<span class="small muted">Nothing yet.</span>{% endfor %}
+ </aside>
+</div>
+{% endblock %}
