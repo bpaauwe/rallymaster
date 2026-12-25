@@ -154,8 +154,9 @@ def test_register_hold_pay_and_confirm(app, client, club_event, fake):
     assert params["application_fee_amount"] == 540                          # 12%
     assert params["transfer_data"] == {"destination": club["stripe_account_id"]}
     assert "on_behalf_of" not in params and params["metadata"]["registration_id"] == str(reg["id"])
+    assert "payment_method_types" not in params                              # not taken by this API version
     pay = row(app, "SELECT * FROM payments")
-    assert options["idempotency_key"] == f"payment-{pay['id']}" and pay["intent_id"] in page
+    assert options["idempotency_key"].startswith(f"payment-{pay['id']}-{reg['id']}-") and pay["intent_id"] in page
     # reloading the page reuses the PaymentIntent
     v.get(f"/r/{reg['code']}/pay")
     assert len(fake.called("v1.payment_intents.create")) == 1

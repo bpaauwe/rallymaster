@@ -52,9 +52,9 @@
    <tr><td><b>Total</b></td><td style="text-align:right"><b>{{ money(reg.amount_cents) or '$0' }}</b></td></tr>
    {% if reg.status in ('waitlist', 'offered') %}<tr><td>Due if you get a spot</td><td style="text-align:right">{{ money(due) }}</td></tr>
    {% else %}
-   {% for p in pays %}<tr><td>Paid online {{ p.paid_at[:10] }}</td><td style="text-align:right">{{ money(p.amount_cents) }}</td></tr>{% endfor %}
+   {% for p in pays %}<tr><td>Paid online {{ p.day }}</td><td style="text-align:right">{{ money(p.amount_cents) }}</td></tr>{% endfor %}
    {% if reg.paid_how == 'at check-in' and reg.paid_cents %}<tr><td>Paid at check-in</td><td style="text-align:right">{{ money(reg.paid_cents) }}</td></tr>{% endif %}
-   {% for r in refunds %}<tr><td>Refunded {{ r.created_at[:10] }}</td><td style="text-align:right">−{{ money(r.amount_cents) }}</td></tr>{% endfor %}
+   {% for r in refunds %}<tr><td>Refunded {{ r.day }}</td><td style="text-align:right">−{{ money(r.amount_cents) }}</td></tr>{% endfor %}
    {% if reg.status == 'registered' and due %}<tr><td><b>{{ 'Still to pay' if pays else 'Due at check-in' }}</b></td><td style="text-align:right"><b>{{ money(due) }}</b></td></tr>
    {% elif reg.status == 'registered' and reg.amount_cents %}<tr><td><b>Paid</b></td><td style="text-align:right" class="ok-text"><b>✓</b></td></tr>{% endif %}
    {% endif %}

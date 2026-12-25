@@ -36,9 +36,9 @@
   <section class="card stack" style="gap:10px" id="money">
    <h2 style="margin:0">Paid online</h2>
    <table class="list small"><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col" style="text-align:right">Amount</th></tr></thead><tbody>
-   {% for p in pays %}<tr><td>{{ p.paid_at[:10] }}</td><td>{{ 'Entry' if p.kind == 'entry' else 'Change' }} · to the club {{ money(p.amount_cents - p.fee_cents) }}, CarRallys {{ money(p.fee_cents) }}</td><td style="text-align:right">{{ money(p.amount_cents) }}</td></tr>{% endfor %}
-   {% for r in refunds %}<tr><td>{{ r.created_at[:10] }}</td><td>Refund{% if r.reason %}: {{ r.reason }}{% endif %}{% if r.source == 'stripe' %} (in Stripe){% endif %}{% if r.carrallys_pays %} · CarRallys paid{% endif %}</td><td style="text-align:right">−{{ money(r.amount_cents) }}</td></tr>{% endfor %}
-   {% for d in disputes %}<tr><td>{{ d.created_at[:10] }}</td><td><span class="warn-text">Disputed</span> with the bank ({{ (d.reason or 'no reason')|replace('_', ' ') }}){% if d.status %} · {{ d.status|replace('_', ' ') }}{% endif %}</td><td style="text-align:right">{{ money(d.amount_cents) }}</td></tr>{% endfor %}
+   {% for p in pays %}<tr><td>{{ p.day }}</td><td>{{ 'Entry' if p.kind == 'entry' else 'Change' }} · to the club {{ money(p.amount_cents - p.fee_cents) }}, CarRallys {{ money(p.fee_cents) }}</td><td style="text-align:right">{{ money(p.amount_cents) }}</td></tr>{% endfor %}
+   {% for r in refunds %}<tr><td>{{ r.day }}</td><td>Refund{% if r.reason %}: {{ r.reason }}{% endif %}{% if r.source == 'stripe' %} (in Stripe){% endif %}{% if r.carrallys_pays %} · CarRallys paid{% endif %}</td><td style="text-align:right">−{{ money(r.amount_cents) }}</td></tr>{% endfor %}
+   {% for d in disputes %}<tr><td>{{ d.day }}</td><td><span class="warn-text">Disputed</span> with the bank ({{ (d.reason or 'no reason')|replace('_', ' ') }}){% if d.status %} · {{ d.status|replace('_', ' ') }}{% endif %}</td><td style="text-align:right">{{ money(d.amount_cents) }}</td></tr>{% endfor %}
    </tbody></table>
    {% if can_edit and refundable %}
    <form method="post" action="{{ url_for('payments.organizer_refund', eid=e.id, rid=reg.id) }}" class="row" style="gap:8px;align-items:end;flex-wrap:wrap" onsubmit="return confirm('Refund this to the card it was paid with?')">

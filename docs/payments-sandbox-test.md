@@ -38,6 +38,10 @@ STRIPE_PUBLISHABLE_KEY=pk_test_...
 
 The app refuses any key that isn't a sandbox key (`sk_test_`/`rk_test_`). The webhook secrets come in step 4.
 
+**Payment methods:** in the Dashboard, **Settings › Payment methods**, keep cards, Apple Pay, Google Pay and
+Link, and turn off bank debits and other slow methods. The app no longer chooses them itself (this API version
+doesn't allow it), and a slow method keeps a car held for days while the bank decides.
+
 ## 3. Restart
 
 In **Setup Python App**, press **Restart** (or `touch tmp/restart.txt`). As a club admin, open your club's page:
@@ -107,6 +111,8 @@ Use an open club event with an entry price.
 4. **A dispute:** register another car and pay with **4000 0000 0000 0259**.
    - **Check:** it registers. Shortly after, `charge.dispute.created [200]` arrives, the club admins and
      the site admin are emailed, and the car's page (organizers) shows **Disputed**.
+   - Stripe's $15 dispute fee is more than CarRallys hands back on a $45 refund. So on a lost dispute the club
+     is out $5.40, and CarRallys covers the rest.
    - To finish it, open the dispute in the Dashboard and **Accept** it (or submit evidence with the text
      `losing_evidence`). Then `charge.dispute.closed [200]` arrives. The transfer to the club is reversed,
      and the club admins are emailed that the dispute was lost.

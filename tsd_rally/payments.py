@@ -414,7 +414,8 @@ def start_payment(e, reg):
                     created_at=stamp, updated_at=stamp)
     params = {
         "amount": due, "currency": "usd",
-        "payment_method_types": ["card"],          # cards, Apple Pay and Google Pay: paid at once, no waiting
+        # which payment methods are offered is set in Stripe's Dashboard (Settings > Payment methods): this API
+        # version doesn't take payment_method_types. Keep it to cards and wallets, which are paid at once.
         "application_fee_amount": fee_for(due),
         "transfer_data": {"destination": club["stripe_account_id"]},
         "description": f"{e['title']}: " + ("entry" if kind == "entry" else "change to the entry")
@@ -425,9 +426,9 @@ def start_payment(e, reg):
     if driver and driver["email"]:
         params["receipt_email"] = driver["email"]
     try:
-        pi = _d(_call("create payment", c.v1.payment_intents.create, params, {"idempotency_key": f"payment-{pid}"}))
-    except PaymentError:
-        db.run("DELETE FROM payments WHERE id = ?", pid)
+        pi = _d(_call("create payment", c.v1.payment_intents.create, params, {"idempotency_key": f"payment-{pid}-{reg['id']}-{stamp.replace(' ', 'T')}"}))
+    except PaymentError as err:            # kept (not deleted), so its id and idempotency key are never reused
+        db.update("payments", "id = ?", [pid], status="cancelled", error=str(err)[:300], updated_at=db.now())
         raise
     db.update("payments", "id = ?", [pid], intent_id=pi["id"])
     return db.one("SELECT * FROM payments WHERE id = ?", pid), pi["client_secret"]
@@ -532,6 +533,11 @@ def expire_holds():
                 db.update("payments", "id = ?", [p["id"]], status="cancelled", updated_at=db.now())
             except PaymentError:
                 paid = bool(settle(p["intent_id"])) or paid
+                if not paid and _d(_call("retrieve payment", client().v1.payment_intents.retrieve,
+                                         p["intent_id"])).get("status") == "processing":
+                    # a slower method (a bank debit) is under way: keep the car held until Stripe decides
+                    db.update("registrations", "id = ?", [reg["id"]], held_until=held_until())
+                    paid = True
         reg = db.one("SELECT * FROM registrations WHERE id = ?", reg["id"])
         if paid or reg["status"] != "held":
             continue
@@ -829,6 +835,9 @@ def _dispute_created(d):
         pay = db.one("SELECT * FROM payments WHERE intent_id = ?", pi) if pi else None
     if db.one("SELECT 1 FROM disputes WHERE dispute_id = ?", d["id"]):
         return
+    if pay is not None and pay["status"] != "succeeded":   # the dispute can arrive before payment_intent.succeeded
+        settle(pay["intent_id"])
+        pay = db.one("SELECT * FROM payments WHERE id = ?", pay["id"])
     db.insert("disputes", payment_id=pay["id"] if pay else None, dispute_id=d["id"], amount_cents=d["amount"],
               fee_cents=_dispute_fee(d), reason=d.get("reason") or "", status=d.get("status") or "",
               created_at=db.now())

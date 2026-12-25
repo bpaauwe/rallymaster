@@ -1252,11 +1252,19 @@ def mine(code):
 def _money_of(e, s, reg):
     """What a car has paid, owes, and got back, for My registration and the car's page."""
     import payments
-    pays = [p for p in payments.payments_of(reg["id"]) if p["status"] == "succeeded"]
+    def local_day(stamp):                  # a UTC time as the event's local date, e.g. Dec 24
+        if not stamp:
+            return ""
+        from datetime import datetime
+        d = datetime.strptime(local_of(stamp)[:10], "%Y-%m-%d")
+        return f"{d:%b} {d.day}"
+    pays = [dict(p, day=local_day(p["paid_at"])) for p in payments.payments_of(reg["id"]) if p["status"] == "succeeded"]
     return {"due": payments.due_of(reg), "can_pay": payments.online_for(e, s), "pays": pays,
-            "refunds": db.all("SELECT * FROM refunds WHERE registration_id = ? AND status = 'done' ORDER BY id", reg["id"]),
-            "disputes": db.all("SELECT d.* FROM disputes d JOIN payments p ON p.id = d.payment_id "
-                               "WHERE p.registration_id = ? ORDER BY d.id", reg["id"]),
+            "refunds": [dict(r, day=local_day(r["created_at"])) for r in
+                        db.all("SELECT * FROM refunds WHERE registration_id = ? AND status = 'done' ORDER BY id", reg["id"])],
+            "disputes": [dict(d, day=local_day(d["created_at"])) for d in
+                         db.all("SELECT d.* FROM disputes d JOIN payments p ON p.id = d.payment_id "
+                                "WHERE p.registration_id = ? ORDER BY d.id", reg["id"])],
             "refundable": payments.refundable(reg["id"]), "held_until": _pretty_utc(reg["held_until"])}
 
 
@@ -1334,16 +1342,21 @@ def _lines_of(e, s, reg):
     return regextras.quote(s, people, orders, code, bool(reg["member"]), reg["priced_at"] or local_now())
 
 
-def _pretty_utc(stamp):
-    if not stamp:
-        return ""
+def local_of(stamp):
+    """A stored UTC time as the event's local 'YYYY-MM-DD HH:MM'."""
     name = current_app.config.get("TIMEZONE") or "America/Los_Angeles"
     try:
         from zoneinfo import ZoneInfo
         local = db.parse_ts(stamp).astimezone(ZoneInfo(name))
     except Exception:                      # noqa: BLE001
         local = db.parse_ts(stamp)
-    return pretty_when(local.strftime("%Y-%m-%d %H:%M"))
+    return local.strftime("%Y-%m-%d %H:%M")
+
+
+def _pretty_utc(stamp):
+    if not stamp:
+        return ""
+    return pretty_when(local_of(stamp))
 
 
 @bp.route("/r/<code>/accept", methods=["POST"])

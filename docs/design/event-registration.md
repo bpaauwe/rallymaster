@@ -374,7 +374,7 @@ sandbox keys are accepted for now.
 - **The event:** registration settings, Prices: How teams pay, at check-in or online (online only once the
   club is ready).
 - **Registering:** a car with money due is held for 20 minutes (`held`, counted toward the car limit) and the
-  driver goes to `/r/<code>/pay`: Stripe's Payment Element (cards, Apple Pay, Google Pay; no slow methods),
+  driver goes to `/r/<code>/pay`: Stripe's Payment Element (the methods turned on in Stripe's Dashboard: keep it to cards and wallets),
   for a PaymentIntent made on the server with the amount, a 12% `application_fee_amount`, the club's account
   as `transfer_data.destination`, and an idempotency key. Pressing Pay checks the hold (and keeps it 10 more
   minutes for the bank's check). The return page asks Stripe whether it went through; so does the
@@ -392,6 +392,8 @@ sandbox keys are accepted for now.
 - **Disputes:** `charge.dispute.created` records it and tells the club admins and the site admin, who answers
   it in Stripe. `charge.dispute.closed` (also handled): if lost, the club's share is taken back (a transfer
   reversal) and Stripe's dispute fee comes out of what CarRallys hands back; won costs the club nothing.
+  Since no more than the transfer can be taken back, the club's part of a dispute fee is capped at what
+  CarRallys would have handed back: on a $45 entry the club is out $5.40 and CarRallys covers $11.21 of the $15.
 - **Webhooks:** `/stripe/webhook` (snapshot events of this account and connected accounts) and
   `/stripe/webhook/thin` (v2 thin events: the club's account is looked up again). Both check Stripe's
   signature and refuse when their secret isn't set; each event is handled once (`stripe_events`).
@@ -400,6 +402,13 @@ sandbox keys are accepted for now.
   `stripe_ready`, `stripe_needs`; `event_registration.pay_online`; `registrations.held_until`.
 - An event with payments can be cancelled but not deleted.
 - `passenger_wsgi.py` reads a `.env` next to it (kept out of git), for the Stripe keys on GoDaddy.
+- **Checked against the Stripe sandbox (Dec 24):** with `stripe listen` forwarding both kinds of events, a test
+  club onboarded and turned ready from the thin events; a 4242 card payment registered the car (PaymentIntent
+  $45, fee $5.40, the club as destination, no `on_behalf_of`); cancelling refunded $45, reversed the $45
+  transfer and handed back $3.79 of the fee (the club out the $1.61 card fee); a 0259 card's dispute was
+  recorded, and accepting it took back the $45 transfer. Every event got a 200. The run found three things the
+  stand-in couldn't: this API version refuses `payment_method_types`, Stripe rejected an unreachable
+  `business_url`, and a failed attempt's idempotency key could be reused; all fixed.
 
  `checkin.py`, `templates/checkin.html`, `static/checkin.js`,
 `static/checkin-sw.js`, `tests/test_checkin.py`.
