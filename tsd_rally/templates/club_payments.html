@@ -23,13 +23,17 @@
   </section>
   {% else %}
   <div id="pay-banner"></div>
+  {% set checking = not club.stripe_ready and not club.stripe_needs and club.stripe_checked_at %}
   <section class="card stack" style="gap:12px">
-   <h2 style="margin:0">{{ 'The club\'s details with Stripe' if club.stripe_ready else 'Finish with Stripe' }}</h2>
+   <h2 style="margin:0">{{ 'The club\'s details with Stripe' if club.stripe_ready else 'Stripe is checking the club\'s details' if checking else 'Finish with Stripe' }}</h2>
    {% if club.stripe_ready %}<p style="margin:0" class="small muted">Everything Stripe needs is in. Change the bank account or the club's details here.</p>
-   {% elif club.stripe_needs %}<p style="margin:0">Stripe needs some more information before the club can take payments. Events take money at check-in until then.</p>{% endif %}
-   <div id="pay-onboarding" data-session="{{ url_for('payments.club_session', slug=club.slug) }}" data-key="{{ publishable }}" data-back="{{ url_for('payments.club_page', slug=club.slug) }}" data-csrf="{{ csrf_token() }}" data-ready="{{ 1 if club.stripe_ready else 0 }}">
+   {% elif checking %}<p style="margin:0">The details are in. Stripe usually takes a few minutes to check them{% if details and details.checking %} ({{ details.checking|join(', ') }}){% endif %}; this page changes to <b>Taking payments</b> by itself when it's done, and nothing more is needed unless Stripe asks. Events take money at check-in until then.</p>
+   {% elif club.stripe_needs %}<p style="margin:0">Stripe needs some more information before the club can take payments{% if details and details.from_club %}: <b>{{ details.from_club|join(', ') }}</b>{% endif %}. Events take money at check-in until then.</p>{% endif %}
+   <div id="pay-onboarding" data-session="{{ url_for('payments.club_session', slug=club.slug) }}" data-status="{{ url_for('payments.club_status', slug=club.slug) }}" data-key="{{ publishable }}" data-back="{{ url_for('payments.club_page', slug=club.slug) }}" data-csrf="{{ csrf_token() }}" data-ready="{{ 1 if club.stripe_ready else 0 }}" data-checking="{{ 1 if checking else 0 }}"{% if checking %} hidden{% endif %}>
     <p class="muted small" id="pay-loading">Loading Stripe…</p>
    </div>
+   {% if checking %}<div><button type="button" class="small" id="pay-change">Change the club's details</button></div>{% endif %}
+   <p class="small muted" id="pay-wait" hidden>Checking with Stripe…</p>
    <p class="notice warn small" id="pay-error" role="alert" hidden></p>
   </section>
   {% endif %}

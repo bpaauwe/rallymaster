@@ -264,13 +264,30 @@ def _digest(params):
     return hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def account_status(acct):
-    """(ready, needs) from a v2 account: ready when stripe_transfers is active; needs is 'past_due', 'due'
-    or ''."""
+def account_details(acct):
+    """What Stripe says about a v2 account: the stripe_transfers status, what it needs from the club now, and
+    what it is checking itself."""
     status = _at(acct, "configuration", "recipient", "capabilities", "stripe_balance", "stripe_transfers", "status")
-    deadlines = [_at(r, "minimum_deadline", "status") for r in (_at(acct, "requirements", "entries") or [])]
-    needs = "past_due" if "past_due" in deadlines else "due" if "currently_due" in deadlines else ""
-    return status == "active", needs
+    from_club, checking, deadlines = [], [], []
+    for r in _at(acct, "requirements", "entries") or []:
+        when = _at(r, "minimum_deadline", "status")
+        if when not in ("currently_due", "past_due"):
+            continue
+        words = (r.get("description") or "").replace("_", " ").replace(".", " ")
+        if r.get("awaiting_action_from") == "stripe":
+            checking.append(words)           # submitted: Stripe is verifying it
+        else:
+            from_club.append(words)
+            deadlines.append(when)
+    return {"status": status or "", "from_club": from_club, "checking": checking,
+            "needs": "past_due" if "past_due" in deadlines else "due" if deadlines else ""}
+
+
+def account_status(acct):
+    """(ready, needs) from a v2 account: ready when stripe_transfers is active; needs is 'past_due' or 'due'
+    when Stripe is waiting for the club, '' otherwise (nothing due, or only Stripe's own checks)."""
+    d = account_details(acct)
+    return d["status"] == "active", d["needs"]
 
 
 def _save_status(club_id, acct):
@@ -292,7 +309,11 @@ def refresh_account(club):
         return False, ""
     acct = _d(_call("retrieve account", client().v2.core.accounts.retrieve, club["stripe_account_id"],
                     {"include": ["configuration.recipient", "requirements"]}))
-    return _save_status(club["id"], acct)
+    _save_status(club["id"], acct)
+    d = account_details(acct)
+    log.info("Stripe account %s of club %s: stripe_transfers %s, from the club %s, Stripe checking %s",
+             club["stripe_account_id"], club["id"], d["status"], d["from_club"], d["checking"])
+    return d
 
 
 def account_session(club):
@@ -332,7 +353,7 @@ def club_page(slug):
         abort(404)
     if not perms.is_club_admin(g.user, club["id"]):
         abort(403)
-    problem = None
+    problem, details = None, None
     if request.method == "POST" and enabled():
         try:
             ensure_account(club, g.user)
@@ -342,7 +363,7 @@ def club_page(slug):
             return redirect(url_for("payments.club_page", slug=slug, setup=1))
     elif club["stripe_account_id"] and enabled():
         try:
-            refresh_account(club)
+            details = refresh_account(club)
         except PaymentError as err:
             problem = str(err)
     club = db.one("SELECT * FROM clubs WHERE id = ?", club["id"])
@@ -352,7 +373,24 @@ def club_page(slug):
     import regextras
     return render_template("club_payments.html", club=club, on=enabled(), problem=problem, totals=totals,
                            money=regextras.money, pct=fee_percent(), setup=request.args.get("setup"),
-                           publishable=_cfg("STRIPE_PUBLISHABLE_KEY"))
+                           publishable=_cfg("STRIPE_PUBLISHABLE_KEY"), details=details)
+
+
+@bp.route("/clubs/<slug>/payments/status")
+@auth.login_required
+def club_status(slug):
+    """After the onboarding form closes: where the club stands now, asked of Stripe (the page waits on this
+    rather than reloading straight into the form while Stripe is still checking)."""
+    club = db.one("SELECT * FROM clubs WHERE slug = ?", slug)
+    if club is None or not perms.is_club_admin(g.user, club["id"]):
+        abort(403)
+    if not club["stripe_account_id"] or not enabled():
+        return jsonify(error="The club has no Stripe account yet."), 400
+    try:
+        d = refresh_account(club)
+    except PaymentError as err:
+        return jsonify(error=str(err)), 502
+    return jsonify(ready=d["status"] == "active", needs=d["needs"], from_club=d["from_club"], checking=d["checking"])
 
 
 @bp.route("/clubs/<slug>/payments/session", methods=["POST"])

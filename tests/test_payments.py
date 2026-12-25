@@ -433,3 +433,28 @@ def test_keys_differ_between_sites_sharing_a_stripe_account(app, tmp_path):
     assert mine != theirs
     with app.app_context():
         assert payments._key("club-account", 1, "same") == mine          # the same site keeps its key (retries)
+
+
+def test_while_stripe_checks_the_page_waits_instead_of_showing_the_form(app, client, club_event, fake):
+    """After the form is submitted Stripe verifies the details: the page must not put the club back into the
+    form (whose Review and confirm would just go round again)."""
+    bob, eid = club_event
+    bob.post("/clubs/gold-country-rc/payments")
+    fake.requirements = [("identity.individual.id_numbers", "currently_due", "stripe")]
+    page = bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
+    assert "Stripe is checking the club" in page and 'data-checking="1"' in page and "Change the club" in page
+    assert "id numbers" in page
+    club = row(app, "SELECT * FROM clubs WHERE id = 1")
+    assert (club["stripe_ready"], club["stripe_needs"]) == (0, "")
+    j = bob.get("/clubs/gold-country-rc/payments/status").get_json()
+    assert j == {"ready": False, "needs": "", "from_club": [], "checking": ["identity individual id numbers"]}
+    # Stripe wants something from the club after all: the form, with what's missing
+    fake.requirements = [("external_account", "currently_due")]
+    page = bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
+    assert "Finish with Stripe" in page and "external account" in page and 'data-checking="0"' in page
+    # and done
+    fake.requirements, fake.transfers_status = [], "active"
+    assert bob.get("/clubs/gold-country-rc/payments/status").get_json()["ready"] is True
+    other = client()
+    other.signup("Eve", "eve@example.com")
+    assert other.get("/clubs/gold-country-rc/payments/status").status_code == 403

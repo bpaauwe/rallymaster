@@ -74,8 +74,9 @@ class FakeStripe:
         return {"id": acct_id, "object": "v2.core.account",
                 "configuration": {"recipient": {"capabilities": {"stripe_balance": {
                     "stripe_transfers": {"status": self.transfers_status}}}}},
-                "requirements": {"entries": [{"description": d, "minimum_deadline": {"status": s}}
-                                             for d, s in self.requirements]}}
+                "requirements": {"entries": [{"description": r[0], "minimum_deadline": {"status": r[1]},
+                                              "awaiting_action_from": r[2] if len(r) > 2 else "user"}
+                                             for r in self.requirements]}}
 
     def _v2_core_accounts_create(self, params, options=None):
         acct = new_id("acct")

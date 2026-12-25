@@ -33,9 +33,40 @@
       document.getElementById('pay-banner').appendChild(connect.create('notification-banner'));
     }
     var onboarding = connect.create('account-onboarding');
-    onboarding.setOnExit(function () { location.href = box.dataset.back; });   // the page checks with Stripe again
+    // When the form closes, wait for Stripe's answer before reloading: reloading at once, while Stripe is
+    // still checking, would only show the form's "Review and confirm" again.
+    onboarding.setOnExit(function () { box.hidden = true; waitForStripe(15); });
     onboarding.setOnLoaderStart(function () { var l = document.getElementById('pay-loading'); if (l) l.remove(); });
     onboarding.setOnLoadError(function (e) { fail('Stripe couldn\'t load: ' + ((e.error && e.error.message) || 'try again')); });
     box.appendChild(onboarding);
   };
+
+  // Ask our server (which asks Stripe) where the club stands, every few seconds, `tries` times; reload when
+  // it's ready or Stripe wants something from the club, or when we've waited long enough.
+  function waitForStripe(tries) {
+    var wait = document.getElementById('pay-wait');
+    wait.hidden = false;
+    fetch(box.dataset.status, {credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.ready || (j.from_club && j.from_club.length) || tries <= 1) { location.href = box.dataset.back; return; }
+        setTimeout(function () { waitForStripe(tries - 1); }, 3000);
+      })
+      .catch(function () { location.href = box.dataset.back; });
+  }
+
+  // While Stripe checks: the form stays folded away (Change the club's details opens it), and the page
+  // looks again every 20 seconds for two minutes.
+  if (box.dataset.checking === '1') {
+    var change = document.getElementById('pay-change');
+    if (change) change.addEventListener('click', function () { box.hidden = false; change.parentNode.remove(); });
+    var looks = 6;
+    (function look() {
+      if (looks-- <= 0 || !box.hidden) return;
+      fetch(box.dataset.status, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.ready || (j.from_club && j.from_club.length)) location.href = box.dataset.back;
+        else setTimeout(look, 20000);
+      }).catch(function () {});
+    })();
+  }
 })();
