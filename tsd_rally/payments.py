@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS stripe_events (
     for table, col, decl in (("clubs", "stripe_account_id", "TEXT"), ("clubs", "stripe_ready", "INTEGER NOT NULL DEFAULT 0"),
                              ("clubs", "stripe_needs", "TEXT NOT NULL DEFAULT ''"),   # '' | due | past_due
                              ("clubs", "stripe_checked_at", "TEXT"),
+                             ("clubs", "stripe_was_ready", "INTEGER NOT NULL DEFAULT 0"),   # ready at least once
                              ("event_registration", "pay_online", "INTEGER NOT NULL DEFAULT 0"),
                              ("registrations", "held_until", "TEXT")):
         if col not in {r[1] for r in con.execute(f"PRAGMA table_info({table})")}:
@@ -259,7 +260,7 @@ def _save_status(club_id, acct):
     ready, needs = account_status(acct)
     before = db.one("SELECT * FROM clubs WHERE id = ?", club_id)
     db.update("clubs", "id = ?", [club_id], stripe_ready=1 if ready else 0, stripe_needs=needs,
-              stripe_checked_at=db.now())
+              stripe_checked_at=db.now(), stripe_was_ready=1 if ready or (before and before["stripe_was_ready"]) else 0)
     # a club that was taking payments and now needs something (while it's onboarding, the page says it)
     if before and before["stripe_ready"] and (not ready or (needs and needs != before["stripe_needs"])):
         _tell_club_admins(before, "Stripe needs more from the club",

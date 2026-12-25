@@ -4,7 +4,7 @@
 <p class="small muted" style="margin:0"><a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> / Payments</p>
 <div class="row between" style="margin:6px 0 4px">
  <h1 style="margin:0">Payments</h1>
- {% if club.stripe_ready %}<span class="badge ok">Taking payments</span>{% elif club.stripe_account_id %}<span class="badge warn">{{ 'Stripe needs more information' if club.stripe_needs else 'Being checked by Stripe' }}</span>{% endif %}
+ {% if club.stripe_ready %}<span class="badge ok">Taking payments</span>{% elif club.stripe_account_id %}<span class="badge warn">{{ 'Not finished' if not club.stripe_was_ready else 'Stripe needs more information' if club.stripe_needs else 'Being checked by Stripe' }}</span>{% endif %}
 </div>
 <p class="muted" style="margin:0 0 16px;max-width:820px">Teams pay entry fees and meals by card when they register for the club's events. Stripe, the payment service, pays the money out to the club's bank. Club admins only.</p>
 {% if problem %}<p class="notice warn" role="alert">{{ problem }}</p>{% endif %}
@@ -27,7 +27,7 @@
    <h2 style="margin:0">{{ 'The club\'s details with Stripe' if club.stripe_ready else 'Finish with Stripe' }}</h2>
    {% if club.stripe_ready %}<p style="margin:0" class="small muted">Everything Stripe needs is in. Change the bank account or the club's details here.</p>
    {% elif club.stripe_needs %}<p style="margin:0">Stripe needs some more information before the club can take payments. Events take money at check-in until then.</p>{% endif %}
-   <div id="pay-onboarding" data-session="{{ url_for('payments.club_session', slug=club.slug) }}" data-key="{{ publishable }}" data-back="{{ url_for('payments.club_page', slug=club.slug) }}" data-csrf="{{ csrf_token() }}">
+   <div id="pay-onboarding" data-session="{{ url_for('payments.club_session', slug=club.slug) }}" data-key="{{ publishable }}" data-back="{{ url_for('payments.club_page', slug=club.slug) }}" data-csrf="{{ csrf_token() }}" data-ready="{{ 1 if club.stripe_ready else 0 }}">
     <p class="muted small" id="pay-loading">Loading Stripe…</p>
    </div>
    <p class="notice warn small" id="pay-error" role="alert" hidden></p>

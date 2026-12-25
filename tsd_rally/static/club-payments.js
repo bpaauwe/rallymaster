@@ -29,8 +29,9 @@
         }
       }
     });
-    var banner = connect.create('notification-banner');
-    document.getElementById('pay-banner').appendChild(banner);
+    if (box.dataset.ready === '1') {       // Stripe's banner only has things to say once the club is set up
+      document.getElementById('pay-banner').appendChild(connect.create('notification-banner'));
+    }
     var onboarding = connect.create('account-onboarding');
     onboarding.setOnExit(function () { location.href = box.dataset.back; });   // the page checks with Stripe again
     onboarding.setOnLoaderStart(function () { var l = document.getElementById('pay-loading'); if (l) l.remove(); });

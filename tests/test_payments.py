@@ -75,7 +75,7 @@ def test_account_is_made_exactly_as_agreed(app, client, club_event, fake):
     fake.requirements = [("external_account", "past_due")]                  # a new account always needs things
     bob.post("/clubs/gold-country-rc/payments")
     assert not any("Stripe needs more" in m["subject"] for m in app.extensions["outbox"])   # the page says so
-    assert "Stripe needs more information" in bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
+    assert "Not finished" in bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
     fake.requirements = []
     (params, options), = fake.called("v2.core.accounts.create")
     assert "business_url" not in params["defaults"]["profile"]
