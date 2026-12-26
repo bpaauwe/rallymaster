@@ -220,6 +220,8 @@ def create_app(config=None):
     app.register_blueprint(checkin.bp)
     import payments
     app.register_blueprint(payments.bp)
+    import agreements
+    app.register_blueprint(agreements.bp)
     import mapmiles.views
     app.register_blueprint(mapmiles.views.bp)
     app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,

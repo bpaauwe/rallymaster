@@ -360,6 +360,18 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 - The **20-minute hold** while registering came with online payment (phase 5).
 - Not yet: the tutorial (phase 7).
 
+**The Club Payment Services Agreement (Dec 26):** `agreements.py`. The club's Payments page shows the
+statement (with a link to the agreement) and a checkbox; Set up payments stays off until it's ticked, and the
+server refuses it too, and refuses a page opened before a newer version came out. A club takes payments
+only while it has accepted the version clubs must accept. Site admins publish the text at Site admin ›
+Agreements; each change is a new version (it can say a new acceptance is needed, or not for a small fix), and
+anyone can read it at `/legal/club-payments-agreement`. Evidence, kept for California's Uniform Electronic
+Transactions Act (Civil Code 1633.7 and 1633.9): the exact statement and agreement text (with SHA-256s), the
+signed-in club admin (id, name, email, whether it was confirmed), the club, the UTC time, the network address,
+X-Forwarded-For and User-Agent, the page, and a SHA-256 of the whole record. Records and versions can't be
+changed or deleted (database triggers) and don't depend on the account or club still existing. The admin is
+emailed a copy with the agreement attached; club admins and site admins can download the record.
+
 **After trying it (Dec 25):**
 - The emergency contact is asked for but optional.
 - Club payments page: once the club is set up it shows a short summary and **Change the club's details**,

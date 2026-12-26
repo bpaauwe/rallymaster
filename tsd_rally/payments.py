@@ -223,7 +223,11 @@ def _call(what, fn, *args, **kwargs):
 # ---------------------------------------------------------------- clubs: the connected account
 
 def club_ready(club):
-    return bool(club) and enabled() and bool(club["stripe_account_id"]) and bool(club["stripe_ready"])
+    """Can the club take money online: Stripe says its account is ready, and a club admin has accepted the
+    Club Payment Services Agreement (the version clubs must accept)."""
+    import agreements
+    return (bool(club) and enabled() and bool(club["stripe_account_id"]) and bool(club["stripe_ready"])
+            and agreements.accepted(club) is not None)
 
 
 def club_of_event(e):
@@ -354,14 +358,28 @@ def club_page(slug):
         abort(404)
     if not perms.is_club_admin(g.user, club["id"]):
         abort(403)
+    import agreements
     problem, details = None, None
     if request.method == "POST" and enabled():
-        try:
-            ensure_account(club, g.user)
-        except PaymentError as err:
-            problem = str(err)
+        # the agreement first: ticked, and for the version that was on the page
+        version = agreements.current()
+        if version is None:
+            problem = "The Club Payment Services Agreement isn't published yet, so payments can't be set up."
+        elif request.form.get("agree") != "1":
+            problem = "Tick the box to accept the Club Payment Services Agreement first."
+        elif request.form.get("version", type=int) != version["version"]:
+            problem = "The agreement has changed since this page was opened: read the new version, then accept it."
         else:
-            return redirect(url_for("payments.club_page", slug=slug, setup=1))
+            if agreements.accepted(club) is None or agreements.accepted(club)["version"] != version["version"]:
+                agreements.accept(club, g.user, version)
+            if club["stripe_account_id"]:     # an account made before the agreement: accepting is all it needed
+                return redirect(url_for("payments.club_page", slug=slug))
+            try:
+                ensure_account(club, g.user)
+            except PaymentError as err:
+                problem = str(err)
+            else:
+                return redirect(url_for("payments.club_page", slug=slug, setup=1))
     elif club["stripe_account_id"] and enabled():
         try:
             details = refresh_account(club)
@@ -374,7 +392,10 @@ def club_page(slug):
     import regextras
     return render_template("club_payments.html", club=club, on=enabled(), problem=problem, totals=totals,
                            money=regextras.money, pct=fee_percent(), setup=request.args.get("setup"),
-                           publishable=_cfg("STRIPE_PUBLISHABLE_KEY"), details=details)
+                           publishable=_cfg("STRIPE_PUBLISHABLE_KEY"), details=details,
+                           agreement=agreements.current(), acceptance=agreements.accepted(club),
+                           acceptances=db.all("SELECT * FROM agreement_acceptances WHERE club_id = ? ORDER BY id DESC",
+                                              club["id"]), statement=agreements.STATEMENT)
 
 
 @bp.route("/clubs/<slug>/payments/status")

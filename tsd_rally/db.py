@@ -640,6 +640,8 @@ def init(app):
         checkin.migrate(con)
         import payments
         payments.migrate(con)
+        import agreements
+        agreements.migrate(con)
         con.commit()
         close()
 

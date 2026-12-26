@@ -22,9 +22,36 @@ def fake(app, monkeypatch):
     return f
 
 
+AGREEMENT = "## 1. Payments\nThe club takes entry fees through CarRallys and Stripe Connect. " * 3
+
+
+def publish(app, body=AGREEMENT, must_accept=1):
+    """A site admin has published the Club Payment Services Agreement."""
+    import agreements
+    with app.app_context():
+        import db
+        last = agreements.current()
+        n = (last["version"] if last else 0) + 1
+        db.insert("agreement_versions", kind="club_payments", version=n, title=agreements.TITLE, body=body,
+                  body_sha256=agreements.sha(body), must_accept=must_accept, published_at=db.now(), published_by_name="Admin")
+        return n
+
+
+def set_up(app, bob):
+    """Bob ticks the agreement and presses Set up payments."""
+    import agreements
+    with app.app_context():
+        v = agreements.current()
+    if v is None:
+        publish(app)
+        with app.app_context():
+            v = agreements.current()
+    return bob.post("/clubs/gold-country-rc/payments", {"agree": "1", "version": str(v["version"])})
+
+
 def ready_club(app, bob, fake):
     """Bob sets up the club's Stripe account, and Stripe says it's ready."""
-    bob.post("/clubs/gold-country-rc/payments")
+    set_up(app, bob)
     fake.transfers_status = "active"
     bob.get("/clubs/gold-country-rc/payments")
     return row(app, "SELECT * FROM clubs WHERE id = 1")
@@ -73,7 +100,7 @@ def test_account_is_made_exactly_as_agreed(app, client, club_event, fake):
     page = bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
     assert "Set up payments" in page
     fake.requirements = [("external_account", "past_due")]                  # a new account always needs things
-    bob.post("/clubs/gold-country-rc/payments")
+    set_up(app, bob)
     assert not any("Stripe needs more" in m["subject"] for m in app.extensions["outbox"])   # the page says so
     assert "Not finished" in bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
     fake.requirements = []
@@ -88,7 +115,7 @@ def test_account_is_made_exactly_as_agreed(app, client, club_event, fake):
     club = row(app, "SELECT * FROM clubs WHERE id = 1")
     assert club["stripe_account_id"].startswith("acct_") and not club["stripe_ready"]
     # a second press doesn't make another account
-    bob.post("/clubs/gold-country-rc/payments")
+    set_up(app, bob)
     assert len(fake.called("v2.core.accounts.create")) == 1
     # the onboarding's session: always the club's own account, never one the browser names
     r = bob.post("/clubs/gold-country-rc/payments/session", {"account": "acct_someone_else"})
@@ -443,7 +470,7 @@ def test_while_stripe_checks_the_page_waits_instead_of_showing_the_form(app, cli
     """After the form is submitted Stripe verifies the details: the page must not put the club back into the
     form (whose Review and confirm would just go round again)."""
     bob, eid = club_event
-    bob.post("/clubs/gold-country-rc/payments")
+    set_up(app, bob)
     fake.requirements = [("identity.individual.id_numbers", "currently_due", "stripe")]
     page = bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
     assert "Stripe is checking the club" in page and 'data-checking="1"' in page and "Change the club" in page

@@ -900,3 +900,8 @@ a.sort:hover{text-decoration:underline}
 .ev-card h2{margin:0;font-size:19px}
 .ev-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--warn);margin-right:6px}
 .ev-dot.open{background:var(--ok)}
+
+/* The club payments agreement (club_payments.html): the box beside the words; Set up payments off until ticked */
+.agree-box{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:10px;cursor:pointer}
+.agree-box input{flex:none;width:18px;height:18px;margin:3px 0 0}
+#agree-button:disabled{opacity:.45;cursor:not-allowed}
