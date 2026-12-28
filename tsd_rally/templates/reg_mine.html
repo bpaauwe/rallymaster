@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}My {{ 'RSVP' if reg.kind == 'rsvp' else 'registration' }}: {{ e.title }} - CarRallys{% endblock %}
+{% set word = 'RSVP' if reg.kind == 'rsvp' else 'registration' %}
+{% block main %}
+<div style="max-width:620px;margin:0 auto" class="stack">
+ <div>
+  <p class="small muted" style="margin:0"><a href="{{ url_for('reg.public', slug=s.slug) }}">{{ e.title }}</a> · {{ pretty_date or 'Date to be announced' }}</p>
+  <h1 style="margin:4px 0 0">My {{ word }}</h1>
+ </div>
+ {% if reg.status == 'cancelled' %}
+ <p class="notice warn" style="margin:0">This {{ word }} is cancelled.{% if s.enabled %} <a href="{{ url_for('reg.public', slug=s.slug) }}">The event's page</a>.{% endif %}</p>
+ {% elif reg.status == 'unpaid' %}
+ <p class="notice warn" style="margin:0">This registration wasn't paid in time, so the car we were holding was released. Nothing was charged.{% if s.enabled %} <a href="{{ url_for('reg.register', slug=s.slug) }}">Register again</a>.{% endif %}</p>
+ {% elif reg.status == 'held' %}
+ <section class="card stack" style="gap:10px;border-color:var(--cta)">
+  <h2 style="margin:0">Pay to finish registering</h2>
+  <p style="margin:0">Your car is held{% if held_until %} until {{ held_until }}{% endif %}. Pay {{ money(due) }} to register it.</p>
+  <div><a class="btn cta" style="font-size:17px;padding:12px 18px" href="{{ url_for('payments.pay', code=reg.code) }}">Pay {{ money(due) }}</a></div>
+ </section>
+ {% elif reg.status == 'lapsed' %}
+ <p class="notice warn" style="margin:0">The spot offered to you wasn't taken in time, so it went to the next car on the waitlist.</p>
+ {% elif reg.status == 'offered' %}
+ <section class="card stack" style="gap:10px;border-color:var(--cta)">
+  <h2 style="margin:0">A spot is yours</h2>
+  <p style="margin:0">A car dropped out. Take the spot{% if offered_until %} by {{ offered_until }}{% endif %}, or it goes to the next car on the waitlist.{% if can_pay and due %} Taking it means paying {{ money(due) }} online.{% endif %}</p>
+  <form method="post" action="{{ url_for('reg.accept', code=reg.code) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cta" style="font-size:17px;padding:12px 18px">Take the spot</button></form>
+  <span class="small muted">Don't want it? Cancel below and it goes to the next car.</span>
+ </section>
+ {% elif reg.status == 'waitlist' %}
+ <p class="notice" style="margin:0"><b>You're number {{ place }} on the waitlist.</b> If a car drops out we'll email you, and you'll have {{ s.offer_hours }} hours to take the spot. Nothing is due until then.</p>
+ {% elif new %}
+ <p class="notice" style="margin:0"><b>You're {{ 'on the list' if reg.kind == 'rsvp' else 'registered' }}.</b> We emailed this page's link to {{ driver.email }}. Keep it to make changes.</p>
+ {% endif %}
+
+ <section class="card stack" style="gap:10px">
+  <div class="row between"><h2 style="margin:0">{% if reg.car_no %}Car {{ reg.car_no }}{% else %}Your car{% endif %}</h2>
+   <span class="badge {{ 'ok' if reg.status == 'registered' else 'warn' if reg.status in ('waitlist', 'offered', 'held') else 'danger' }}">{{ STATUS_WORDS[reg.status] }}</span></div>
+  {% if reg.kind == 'rsvp' %}
+  <p style="margin:0"><b>{{ driver.name }}</b>, {{ reg.people }} in the car{% if reg.note %}<br><span class="muted">{{ reg.note }}</span>{% endif %}</p>
+  {% else %}
+  <table class="list"><tbody>
+   {% for p in people %}<tr><td><b>{{ p.name }}</b>{% if p.role == 'driver' %}, driver{% elif p.role == 'child' %}, {{ p.age }}{% endif %}
+    {% if p.email %}<div class="small muted">{{ p.email }}{% if p.phone %} · {{ p.phone }}{% endif %}</div>{% endif %}
+    {% set mine = orders|selectattr('registrant_id', 'equalto', p.id)|list %}{% if mine %}<div class="small">{{ mine|map(attribute='name')|join(', ') }}</div>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <div class="small">{% if cls %}<b>{{ cls.name }}</b>{% endif %}{% if cls and reg.car %} · {% endif %}{{ reg.car }}</div>
+  {% if reg.emergency %}<div class="small muted">Emergency contact: {{ reg.emergency }}</div>{% endif %}
+  {% for q, a in answers %}<div class="small"><span class="muted">{{ q }}</span> {{ a }}</div>{% endfor %}
+  {% endif %}
+  {% if lines %}<table class="list small" style="margin-top:6px"><tbody>
+   {% for l, c in lines %}<tr><td>{{ l }}</td><td style="text-align:right">{{ money(c) }}</td></tr>{% endfor %}
+   <tr><td><b>Total</b></td><td style="text-align:right"><b>{{ money(reg.amount_cents) or '$0' }}</b></td></tr>
+   {% if reg.status in ('waitlist', 'offered') %}<tr><td>Due if you get a spot</td><td style="text-align:right">{{ money(due) }}</td></tr>
+   {% else %}
+   {% for p in pays %}<tr><td>Paid online {{ p.day }}</td><td style="text-align:right">{{ money(p.amount_cents) }}</td></tr>{% endfor %}
+   {% if reg.paid_how == 'at check-in' and reg.paid_cents %}<tr><td>Paid at check-in</td><td style="text-align:right">{{ money(reg.paid_cents) }}</td></tr>{% endif %}
+   {% for r in refunds %}<tr><td>Refunded {{ r.day }}</td><td style="text-align:right">−{{ money(r.amount_cents) }}</td></tr>{% endfor %}
+   {% if reg.status == 'registered' and due %}<tr><td><b>{{ 'Still to pay' if pays else 'Due at check-in' }}</b></td><td style="text-align:right"><b>{{ money(due) }}</b></td></tr>
+   {% elif reg.status == 'registered' and reg.amount_cents %}<tr><td><b>Paid</b></td><td style="text-align:right" class="ok-text"><b>✓</b></td></tr>{% endif %}
+   {% endif %}
+  </tbody></table>
+  {% if reg.status == 'registered' and due and can_pay %}<div class="row" style="gap:8px;align-items:center"><a class="btn primary small" href="{{ url_for('payments.pay', code=reg.code) }}">Pay {{ money(due) }} now</a><span class="small muted">or at check-in</span></div>{% endif %}
+  {% endif %}
+  {% if s.entry and reg.status in ('registered', 'waitlist', 'offered') %}<div class="small">{{ s.entry }}</div>{% endif %}
+ </section>
+
+ {% if reg.status == 'registered' and releases %}
+ {% set left = releases|selectattr('signature', 'none')|list %}
+ <section class="card stack" style="gap:8px" id="releases">
+  <div class="row between"><h2 style="margin:0">Releases</h2><span class="badge {{ 'ok' if not left else 'warn' }}">{{ releases|length - left|length }} of {{ releases|length }} signed</span></div>
+  <table class="list"><tbody>
+  {% for x in releases %}<tr><td>{% if x.child %}<b>{{ x.child.name }}</b> <span class="small muted">{{ x.waiver.name|lower }}</span>{% else %}<b>{{ x.person.name }}</b>{% endif %}</td>
+   <td style="text-align:right" class="small">{% if x.signature %}<span class="ok-text">Signed</span>{% if x.child %} by {{ x.signature.signer_name }}{% endif %} · <a href="{{ url_for('waivers.signature_pdf', sid=x.signature.id, code=reg.code) }}">PDF</a>
+    {% else %}<span class="warn-text">Not signed</span>{% if x.person and x.person.role == 'adult' and can_change %}
+     <form method="post" action="{{ url_for('reg.remind', code=reg.code, pid=x.person.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small">Send again</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if left %}<div><a class="btn primary small" href="{{ url_for('waivers.sign_car', code=reg.code) }}">Sign now</a></div>{% endif %}
+ </section>
+ {% endif %}
+ {% if reg.status in ('registered', 'waitlist', 'offered', 'held') %}
+ {% if reg.status == 'registered' %}<section class="card stack" style="gap:8px">
+  <h2 style="margin:0">On the day</h2>
+  <p style="margin:0">{{ e.title }}, {{ pretty_date or 'date to be announced' }}.{% if s.confirm_note %} {{ s.confirm_note }}{% endif %}</p>
+  <div class="row" style="gap:8px"><a class="btn small" href="{{ url_for('reg.public', slug=s.slug) }}">Event page</a></div>
+ </section>{% endif %}
+ <section class="card stack" style="gap:8px">
+  <h2 style="margin:0">Changes</h2>
+  {% if can_change %}
+  <div class="row" style="gap:10px"><a class="btn" href="{{ url_for('reg.change', code=reg.code) }}">Change my {{ word }}</a>
+   <form method="post" action="{{ url_for('reg.cancel', code=reg.code) }}" class="inline" onsubmit="return confirm('Cancel this {{ word }}? Your car\'s place goes to someone else.{% if refundable %} {{ money(refundable) }} paid online is refunded to your card.{% endif %}')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Cancel my {{ word }}</button></form></div>
+  {% if until %}<span class="small muted">Until {{ until }}. After that, ask the organizers.</span>{% endif %}
+  {% else %}
+  <span class="small muted">Changes are closed. To change or cancel, ask the organizers.</span>
+  {% endif %}
+ </section>
+ {% if not g.user %}<p class="notice small" style="margin:0">Make a free CarRallys account with {{ driver.email }} to see your events in one place and register faster next time. <a href="{{ url_for('auth.login', tab='signup') }}">Make an account</a></p>{% endif %}
+ {% endif %}
+</div>
+{% endblock %}

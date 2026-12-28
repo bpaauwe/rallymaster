@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}{{ e.title }} - CarRallys{% endblock %}
+{% set word = 'RSVP' if mode == 'rsvp' else 'Registration' %}
+{% block main %}
+{% if organizer %}<div class="notice{{ ' warn' if hidden else '' }}" style="margin:0 0 14px">You're an organizer: this is the public page. {% if hidden %}<b>{{ hidden[0] }}</b>{% endif %}
+ {% if hidden and hidden[1] == 'open' %}<form method="post" action="{{ url_for('events.change_stage', eid=e.id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="forward"><button class="small primary">Open the event</button></form>{% endif %}
+ <a href="{{ url_for('reg.setup', eid=e.id) }}">Settings</a> · <a href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if mode == 'rsvp' else 'Registrations' }}</a></div>{% endif %}
+<p class="small muted" style="margin:0 0 8px">{% if club %}<a href="{{ url_for('clubs.club', slug=club.slug) }}">{{ club.name }}</a> / {% endif %}<a href="{{ url_for('reg.upcoming') }}">Events</a></p>
+<div class="cols">
+ <div class="main stack" style="gap:16px">
+  {% if photo %}<img class="ev-photo" src="{{ photo }}" alt="">
+  {% elif organizer %}<div class="ev-photo ev-photo-empty"><span>No photo yet. <a href="{{ url_for('reg.setup', eid=e.id) }}#photo">Add one in the settings</a>; a public course's photo shows here by itself.</span></div>{% endif %}
+  <div class="row between top">
+   <div class="stack" style="gap:8px">
+    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge tsd">{{ kind_label }}</span>{% if badge %}<span class="badge plain">{{ badge }}</span>{% endif %}{% if e.status == 'cancelled' %}<span class="badge danger">Cancelled</span>{% endif %}</div>
+    <h1 style="margin:0">{{ e.title }}</h1>
+    {% if e.subtitle %}<span style="font-size:18px" class="muted">{{ e.subtitle }}</span>{% endif %}
+   </div>
+   {% if logo %}<img src="{{ logo }}" alt="" style="max-width:160px;max-height:90px">{% endif %}
+  </div>
+  <div class="grid3">
+   <div class="card" style="padding:14px 16px"><div class="small muted" style="font-weight:600">When</div><b>{{ pretty_date or 'Date to be announced' }}</b>{% if checkin or first_out %}<div class="small">{% if checkin %}Check-in {{ checkin }}{% endif %}{% if checkin and first_out %} · {% endif %}{% if first_out %}first car out {{ first_out }}{% endif %}</div>{% endif %}</div>
+   {% if route.start_address %}<div class="card" style="padding:14px 16px"><div class="small muted" style="font-weight:600">Start</div><b>{{ route.start_address }}</b><div class="small"><a href="https://www.openstreetmap.org/search?query={{ route.start_address|urlencode }}" rel="noopener">Map and directions</a></div></div>{% endif %}
+   {% if route.end_address or drive %}<div class="card" style="padding:14px 16px"><div class="small muted" style="font-weight:600">Finish</div>{% if route.end_address %}<b>{{ route.end_address }}</b>{% endif %}{% if drive %}<div class="small">{{ drive }}</div>{% endif %}</div>{% endif %}
+  </div>
+  {% if about or classes %}<section class="card stack ev-about" style="gap:8px">
+   {% if about %}<h2 style="margin:0">About this event</h2><div class="ev-text">{{ about }}</div>{% endif %}
+   {% if classes %}<h3>Classes</h3><p style="margin:0">{{ classes|map(attribute='name')|join(' · ') }}</p>{% endif %}
+  </section>{% endif %}
+  <section class="card stack" style="gap:6px">
+   <h2 style="margin:0">{{ 'Hosted by' if host else 'Organizers' }}</h2>
+   <p style="margin:0">{% if host %}{{ host }}.{% elif organizers %}{{ organizers[:-1]|join(', ') }}{% if organizers|length > 1 %} and {% endif %}{{ organizers[-1] }}.{% elif club %}{{ club.name }}.{% endif %}
+    Questions: <a href="{{ url_for('reg.contact', slug=s.slug) }}">contact the {{ 'host' if host else 'organizers' }}</a> <span class="muted">(we don't show their email addresses)</span>.</p>
+  </section>
+ </div>
+
+ <aside class="side stack" aria-label="{{ word }}">
+  <section class="card stack" style="gap:12px">
+   <div class="row" style="gap:8px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:{{ 'var(--ok)' if st == 'open' else 'var(--warn)' }}"></span><b>{{ STATES[st] if mode != 'rsvp' else STATES[st]|replace('Registration', 'RSVP') }}</b></div>
+   {% if st == 'open' %}
+    {% if s.closes_at %}<span class="small">Until {{ when(s.closes_at) }}</span>{% endif %}
+    {% if s.car_limit %}<div><div class="row between small"><b>{{ n }} of {{ s.car_limit }} cars</b><span class="muted">{{ s.car_limit - n }} left</span></div>
+     <div style="height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:6px"><div style="width:{{ (100 * n / s.car_limit)|round|int }}%;height:100%;background:var(--navy)"></div></div></div>{% endif %}
+    {% if prices %}<table class="list small"><tbody>{% for l, v in prices %}<tr><td>{{ l }}</td><td style="text-align:right;white-space:nowrap"><b>{{ v }}</b></td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if s.entry %}<div><span class="small muted">{{ 'Paying' if prices else 'Entry' }}</span><br><b>{{ s.entry }}</b></div>{% endif %}
+    <a class="btn cta" style="text-align:center;font-size:17px;padding:13px" href="{{ url_for('reg.register', slug=s.slug) }}">{{ "I'm coming" if mode == 'rsvp' else 'Register a car' }}</a>
+   {% elif st == 'soon' %}
+    <span>Opens {{ when(s.opens_at) }}.</span>
+   {% elif st == 'full' %}
+    <span>All {{ s.car_limit }} cars are taken.{% if can_join %} Join the waitlist{% if waiting %} ({{ waiting }} waiting){% endif %}: if a car drops out, we'll email you, and you'll have {{ s.offer_hours }} hours to take the spot.{% endif %}</span>
+    {% if can_join %}<a class="btn primary" style="text-align:center;padding:12px" href="{{ url_for('reg.register', slug=s.slug) }}">Join the waitlist</a>{% endif %}
+   {% elif st == 'closed' %}
+    <span>{{ 'RSVPs' if mode == 'rsvp' else 'Registration' }} closed{% if s.closes_at %} {{ when(s.closes_at) }}{% endif %}. Ask the organizers about entering.</span>
+   {% elif st == 'over' %}
+    <span>This event has run.</span>
+   {% else %}
+    <span class="muted">Not taking {{ 'RSVPs' if mode == 'rsvp' else 'registrations' }}.</span>
+   {% endif %}
+   <a class="small" style="text-align:center" href="{{ url_for('reg.find', slug=s.slug) }}">Already {{ 'RSVPed' if mode == 'rsvp' else 'registered' }}? Find my {{ word|lower }}</a>
+  </section>
+ </aside>
+</div>
+{% endblock %}

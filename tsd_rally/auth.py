@@ -33,7 +33,7 @@ RESET_MAX_AGE = 2 * 3600
 # post to them (including ones without an account) carry no token.
 # run.mark, run.answer and run.fixes take JSON from a phone's offline queue, possibly long after the
 # page was loaded; each accepts only an application/json body, which a form on another site can't send (run.py).
-CSRF_EXEMPT = {"generate", "pdf", "export_csv", "library.print_map", "library.paper_sheet", "library.paper_pdf", "run.mark", "run.answer", "run.fixes", "run.trail_start", "run.trail_found",
+CSRF_EXEMPT = {"payments.webhook", "payments.webhook_thin", "generate", "pdf", "export_csv", "library.print_map", "library.paper_sheet", "library.paper_pdf", "run.mark", "run.answer", "run.fixes", "run.trail_start", "run.trail_found",
                "run.trail_lost", "run.trail_help", "tsd_live.phone_out", "tsd_live.phone_times", "tsd_live.phone_start", "tsd_live.phone_restart"}   # JSON only: no other site can send it
 
 
@@ -139,13 +139,14 @@ def mail_route():
     return f"{cfg['MAIL_SERVER']}:{cfg['MAIL_PORT']}" if cfg.get("MAIL_SERVER") else None
 
 
-def send_mail(to, subject, body, link=None, reply_to=None):
+def send_mail(to, subject, body, link=None, reply_to=None, attachments=None):
     """Send an email (SMTP if configured). Returns None when it was sent (or logged, with no mail
     server set), or a short description of what went wrong. The last messages are kept in
-    app.extensions['outbox'] so tests can read them."""
+    app.extensions['outbox'] so tests can read them. attachments: [(filename, bytes, 'type/subtype')]."""
     cfg = current_app.config
     outbox = current_app.extensions.setdefault("outbox", [])
-    outbox.append({"to": to, "subject": subject, "body": body, "reply_to": reply_to})
+    outbox.append({"to": to, "subject": subject, "body": body, "reply_to": reply_to,
+                   "attachments": [a[0] for a in attachments or []]})
     del outbox[:-50]
     if cfg.get("MAIL_SERVER"):
         msg = EmailMessage()
@@ -155,6 +156,9 @@ def send_mail(to, subject, body, link=None, reply_to=None):
         if reply_to:
             msg["Reply-To"] = reply_to
         msg.set_content(body)
+        for name, data, mime in attachments or []:
+            maintype, _, subtype = mime.partition("/")
+            msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=name)
         try:
             with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=20) as s:
                 if cfg.get("MAIL_TLS"):

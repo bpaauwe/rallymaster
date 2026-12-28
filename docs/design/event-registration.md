@@ -272,6 +272,188 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
   the records for refunds, disputes and the club's accounts survive. Signed releases belong to the club
   (its insurer may need them years later): they stay on the club's Waivers page even if the event goes.
 
+## Built
+
+**Phase 1** (branch `registration`, Dec 24, 2026): `registration.py`, templates `reg_*.html`,
+`static/registration.js`, `tests/test_registration.py`.
+- **Settings** at `/events/<id>/registration` (organizers): take registrations, open and close dates and
+  times (the clubs' time zone, `RALLY_TIMEZONE`, default America/Los_Angeles), show the page before it
+  opens, the most cars, the most people a car, under 18 allowed or not, other adults' phone, the classes
+  offered, the car and emergency contact questions, the public page's words and the entry fee as text,
+  the change deadline, a note for the confirmation, and emails to organizers.
+- **The public page** `/e/<slug>`, up while the event is open (or later) and registration is on; the
+  card shows not open yet, open (cars left), full, closed or over. Organizers can preview it. The
+  audience's event page links to it.
+- **The form** `/e/<slug>/register`: no account needed (a signed-in member's name and email are filled
+  in). One registration per driver email: a second try emails the link again.
+- **Each registration becomes a team**, numbered in order (`teams.source = 'registration'`). A live
+  event's number of cars follows its teams; a printed event's grows to the highest car number.
+- **My registration** `/r/<code>`: change (people, class, car, answers) or cancel until the deadline;
+  cancelling takes the team off. "Find my registration" emails the link again, to the driver or another
+  adult in the car.
+- **The organizers' list** `/events/<id>/registrations`: totals, registered / cancelled / all, a CSV, and
+  cancel a car. A Registration card on the event page.
+- **Premium RSVP**: a Premium member's own event gets the same pages in RSVP form (name, email, people
+  in the car, a note).
+**Phase 2, waivers** (Dec 24): `waivers.py`, templates `waivers.html`, `waiver_sign.html`, `reg_releases.html`,
+`tests/test_waivers.py`.
+- **The club's waivers** at `/clubs/<slug>/waivers` (club admins, linked from the club page): for adults
+  (each signs for themselves) or for minors (a parent or guardian, for each child, with the relationship
+  asked). The words use simple markup (paragraphs, `# ` headings, `- ` bullets, `**bold**`) and
+  fill-ins ({event} {date} {club} {child} {age}). Changing the words saves a new version. A waiver can be
+  put away; its signatures stay. Each waiver's signatures download as a CSV.
+- **The event's settings** pick a participant release and a minor release, and every adult or the
+  driver only.
+- **Signing:** after registering, the car goes to `/r/<code>/sign`. Each adult there types their name as
+  registered and ticks I agree; a parent or guardian chosen from the car's adults signs for each child.
+  The other adults are emailed their own link, `/sign/<token>`, once (Send again on My registration
+  sends it again), which also offers the children's releases. Nothing about signing stops a
+  registration.
+- **Each signature** keeps the words signed (fill-ins in) and their SHA-256, the typed name, the child
+  and age, the relationship, the time, the IP address and the device; the signer is emailed a PDF.
+  `/signatures/<id>.pdf` is for the club's admins, the event's organizers and helpers, and the car (with
+  its code).
+- **Status:** My registration shows each release (with PDFs and Send again); the organizers' list has a
+  Releases column, with a page per car. Changing a registration keeps everyone who stays, and their
+  signatures.
+- **Cancel, don't delete:** an event with signatures can't be deleted.
+- Not in yet: an uploaded PDF as a waiver's words, signing at check-in (phase 6).
+
+**Phase 3, the list and emails** (Dec 24): `regmail.py`, templates `reg_car.html`, `reg_email.html`,
+`reg_message.html`, `tests/test_regmail.py`.
+- **The list:** search (names, emails, phones, car, emergency contact, note), Releases missing, With
+  children, a class; every heading sorts; totals include the releases not signed; the CSV follows the
+  filters. Tick cars for **Email selected**, **Send release reminders** (each unsigned adult's link
+  again, and the driver the list) and **Set class** (the team's too).
+- **A car's page** `/events/<id>/registrations/<rid>` for organizers and helpers: everyone in it with
+  email and phone, class, car, emergency contact, releases with PDFs; organizers can **Change** it (the
+  same form, any time; the driver is emailed), set the car number (no two alike), send the confirmation
+  again, email the car and cancel it.
+- **Email teams** `/events/<id>/registrations/email`: to the selected cars, all, the cars with releases
+  to sign, or a class; everyone in each car with an email or the drivers only. Fill-ins: {first name}
+  {car number} {class} {registration link} {unsigned releases} {event} {date}. A test to yourself,
+  a copy. The email says it's from the organizer with their address (Reply-To too with
+  `RALLY_MAIL_SHARE_REPLY_TO=1`). At most 400 people a send. Each send is kept under **Sent before**.
+- **Reminders** a week and a day before (each a setting, on by default), once per car, with any release
+  still to sign; a week before also sends unsigned adults their link again. They run from the hourly
+  housekeeping check (`qa.purge_now_and_then`), as the host has no scheduler, and show under Sent before.
+**Phase 4, prices, meals, questions and the waitlist** (Dec 24): `regextras.py`, `tests/test_reg_phase4.py`.
+- **Prices:** an entry per car covering N adults, each extra adult, each child, an early-bird price (until a
+  date), a late price (from a date), a club member discount (members on the club's list, signed in or with a
+  member's email) and discount codes (an amount or the whole entry, with a most uses). A car's price is
+  worked out from when it registered, so a change after the early bird keeps it; a car keeps its code
+  through changes. Until online payment it's **due at check-in**: on My registration, the confirmation,
+  the list (a Due column and a total) and the CSV. The form shows a running estimate (`registration.js`).
+- **Meals:** written as lines (`[Meal]`, then `Choice | price | most | under 18`); each person picks one of
+  each meal or none; "most" limits a choice (none left shows on the form); "under 18" is for children
+  only. Totals for the caterer head the list. Saving keeps choices that stay; removed ones with orders are
+  put away.
+- **Questions:** written as lines (`Question | text, choice or yes/no | choices / … | required`); answers
+  show on My registration, the car's page and as CSV columns.
+- **Car limit and waitlist:** checking the limit and saving happen in one database transaction, so two
+  people can't both take the last car. When full, the form puts the car on the **waitlist** (or says it's
+  closed). A cancellation offers the spot to the oldest waitlisted car, held for it for `offer_hours`
+  (48 by default); **Take the spot** on My registration registers it (team, car number, releases). An offer
+  not taken lapses (the hourly check) and goes to the next car. Raising the limit offers spots too.
+  Organizers can register a waitlisted car now (even past the limit), offer it the next spot, take it off,
+  and email the waitlist. A Waitlist tab on the list.
+- The **20-minute hold** while registering came with online payment (phase 5).
+- Not yet: the tutorial (phase 7).
+
+**The Club Payment Services Agreement (Dec 26):** `agreements.py`. The club's Payments page shows the
+statement (with a link to the agreement) and a checkbox; Set up payments stays off until it's ticked, and the
+server refuses it too, and refuses a page opened before a newer version came out. A club takes payments
+only while it has accepted the version clubs must accept. Site admins publish the text at Site admin ›
+Agreements; each change is a new version (it can say a new acceptance is needed, or not for a small fix), and
+anyone can read it at `/legal/club-payments-agreement`. Evidence, kept for California's Uniform Electronic
+Transactions Act (Civil Code 1633.7 and 1633.9): the exact statement and agreement text (with SHA-256s), the
+signed-in club admin (id, name, email, whether it was confirmed), the club, the UTC time, the network address,
+X-Forwarded-For and User-Agent, the page, and a SHA-256 of the whole record. Records and versions can't be
+changed or deleted (database triggers) and don't depend on the account or club still existing. The admin is
+emailed a copy with the agreement attached; club admins and site admins can download the record.
+
+**After trying it (Dec 25):**
+- The emergency contact is asked for but optional.
+- Club payments page: once the club is set up it shows a short summary and **Change the club's details**,
+  which opens Stripe's account management (each part with its own Edit), not the onboarding form's
+  Review and confirm.
+- **Events** (`/events`, in the menu): every upcoming event whose public page is up, soonest first, with its
+  photo, date, club and where registration stands; search by event, club or town, and by route type. A
+  club's page lists its own under **Coming up**, for visitors too.
+- The public page follows the mock-up more closely: the event's photo (uploaded in the settings, under The
+  public page; otherwise the course's photo when the course is public; organizers see a placeholder),
+  About with headings (`## `), lists, bold and italic, Map and directions, the driving time, and
+  **Organizers** with **contact the organizers**: a form that emails them with Reply-To the sender, without
+  showing their addresses (rate-limited, with a hidden field for scripts).
+
+**Phase 5, online payment** (Dec 24): `payments.py`, `templates/club_payments.html`, `templates/reg_pay.html`,
+`static/club-payments.js`, `static/reg-pay.js`, `tests/test_payments.py` (against `tests/stripe_fake.py`),
+`tsd_rally/.env.example`. Stripe Connect exactly as agreed with Stripe: Accounts v2, Express dashboard,
+the recipient configuration (`stripe_balance.stripe_transfers`), CarRallys collecting fees and covering
+losses, destination charges, embedded onboarding. The API version is pinned (`2026-12-16.endive`); only
+sandbox keys are accepted for now.
+- **The club's account:** club admins, `/clubs/<slug>/payments` (linked from the club page). Set up payments
+  makes the account (once, prefilled with the club's name and the admin's email), then Stripe's embedded
+  onboarding and notification banner, styled with the site's colours. The club is ready when
+  `stripe_transfers` is active; when Stripe needs more, club admins are emailed and the page shows the form
+  again. Online payment for the club's events pauses (they fall back to check-in) until it's fixed.
+- **The event:** registration settings, Prices: How teams pay, at check-in or online (online only once the
+  club is ready).
+- **Registering:** a car with money due is held for 20 minutes (`held`, counted toward the car limit) and the
+  driver goes to `/r/<code>/pay`: Stripe's Payment Element (the methods turned on in Stripe's Dashboard: keep it to cards and wallets),
+  for a PaymentIntent made on the server with the amount, a 12% `application_fee_amount`, the club's account
+  as `transfer_data.destination`, and an idempotency key. Pressing Pay checks the hold (and keeps it 10 more
+  minutes for the bank's check). The return page asks Stripe whether it went through; so does the
+  `payment_intent.succeeded` webhook, whichever is first. Then the car is registered and confirmed. A hold
+  not paid in time is released (`unpaid`) and the driver emailed; a payment that arrives after that is
+  registered if there's room, otherwise refunded in full at CarRallys' cost.
+- **Waitlist:** taking an offered spot means paying first; the offer's own deadline holds the spot.
+- **Changes:** one that costs less refunds the difference; one that costs more shows Pay the difference on
+  My registration (or it's paid at check-in).
+- **Refunds:** cancelling (team or organizers) refunds everything paid online. Each refund reverses the
+  transfer, then hands back CarRallys' fee less Stripe's card fee (an application fee refund), so the club is
+  out the card fee and CarRallys nets nothing. A site admin can tick "CarRallys caused this": its whole fee
+  goes back. Organizers can refund part from the car's page. Refunds made in Stripe's Dashboard are
+  recorded from `charge.refunded`.
+- **Disputes:** `charge.dispute.created` records it and tells the club admins and the site admin, who answers
+  it in Stripe. `charge.dispute.closed` (also handled): if lost, the club's share is taken back (a transfer
+  reversal) and Stripe's dispute fee comes out of what CarRallys hands back; won costs the club nothing.
+  Since no more than the transfer can be taken back, the club's part of a dispute fee is capped at what
+  CarRallys would have handed back: on a $45 entry the club is out $5.40 and CarRallys covers $11.21 of the $15.
+- **Webhooks:** `/stripe/webhook` (snapshot events of this account and connected accounts) and
+  `/stripe/webhook/thin` (v2 thin events: the club's account is looked up again). Both check Stripe's
+  signature and refuse when their secret isn't set; each event is handled once (`stripe_events`).
+  `payout.failed` emails the club admins.
+- **Tables:** `payments`, `refunds`, `disputes`, `stripe_events`; columns `clubs.stripe_account_id`,
+  `stripe_ready`, `stripe_needs`; `event_registration.pay_online`; `registrations.held_until`.
+- An event with payments can be cancelled but not deleted.
+- `passenger_wsgi.py` reads a `.env` next to it (kept out of git), for the Stripe keys on GoDaddy.
+- **Checked against the Stripe sandbox (Dec 24):** with `stripe listen` forwarding both kinds of events, a test
+  club onboarded and turned ready from the thin events; a 4242 card payment registered the car (PaymentIntent
+  $45, fee $5.40, the club as destination, no `on_behalf_of`); cancelling refunded $45, reversed the $45
+  transfer and handed back $3.79 of the fee (the club out the $1.61 card fee); a 0259 card's dispute was
+  recorded, and accepting it took back the $45 transfer. Every event got a 200. The run found three things the
+  stand-in couldn't: this API version refuses `payment_method_types`, Stripe rejected an unreachable
+  `business_url`, and a failed attempt's idempotency key could be reused; all fixed.
+
+ `checkin.py`, `templates/checkin.html`, `static/checkin.js`,
+`static/checkin-sw.js`, `tests/test_checkin.py`.
+- `/checkin/<event id>` for organizers and helpers (linked from the event page's Registration card and the
+  list): search by name or car number; Not in / Needs something / In / All. Tap a car for its car,
+  phone, emergency contact, meals and (live events) team code, what it still needs (money due, releases
+  to sign), and **Paid**, a class, **Check in** or **Undo check-in**.
+- **Without signal:** a service worker (`/checkin/sw.js`, scope `/checkin/`) keeps the page and its
+  files; the cars as last seen are kept on the phone; each change is shown at once and queued on the phone,
+  then sent in order when there's signal (each says what it sets, so a repeat does no harm). Every 20
+  seconds with signal, the page sends what's waiting and fetches the other phones' check-ins.
+- **Sign on this phone** opens the car's signing page (needs signal) and comes back to check-in.
+- Paying at check-in sets `registrations.paid_cents` (`paid_how` 'at check-in'); the list shows paid and
+  what's still due, and the In badge.
+- No walk-ups: cars entering on the day are added as teams on the event page, or use self sign-up.
+
+  (phase 3), the waitlist, holds, prices and meals (phase 4), online payment (phase 5), check-in
+  (phase 6).
+
 ## Phases (proposed)
 
 0. **Payments foundation** (its own project): the CarRallys Stripe account, plan subscriptions, clubs
@@ -281,9 +463,26 @@ club's features, whoever organizes it; a personal event gets its owner's plan.
 2. **Waivers:** the club's waivers and versions, signing in the form and by email link, minors, PDFs.
 3. **The registrations list, a car's page, CSV, email teams, messages, reminders.**
 4. **Car limit, holds and waitlist; prices, codes and meals.**
-5. **Online payment:** Stripe Checkout, the service fee, refunds and cancelling (needs phase 0).
+5. **Online payment:** Stripe Connect (embedded onboarding, Payment Element, destination charges), the fee,
+   refunds, disputes and cancelling. Built (above); the plan subscriptions of phase 0 are still to do.
 6. **Check-in on a phone**, offline.
-7. **Tutorial and screenshots.**
+7. **Tutorial and screenshots.** Built (Dec 28): the Registration guide in How it Works; pictures from
+   `screenshots.py --only registration`.
+
+All of phases 1 to 7 are in 1.7.0.
+
+## Still to do
+
+- **Going live with payments** (later, when Bob decides): live Stripe keys; permanent webhook
+  endpoints in the Dashboard (Developers › Webhooks, API version `2026-12-16.endive`: snapshot events for
+  this account and connected accounts at `/stripe/webhook`, thin events at `/stripe/webhook/thin`) in place
+  of `stripe listen`; change `payments.key_ok`, which refuses live keys on purpose; clear test clubs'
+  sandbox accounts (`UPDATE clubs SET stripe_account_id = NULL, stripe_ready = 0, stripe_needs = ''`);
+  check the Dashboard's payment methods (cards and wallets only) in live mode too.
+- **Plan subscriptions** (phase 0): Premium and club plans billed through Stripe, in the same sandbox. Next,
+  once registration is merged.
+- From the suggestions below, not built yet: **calendar files**, and **deleting contact details** after
+  the event (data stays with the event for now).
 
 ## Open questions
 

@@ -21,6 +21,7 @@
      <label class="f"><span>Event title</span><input name="title" value="{{ e.title }}" required{{ dro }}></label>
      <label class="f"><span>Subtitle</span><input name="subtitle" value="{{ e.subtitle }}" placeholder="(optional)"{{ dro }}></label>
      <label class="f"><span>Event date</span><input type="date" name="event_date" value="{{ e.event_date or '' }}"{{ dro }}></label>
+     <label class="f"><span>Check-in opens</span><input type="time" name="checkin_time" value="{{ e.checkin_time }}"{{ dro }}><span class="small muted">Optional. On the public page and in registration emails.</span></label>
      {% if route.kind == 'tsd' %}<label class="f"><span>Car zero time</span><input type="time" step="1" name="start_time" value="{{ e.start_time }}"{{ dro }}>{% set cz = czt_hint(e) %}{% if cz %}<span class="small muted">{{ cz }}</span>{% endif %}</label>{% endif %}
      {% if live %}<label class="f"><span>Distances shown in</span><select name="units"{{ dro }}>{% for k, l in units_label.items() %}<option value="{{ k }}"{% if k == unit %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
      <label class="f"><span>Number of cars</span><input value="Follows the teams ({{ n_teams }})" disabled aria-describedby="cars-note"></label>
@@ -596,6 +597,17 @@
 
  <aside class="side stack">
   {% if can_edit %}{% include '_event_next.html' %}{% endif %}
+  {% if registration and (can_edit or registration.set) %}<section class="card stack" id="registration-card" style="gap:8px">
+   <div class="row between"><h2 style="margin:0">{{ registration.label }}</h2>
+    <span class="badge {{ 'ok' if registration.state == 'open' else 'warn' if registration.state in ('full', 'soon') else '' }}">{{ registration.state_label }}</span></div>
+   {% if registration.set %}<span>{{ registration.n }}{% if registration.limit %} of {{ registration.limit }}{% endif %} car{{ 's' if registration.n != 1 }} {{ 'on the list' if registration.mode == 'rsvp' else 'registered' }}</span>
+   <div class="row" style="gap:8px"><a class="btn small primary" href="{{ url_for('reg.registrations', eid=e.id) }}">{{ 'RSVPs' if registration.mode == 'rsvp' else 'Registrations' }}</a>
+    {% if can_edit %}<a class="btn small" href="{{ url_for('reg.setup', eid=e.id) }}">Settings</a>{% endif %}
+    <a class="btn small" href="{{ url_for('reg.public', slug=registration.slug) }}">Public page</a>
+    {% if registration.checkin and registration.mode == 'full' %}<a class="btn small" href="{{ url_for('checkin.page', eid=e.id) }}">Check-in{% if registration.checkin.in %} ({{ registration.checkin.in }} in){% endif %}</a>{% endif %}</div>
+   {% else %}<span class="small muted">{{ 'A public page where people RSVP: name, email and how many are coming.' if registration.mode == 'rsvp' else 'A public page where teams register their car: people, class, car and emergency contact. Each becomes a team.' }}</span>
+   <div><a class="btn small primary" href="{{ url_for('reg.setup', eid=e.id) }}">Set up {{ registration.label|lower }}</a></div>{% endif %}
+  </section>{% endif %}
 
   <section class="card stack" style="gap:10px">
    <h2 style="margin:0">Organizers</h2>

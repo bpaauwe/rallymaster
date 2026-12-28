@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}{{ v.title }} - CarRallys{% endblock %}
+{% block main %}
+<div style="max-width:820px;margin:0 auto" class="stack">
+ <div>
+  <h1 style="margin:0">{{ v.title }}</h1>
+  <p class="small muted" style="margin:6px 0 0">Version {{ v.version }}, published {{ v.published_at[:10] }}{% if latest and latest.version != v.version %} · <b>not the current version</b>: <a href="{{ url_for('agreements.show') }}">read version {{ latest.version }}</a>{% endif %}
+   · <a href="{{ url_for('agreements.show', v=v.version, format='text') }}">Download</a> · <a href="javascript:print()">Print</a></p>
+ </div>
+ <section class="card ev-text">{{ body }}</section>
+ {% if versions|length > 1 %}<p class="small muted" style="margin:0">Other versions: {% for x in versions if x.version != v.version %}<a href="{{ url_for('agreements.show', v=x.version) }}">version {{ x.version }}</a> ({{ x.published_at[:10] }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+</div>
+{% endblock %}

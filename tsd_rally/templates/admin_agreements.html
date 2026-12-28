@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Agreements - Site admin - CarRallys{% endblock %}
+{% block main %}
+{% include '_admin_head.html' %}
+<div class="cols" style="margin-top:16px">
+ <div class="main stack" style="gap:16px">
+  <section class="card stack" style="gap:12px">
+   <h2 style="margin:0">{{ 'Publish a new version' if latest else 'Publish the agreement' }}</h2>
+   <p class="small muted" style="margin:0">The text club admins accept on their club's Payments page, shown at <a href="{{ url_for('agreements.show') }}">{{ url_for('agreements.show') }}</a>. A published version can't be changed or deleted: each change is a new version, and every acceptance keeps the exact text accepted. Headings with <code>## </code>, lists with <code>- </code>, <code>**bold**</code>.</p>
+   <form method="post" class="stack" style="gap:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="f"><span>Title</span><input name="title" value="{{ latest.title if latest else title }}" maxlength="200"></label>
+    <label class="f"><span>The agreement</span><textarea name="body" rows="18">{{ latest.body if latest else '' }}</textarea></label>
+    {% if latest %}<label class="row small" style="gap:8px"><input type="checkbox" name="must_accept" value="1" checked> Clubs must accept this version before taking more payments (untick only for small fixes, like a typo)</label>{% endif %}
+    <label class="row small" style="gap:8px"><input type="checkbox" name="confirm" value="1"> This is the agreement clubs will accept{% if latest %}, as version {{ latest.version + 1 }}{% endif %}</label>
+    <div><button class="primary">Publish</button></div>
+   </form>
+  </section>
+  <section class="card stack" style="gap:8px">
+   <h2 style="margin:0">Acceptances</h2>
+   {% if acceptances %}
+   <table class="list small"><thead><tr><th scope="col">When (UTC)</th><th scope="col">Club</th><th scope="col">Accepted by</th><th scope="col">Version</th><th scope="col"></th></tr></thead><tbody>
+   {% for r in acceptances %}<tr><td>{{ r.accepted_at[:16] }}</td><td>{{ r.club_name }}</td><td>{{ r.user_name }}<br><span class="tiny muted">{{ r.user_email }}</span></td><td>{{ r.version }}</td><td><a href="{{ url_for('agreements.record', slug=r.club_slug, aid=r.id) }}">Record</a></td></tr>{% endfor %}
+   </tbody></table>
+   {% else %}<p class="muted small" style="margin:0">None yet.</p>{% endif %}
+  </section>
+ </div>
+ <aside class="side stack" style="gap:16px">
+  <section class="card stack" style="gap:6px">
+   <h2 style="margin:0">Versions</h2>
+   {% for v in versions %}<p class="small" style="margin:0"><a href="{{ url_for('agreements.show', v=v.version) }}">Version {{ v.version }}</a>, {{ v.published_at[:10] }} by {{ v.published_by_name }}{% if not v.must_accept %} (no new acceptance needed){% endif %}</p>{% else %}<p class="small muted" style="margin:0">Nothing published yet. Until it is, clubs can't set up payments.</p>{% endfor %}
+  </section>
+ </aside>
+</div>
+{% endblock %}

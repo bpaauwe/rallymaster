@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% set nav = 'dashboard' %}
+{% block title %}{{ m.subject }} - CarRallys{% endblock %}
+{% block main %}
+<p class="small muted" style="margin:0"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / <a href="{{ url_for('regmail.compose', eid=e.id) }}">Email</a> / Sent</p>
+<h1 style="margin:6px 0 4px">{{ m.subject }}</h1>
+<p class="muted" style="margin:0 0 14px">{{ m.sent_at[:16]|replace('T', ' ') }} UTC · {{ 'automatic' if m.automatic else 'by ' ~ (m.by_name or 'an organizer') }} · {{ m.recipients }} {{ 'person' if m.recipients == 1 else 'people' }} · {{ m.audience }}</p>
+<section class="card" style="max-width:760px"><p style="margin:0;white-space:pre-wrap">{{ m.body }}</p></section>
+{% endblock %}

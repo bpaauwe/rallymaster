@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Find my registration: {{ e.title }} - CarRallys{% endblock %}
+{% block main %}
+<div style="max-width:480px;margin:0 auto" class="stack">
+ <div>
+  <p class="small muted" style="margin:0"><a href="{{ url_for('reg.public', slug=s.slug) }}">{{ e.title }}</a></p>
+  <h1 style="margin:4px 0 0">Find my registration</h1>
+ </div>
+ <form method="post" class="card stack" style="gap:12px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="f"><span>The email you registered with</span><input type="email" name="email" autocomplete="email" required></label>
+  <button class="primary">Email me the link</button>
+  <span class="small muted">We send the link to your registration's page, where you can see, change or cancel it.</span>
+ </form>
+</div>
+{% endblock %}

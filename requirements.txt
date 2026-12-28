@@ -2,3 +2,4 @@ Flask
 reportlab
 pypdf
 Pillow
+stripe==17.2.0

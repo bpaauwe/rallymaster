@@ -21,6 +21,7 @@ Settings come from environment variables:
   RALLY_ADMIN_PASSWORD  its password, used only to create it if it doesn't exist yet
   RALLY_ADMIN_NAME      its display name when it is created (default "Site admin")
   RALLY_PUBLIC_URL      the https address printed in QR codes, e.g. https://example.com/rally
+  RALLY_TIMEZONE        the clubs' time zone, for registration dates (default America/Los_Angeles)
                         (blank: the address each request came in on)
   RALLY_TRUST_PROXY (0) 1 only if exactly one proxy in front of the app sets X-Forwarded-For
                         (the sign-in throttle counts failures per address)
@@ -29,6 +30,9 @@ Settings come from environment variables:
   RALLY_ROUTE_PHOTOS    folder for routes' photos (default instance/route-photos)
   RALLY_ROAD_MAP        the road map for Mileages from the map (default instance/maps/norcal.sqlite;
                         build it with `flask --app app road-map`, see mapmiles/build.py)
+  STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_THIN_WEBHOOK_SECRET
+                        online payment for event registration (sandbox keys only for now; payments.py)
+  RALLY_FEE_PERCENT (12) CarRallys' fee on money taken online
   RALLY_PREVIEW_TYPES   live route types to offer before they're finished, for a test site,
                         e.g. "photo" (comma separated; see kinds.py)
 """
@@ -100,9 +104,12 @@ def create_app(config=None):
         MAIL_SHARE_REPLY_TO=env("RALLY_MAIL_SHARE_REPLY_TO", "0") == "1",
         ADMIN_EMAIL=env("RALLY_ADMIN_EMAIL", ""), ADMIN_PASSWORD=env("RALLY_ADMIN_PASSWORD", ""),
         ADMIN_NAME=env("RALLY_ADMIN_NAME", ""),
-        PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
+        PUBLIC_URL=env("RALLY_PUBLIC_URL", ""), TIMEZONE=env("RALLY_TIMEZONE", "America/Los_Angeles"), TRUST_PROXY=env("RALLY_TRUST_PROXY", "0") == "1",
         PREVIEW_TYPES=env("RALLY_PREVIEW_TYPES", ""), PHOTO_DIR=env("RALLY_PHOTOS", ""), PROOF_DIR=env("RALLY_PROOF", ""),
         ROUTE_PHOTO_DIR=env("RALLY_ROUTE_PHOTOS", ""), ROAD_MAP=env("RALLY_ROAD_MAP", ""),
+        STRIPE_SECRET_KEY=env("STRIPE_SECRET_KEY", ""), STRIPE_PUBLISHABLE_KEY=env("STRIPE_PUBLISHABLE_KEY", ""),
+        STRIPE_WEBHOOK_SECRET=env("STRIPE_WEBHOOK_SECRET", ""), STRIPE_THIN_WEBHOOK_SECRET=env("STRIPE_THIN_WEBHOOK_SECRET", ""),
+        FEE_PERCENT=env("RALLY_FEE_PERCENT", "12"),
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
         SESSION_COOKIE_SAMESITE="Lax",
     )
@@ -203,6 +210,18 @@ def create_app(config=None):
     import plans as _plans
     import seats as _seats
     app.register_blueprint(checkout.bp)
+    import registration
+    app.register_blueprint(registration.bp)
+    import waivers
+    app.register_blueprint(waivers.bp)
+    import regmail
+    app.register_blueprint(regmail.bp)
+    import checkin
+    app.register_blueprint(checkin.bp)
+    import payments
+    app.register_blueprint(payments.bp)
+    import agreements
+    app.register_blueprint(agreements.bp)
     import mapmiles.views
     app.register_blueprint(mapmiles.views.bp)
     app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,
@@ -358,7 +377,8 @@ def register_sheet_routes(app):
     ACTIVITY_GUIDES = (("drive", "Group drive"), ("tsd", "TSD rally"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
                        ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"),
                        ("tsdlive", "TSD, timed live"))
-    MANAGE_GUIDES = (("find", "Find a course"), ("routes", "Your courses"), ("events", "Events"))
+    MANAGE_GUIDES = (("find", "Find a course"), ("routes", "Your courses"), ("events", "Events"),
+                     ("registration", "Registration"))
     TUTORIALS = tuple(k for k, _ in START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES)
 
     def tutorial_menus(guide=None):

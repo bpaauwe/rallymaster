@@ -6,6 +6,7 @@ never public. The print list is in event_documents, one row per kind, printed in
 """
 import io
 import json
+import re
 from datetime import date, timedelta
 
 from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
@@ -312,6 +313,14 @@ def _clean_date(s):
         return None
 
 
+def _clean_checkin(s):
+    """'HH:MM' from the form's time box, or '' (not said)."""
+    m = re.match(r"^\s*(\d{1,2}):(\d{2})", s or "")
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return ""
+    return f"{int(m.group(1)):02d}:{m.group(2)}"
+
+
 def _clean_time(s):
     s = (s or "").strip()
     try:
@@ -505,7 +514,8 @@ def event(eid):
         route_edit=eventroute.can_edit_for_event(e, route), as_published=eventroute.uses_as_published(e, route),
         own_copy=eventroute.is_copy(route), source=eventroute.source_of(route),
         source_update=eventroute.source_update(route) if eventroute.is_copy(route) else None,
-        results=_results_summary(e, route) if lv and st == "closed" else None)
+        results=_results_summary(e, route) if lv and st == "closed" else None,
+        registration=__import__("registration").setup_summary(e))
 
 
 def _uncancel_to(e):
@@ -643,6 +653,7 @@ def details(eid):
         source = "none"
     values = dict(title=f.get("title", "").strip() or e["title"], subtitle=f.get("subtitle", "").strip(),
                   event_date=_clean_date(f.get("event_date")), start_time=_clean_time(f.get("start_time")),
+                  checkin_time=_clean_checkin(f.get("checkin_time")) if "checkin_time" in f else e["checkin_time"],
                   time_resolution="decimal" if f.get("time_resolution") == "decimal" else "second",
                   logo_source=source, logo=logo, updated_at=db.now())
     if "units" in f:
@@ -819,7 +830,11 @@ def public_event(e):
                          "printable": k in SHEET_KINDS or (k == "cover" and not d["document_id"])})
     full = db.one("SELECT * FROM routes WHERE id = ?", route["id"])
     course = db.one("SELECT * FROM routes WHERE id = ?", full["copied_from_id"]) if full["event_id"] else full
+    import registration
+    rs = registration.settings(e["id"])
+    reg_link = url_for("reg.public", slug=rs["slug"]) if rs and registration.page_visible(e, rs) else None
     return render_template("event_public.html", e=e, club=None if club["personal_user_id"] else club, route=route,
+                           reg_link=reg_link,
                            level=level, docs=docs, kind_label=route_kinds.label(route["kind"]),
                            pretty_date=sheet.pretty_date(e["event_date"] or ""), logo=event_logo(e, club),
                            course=course if course is not None and perms.can_view_route(course, g.user) else None,
@@ -1077,6 +1092,14 @@ def organizers(eid):
 @auth.login_required
 def delete(eid):
     e = editable_event(eid)
+    import waivers
+    if waivers.has_signatures(eid):
+        flash("This event has signed releases, so it can't be deleted: cancel it instead. The club keeps the releases.")
+        return redirect(url_for("events.event", eid=eid))
+    import payments
+    if payments.has_payments(eid):
+        flash("This event has payments, so it can't be deleted: cancel it instead.")
+        return redirect(url_for("events.event", eid=eid))
     db.run("DELETE FROM documents WHERE club_id IS NULL AND id IN (SELECT document_id FROM event_documents "
            "WHERE event_id = ?) AND id NOT IN (SELECT document_id FROM event_documents WHERE event_id != ? "
            "AND document_id IS NOT NULL)", eid, eid)

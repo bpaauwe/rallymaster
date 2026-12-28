@@ -6,6 +6,7 @@
  <nav class="sn-links" aria-label="Main">
   {# Explore is the route library's list, the same as Browse all routes; the logo goes to the home page #}
   <a href="{{ url_for('library.index', q='') }}"{% if nav == 'library' and request.args %} aria-current="page"{% endif %}>Explore</a>
+  <a href="{{ url_for('reg.upcoming') }}"{% if nav == 'events' %} aria-current="page"{% endif %}>Events</a>
   {# Signed in, Create offers the route types (/create); signed out, it invites them to join #}
   <a href="{{ url_for('create') if g.user else url_for('auth.login', tab='signup') }}"{% if nav in ('editor', 'create') %} aria-current="page"{% endif %}>Create</a>
   {% if g.user %}<a href="{{ url_for('events.dashboard') }}"{% if nav in ('dashboard', 'events') %} aria-current="page"{% endif %}>My Dashboard</a>

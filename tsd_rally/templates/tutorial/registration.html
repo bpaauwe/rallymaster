@@ -1,0 +1,115 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Registration tutorial{% endblock %}
+{% block body %}
+{% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Registration: entries before the day</h1>
+<p>An event can take its entries ahead of time. It gets a public page with its own link and a place in the <b>Events</b> list. Teams register their car there: who's in it, their class, meals and answers. They sign the club's releases, pay online or at check-in, and get a link to change or cancel. Each registration becomes one of the event's teams, with its car number, so the print list, the phones and the results follow. On the day, check-in runs on a phone.</p>
+
+<nav class="toc"><b>Contents</b><ol>
+ <li><a href="#r1">Who can take registrations</a></li>
+ <li><a href="#r2">Turn it on</a></li>
+ <li><a href="#r3">Prices, meals, codes and questions</a></li>
+ <li><a href="#r4">Releases</a></li>
+ <li><a href="#r5">The public page and the Events list</a></li>
+ <li><a href="#r6">What teams do</a></li>
+ <li><a href="#r7">Paying online</a></li>
+ <li><a href="#r8">The list, a car and emails</a></li>
+ <li><a href="#r9">Check-in on a phone</a></li>
+</ol></nav>
+
+<h2 id="r1">1. Who can take registrations</h2>
+<table class="ref">
+ <tr><th>Event</th><th>What it gets</th></tr>
+ <tr><td>A club's event (a club on a Club account, any level)</td><td>Full registration: everything on this page</td></tr>
+ <tr><td>A Premium member's own event</td><td><b>RSVPs</b>: a public page and a short form (names and emails), a list and the RSVP link to change or cancel. No prices, meals, releases or mass emails, and no phone number is asked.</td></tr>
+ <tr><td>A Free member's own event</td><td>No registration: share the event's link instead</td></tr>
+</table>
+<p>Nobody needs an account to register. The emailed link opens their registration.</p>
+
+<h2 id="r2">2. Turn it on</h2>
+<p>On the event's page, open <b>Registration</b>. The settings are in numbered sections; <b>Save</b> is on the right.</p>
+{{ shot('reg-setup.png', 'Registration settings: when, and cars and people') }}
+<ul>
+ <li><b>1. When.</b> Tick <b>Take registrations</b> and set when it opens and closes (blank: from now until the event goes active). <b>Show the public page before it opens</b> lets people read about it early. The public page only goes up once the <b>event</b> is Open: while it's a draft, the settings page says so and has an <b>Open the event</b> button.</li>
+ <li><b>2. Cars and people.</b> The most cars and people a car, whether under-18s can ride, and what happens when it's full: a <b>waitlist</b> or closed. When a car cancels, the next car on the waitlist is emailed and has the hours you set (48 to start) to take the spot. A car that's registering holds its spot for 20 minutes. Cars are numbered in the order they register.</li>
+ <li><b>3. Classes</b> to offer, from the club's classes. The team picks one, and organizers can change it at check-in.</li>
+ <li><b>8. The public page</b> and <b>9. Changes and emails</b>: below.</li>
+</ul>
+<p>The check-in time goes in the event's own details, with the date: <b>Check-in opens</b>. It shows on the public page and in the emails.</p>
+
+<h2 id="r3">3. Prices, meals, codes and questions</h2>
+{{ shot('reg-setup-prices.png', 'Prices, with how teams pay') }}
+<ul>
+ <li><b>Prices:</b> the entry per car and how many adults it covers, then each extra adult and each child. An <b>early</b> price until a date, a <b>late</b> price after one, and money off for <b>club members</b> (signed in as one, or registering with a member's email).</li>
+ <li><b>How teams pay:</b> at check-in, or <b>Online, by card</b> once the club has set up payments (<a href="#r7">7</a>).</li>
+ <li><b>Discount codes</b>, one per line: <code>CODE | $10 or entry | uses | note</code>. For example, <code>WORKER | entry | 6 | Course workers ride free</code>.</li>
+ <li><b>Meals:</b> a heading in square brackets, then one choice per line: <code>Name | $price | most | under 18</code>. Each person picks one; the list and check-in count them.</li>
+ <li><b>Questions:</b> <code>Question | text, choice or yes/no | the choices | required</code>. For example, <code>T-shirt size | choice | S / M / L / XL</code>.</li>
+</ul>
+
+<h2 id="r4">4. Releases</h2>
+<p>A club keeps its releases on the club's page, under <b>The club's waivers</b>: one for adults and, if children ride, one for a parent or guardian to sign for a minor. Write it with fill-ins such as <code>{event}</code>, <code>{date}</code>, <code>{club}</code>, <code>{child}</code> and <code>{age}</code>. Changing a release makes a new version, and everyone who signed keeps the exact words they signed.</p>
+{{ shot('reg-waivers.png', "The club's releases") }}
+<p>Choose the releases in the event's settings, under <b>6. Waivers</b>, and who signs: every adult in the car, or only the driver. Each adult signs by typing their name and ticking "I agree"; other adults in the car are emailed their own link. Organizers can download the signed releases as a PDF. An event with signed releases can be cancelled but not deleted.</p>
+
+<h2 id="r5">5. The public page and the Events list</h2>
+<p><b>Events</b> in the menu lists every upcoming event with a public page, soonest first, with where registration stands. People can search by event, club or town, and by type. A club's page lists its own events under <b>Coming up</b>.</p>
+{{ shot('reg-events.png', 'The Events list') }}
+<p>The public page shows the event's photo, how it runs (for example, <b>Timed by CarRallys on your phone</b>), when and where, the prices and where registration stands, and <b>About this event</b>. Teams can write to the organizers from it without seeing their email addresses; the message comes to the organizers with Reply-To set to the sender.</p>
+{{ shot('reg-public.png', 'A public page') }}
+{{ shot('reg-setup-page.png', 'The public page section of the settings: About and the photo') }}
+<ul>
+ <li><b>About this event:</b> a blank line starts a paragraph, <code>## What's included</code> makes a heading, lines starting with <code>- </code> make a list, and <code>**bold**</code> and <code>*italic*</code> work.</li>
+ <li><b>Photo:</b> upload one (tick that you took it or may use it). Without one, the course's photo shows when the course is public. A wide landscape photo looks best.</li>
+ <li><b>About paying</b> (shown with the prices) and <b>Added to the confirmation email</b>: for example, "Cash or check to the club at check-in" or "Bring a pencil and a charged phone".</li>
+</ul>
+
+<h2 id="r6">6. What teams do</h2>
+<div class="phones">
+ {{ phone('reg-form.png', 'Registering a car') }}
+ {{ phone('reg-mine.png', 'My registration') }}
+ {{ phone('reg-sign.png', 'Signing the release') }}
+</div>
+<ol>
+ <li><b>Register a car:</b> the driver's name, email and mobile; the other adults' names and emails; each child's first name and age; the class, the car, an emergency contact (optional), meals and answers. The price adds up as they go.</li>
+ <li><b>Pay</b>, if the event takes money online (<a href="#r7">7</a>).</li>
+ <li><b>Sign the releases.</b> The other adults get their own link.</li>
+ <li><b>Keep the link.</b> The confirmation email has a link to <b>My registration</b>: what they registered, what's paid or due, what's still to sign, and <b>Change</b> or <b>Cancel</b> until the deadline. <b>Already registered? Find my registration</b> on the public page emails the link again.</li>
+</ol>
+<p>If the event is full and has a waitlist, they join it, and nothing is due until they get a spot. When one frees up they're emailed, and <b>Take the spot</b> on My registration registers them (paying first, for an event that takes money online).</p>
+<p>Reminders go out a week and a day before, if you ticked them under <b>9. Changes and emails</b>, with what's still to sign.</p>
+
+<h2 id="r7">7. Paying online</h2>
+<p>A club takes entry fees and meals by card through <b>Stripe</b>, the payment service, which pays the money out to the club's bank. A club admin sets it up once, on the club's page under <b>Payments</b>:</p>
+<ol>
+ <li><b>Accept the agreement.</b> Tick the box to accept the CarRallys Club Payment Services Agreement (the link opens it); <b>Set up payments</b> works only once it's ticked. CarRallys keeps a record of who accepted it, when and from where, and emails a copy. When a new version of the agreement needs accepting, the page asks again, and online payment for the club's events pauses until a club admin accepts it.</li>
+ <li><b>Give Stripe the club's details:</b> its legal name and EIN (or, for a club that isn't incorporated, the treasurer's details), an address, the person responsible, and the bank account. It's Stripe's own form, on the page, and takes about ten minutes. Stripe then checks the details, usually in a few minutes; the page says when the club is <b>Taking payments</b>.</li>
+</ol>
+{{ shot('reg-club-agreement.png', 'Setting up payments: the agreement first') }}
+{{ shot('reg-club-payments.png', 'A club that is taking payments') }}
+<p>Once it's set up, the page has <b>Open Stripe's dashboard</b> (payouts, the balance and each payment, on Stripe's site) and <b>Change the club's details</b> (a new bank account, a new treasurer).</p>
+<p>Then, in an event's settings, choose <b>How teams pay: Online, by card</b>. A team that registers has its car held for 20 minutes while it pays on the next page (a card, Apple Pay or Google Pay); when the payment goes through, the car is registered and confirmed. A car not paid in time is released and nothing is charged.</p>
+<table class="ref">
+ <tr><th>What happens</th><th>The money</th></tr>
+ <tr><td>A payment</td><td>The club gets it, less CarRallys' 12%. CarRallys pays Stripe's card fee.</td></tr>
+ <tr><td>A team cancels, or the organizers cancel a car</td><td>The team gets everything back. Stripe keeps its card fee on a refund, and that comes out of the club's share.</td></tr>
+ <tr><td>A change that costs less, or a refund from the car's page</td><td>The difference goes back, the same way</td></tr>
+ <tr><td>A change that costs more</td><td>My registration shows <b>Pay the difference</b> (or it's paid at check-in)</td></tr>
+ <tr><td>A card holder disputes a payment with their bank</td><td>The club admins are told. If the bank decides for the card holder, the club's share is taken back with Stripe's dispute fee (as far as the club's share goes). A dispute that's won costs the club nothing.</td></tr>
+</table>
+<p>Events can still take money at check-in, and free events need nothing set up. An event that has taken payments can be cancelled but not deleted.</p>
+
+<h2 id="r8">8. The list, a car and emails</h2>
+{{ shot('reg-list.png', 'The registrations list, two cars ticked') }}
+<p><b>Registrations</b> lists the cars, with tabs for the waitlist and cancellations. Sort by any column, search, and download it as a spreadsheet (CSV). Tick cars to email them, set their class, or send a reminder to sign.</p>
+<p>A car's page has everything about it: the people, the answers, the releases, and what's paid. Organizers can change anything, set the car number, resend the confirmation, refund part of what was paid online, or cancel the car.</p>
+{{ shot('reg-car.png', "A car's page") }}
+<p><b>Email</b> writes to the ticked cars, everyone, those with releases still to sign, a class or the waitlist; to everyone in each car or the drivers alone. Fill-ins such as <code>{first name}</code>, <code>{car number}</code>, <code>{class}</code>, <code>{unsigned releases}</code> and <code>{registration link}</code> are put in for each car. Send yourself a test first. Each message is kept, with who it went to.</p>
+{{ shot('reg-email.png', 'Emailing the ticked cars') }}
+
+<h2 id="r9">9. Check-in on a phone</h2>
+<div class="phones">{{ phone('reg-checkin.png', 'Check-in') }}</div>
+<p><b>Check-in</b> on the event's page opens a page made for a phone: search by name or car number, and open a car to see what it still needs, such as money due or a release not signed. <b>Sign on this phone</b> lets someone sign there and then, <b>Paid</b> records money taken, and you can change the class. <b>Check in</b> marks the car in.</p>
+<p>It keeps working with no signal: what you do is kept on the phone and sent when it's back (the badge says <b>Offline</b>, then <b>Up to date</b>). Several helpers can check cars in at once.</p>
+{% endblock %}

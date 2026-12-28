@@ -859,3 +859,49 @@ a.hw-card:hover{border-color:var(--accent-line);box-shadow:var(--shadow-2)} .hw-
 .busy-spin.small{flex-basis:14px;width:14px;height:14px;border-width:2px;display:inline-block;vertical-align:-2px;margin-right:6px}
 @keyframes busy-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.busy-spin{animation-duration:2.4s}}
+
+/* Registration form (templates/reg_form.html): each other adult in a box of its own */
+fieldset.reg-person{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin:0;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+/* A waiver's words (templates/waivers.html, waiver_sign.html): a scroll box when signing */
+.waiver-text{font-size:15px;line-height:1.55}
+.waiver-text h3{font-size:16px;margin:12px 0 6px}
+.waiver-text p,.waiver-text ul{margin:0 0 10px}
+.waiver-box{max-height:260px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;background:var(--bg)}
+.ok-text{color:var(--ok);font-weight:600}
+.warn-text{color:var(--warn);font-weight:600}
+/* Label and value pairs (templates/reg_car.html) */
+dl.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px}
+dl.facts dt{font-weight:600;color:var(--muted)}
+dl.facts dd{margin:0}
+a.sort{color:inherit;text-decoration:none;white-space:nowrap}
+a.sort:hover{text-decoration:underline}
+/* Check-in on a phone (templates/checkin.html) */
+.ci-car{cursor:pointer}
+.ci-car.ci-in{background:var(--ok-bg-soft)}
+.ci-num{width:44px;height:44px;border-radius:10px;background:var(--navy-50);color:var(--navy);font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;flex:none}
+
+/* Event pages: the public page's photo and About text, and the list of upcoming events (reg_events.html) */
+.ev-photo{width:100%;aspect-ratio:8/3;object-fit:cover;border-radius:var(--radius);display:block;background:var(--line)}
+.ev-photo-empty{display:flex;align-items:center;justify-content:center;border:2px dashed var(--line2);background:transparent;padding:20px;text-align:center;color:var(--muted)}
+.ev-text p{margin:0 0 10px}
+.ev-text p:last-child{margin-bottom:0}
+.ev-text ul{margin:0 0 10px;padding-left:22px}
+.ev-text li{margin:2px 0}
+.ev-about h3,.ev-text h3{margin:6px 0 4px;font-size:17px;color:var(--navy)}
+.ev-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.site a.ev-card{display:flex;flex-direction:column;padding:0;overflow:hidden;text-decoration:none;color:var(--ink)}
+.ev-card:hover h2{text-decoration:underline}
+.ev-card:hover{border-color:var(--accent)}
+.ev-card img,.ev-card .ev-noimg{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;background:var(--line)}
+.ev-card .ev-noimg{display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:600;font-size:13px}
+.ev-card .ev-body{padding:14px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ev-card h2{margin:0;font-size:19px}
+.ev-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--warn);margin-right:6px}
+.ev-dot.open{background:var(--ok)}
+
+/* The club payments agreement (club_payments.html): the box beside the words; Set up payments off until ticked */
+.agree-box{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:10px;cursor:pointer}
+.agree-box input{flex:none;width:18px;height:18px;margin:3px 0 0}
+#agree-button:disabled{opacity:.45;cursor:not-allowed}
