@@ -57,6 +57,7 @@ def test_site_admin_sets_prices(app, client, master, fake):
     # the prices show where plans are chosen
     about = client().get("/about").get_data(as_text=True)
     assert "$0.99 a month" in about and "$50 a year" in about
+    assert "$50 a year" in about.split("Club account</h3>")[1][:200]            # the card's "from" line too
     assert client().get("/admin/prices").status_code in (302, 404)
 
 

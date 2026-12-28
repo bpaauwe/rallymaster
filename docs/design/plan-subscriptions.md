@@ -39,9 +39,14 @@ involved. Code: `tsd_rally/subscriptions.py`; tests: `tests/test_subscriptions.p
 - **Webhooks:** on `/stripe/webhook` (signature checked, each event once): `checkout.session.completed`,
   `customer.subscription.created`, `.updated`, `.deleted`, `invoice.paid`, `invoice.payment_failed`.
 
+- **One price per level:** the Stripe Price on the Prices page. The levels' old free-text price note (a
+  placeholder from before payments) is gone: Site admin › Clubs shows each level's Stripe price read-only
+  (or Set a price), and About and sign-up say "Price to be set" for a level without one. The column is
+  dropped by rebuilding `club_levels` (any SQLite; `DROP COLUMN` needs 3.35).
+
 ## Tables and columns
 
-`plan_prices`, `subscriptions`, `billing_settings` (the portal configurations); `users.plan_source` and
+`plan_prices`, `subscriptions`, `billing_settings` (the portal configurations); `club_levels.price` dropped; `users.plan_source` and
 `clubs.plan_source` (`admin`, `stripe` or blank), `users.stripe_customer_id`, `clubs.stripe_customer_id`.
 
 ## Checked against the Stripe sandbox (Dec 28)

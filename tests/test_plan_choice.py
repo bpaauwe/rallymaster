@@ -41,7 +41,7 @@ def test_paid_plans_go_to_the_unfinished_checkout(app, client):
 
 
 def test_hidden_levels(app, client, make_club, master):
-    master.post("/admin/clubs/levels", {"action": "add", "name": "Special", "admins": "", "organizers": "20", "price": ""})
+    master.post("/admin/clubs/levels", {"action": "add", "name": "Special", "admins": "", "organizers": "20"})
     assert row(app, "SELECT hidden FROM club_levels WHERE key = 'special'")["hidden"] == 1      # Offered left unticked
     master.post("/admin/clubs/levels", {"action": "add", "name": "Chapter", "admins": "2", "organizers": "2",
                                         "price": "$50", "offered": "1"})
@@ -65,7 +65,7 @@ def test_hidden_levels(app, client, make_club, master):
     assert lim["organizer"] == 20 and lim["admin"] is None
     # hiding and showing again
     master.post("/admin/clubs/levels", {"action": "save", "key": "chapter", "name": "Chapter", "admins": "2",
-                                        "organizers": "2", "price": "$50", "sort": "50"})
+                                        "organizers": "2", "sort": "50"})
     assert row(app, "SELECT hidden FROM club_levels WHERE key = 'chapter'")["hidden"] == 1
 
 

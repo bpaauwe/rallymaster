@@ -120,7 +120,16 @@ def premium_words():
 
 
 def level_words(level):
-    return price_words(f"level:{level['key']}:year") or level["price"]
+    return price_words(f"level:{level['key']}:year") or "Price to be set"
+
+
+def club_from_words():
+    """'$50 a year and up': the cheapest offered level with a price ('' when none has one)."""
+    priced = [p for p in (price(f"level:{lv['key']}:year") for lv in seats.levels(offered=True)) if p]
+    if not priced:
+        return ""
+    low = min(priced, key=lambda p: p["amount_cents"])
+    return f"{money(low['amount_cents'])} a year" + (" and up" if len(priced) > 1 else "")
 
 
 def on():

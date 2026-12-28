@@ -31,14 +31,14 @@
 <div class="cols" style="margin-top:18px">
  <section class="card main" id="levels">
   <h2>Club account levels</h2>
-  <p class="small muted" style="margin:0 0 12px">The seats each level gives, and its price as the About page shows it (a placeholder until the site takes payments). Leave seats blank for unlimited.</p>
+  <p class="small muted" style="margin:0 0 12px">The seats each level gives. Leave seats blank for unlimited. Prices are set on <a href="{{ url_for('subscriptions.admin_prices') }}">Prices</a>, from Stripe.</p>
   <div class="scroll"><table class="list lv-table" style="min-width:640px">
    <thead><tr><th>Level</th><th>Admin seats</th><th>Organizer seats</th><th>Price</th><th>Order</th><th>Offered</th><th>Clubs</th><th></th></tr></thead><tbody>
    {% for lv in levels %}<tr>
     <td><input name="name" value="{{ lv.name }}" form="lv-{{ lv.key }}" aria-label="Name of the {{ lv.name }} level" required></td>
     <td><input type="number" name="admins" min="0" value="{{ lv.admins if lv.admins is not none else '' }}" placeholder="∞" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} admin seats"></td>
     <td><input type="number" name="organizers" min="0" value="{{ lv.organizers if lv.organizers is not none else '' }}" placeholder="∞" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} organizer seats"></td>
-    <td><input name="price" value="{{ lv.price }}" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} price"></td>
+    <td style="white-space:nowrap;padding-top:14px">{% set w = level_words(lv) %}{% if w == 'Price to be set' %}<a href="{{ url_for('subscriptions.admin_prices') }}">Set a price</a>{% else %}{{ w }}{% endif %}</td>
     <td><input type="number" name="sort" value="{{ lv.sort }}" form="lv-{{ lv.key }}" aria-label="{{ lv.name }} order" style="width:5em"></td>
     <td><div style="display:flex;align-items:center;gap:8px;padding-top:10px"><input type="checkbox" name="offered" value="1" form="lv-{{ lv.key }}"{% if not lv.hidden %} checked{% endif %} aria-label="Offer the {{ lv.name }} level at sign-up" style="width:auto;margin:0">{% if lv.hidden %}<span class="badge">Hidden</span>{% endif %}</div></td>
     <td>{{ level_use.get(lv.key, 0) }}</td>
@@ -51,7 +51,6 @@
    <label class="f"><span>New level</span><input name="name" required placeholder="Name"></label>
    <label class="f"><span>Admin seats</span><input type="number" name="admins" min="0" placeholder="∞" style="width:7em"></label>
    <label class="f"><span>Organizer seats</span><input type="number" name="organizers" min="0" placeholder="∞" style="width:7em"></label>
-   <label class="f"><span>Price</span><input name="price" placeholder="$xxx a year"></label>
    <label class="small row" style="gap:6px;padding-bottom:10px"><input type="checkbox" name="offered" value="1" checked> Offered at sign-up</label>
    <button>Add level</button></form>
   <p class="tiny muted" style="margin:10px 0 0">Untick Offered to hide a level: it isn't shown on the About page or at sign-up, but you can still put a club on it, to give it more seats without a dearer level, or to let it try new features.</p>
