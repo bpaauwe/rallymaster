@@ -86,6 +86,16 @@ def slots():
     return out
 
 
+def day(stamp):
+    """'2027-01-28 20:41:05' (UTC) as 'Jan 28, 2027'."""
+    from datetime import datetime
+    try:
+        d = datetime.strptime((stamp or "")[:10], "%Y-%m-%d")
+    except ValueError:
+        return ""
+    return f"{d:%b} {d.day}, {d.year}"
+
+
 def price(slot):
     return db.one("SELECT * FROM plan_prices WHERE slot = ?", slot)
 

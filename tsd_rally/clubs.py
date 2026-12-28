@@ -107,7 +107,7 @@ def club(slug):
                            club_level=seats.level(c["level"]) if admin else None,
                            level_prices=[(lv, subscriptions.price(f"level:{lv['key']}:year")) for lv in seats.levels(offered=True)],
                            seat_prices={r: subscriptions.price(f"seat:{r}:year") for r in ("admin", "organizer")},
-                           money=subscriptions.money,
+                           money=subscriptions.money, day=subscriptions.day,
                            public_events=registration.public_events(club_id=c["id"]), club_region_ids=[r["id"] for r in regions.of_club(c["id"])], seats=seats.summary(c) if admin else None, organizer=perms.is_organizer(g.user, c["id"]),
                            site_admin=perms.is_site_admin(g.user), member_roles=member_roles(g.user),
                            members=members, pending=pending, mine=mine, n_routes=n_routes, ROLES=ROLES,

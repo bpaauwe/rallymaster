@@ -118,7 +118,7 @@
   </section>{% endif %}
   {% if admin and (club.plan_source == 'stripe' or club_sub) %}<section class="card stack" id="account" style="gap:10px">
    <div class="row between"><h2 style="margin:0">Club account</h2>{% if club.plan == 'club' %}<span class="badge ok">{{ club_level.name if club_level else 'Paid' }}</span>{% else %}<span class="badge warn">Ended</span>{% endif %}</div>
-   {% if club_sub %}<span class="small muted">{% if club_sub.status == 'past_due' %}<span class="warn-text">The last payment didn't go through: update the card with Manage billing.</span>{% elif club_sub.cancel_at_period_end %}Cancelled: it ends {{ club_sub.period_end[:10] }}.{% elif club_sub.period_end and club.plan == 'club' %}Renews {{ club_sub.period_end[:10] }}.{% endif %}</span>{% endif %}
+   {% if club_sub %}<span class="small muted">{% if club_sub.status == 'past_due' %}<span class="warn-text">The last payment didn't go through: update the card with Manage billing.</span>{% elif club_sub.cancel_at_period_end %}Cancelled: it ends {{ day(club_sub.period_end) }}.{% elif club_sub.period_end and club.plan == 'club' %}Renews {{ day(club_sub.period_end) }}.{% endif %}</span>{% endif %}
    {% if club.plan == 'club' and club.plan_source == 'stripe' %}
    <form method="post" action="{{ url_for('subscriptions.change_club', slug=club.slug) }}" class="stack" style="gap:10px" onsubmit="return confirm('Change the club\'s account? The difference for the rest of the year is charged (or credited) now.')">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

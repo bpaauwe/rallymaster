@@ -24,12 +24,11 @@
  </form>
  <dl class="acct-facts small">
   <div><dt>Email</dt><dd>{{ g.user.email }}</dd></div>
-  <div><dt>Plan</dt><dd>{{ 'Premium' if g.user.plan == 'premium' else 'Free' }}
-   {%- if sub and sub.status in ('active', 'trialing', 'past_due') %} · {{ sub_words }}{% if sub.status == 'past_due' %} · <span class="warn-text">the last payment didn't go through</span>{% elif sub.cancel_at_period_end %} · ends {{ sub.period_end[:10] }}{% elif sub.period_end %} · renews {{ sub.period_end[:10] }}{% endif %}
-   {%- elif g.user.plan == 'premium' and g.user.plan_source == 'admin' %} · given by CarRallys{% endif %}
-   {% if g.user.stripe_customer_id %}<form method="post" action="{{ url_for('subscriptions.billing') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"> · <button class="link small">Manage billing</button></form>
-   {%- elif g.user.plan != 'premium' %} · <a href="{{ url_for('checkout.checkout', plan='premium') }}">Get Premium</a>{% endif %}
-   · <a href="{{ url_for('about') }}#membership">Plans</a></dd></div>
+  <div><dt>Plan</dt><dd>
+   <span>{{ 'Premium' if g.user.plan == 'premium' else 'Free' }}{% if sub and sub.status in ('active', 'trialing', 'past_due') %}, {{ sub_words }}{% elif g.user.plan == 'premium' and g.user.plan_source == 'admin' %}, given by CarRallys{% endif %}</span>
+   {% if sub and sub.status in ('active', 'trialing', 'past_due') %}<br><span class="muted">{% if sub.status == 'past_due' %}<span class="warn-text">The last payment didn't go through</span>{% elif sub.cancel_at_period_end %}Ends {{ day(sub.period_end) }}{% elif sub.period_end %}Renews {{ day(sub.period_end) }}{% endif %}</span>{% endif %}
+   <br>{% if g.user.stripe_customer_id %}<form method="post" action="{{ url_for('subscriptions.billing') }}" style="display:inline;margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link small" style="padding:0">Manage billing</button></form> · {% elif g.user.plan != 'premium' %}<a href="{{ url_for('checkout.checkout', plan='premium') }}">Get Premium</a> · {% endif %}<a href="{{ url_for('about') }}#membership">Plans</a>
+  </dd></div>
   <div><dt>Password</dt><dd><a href="{{ url_for('auth.forgot') }}">Change it with an email link</a></dd></div>
  </dl>
 </section>

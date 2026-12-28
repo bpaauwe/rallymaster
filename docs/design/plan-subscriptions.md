@@ -44,6 +44,21 @@ involved. Code: `tsd_rally/subscriptions.py`; tests: `tests/test_subscriptions.p
 `plan_prices`, `subscriptions`, `billing_settings` (the portal configurations); `users.plan_source` and
 `clubs.plan_source` (`admin`, `stripe` or blank), `users.stripe_customer_id`, `clubs.stripe_customer_id`.
 
+## Checked against the Stripe sandbox (Dec 28)
+
+With `stripe listen` forwarding every event (39, each answered 200):
+- Prices: Bob's two Premium prices chosen from Stripe's list; the levels and seats made from amounts.
+- Premium monthly bought on Stripe Checkout (4242): Premium on, renews in a month; the billing portal
+  opened; switching to yearly and cancelling at the period's end were followed; ending it put the account
+  back on Free, with the email.
+- A Club account (Intermediate) bought for a new club at sign-up: the club made, the buyer its admin, the
+  subscription tagged with it; Top tier with two admin seats from the club's page: Stripe's items changed
+  and $85 charged at once.
+- A failed renewal on a test clock (a card that declines): past due, Premium kept, the email sent; when
+  Stripe stopped retrying (day 58) the subscription was cancelled and the account went back to Free.
+- Stripe Checkout also offers Cash App Pay, Klarna, Amazon Pay and bank debits with the Dashboard's current
+  settings: bank debits take days, during which the plan isn't on yet.
+
 ## Still to do
 
 - Going live: as for event payments (see `event-registration.md`, Still to do), plus live prices and portal

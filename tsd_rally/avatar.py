@@ -122,7 +122,7 @@ def account():
     if sub:
         p = next((subscriptions.price(x.split("*")[0]) for x in sub["slots"].split(",") if x.startswith("premium:")), None)
         words = (f"{subscriptions.money(p['amount_cents'])} {subscriptions.PERIOD_WORDS[p['interval']]}" if p else "paid")
-    return render_template("account.html", sub=sub, sub_words=words)
+    return render_template("account.html", sub=sub, sub_words=words, day=subscriptions.day)
 
 
 @bp.route("/account/photo", methods=["POST"])

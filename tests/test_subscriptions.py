@@ -119,10 +119,10 @@ def test_premium_lapses_and_retries(app, client, fake):
     assert any(m["to"] == "ann@example.com" and "didn't go through" in m["subject"] for m in app.extensions["outbox"])
     post_event(app, "customer.subscription.updated", dict(sub, status="past_due"))
     assert row(app, "SELECT plan FROM users WHERE email = 'ann@example.com'")["plan"] == "premium"
-    assert "the last payment didn" in ann.get("/account").get_data(as_text=True)
+    assert "The last payment didn" in ann.get("/account").get_data(as_text=True)
     # cancelled at the period's end: still Premium till then
     post_event(app, "customer.subscription.updated", dict(sub, status="active", cancel_at_period_end=True))
-    assert "ends 2030" in ann.get("/account").get_data(as_text=True)
+    assert "Ends Mar 17, 2030" in ann.get("/account").get_data(as_text=True)
     # it ends: back to Free
     post_event(app, "customer.subscription.deleted", dict(sub, status="canceled"))
     u = row(app, "SELECT * FROM users WHERE email = 'ann@example.com'")
