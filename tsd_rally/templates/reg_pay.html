@@ -19,7 +19,7 @@
    <p class="notice warn small" id="pay-error" role="alert" hidden style="margin:0"></p>
    <button class="cta" id="pay-button" style="font-size:17px;padding:12px 18px" disabled>Pay {{ money(pay.amount_cents) }}</button>
   </form>
-  <span class="small muted">Paid securely through Stripe to {{ e.title }}'s club. CarRallys never sees your card number.{% if reg.status != 'registered' %} Cancel with your registration link before the deadline for a full refund.{% endif %}</span>
+  <span class="small muted">Paid securely through Stripe to {{ club_name or 'the club' }}. CarRallys never sees your card number.{% if reg.status != 'registered' %} Cancel with your registration link before the deadline for a full refund.{% endif %}</span>
  </section>
  <p class="small" style="margin:0"><a href="{{ url_for('reg.mine', code=reg.code) }}">My registration</a></p>
 </div>

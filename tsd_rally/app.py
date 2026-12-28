@@ -377,7 +377,8 @@ def register_sheet_routes(app):
     ACTIVITY_GUIDES = (("drive", "Group drive"), ("tsd", "TSD rally"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
                        ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"),
                        ("tsdlive", "TSD, timed live"))
-    MANAGE_GUIDES = (("find", "Find a course"), ("routes", "Your courses"), ("events", "Events"))
+    MANAGE_GUIDES = (("find", "Find a course"), ("routes", "Your courses"), ("events", "Events"),
+                     ("registration", "Registration"))
     TUTORIALS = tuple(k for k, _ in START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES)
 
     def tutorial_menus(guide=None):

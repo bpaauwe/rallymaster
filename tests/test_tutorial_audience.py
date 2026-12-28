@@ -2,7 +2,7 @@
 from test_route_management import make_route, row
 
 
-ALL = ["start", "drive", "tsd", "photo", "qa", "poker", "trail", "markers", "tsdlive", "find", "routes", "events"]
+ALL = ["start", "drive", "tsd", "photo", "qa", "poker", "trail", "markers", "tsdlive", "find", "routes", "events", "registration"]
 
 
 def guides_on(page):
@@ -69,3 +69,13 @@ def test_a_copy_of_a_tutorial_example(app, client):
     assert "Make me a copy of this example" in cy.get("/tutorial/photo").data.decode()
     visitor = client().get("/editor?example=photo")
     assert "tab=signup" in visitor.headers["Location"]
+
+
+def test_registration_guide_pictures_exist(client):
+    import pathlib
+    import re as re_mod
+    page = client().get("/tutorial/registration").data.decode()
+    files = re_mod.findall(r'/static/tutorial/(reg-[a-z-]+\.png)', page)
+    assert len(files) >= 14
+    here = pathlib.Path(__file__).resolve().parent.parent / "tsd_rally" / "static" / "tutorial"
+    assert all((here / f).exists() for f in files), [f for f in files if not (here / f).exists()]

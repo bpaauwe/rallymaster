@@ -9,7 +9,7 @@ headless Chrome (Playwright). Run it again whenever those pages change:
 
 --leaflet DIR   serve Leaflet from DIR (leaflet.js, leaflet.css) instead of unpkg.com
 --flat-tiles    plain grey map tiles instead of OpenStreetMap's (for machines without network access)
---only SET      take one set: markers, trail, area, routes, drive (the group drive: measuring and drive mode),
+--only SET      take one set: markers, trail, area, routes, registration, drive (the group drive: measuring and drive mode),
                 measure (measuring the other route types) or tsdlive (a TSD rally timed by CarRallys)
 
 Writes tsd_rally/static/tutorial/*.png and the "as built" images in docs/design/.
@@ -346,7 +346,7 @@ def main():
     ap.add_argument("--road-map", help="a road map file (mapmiles) for the Mileages from the map pictures; "
                                        "without one they're skipped")
     ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure", "tsdlive", "start",
-                                       "mapmiles"],
+                                       "mapmiles", "registration"],
                     help="take only these pictures")
     args = ap.parse_args()
     tmp = pathlib.Path(tempfile.mkdtemp())
@@ -354,6 +354,10 @@ def main():
     cam = Camera(app, args, tmp)
     if args.only == "mapmiles":
         map_mileages(app, bob, cam, args.road_map)
+        cam.close()
+        return
+    if args.only == "registration":
+        registration(app, bob, cam)
         cam.close()
         return
     if args.only in ("routes", "start"):
@@ -1569,6 +1573,160 @@ def map_mileages(app, bob, cam, road_map):
     with app.app_context():
         db.run("UPDATE routes SET mileages_from_map = ? WHERE id = ?", db.now()[:10], rid)
     cam.shoot(bob, f"/routes/{rid}", [T / "mapmiles-course.png"], clip=".rt-show", served=True)
+
+
+class _StripeStandIn:
+    """Just enough of Stripe for the club Payments page's pictures (no network): an account that's ready."""
+    def __init__(self):
+        self.ready = False
+
+    def __getattr__(self, name):
+        if name in ("v1", "v2", "core", "accounts", "account_sessions"):
+            return self
+        raise AttributeError(name)
+
+    def create(self, params, options=None):
+        if "components" in params:                 # an account session for the embedded form
+            return {"client_secret": "accs_secret_tutorial"}
+        return self.retrieve("acct_tutorial")
+
+    def retrieve(self, acct, params=None):
+        return {"id": acct, "display_name": "Foothills Sports Car Club",
+                "configuration": {"recipient": {"capabilities": {"stripe_balance": {"stripe_transfers": {
+                    "status": "active" if self.ready else "restricted"}}}}},
+                "requirements": {"entries": []}}
+
+
+def registration(app, bob, cam):
+    """Event registration (the Registration tutorial): settings, the Events list, the public page, the form,
+    My registration, releases, the organizers' list, a car, emails, check-in, and the club's Payments page."""
+    import argparse  # noqa: F401
+    import db
+    import payments
+    T = TUTORIAL
+    with app.app_context():
+        for i, n in enumerate(("Novice", "Equipped", "Unlimited")):
+            db.insert("club_classes", club_id=1, name=n, position=i)
+        eid = db.one("SELECT id FROM events WHERE title = 'Autumn Classic TSD'")["id"]
+        db.run("UPDATE events SET status = 'open', event_date = '2027-10-17', checkin_time = '08:00', subtitle = ? "
+               "WHERE id = ?", "92 miles of foothill back roads, with lunch at the Old Mill", eid)
+    club = "/clubs/foothills-sports-car-club"
+    bob.post(f"{club}/waivers", {"name": "Participant release", "kind": "adult", "body": (
+        "# Participant release\n\nI am taking part in **{event}** on {date}, run by {club} on public roads. I will "
+        "obey all traffic laws and drive at my own risk.\n\nI release {club}, its organizers and volunteers from any "
+        "claim arising from the event.\n\n- I hold a valid driver's license and insurance\n"
+        "- Photos taken at the event may be used by the club")})
+    bob.post(f"{club}/waivers", {"name": "Minor release", "kind": "minor", "ask_relationship": "1", "body": (
+        "I am the parent or legal guardian of {child} (age {age}). I agree that {child} may ride in {event} on "
+        "{date}, and I accept the release on their behalf.")})
+    about = ("Our autumn classic: quiet back roads, two transit zones and lunch at the finish. New to rallying? "
+             "There's a novice class and a short talk at check-in.\n\n## What's included\n- Route sheets and general "
+             "instructions\n- Scores on the day, results the same afternoon\n- **Lunch** at the Old Mill (choose your "
+             "meal when you register)\n- A dash plaque for every car")
+    bob.post(f"/events/{eid}/registration", {
+        "waiver_id": "1", "minor_waiver_id": "2", "enabled": "1", "max_people": "4", "minors": "allowed",
+        "adult_phone": "optional", "ask_car": "1", "ask_emergency": "1", "show_before": "1", "notify_organizers": "1",
+        "car_limit": "40", "closes_date": "2027-10-10", "price_entry": "45", "included_people": "2",
+        "price_extra": "10", "price_member_off": "5", "remind_week": "1", "remind_day": "1", "about": about,
+        "meals": "[Lunch at the Old Mill]\nTri-tip sandwich | $18\nGrilled chicken salad | $16\n"
+                 "Vegetarian pasta | $16 | 20\nKids' grilled cheese | $8 | | under 18",
+        "questions": "Is this your first rally? | choice | Yes, first one / A few / Lots | required\n"
+                     "T-shirt size | choice | S / M / L / XL",
+        "codes": "WORKER | entry | 6 | Course workers ride free"})
+    bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(_landscape()), "oldmill.jpg"), "rights": "1"})
+    with app.app_context():
+        slug = db.one("SELECT slug FROM event_registration WHERE event_id = ?", eid)["slug"]
+    people = [
+        {"driver_name": "Jordan Lee", "driver_email": "jordan@example.com", "driver_phone": "(916) 555-0142",
+         "adult_name": "Casey Lee", "adult_email": "casey@example.com", "adult_phone": "", "minors": "yes",
+         "child_name": "Maya", "child_age": "12", "class_id": "1", "car": "Blue 2019 Subaru Outback",
+         "emergency": "Robin Lee (916) 555-0199", "meal_1_driver": "1", "meal_1_adult": "2", "meal_1_child": "4",
+         "q1": "A few", "q2": "M"},
+        {"driver_name": "Alex Rivera", "driver_email": "alex@example.com", "driver_phone": "916 555 0100",
+         "adult_name": "Sam Rivera", "adult_email": "sam@example.com", "adult_phone": "916 555 0101", "minors": "no",
+         "class_id": "3", "car": "Red Miata", "emergency": "", "meal_1_driver": "1", "meal_1_adult": "3", "q1": "Lots"},
+        {"driver_name": "Pat Kim", "driver_email": "pat@example.com", "driver_phone": "916 555 0123",
+         "adult_name": "Lee Patel", "adult_email": "lee@example.com", "adult_phone": "", "minors": "no",
+         "class_id": "2", "car": "White Civic", "emergency": "Jo Kim 916 555 0177", "meal_1_driver": "2",
+         "q1": "Yes, first one"}]
+    team = Client(app)
+    team.post(f"/e/{slug}/register", people[0])
+    for extra in people[1:]:
+        Client(app).post(f"/e/{slug}/register", extra)
+    with app.app_context():
+        code = db.one("SELECT code FROM registrations WHERE id = 1")["code"]
+        code2 = db.one("SELECT code FROM registrations WHERE id = 2")["code"]
+        a = db.one("SELECT id FROM registrants WHERE name = 'Alex Rivera'")["id"]
+        b = db.one("SELECT id FROM registrants WHERE name = 'Sam Rivera'")["id"]
+    Client(app).post(f"/r/{code2}/sign", {f"a{a}_name": "Alex Rivera", f"a{a}_agree": "1",
+                                          f"a{b}_name": "Sam Rivera", f"a{b}_agree": "1"})
+    anon = Client(app)
+
+    def section(name):
+        return f'section:has(h2:has-text("{name}"))'
+
+    print("Registration: settings")
+    cam.shoot(bob, f"/events/{eid}/registration", [T / "reg-setup.png"], height=900, full=False, served=True)
+    cam.shoot(bob, f"/events/{eid}/registration", [T / "reg-setup-prices.png"], clip=section("4. Prices"), served=True)
+    cam.shoot(bob, f"/events/{eid}/registration", [T / "reg-setup-page.png"], clip=section("8. The public page"), served=True)
+    cam.shoot(bob, f"{club}/waivers?w=1", [T / "reg-waivers.png"], height=900, full=False, served=True)
+    print("Registration: what teams see")
+    cam.shoot(anon, "/events", [T / "reg-events.png"], height=760, full=False, served=True)
+    cam.shoot(anon, f"/e/{slug}", [T / "reg-public.png"], served=True)
+
+    def fill(pg):
+        pg.fill('input[name="driver_name"]', "Dana Fox")
+        pg.locator('input[name="adult_name"]').first.fill("Kim Fox")
+        pg.click("text=Yes")
+        pg.locator('input[name="child_name"]').first.fill("Ava")
+        pg.wait_for_timeout(200)
+    cam.shoot(anon, f"/e/{slug}/register", [T / "reg-form.png"], width=390, height=844, full=False, served=True, before=fill)
+    cam.shoot(team, f"/r/{code}?new=1", [T / "reg-mine.png"], width=390, height=844, full=False, served=True)
+    cam.shoot(team, f"/r/{code}/sign?new=1", [T / "reg-sign.png"], width=390, height=844, full=False, served=True)
+    print("Registration: organizers")
+
+    def tick(pg):
+        pg.locator('input[name="id"]').nth(0).check()
+        pg.locator('input[name="id"]').nth(2).check()
+        pg.wait_for_timeout(100)
+    cam.shoot(bob, f"/events/{eid}/registrations", [T / "reg-list.png"], served=True, before=tick)
+    cam.shoot(bob, f"/events/{eid}/registrations/1", [T / "reg-car.png"], height=900, full=False, served=True)
+    cam.shoot(bob, f"/events/{eid}/registrations/email?to=selected&ids=1,3", [T / "reg-email.png"], height=900,
+              full=False, served=True)
+    cam.shoot(bob, f"/checkin/{eid}", [T / "reg-checkin.png"], width=390, height=844, full=False, served=True,
+              before=lambda pg: (pg.wait_for_timeout(800), pg.locator(".ci-car").first.click(), pg.wait_for_timeout(300)))
+    print("Registration: the club's payments")
+    stand_in = _StripeStandIn()
+    payments._fake = stand_in
+    app.config.update(STRIPE_PUBLISHABLE_KEY="pk_test_tutorial")
+    with app.app_context():
+        import agreements
+        body = ("## About this agreement\nThe text of the CarRallys Club Payment Services Agreement goes here, as "
+                "published by the site's admins.")
+        db.insert("agreement_versions", kind=agreements.KIND, version=1, title=agreements.TITLE, body=body,
+                  body_sha256=agreements.sha(body), must_accept=1, published_at=db.now(), published_by_name="Site admin")
+    cam.shoot(bob, f"{club}/payments", [T / "reg-club-agreement.png"], height=760, full=False, served=True,
+              before=lambda pg: pg.check("#agree"))
+    bob.post(f"{club}/payments", {"agree": "1", "version": "1"})
+    stand_in.ready = True
+    bob.get(f"{club}/payments")
+    cam.shoot(bob, f"{club}/payments", [T / "reg-club-payments.png"], height=760, full=False, served=True,
+              before=lambda pg: pg.evaluate("['pay-error', 'pay-banner'].forEach(i => document.getElementById(i).remove())"))
+    payments._fake = None
+
+
+def _landscape():
+    """A stand-in event photo: hills under a pale sky."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (1600, 600), (170, 200, 230))
+    d = ImageDraw.Draw(im)
+    d.polygon([(0, 330), (420, 190), (820, 300), (1220, 160), (1600, 280), (1600, 600), (0, 600)], fill=(112, 140, 96))
+    d.polygon([(0, 470), (500, 360), (1000, 450), (1600, 380), (1600, 600), (0, 600)], fill=(84, 112, 70))
+    d.rectangle((0, 560, 1600, 600), fill=(60, 60, 60))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=88)
+    return buf.getvalue()
+
 
 
 def _portrait():

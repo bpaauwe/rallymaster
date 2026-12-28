@@ -674,6 +674,7 @@ def pay(code):
     import registration
     import regextras
     return render_template("reg_pay.html", e=e, s=s, reg=reg, pay=p, client_secret=secret,
+                           club_name=(club_of_event(e) or {"name": ""})["name"],
                            publishable=_cfg("STRIPE_PUBLISHABLE_KEY"), money=regextras.money,
                            lines=registration._lines_of(e, s, reg)[0] if p["kind"] == "entry" else [],
                            until=registration._pretty_utc(reg["held_until"] or reg["offered_until"]),

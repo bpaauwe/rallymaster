@@ -31,6 +31,7 @@
  ('find', 'search', 'Find a Course', '', 'Search the course library and print a course.'),
  ('routes', 'pencil', 'Your Courses', 'Free', 'Save, change, copy and share your own courses.'),
  ('events', 'calendar', 'Events', 'Premium', 'Put a course on a date: teams, helpers, sharing and stages.'),
+ ('registration', 'clipboard', 'Registration', 'Club', 'Entries before the day: the public page, releases, paying online and check-in.'),
 ] %}
 {% macro deck(items) %}<div class="hw-grid">{% for key, ic, title, plan, what in items %}
  <a class="hw-card" href="{{ url_for('tutorial_guide', guide=key) }}">

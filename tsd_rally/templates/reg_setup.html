@@ -161,7 +161,7 @@
    <button class="cta">Save</button>
    {% if s %}<div class="small" style="border-top:1px solid var(--line);padding-top:10px"><b>Public page</b><br><code style="font-size:13px;word-break:break-all">{{ url }}</code><br>
     <button type="button" class="link small" data-copy="{{ url }}">Copy link</button></div>{% endif %}
-   <span class="small muted">{% if mode == 'rsvp' %}Each RSVP becomes a team, so drive mode and the print list work as now. Fees, meals, waivers and emailing everyone come with club events.{% else %}Each registration becomes one of the event's teams. Fees, meals, the waitlist and emailing teams come next.{% endif %}</span>
+   <span class="small muted">{% if mode == 'rsvp' %}Each RSVP becomes one of the event's teams, so drive mode and the print list follow them. Fees, meals, releases and emailing everyone come with a club's events.{% else %}Each registration becomes one of the event's teams, with its car number. <a href="{{ url_for('tutorial_guide', guide='registration') }}">How registration works</a>{% endif %}</span>
   </section>
  </aside>
 </form>
