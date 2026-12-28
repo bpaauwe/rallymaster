@@ -1,9 +1,9 @@
 """Choosing a plan. Sign-up offers Free, Premium and a Club account (at one of the offered levels); the
 About page offers the same to people already signed in.
 
-The site doesn't take payments yet, so choosing Premium or a Club account leads to the checkout page,
-which says so: the account stays on Free and nothing is charged. When payments arrive, this page is
-where they go, and a paid plan is set here instead of by a site admin.
+Choosing Premium or a Club account leads to the checkout page: Premium monthly or yearly, or a Club account
+(a level, yearly) for a new club, named here. Continue goes to Stripe Checkout (subscriptions.py). Until
+Stripe is set up with prices, the page says plans can't be bought yet and the account stays on Free.
 """
 from flask import Blueprint, g, redirect, render_template, request, url_for
 
@@ -43,5 +43,9 @@ def checkout():
     nxt = auth.safe_next(request.args.get("next")) or url_for("events.dashboard")
     if plan == "free":
         return redirect(nxt)
-    return render_template("checkout.html", plan=plan, level=level, next=nxt,
-                           already=plan == "premium" and plans.is_premium(g.user))
+    import subscriptions
+    return render_template("checkout.html", plan=plan, level=level, next=nxt, on=subscriptions.on(),
+                           already=plan == "premium" and plans.is_premium(g.user),
+                           month=subscriptions.price("premium:month"), year=subscriptions.price("premium:year"),
+                           levels=[(lv, subscriptions.price(f"level:{lv['key']}:year")) for lv in seats.levels(offered=True)],
+                           money=subscriptions.money)

@@ -3,14 +3,39 @@
 {% block main %}
 <section class="card stack" style="gap:14px;padding:28px;max-width:620px;margin:24px auto">
   <p class="tiny muted" style="margin:0;text-transform:uppercase;letter-spacing:.06em;font-weight:700">Checkout</p>
-  <h1 style="margin:0">{% if plan == 'premium' %}Premium{% else %}Club account{% if level %}: {{ level.name }}{% endif %}{% endif %}</h1>
-  <p class="muted" style="margin:0">{% if plan == 'premium' %}{{ premium_price }}{% elif level %}{{ level.price }} · {{ level.admins if level.admins is not none else 'Unlimited' }} administrator and {{ level.organizers if level.organizers is not none else 'unlimited' }} organizer seats{% endif %}</p>
+  <h1 style="margin:0">{% if plan == 'premium' %}Premium{% else %}Club account{% endif %}</h1>
+  {% if already %}
+  <div class="notice" role="status" style="margin:0">Your account already has Premium.{% if g.user.stripe_customer_id %} Change or cancel it with <b>Manage billing</b> on My account.{% endif %}</div>
+  <p class="row" style="margin:4px 0 0"><a class="btn primary" href="{{ url_for('avatar.account') }}">My account</a></p>
+  {% elif not on %}
   <div class="notice" role="status" style="margin:0">
-   <strong>Not available yet.</strong> CarRallys doesn't take payments yet, so {{ 'Premium' if plan == 'premium' else 'a Club account' }} can't be bought here.
-   {% if already %}Your account already has Premium.{% else %}Your account is on Free for now, and nothing has been charged.{% endif %}
+   <strong>Not available yet.</strong> CarRallys doesn't take payments for plans yet, so {{ 'Premium' if plan == 'premium' else 'a Club account' }} can't be bought here. Your account is on Free for now, and nothing has been charged.
   </div>
-  {% if plan == 'club' %}<p class="small" style="margin:0">Until then, a site admin can set up a Club account for your club. Their club admins and organizers get their role's abilities whatever their own plan.</p>
-  {% elif not already %}<p class="small" style="margin:0">On Free you can build and print your own group drives, TSD rallies, photo rallies, Q&amp;A rallies and poker runs, and help at your clubs' events.</p>{% endif %}
+  {% if plan == 'club' %}<p class="small" style="margin:0">Until then, a site admin can set up a Club account for your club.</p>{% endif %}
   <p class="row" style="margin:4px 0 0"><a class="btn primary" href="{{ next }}">Continue</a><a class="btn" href="{{ url_for('about') }}#membership">Compare plans</a></p>
+  {% elif plan == 'premium' %}
+  <p style="margin:0">Everything in Free, plus your own events, live on the teams' phones, and clue trails and course marker rallies.</p>
+  <form method="post" action="{{ url_for('subscriptions.buy') }}" class="stack" style="gap:12px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="plan" value="premium">
+   <fieldset class="stack" style="gap:8px;border:0;padding:0;margin:0"><legend class="small" style="font-weight:600;margin-bottom:4px">Pay</legend>
+    {% if month %}<label class="row" style="gap:8px"><input type="radio" name="period" value="month" checked> <b>{{ money(month.amount_cents) }} a month</b></label>{% endif %}
+    {% if year %}<label class="row" style="gap:8px"><input type="radio" name="period" value="year"{% if not month %} checked{% endif %}> <b>{{ money(year.amount_cents) }} a year</b>{% if month %} <span class="small muted">(saves {{ money(month.amount_cents * 12 - year.amount_cents) }})</span>{% endif %}</label>{% endif %}
+   </fieldset>
+   <div class="row" style="gap:8px"><button class="cta">Continue to payment</button><a class="btn" href="{{ next }}">Not now</a></div>
+  </form>
+  <p class="small muted" style="margin:0">You pay on Stripe's secure page. It renews until you cancel, which you can do any time from My account; Premium then lasts to the end of what you've paid for.</p>
+  {% else %}
+  <p style="margin:0">A Club account is for a club: it runs the club's events, with seats for its administrators and organizers, registration and online payment. Name the club; it's made when the payment goes through, with you as its admin.</p>
+  <form method="post" action="{{ url_for('subscriptions.buy') }}" class="stack" style="gap:12px">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="plan" value="club">
+   <label class="f"><span>The club's name</span><input name="club_name" required maxlength="80" placeholder="Foothills Sports Car Club"></label>
+   <fieldset class="stack" style="gap:8px;border:0;padding:0;margin:0"><legend class="small" style="font-weight:600;margin-bottom:4px">Level, paid yearly</legend>
+    {% for lv, p in levels if p %}<label class="row top" style="gap:8px"><input type="radio" name="level" value="{{ lv.key }}"{% if (level and level.key == lv.key) or (not level and loop.first) %} checked{% endif %} style="margin-top:4px">
+     <span><b>{{ lv.name }}: {{ money(p.amount_cents) }} a year</b><br><span class="small muted">{{ lv.admins if lv.admins is not none else 'Unlimited' }} administrator and {{ lv.organizers if lv.organizers is not none else 'unlimited' }} organizer seats</span></span></label>{% endfor %}
+   </fieldset>
+   <div class="row" style="gap:8px"><button class="cta">Continue to payment</button><a class="btn" href="{{ next }}">Not now</a></div>
+  </form>
+  <p class="small muted" style="margin:0">You pay on Stripe's secure page. It renews yearly until cancelled. Add-on seats and a different level can be chosen on the club's page later. Already in a club that wants a Club account? Ask CarRallys.</p>
+  {% endif %}
 </section>
 {% endblock %}

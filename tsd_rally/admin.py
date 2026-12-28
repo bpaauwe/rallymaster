@@ -121,7 +121,8 @@ def user_action(uid):
         return back
     if action == "plan":                      # Free or Premium (plans.py); payments come later
         if f.get("plan") in plans.PLANS:
-            db.update("users", "id = ?", [uid], plan=f["plan"])
+            # set by hand: a comped plan Stripe never changes (or back to Free)
+            db.update("users", "id = ?", [uid], plan=f["plan"], plan_source="admin" if f["plan"] == "premium" else "")
             flash(f"{u['name']} is now on {plans.PLANS[f['plan']]}.")
         return back
     if action in ("disable", "delete") and myself:
@@ -340,7 +341,8 @@ def club_plan():
     club = db.one("SELECT * FROM clubs WHERE id = ? AND personal_user_id IS NULL", request.form.get("club_id", type=int))
     if club is None or request.form.get("plan") not in plans.CLUB_PLANS:
         abort(404)
-    db.update("clubs", "id = ?", [club["id"]], plan=request.form["plan"])
+    db.update("clubs", "id = ?", [club["id"]], plan=request.form["plan"],
+              plan_source="admin" if request.form["plan"] == "club" else "")
     flash(f"{club['name']}: {plans.CLUB_PLANS[request.form['plan']]}.")
     return redirect(url_for("admin.club_list"))
 

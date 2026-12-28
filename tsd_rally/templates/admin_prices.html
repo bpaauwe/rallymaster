@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Prices - Site admin - CarRallys{% endblock %}
+{% block main %}
+{% include '_admin_head.html' %}
+<section class="card stack" style="gap:12px;margin-top:16px">
+ <h2 style="margin:0">Plan prices</h2>
+ <p class="small muted" style="margin:0">What Premium and each Club account level cost, as Stripe Prices. Choose a price already made in Stripe's Dashboard, or enter an amount to make one there. Stripe never changes a price's amount: a new amount is a new price, for new subscriptions; current subscribers keep theirs until moved in Stripe. {{ counts.premium }} account{{ '' if counts.premium == 1 else 's' }} and {{ counts.clubs }} club{{ '' if counts.clubs == 1 else 's' }} pay through Stripe now.</p>
+ {% if not on %}<p class="notice warn" style="margin:0">Stripe isn't set up on this site (STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY), so prices can't be set.</p>{% endif %}
+ {% if problem %}<p class="notice warn" style="margin:0">{{ problem }}</p>{% endif %}
+ <table class="list small"><thead><tr><th scope="col">Plan</th><th scope="col">Price now</th><th scope="col">Use a price from Stripe</th><th scope="col">Or make one</th></tr></thead><tbody>
+ {% for slot, label, p in rows %}{% set interval = slot.rsplit(':', 1)[1] %}
+  <tr><td><b>{{ label }}</b></td>
+   <td>{% if p %}{{ money(p.amount_cents) }} a {{ p.interval }}<br><span class="tiny muted">{{ p.price_id }}</span>{% else %}<span class="muted">Not set</span>{% endif %}</td>
+   <td>{% if on %}<form method="post" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="slot" value="{{ slot }}"><input type="hidden" name="action" value="use">
+    <select name="price_id" aria-label="A Stripe price for {{ label }}" style="max-width:280px"><option value="">Choose…</option>{% for sp in stripe_prices if sp.recurring and sp.recurring.interval == interval %}<option value="{{ sp.id }}"{% if p and p.price_id == sp.id %} selected{% endif %}>{{ sp.product.name if sp.product is mapping else sp.product }} · {{ money(sp.unit_amount) }} a {{ interval }}{% if sp.nickname %} ({{ sp.nickname }}){% endif %}</option>{% endfor %}</select>
+    <button class="small">Use</button></form>{% endif %}</td>
+   <td>{% if on %}<form method="post" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="slot" value="{{ slot }}"><input type="hidden" name="action" value="create">
+    <input name="amount" inputmode="decimal" placeholder="10.99" style="width:90px" aria-label="Amount for {{ label }}"><button class="small">Make in Stripe</button></form>{% endif %}</td></tr>
+ {% endfor %}
+ </tbody></table>
+ <p class="small muted" style="margin:0">Premium needs a monthly or yearly price before it can be bought; a level with no price isn't offered at checkout. Add-on seats without a price can't be added by clubs.</p>
+</section>
+{% endblock %}

@@ -12,7 +12,7 @@
     <td><form method="post" action="{{ url_for('admin.club_plan') }}" class="row" style="gap:6px;flex-wrap:nowrap"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
      <input type="hidden" name="club_id" value="{{ c.id }}"><select name="plan" aria-label="Plan for {{ c.name }}" style="padding:5px 8px;font-size:14px">
      {% for k, l in CLUB_PLANS.items() %}<option value="{{ k }}"{% if c.plan == k %} selected{% endif %}>{{ 'Club account' if k == 'club' else 'No account' }}</option>{% endfor %}</select>
-     <button class="small">Save</button></form></td>
+     <button class="small">Save</button></form>{% if c.plan_source == 'stripe' %}<span class="tiny muted">Paid through Stripe: saving here takes it over</span>{% endif %}</td>
     <td>{% if c.seats %}<form method="post" action="{{ url_for('admin.club_seats') }}" class="seat-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="club_id" value="{{ c.id }}">
       <select name="level" aria-label="Level for {{ c.name }}">{% for lv in levels %}<option value="{{ lv.key }}"{% if c.level == lv.key %} selected{% endif %}>{{ lv.name }}{% if lv.hidden %} (hidden){% endif %}</option>{% endfor %}</select>

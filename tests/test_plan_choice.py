@@ -34,7 +34,7 @@ def test_paid_plans_go_to_the_unfinished_checkout(app, client):
     c, r = signup(client, "club@example.com", plan="club", level="intermediate")
     assert "plan=club" in r.headers["Location"] and "level=intermediate" in r.headers["Location"]
     page = c.get(r.headers["Location"]).get_data(as_text=True)
-    assert "Club account: Intermediate" in page and "Not available yet" in page
+    assert "Club account" in page and "Not available yet" in page
     # the page needs an account; Free just goes on
     assert client().get("/plans/checkout?plan=premium").status_code == 302
     assert c.get("/plans/checkout?plan=free").status_code == 302

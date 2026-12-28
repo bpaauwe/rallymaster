@@ -642,6 +642,8 @@ def init(app):
         payments.migrate(con)
         import agreements
         agreements.migrate(con)
+        import subscriptions
+        subscriptions.migrate(con)
         con.commit()
         close()
 

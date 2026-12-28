@@ -116,6 +116,22 @@
    <div><h2 style="margin:0">Waivers</h2><span class="small muted">The club's releases, signed by teams when they register for its events.</span></div>
    <div><a class="btn small" href="{{ url_for('waivers.club_list', slug=club.slug) }}">The club's waivers</a></div>
   </section>{% endif %}
+  {% if admin and (club.plan_source == 'stripe' or club_sub) %}<section class="card stack" id="account" style="gap:10px">
+   <div class="row between"><h2 style="margin:0">Club account</h2>{% if club.plan == 'club' %}<span class="badge ok">{{ club_level.name if club_level else 'Paid' }}</span>{% else %}<span class="badge warn">Ended</span>{% endif %}</div>
+   {% if club_sub %}<span class="small muted">{% if club_sub.status == 'past_due' %}<span class="warn-text">The last payment didn't go through: update the card with Manage billing.</span>{% elif club_sub.cancel_at_period_end %}Cancelled: it ends {{ club_sub.period_end[:10] }}.{% elif club_sub.period_end and club.plan == 'club' %}Renews {{ club_sub.period_end[:10] }}.{% endif %}</span>{% endif %}
+   {% if club.plan == 'club' and club.plan_source == 'stripe' %}
+   <form method="post" action="{{ url_for('subscriptions.change_club', slug=club.slug) }}" class="stack" style="gap:10px" onsubmit="return confirm('Change the club\'s account? The difference for the rest of the year is charged (or credited) now.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:end">
+     <label class="f" style="min-width:220px"><span>Level</span><select name="level">{% for lv, p in level_prices if p %}<option value="{{ lv.key }}"{% if lv.key == club.level %} selected{% endif %}>{{ lv.name }} · {{ money(p.amount_cents) }} a year</option>{% endfor %}</select></label>
+     {% if seat_prices.admin %}<label class="f" style="width:150px"><span>Add-on admins</span><input type="number" name="extra_admins" min="0" max="99" value="{{ club.extra_admins }}"></label>{% endif %}
+     {% if seat_prices.organizer %}<label class="f" style="width:150px"><span>Add-on organizers</span><input type="number" name="extra_organizers" min="0" max="99" value="{{ club.extra_organizers }}"></label>{% endif %}
+     <button class="small">Change</button>
+    </div>
+    {% if seat_prices.admin or seat_prices.organizer %}<span class="small muted">Each add-on seat is {{ money((seat_prices.admin or seat_prices.organizer).amount_cents) }} a year.</span>{% endif %}
+   </form>{% endif %}
+   {% if club.stripe_customer_id %}<form method="post" action="{{ url_for('subscriptions.billing') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="club" value="{{ club.slug }}"><button class="small">Manage billing</button> <span class="small muted">The card, invoices, or cancelling, on Stripe's site.</span></form>{% endif %}
+  </section>{% endif %}
   {% if admin and club.plan == 'club' %}<section class="card stack" id="payments" style="gap:8px">
    <div class="row between"><h2 style="margin:0">Payments</h2>{% if club.stripe_ready %}<span class="badge ok">Taking payments</span>{% elif club.stripe_account_id %}<span class="badge warn">Needs information</span>{% endif %}</div>
    <span class="small muted">Take entry fees and meals online when teams register, paid out to the club's bank by Stripe.</span>
