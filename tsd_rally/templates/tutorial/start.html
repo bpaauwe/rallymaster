@@ -60,8 +60,15 @@
   <tr><td><b>Club account</b></td><td>For a club: a number of administrator and organizer seats, set by the club's level. Whoever holds a seat can do everything that role can, including running the club's events live, whatever their own plan. The club keeps its own courses.</td></tr>
  </tbody>
 </table>
-<p>You choose a plan when you join, and can ask to join any clubs you belong to at the same time. CarRallys doesn't take payments yet, so for now every account starts on Free; Premium and Club accounts are set up by CarRallys. <a href="{{ url_for('auth.login', tab='signup') }}">Join</a> to get started. The <a href="{{ url_for('about') }}#membership">About page</a> has the details.</p>
+<p>You choose a plan when you join, and can ask to join any clubs you belong to at the same time. <a href="{{ url_for('auth.login', tab='signup') }}">Join</a> to get started. The <a href="{{ url_for('about') }}#membership">About page</a> has the details and prices.</p>
 {{ shot('start-join.png', 'Joining: choose a plan') }}
+<ul>
+ <li><b>Premium</b> is paid monthly or yearly. Choose it when you join, or later from <b>My account</b> (<b>Get Premium</b>) or the About page. You pay on Stripe's secure page, by card or a wallet such as Apple Pay, and Premium is on as soon as the payment goes through.</li>
+ <li><b>A Club account</b> is paid yearly, at one of the levels. Choose one, name your club, and pay: the club is made when the payment goes through, with you as its admin. A club already on CarRallys that wants a Club account asks CarRallys.</li>
+ <li><b>Manage billing</b> on My account (or, for a club, on the club's page) opens Stripe's billing page: change the card, see invoices and receipts, switch Premium between monthly and yearly, or cancel. A cancelled plan lasts to the end of what's paid for.</li>
+ <li>If a renewal can't be charged, you're emailed, and Stripe tries again over the next couple of weeks; the plan carries on meanwhile. If it still can't be paid, the account goes back to Free (a club's account to none), and your courses and events are all kept.</li>
+</ul>
+{{ shot('start-checkout.png', 'Checkout: Premium monthly or yearly') }}
 
 <h2 id="g6">6. Clubs and events</h2>
 <p>A <b>club</b> shares its courses with its members, even private ones. Club admins add members and give them roles: <b>organizers</b> create the club's events, and <b>helpers</b> lend a hand on the day. The club page lists its members and, for the admins, its seats.</p>

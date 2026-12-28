@@ -14,13 +14,14 @@ Clubs (clubs.plan):
   personal - a member's own events (clubs.personal_user_id), hidden from club lists: on paper on Free.
 Visitors (not signed in) see group drives in the library and print participant sheets; nothing else.
 
-Site admins set plans (admin.py). When the plan columns are first added, existing club admins, organizers
+Paid plans come from Stripe subscriptions (subscriptions.py); site admins can also set plans by hand
+(admin.py). When the plan columns are first added, existing club admins, organizers
 and site admins become Premium and existing clubs become Club accounts, so nobody loses what they do today.
 """
 import db
 
 PLANS = {"free": "Free", "premium": "Premium"}
-PREMIUM_PRICE = "$x.xx a month"                               # PLACEHOLDER until payments
+PREMIUM_PRICE = "Price to be set"                             # until Premium has a Stripe price (subscriptions.py)
 CLUB_PLANS = {"club": "Club account", "none": "No account (courses and members only)"}
 PAPER_KINDS = ("drive", "tsd", "photo", "hunt", "poker")     # Free members build and print these
 PREMIUM_KINDS = ("trail", "markers")                          # live only: Premium members

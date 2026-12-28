@@ -30,11 +30,11 @@
     <label class="pp"><input type="radio" name="plan" value="free"{% if chosen == 'free' %} checked{% endif %}>
      <span><b>Free</b> <span class="muted">$0</span><br><span class="small muted">Build and print your own courses, measure on your phone, join clubs.</span></span></label>
     <label class="pp"><input type="radio" name="plan" value="premium"{% if chosen == 'premium' %} checked{% endif %}>
-     <span><b>Premium</b> <span class="muted">{{ premium_price }}</span><br><span class="small muted">Everything in Free, plus your own events, live on the teams' phones.</span></span></label>
+     <span><b>Premium</b> <span class="muted">{{ premium_words() }}</span><br><span class="small muted">Everything in Free, plus your own events, live on the teams' phones.</span></span></label>
     {% if lvls %}<label class="pp"><input type="radio" name="plan" value="club"{% if chosen == 'club' %} checked{% endif %}>
-     <span><b>Club account</b> <span class="muted">{{ lvls[0].price }}{% if lvls|length > 1 %} and up{% endif %}</span><br><span class="small muted">Administrator and organizer seats for your club's events.</span></span></label>
-    <label class="f pp-level"><span>Club account level</span><select name="level">{% for lv in lvls %}<option value="{{ lv.key }}"{% if form.level == lv.key %} selected{% endif %}>{{ lv.name }}: {{ lv.admins if lv.admins is not none else 'unlimited' }} admins, {{ lv.organizers if lv.organizers is not none else 'unlimited' }} organizers · {{ lv.price }}</option>{% endfor %}</select></label>{% endif %}
-    <span class="tiny muted">CarRallys doesn't take payments yet: a paid plan starts your account on Free. <a href="{{ url_for('about') }}#membership">Compare plans</a></span>
+     <span><b>Club account</b> <span class="muted">{{ club_from_words() }}</span><br><span class="small muted">Administrator and organizer seats for your club's events.</span></span></label>
+    <label class="f pp-level"><span>Club account level</span><select name="level">{% for lv in lvls %}<option value="{{ lv.key }}"{% if form.level == lv.key %} selected{% endif %}>{{ lv.name }}: {{ lv.admins if lv.admins is not none else 'unlimited' }} admins, {{ lv.organizers if lv.organizers is not none else 'unlimited' }} organizers · {{ level_words(lv) }}</option>{% endfor %}</select></label>{% endif %}
+    <span class="tiny muted">{% if plans_on() %}A paid plan is paid on the next page, through Stripe; until then your account is on Free.{% else %}CarRallys doesn't take payments for plans yet: a paid plan starts your account on Free.{% endif %} <a href="{{ url_for('about') }}#membership">Compare plans</a></span>
    </fieldset>
    {% set picked = form.getlist('club') if form.getlist is defined else [] %}{% set all_clubs = signup_clubs() %}
    {% if all_clubs %}<div class="f"><span style="font-weight:600">Clubs <span class="muted" style="font-weight:400">(optional)</span></span>

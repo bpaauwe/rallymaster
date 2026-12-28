@@ -34,14 +34,14 @@ def test_paid_plans_go_to_the_unfinished_checkout(app, client):
     c, r = signup(client, "club@example.com", plan="club", level="intermediate")
     assert "plan=club" in r.headers["Location"] and "level=intermediate" in r.headers["Location"]
     page = c.get(r.headers["Location"]).get_data(as_text=True)
-    assert "Club account: Intermediate" in page and "Not available yet" in page
+    assert "Club account" in page and "Not available yet" in page
     # the page needs an account; Free just goes on
     assert client().get("/plans/checkout?plan=premium").status_code == 302
     assert c.get("/plans/checkout?plan=free").status_code == 302
 
 
 def test_hidden_levels(app, client, make_club, master):
-    master.post("/admin/clubs/levels", {"action": "add", "name": "Special", "admins": "", "organizers": "20", "price": ""})
+    master.post("/admin/clubs/levels", {"action": "add", "name": "Special", "admins": "", "organizers": "20"})
     assert row(app, "SELECT hidden FROM club_levels WHERE key = 'special'")["hidden"] == 1      # Offered left unticked
     master.post("/admin/clubs/levels", {"action": "add", "name": "Chapter", "admins": "2", "organizers": "2",
                                         "price": "$50", "offered": "1"})
@@ -65,7 +65,7 @@ def test_hidden_levels(app, client, make_club, master):
     assert lim["organizer"] == 20 and lim["admin"] is None
     # hiding and showing again
     master.post("/admin/clubs/levels", {"action": "save", "key": "chapter", "name": "Chapter", "admins": "2",
-                                        "organizers": "2", "price": "$50", "sort": "50"})
+                                        "organizers": "2", "sort": "50"})
     assert row(app, "SELECT hidden FROM club_levels WHERE key = 'chapter'")["hidden"] == 1
 
 

@@ -58,14 +58,34 @@ def test_a_seat_brings_the_roles_abilities(app, client, make_club, master):
 def test_levels_are_data(app, client, master):
     page = master.get("/admin/clubs").get_data(as_text=True)
     assert "Club account levels" in page and 'value="Intermediate"' in page
-    master.post("/admin/clubs/levels", {"action": "add", "name": "Chapter", "admins": "2", "organizers": "", "price": "$99 a year",
+    master.post("/admin/clubs/levels", {"action": "add", "name": "Chapter", "admins": "2", "organizers": "",
                                         "offered": "1"})
     lv = row(app, "SELECT * FROM club_levels WHERE key = 'chapter'")
     assert lv["admins"] == 2 and lv["organizers"] is None                          # blank: unlimited
     master.post("/admin/clubs/levels", {"action": "save", "key": "basic", "name": "Basic", "admins": "4", "organizers": "8",
                                         "price": "$150 a year", "sort": "10", "offered": "1"})
     about = client().get("/about").get_data(as_text=True)
-    assert "Chapter" in about and "$150 a year" in about and "Unlimited" in about
+    assert "Chapter" in about and "Unlimited" in about and "Price to be set" in about   # no Stripe price yet
+    assert "Set a price" in master.get("/admin/clubs").get_data(as_text=True)
     master.post("/admin/clubs/levels", {"action": "delete", "key": "chapter"})
     assert row(app, "SELECT 1 AS x FROM club_levels WHERE key = 'chapter'") is None
     assert client().signup("Cy", "cy@example.com").post("/admin/clubs/levels", {"action": "delete", "key": "basic"}).status_code == 404
+
+
+def test_the_old_price_note_is_dropped():
+    """Levels used to carry a price note; prices are Stripe's now, so the column goes, on any SQLite."""
+    import sqlite3
+    import seats
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""CREATE TABLE club_levels (key TEXT PRIMARY KEY, name TEXT NOT NULL, admins INTEGER,
+        organizers INTEGER, price TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0);
+        INSERT INTO club_levels VALUES ('basic', 'Basic', 3, 5, '$xxx a year', 10, 0), ('vip', 'VIP', NULL, NULL, '', 40, 1);
+        CREATE TABLE clubs (id INTEGER PRIMARY KEY, level TEXT NOT NULL DEFAULT 'basic', extra_admins INTEGER NOT NULL DEFAULT 0,
+        extra_organizers INTEGER NOT NULL DEFAULT 0);""")
+    seats.migrate(con)
+    cols = [r["name"] for r in con.execute("PRAGMA table_info(club_levels)")]
+    assert "price" not in cols and cols == ["key", "name", "admins", "organizers", "sort", "hidden"]
+    assert [tuple(r) for r in con.execute("SELECT * FROM club_levels ORDER BY sort")] == [
+        ("basic", "Basic", 3, 5, 10, 0), ("vip", "VIP", None, None, 40, 1)]
+    seats.migrate(con)                                                         # again: nothing to do

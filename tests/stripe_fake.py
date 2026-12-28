@@ -149,3 +149,99 @@ class FakeStripe:
         r = dict(params, transfer=tr, id=new_id("trr"), options=options)
         self.reversals.append(r)
         return r
+
+
+class FakeBilling:
+    """Subscriptions for FakeStripe: prices, Checkout, subscriptions and the billing portal."""
+
+    def billing_init(self):
+        self.prices, self.products, self.sessions, self.subs = {}, {}, {}, {}
+        self.portals = []
+
+    def add_price(self, amount, interval, product=None, nickname=""):
+        pid = new_id("price")
+        product = product or new_id("prod")
+        self.products.setdefault(product, {"id": product, "name": nickname or product})
+        self.prices[pid] = {"id": pid, "unit_amount": amount, "currency": "usd", "active": True, "type": "recurring",
+                            "recurring": {"interval": interval, "interval_count": 1}, "product": product, "nickname": nickname}
+        return pid
+
+    def _v1_prices_list(self, params, options=None):
+        return {"data": [dict(p, product=self.products[p["product"]]) for p in self.prices.values()]}
+
+    def _v1_products_create(self, params, options=None):
+        pid = new_id("prod")
+        self.products[pid] = {"id": pid, "name": params["name"]}
+        return self.products[pid]
+
+    def _v1_prices_create(self, params, options=None):
+        pid = self.add_price(params["unit_amount"], params["recurring"]["interval"], params["product"], params.get("nickname", ""))
+        return self.prices[pid]
+
+    def _v1_checkout_sessions_create(self, params, options=None):
+        sid = new_id("cs_test")
+        self.sessions[sid] = dict(params, id=sid, status="open", subscription=None, customer=params.get("customer"),
+                                  url=f"https://checkout.stripe.com/c/pay/{sid}")
+        return dict(self.sessions[sid])
+
+    def _v1_checkout_sessions_retrieve(self, sid, params=None):
+        return dict(self.sessions[sid])
+
+    def pay_checkout(self, sid, status="active"):
+        """The buyer paid on Stripe's page: a customer and a subscription."""
+        s = self.sessions[sid]
+        cus = s.get("customer") or new_id("cus")
+        sub = new_id("sub")
+        self.subs[sub] = {"id": sub, "object": "subscription", "customer": cus, "status": status,
+                          "metadata": dict(s["subscription_data"]["metadata"]), "cancel_at_period_end": False,
+                          "items": {"data": [{"id": new_id("si"), "price": {"id": li["price"]}, "quantity": li["quantity"],
+                                              "current_period_end": 1900000000} for li in s["line_items"]]}}
+        s.update(status="complete", subscription=sub, customer=cus)
+        return s
+
+    def _v1_subscriptions_retrieve(self, sub, params=None):
+        import copy
+        return copy.deepcopy(self.subs[sub])
+
+    def _v1_subscriptions_update(self, sub, params, options=None):
+        import copy
+        s = self.subs[sub]
+        if "metadata" in params:
+            s["metadata"].update({k: v for k, v in params["metadata"].items()})
+            s["metadata"] = {k: v for k, v in s["metadata"].items() if v != ""}
+        for it in params.get("items", []):
+            if "id" in it:
+                have = next(x for x in s["items"]["data"] if x["id"] == it["id"])
+                if it.get("deleted"):
+                    s["items"]["data"].remove(have)
+                    continue
+                if "price" in it:
+                    have["price"] = {"id": it["price"]}
+                if "quantity" in it:
+                    have["quantity"] = it["quantity"]
+            else:
+                s["items"]["data"].append({"id": new_id("si"), "price": {"id": it["price"]}, "quantity": it.get("quantity", 1),
+                                           "current_period_end": 1900000000})
+        return copy.deepcopy(s)
+
+    def _v1_billing_portal_configurations_create(self, params, options=None):
+        cid = new_id("bpc")
+        self.portals.append(dict(params, id=cid))
+        return {"id": cid}
+
+    def _v1_billing_portal_sessions_create(self, params, options=None):
+        return {"url": f"https://billing.stripe.com/p/session/{params['customer']}"}
+
+
+for _name, _fn in list(vars(FakeBilling).items()):      # FakeStripe gets these too
+    if callable(_fn) and not _name.startswith("__"):
+        setattr(FakeStripe, _name, _fn)
+_old_init = FakeStripe.__init__
+
+
+def _init(self):
+    _old_init(self)
+    self.billing_init()
+
+
+FakeStripe.__init__ = _init

@@ -64,6 +64,7 @@
    {% for k, l in PLANS.items() %}<label><input type="radio" name="plan" value="{{ k }}"{% if (sel.plan or 'free') == k %} checked{% endif %}> {{ l }}
     <span class="muted small">· {{ 'courses and paper events' if k == 'free' else 'events, live phone events, clue trails and course markers' }}</span></label>{% endfor %}
    {% if sel.is_site_admin %}<span class="tiny muted">A site admin can do everything Premium can, whatever this says.</span>{% endif %}
+   {% if sel.plan_source == 'stripe' %}<p class="tiny muted" style="margin:0">Paid through Stripe. Saving here makes it a plan set by hand, which Stripe no longer changes.</p>{% elif sel.plan_source == 'admin' %}<p class="tiny muted" style="margin:0">Set by hand.</p>{% endif %}
    <div><button class="small" name="action" value="plan">Save plan</button></div>
   </form>
   {% endif %}

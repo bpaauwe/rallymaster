@@ -101,7 +101,13 @@ def club(slug):
     n_routes = db.one("SELECT COUNT(*) AS n FROM routes WHERE owner_club_id = ? AND event_id IS NULL", c["id"])["n"]
     import audience
     import registration
+    import subscriptions
     return render_template("club.html", club=c, role=role, admin=admin, club_events=audience.for_club(c["id"]),
+                           club_sub=subscriptions.subscription_of("club", c["id"]) if admin else None,
+                           club_level=seats.level(c["level"]) if admin else None,
+                           level_prices=[(lv, subscriptions.price(f"level:{lv['key']}:year")) for lv in seats.levels(offered=True)],
+                           seat_prices={r: subscriptions.price(f"seat:{r}:year") for r in ("admin", "organizer")},
+                           money=subscriptions.money, day=subscriptions.day,
                            public_events=registration.public_events(club_id=c["id"]), club_region_ids=[r["id"] for r in regions.of_club(c["id"])], seats=seats.summary(c) if admin else None, organizer=perms.is_organizer(g.user, c["id"]),
                            site_admin=perms.is_site_admin(g.user), member_roles=member_roles(g.user),
                            members=members, pending=pending, mine=mine, n_routes=n_routes, ROLES=ROLES,

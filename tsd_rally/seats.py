@@ -7,9 +7,10 @@ seat creates the club's events and its live route types. Leaving the club, or lo
 that away and their own plan applies again (plans.has_seat). Personal clubs and clubs without an
 account have no seats.
 
-The levels are rows in club_levels, so prices and seat counts can change without code: a site admin
-edits them on the admin Clubs page, and sets each club's level and add-ons there until the site takes
-payments. A level's seats of None means unlimited. A hidden level is never offered on the About page or at
+The levels are rows in club_levels, so seat counts can change without code: a site admin edits them on
+the admin Clubs page, and sets each club's level and add-ons there for clubs not paid through Stripe. A
+level's price is its Stripe Price (Site admin › Prices, subscriptions.py). A level's seats of None means
+unlimited. A hidden level is never offered on the About page or at
 sign-up: a site admin puts a club on it by hand, to give it seats without moving it to a dearer level, or
 to let it try something new. The site won't give a seat past the limit: making
 someone an admin or organizer, or adding them with that role, is refused with a message (a club
@@ -28,14 +29,13 @@ CREATE TABLE IF NOT EXISTS club_levels (
     name TEXT NOT NULL,
     admins INTEGER,                         -- seats; NULL: unlimited
     organizers INTEGER,
-    price TEXT NOT NULL DEFAULT '',         -- shown on the About page; a placeholder until payments
     sort INTEGER NOT NULL DEFAULT 0,
     hidden INTEGER NOT NULL DEFAULT 0       -- 1: not offered (About page, sign-up); a site admin moves clubs onto it
 );
 """
-SEED = (("basic", "Basic", 3, 5, "$xxx a year", 10),
-        ("intermediate", "Intermediate", 6, 10, "$xxx + $50 a year", 20),
-        ("top", "Top tier", None, None, "$xxx × 2 a year", 30))
+SEED = (("basic", "Basic", 3, 5, 10),
+        ("intermediate", "Intermediate", 6, 10, 20),
+        ("top", "Top tier", None, None, 30))
 DEFAULT_LEVEL = "basic"
 
 
@@ -43,10 +43,27 @@ def migrate(con):
     new = con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'club_levels'").fetchone() is None
     con.executescript(SCHEMA)
     if new:
-        con.executemany("INSERT INTO club_levels (key, name, admins, organizers, price, sort) VALUES (?, ?, ?, ?, ?, ?)",
-                        SEED)
-    if "hidden" not in {r["name"] for r in con.execute("PRAGMA table_info(club_levels)")}:
+        con.executemany("INSERT INTO club_levels (key, name, admins, organizers, sort) VALUES (?, ?, ?, ?, ?)", SEED)
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(club_levels)")}
+    if "hidden" not in cols:
         con.execute("ALTER TABLE club_levels ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+    if "price" in cols:
+        # the old price note (a placeholder before Stripe Prices): rebuilt without it, which works on any
+        # SQLite (DROP COLUMN needs 3.35)
+        con.executescript("""
+CREATE TABLE club_levels_new (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    admins INTEGER,
+    organizers INTEGER,
+    sort INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO club_levels_new (key, name, admins, organizers, sort, hidden)
+    SELECT key, name, admins, organizers, sort, hidden FROM club_levels;
+DROP TABLE club_levels;
+ALTER TABLE club_levels_new RENAME TO club_levels;
+""")
     have = {r["name"] for r in con.execute("PRAGMA table_info(clubs)")}
     for col, decl in (("level", f"TEXT NOT NULL DEFAULT '{DEFAULT_LEVEL}'"), ("extra_admins", "INTEGER NOT NULL DEFAULT 0"),
                       ("extra_organizers", "INTEGER NOT NULL DEFAULT 0")):

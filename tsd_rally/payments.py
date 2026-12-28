@@ -879,6 +879,10 @@ def handle_thin(note):
 
 def handle_event(ev):
     kind, obj = ev["type"], _at(ev, "data", "object") or {}
+    import subscriptions
+    if kind in subscriptions.EVENTS:           # plan subscriptions (Stripe Billing on CarRallys' own account)
+        subscriptions.handle_event(ev)
+        return
     if kind == "payment_intent.succeeded":
         settle(obj["id"])
     elif kind == "payment_intent.payment_failed":

@@ -222,9 +222,24 @@ def create_app(config=None):
     app.register_blueprint(payments.bp)
     import agreements
     app.register_blueprint(agreements.bp)
+    import subscriptions
+    app.register_blueprint(subscriptions.bp)
     import mapmiles.views
     app.register_blueprint(mapmiles.views.bp)
-    app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE,
+    def _premium_words():
+        return subscriptions.premium_words()
+
+    def _level_words(level):
+        return subscriptions.level_words(level)
+
+    def _club_from_words():
+        return subscriptions.club_from_words()
+
+    def _plans_on():
+        return subscriptions.on()
+
+    app.jinja_env.globals.update(premium_price=_plans.PREMIUM_PRICE, premium_words=_premium_words, level_words=_level_words,
+                                 club_from_words=_club_from_words, plans_on=_plans_on,
                                  offered_levels=lambda: _seats.levels(offered=True), checkout_url=checkout.url,
                                  signup_clubs=lambda: db.all("SELECT * FROM clubs WHERE " + _plans.PUBLIC_CLUBS_SQL +
                                                              " ORDER BY name COLLATE NOCASE"))

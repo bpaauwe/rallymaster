@@ -119,9 +119,10 @@ def user_action(uid):
     if action in ("disable", "delete", "site_role") and master:
         flash("The master account can't be changed here.")
         return back
-    if action == "plan":                      # Free or Premium (plans.py); payments come later
+    if action == "plan":                      # Free or Premium (plans.py), set by hand (paid ones: subscriptions.py)
         if f.get("plan") in plans.PLANS:
-            db.update("users", "id = ?", [uid], plan=f["plan"])
+            # set by hand: a comped plan Stripe never changes (or back to Free)
+            db.update("users", "id = ?", [uid], plan=f["plan"], plan_source="admin" if f["plan"] == "premium" else "")
             flash(f"{u['name']} is now on {plans.PLANS[f['plan']]}.")
         return back
     if action in ("disable", "delete") and myself:
@@ -270,7 +271,7 @@ def club_list():
 @bp.route("/clubs/seats", methods=["POST"])
 @site_admin_required
 def club_seats():
-    """A Club account's level and add-on seats (set here until the site takes payments). Lowering them
+    """A Club account's level and add-on seats, set by hand (a paid club's come from Stripe). Lowering them
     keeps everyone who has a seat; it only stops new ones past the limit."""
     import seats
     f = request.form
@@ -293,7 +294,7 @@ def club_seats():
 @bp.route("/clubs/levels", methods=["POST"])
 @site_admin_required
 def club_levels():
-    """The Club account levels: save (name, seats, price note, order, offered or hidden), add, or delete an
+    """The Club account levels: save (name, seats, order, offered or hidden), add, or delete an
     unused one. Blank seats mean unlimited. A hidden level isn't offered to the public; clubs are put on it
     here."""
     import re as _re
@@ -309,7 +310,7 @@ def club_levels():
         else:
             top = db.one("SELECT COALESCE(MAX(sort), 0) AS s FROM club_levels")["s"]
             db.insert("club_levels", key=key, name=name, admins=seats_of("admins"), organizers=seats_of("organizers"),
-                      price=(f.get("price") or "").strip()[:60], sort=top + 10, hidden=0 if f.get("offered") else 1)
+                      sort=top + 10, hidden=0 if f.get("offered") else 1)
             flash(f"Added the {name} level" + ("." if f.get("offered") else ", hidden: only site admins can put clubs on it."))
     elif action in ("save", "delete"):
         lv = db.one("SELECT * FROM club_levels WHERE key = ?", f.get("key", ""))
@@ -317,7 +318,7 @@ def club_levels():
             abort(404)
         if action == "save":
             db.update("club_levels", "key = ?", [lv["key"]], name=(f.get("name") or lv["name"]).strip()[:40],
-                      admins=seats_of("admins"), organizers=seats_of("organizers"), price=(f.get("price") or "").strip()[:60],
+                      admins=seats_of("admins"), organizers=seats_of("organizers"),
                       sort=f.get("sort", type=int) if (f.get("sort") or "").strip().lstrip("-").isdigit() else lv["sort"],
                       hidden=0 if f.get("offered") else 1)
             flash(f"Saved the {lv['name']} level.")
@@ -340,7 +341,8 @@ def club_plan():
     club = db.one("SELECT * FROM clubs WHERE id = ? AND personal_user_id IS NULL", request.form.get("club_id", type=int))
     if club is None or request.form.get("plan") not in plans.CLUB_PLANS:
         abort(404)
-    db.update("clubs", "id = ?", [club["id"]], plan=request.form["plan"])
+    db.update("clubs", "id = ?", [club["id"]], plan=request.form["plan"],
+              plan_source="admin" if request.form["plan"] == "club" else "")
     flash(f"{club['name']}: {plans.CLUB_PLANS[request.form['plan']]}.")
     return redirect(url_for("admin.club_list"))
 

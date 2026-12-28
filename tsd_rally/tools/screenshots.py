@@ -1477,6 +1477,10 @@ def getting_started(app, bob, cam):
     import db
     T = TUTORIAL
     print("Getting started")
+    _show_prices(app)
+    import payments
+    payments._fake = _StripeStandIn()       # so sign-up and checkout offer the plans (nothing is sent anywhere)
+    app.config.update(STRIPE_PUBLISHABLE_KEY="pk_test_tutorial")
     visitor = Client(app)
     cam.shoot(visitor, "/", [T / "start-home.png"], height=900, full=False)
     cam.shoot(visitor, "/login?tab=signup", [T / "start-join.png"], clip=".card:has(.plan-pick)",
@@ -1486,7 +1490,17 @@ def getting_started(app, bob, cam):
     with app.app_context():
         u = db.one("SELECT id FROM users WHERE email = 'bob@example.com'")
     bob.post("/account/photo", {"file": (io.BytesIO(_jpeg(_portrait())), "me.jpg")}, content_type="multipart/form-data")
+    with app.app_context():                 # Bob pays for Premium yearly, so My account shows Manage billing
+        db.run("UPDATE users SET plan_source = 'stripe', stripe_customer_id = 'cus_tutorial' WHERE id = ?", u["id"])
+        db.insert("subscriptions", stripe_id="sub_tutorial", customer_id="cus_tutorial", owner_kind="user", owner_id=u["id"],
+                  status="active", slots="premium:year", period_end="2027-11-02 17:00:00", created_at=db.now(),
+                  updated_at=db.now())
     cam.shoot(bob, "/account", [T / "start-account.png"], height=760, full=False, served=True)
+    free = Client(app).signup("Dana Fox", "dana@example.com")
+    with app.app_context():
+        db.run("UPDATE users SET plan = 'free', plan_source = '' WHERE email = 'dana@example.com'")
+    cam.shoot(free, "/plans/checkout?plan=premium", [T / "start-checkout.png"], clip="section.card", served=True)
+    payments._fake = None
     with app.app_context():
         slug = db.one("SELECT slug FROM clubs WHERE name = 'Foothills Sports Car Club'")["slug"]
     cam.shoot(bob, f"/clubs/{slug}", [T / "start-club.png"], height=900, full=False, served=True)
@@ -1573,6 +1587,18 @@ def map_mileages(app, bob, cam, road_map):
     with app.app_context():
         db.run("UPDATE routes SET mileages_from_map = ? WHERE id = ?", db.now()[:10], rid)
     cam.shoot(bob, f"/routes/{rid}", [T / "mapmiles-course.png"], clip=".rt-show", served=True)
+
+
+def _show_prices(app):
+    """The plans' prices (Bob's, Dec 28) for the pictures: rows in plan_prices, no Stripe needed to show them."""
+    import db
+    with app.app_context():
+        for slot, cents, interval in (("premium:month", 99, "month"), ("premium:year", 1099, "year"),
+                                      ("level:basic:year", 5000, "year"), ("level:intermediate:year", 7500, "year"),
+                                      ("level:top:year", 15000, "year"), ("seat:admin:year", 500, "year"),
+                                      ("seat:organizer:year", 500, "year")):
+            db.run("INSERT OR REPLACE INTO plan_prices (slot, price_id, product_id, amount_cents, interval, updated_at) "
+                   "VALUES (?, ?, '', ?, ?, ?)", slot, "price_tutorial_" + slot.replace(":", "_"), cents, interval, db.now())
 
 
 class _StripeStandIn:
