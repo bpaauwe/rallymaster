@@ -54,7 +54,7 @@ two terminal windows, one for snapshot events and one for thin events. Stripe no
 one destination:
 
 ```
-stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded,charge.dispute.created,charge.dispute.closed,payout.failed \
+stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded,charge.dispute.created,charge.dispute.closed,payout.failed,checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed \
   --forward-to https://car-rallys.com/stripe/webhook --forward-connect-to https://car-rallys.com/stripe/webhook
 
 stripe listen --all-thin --forward-to https://car-rallys.com/stripe/webhook/thin
@@ -117,6 +117,25 @@ Use an open club event with an entry price.
      `losing_evidence`). Then `charge.dispute.closed [200]` arrives. The transfer to the club is reversed,
      and the club admins are emailed that the dispute was lost.
    - (With `winning_evidence` the dispute is won and nothing is taken from the club.)
+
+## 6b. Plan subscriptions
+
+1. **Prices:** Site admin › **Prices**. For Premium monthly and yearly, choose your two Premium prices from the
+   list and press **Use**. For each club level and the two add-on seats, enter the amount and press **Make in
+   Stripe**: Basic 50, Intermediate 75, Top tier 150, each seat 5.
+2. **Premium:** sign in as a Free account, go to About › Premium (or My account › Get Premium), choose monthly,
+   and pay with **4242 4242 4242 4242** on Stripe's page.
+   - **Check:** back on My account it says Premium, $0.99 a month, renews… The listener shows
+     `checkout.session.completed`, `customer.subscription.created` and `invoice.paid`, each `[200]`.
+   - **Manage billing** opens Stripe's portal: switch to yearly, then cancel. My account says "ends …".
+3. **A club:** About › Club account, choose a level, name a new club, and pay.
+   - **Check:** you land on the new club's page as its admin, with a **Club account** card. Change the level
+     and add a seat there; Stripe's invoice for the difference shows in Manage billing.
+4. **A failed renewal:** in the Dashboard, open the Premium subscription's customer and replace the card with
+   **4000 0000 0000 0341** (attaches, then declines), then use a **test clock** to move time past the renewal
+   (Billing › Subscriptions › the subscription › Advance time is only for subscriptions made on a test clock;
+   simplest is to make a customer on a test clock in the Dashboard and subscribe it there). The listener shows
+   `invoice.payment_failed`; the account stays Premium and is emailed. When Stripe gives up, Premium ends.
 
 ## 7. Other things worth a look
 
