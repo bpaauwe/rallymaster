@@ -119,7 +119,7 @@ def user_action(uid):
     if action in ("disable", "delete", "site_role") and master:
         flash("The master account can't be changed here.")
         return back
-    if action == "plan":                      # Free or Premium (plans.py); payments come later
+    if action == "plan":                      # Free or Premium (plans.py), set by hand (paid ones: subscriptions.py)
         if f.get("plan") in plans.PLANS:
             # set by hand: a comped plan Stripe never changes (or back to Free)
             db.update("users", "id = ?", [uid], plan=f["plan"], plan_source="admin" if f["plan"] == "premium" else "")
@@ -271,7 +271,7 @@ def club_list():
 @bp.route("/clubs/seats", methods=["POST"])
 @site_admin_required
 def club_seats():
-    """A Club account's level and add-on seats (set here until the site takes payments). Lowering them
+    """A Club account's level and add-on seats, set by hand (a paid club's come from Stripe). Lowering them
     keeps everyone who has a seat; it only stops new ones past the limit."""
     import seats
     f = request.form

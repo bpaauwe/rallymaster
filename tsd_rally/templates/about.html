@@ -28,7 +28,7 @@
     {% else %}<a class="btn small primary" href="{{ checkout_url('premium') }}">Get Premium</a>{% endif %}</p></div>
    <div><h3>Club account</h3><p class="small muted">{{ club_from_words() }}</p><ul class="small">
     <li>Administrator and organizer seats: whoever holds one can do everything that role can, whatever their own plan</li>
-    <li>Club courses and club events</li><li>Coming later: event registration and payments, schedules, club branding</li></ul>
+    <li>Club courses and club events</li><li>Event registration: a public page, releases, check-in, and online payment</li><li>Coming later: schedules, club branding</li></ul>
     {% if club_levels %}<p class="plan-go"><a class="btn small" href="{{ checkout_url('club', club_levels[0].key) if g.user else url_for('auth.login', tab='signup', plan='club') }}">Get a Club account</a></p>{% endif %}</div>
   </div>
   {% if club_levels %}<h3 style="margin:22px 0 8px">Club account levels</h3>
