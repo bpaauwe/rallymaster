@@ -64,6 +64,8 @@ With `stripe listen` forwarding every event (39, each answered 200):
 - Stripe Checkout also offers Cash App Pay, Klarna, Amazon Pay and bank debits with the Dashboard's current
   settings: bank debits take days, during which the plan isn't on yet.
 
+All of this is in 1.8.0.
+
 ## Still to do
 
 - Going live: as for event payments (see `event-registration.md`, Still to do), plus live prices and portal

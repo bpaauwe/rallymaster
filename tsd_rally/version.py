@@ -52,5 +52,14 @@ that works offline; online payment through Stripe Connect (sandbox keys only for
 account set up on its Payments page after accepting the Club Payment Services Agreement (kept as
 permanent evidence), a 20-minute hold while paying, refunds, disputes and CarRallys' fee; and the
 Registration tutorial.
+1.8.0 adds paid plans through Stripe Billing (sandbox keys only for now): Premium monthly or yearly and
+Club accounts yearly, bought on Stripe's Checkout page from sign-up, About or My account; a Club account
+for a new club, made on payment with the buyer as admin; a paid club's level and add-on seats changed
+on its page, with the difference charged; Manage billing (Stripe's billing portal) to change the card,
+see invoices, switch Premium between monthly and yearly, or cancel at the end of what's paid for;
+emails for failed renewals, with the plan kept while Stripe retries and Free after that; plans set by a
+site admin left alone by Stripe; a Prices page for site admins, choosing or creating each plan's Stripe
+price, which About, sign-up and the club levels show (the old price note on levels is gone); and the
+Getting started and Events tutorials updated for it.
 """
-VERSION = "1.7.0"
+VERSION = "1.8.0"
