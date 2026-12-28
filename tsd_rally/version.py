@@ -42,5 +42,15 @@ measured. The road map is built on a computer with flask road-map and uploaded (
 the line after it is measured again, with the lines after that shifted by the difference.
 1.6.2 runs each map run in a child process (no more "Incomplete response" from the host's memory limit),
 shows a spinner while the map is followed, and keeps lines placed or moved earlier where they were put.
+1.7.0 adds event registration: a public page for each event (its photo, formatted About, organizers and
+a contact form, check-in time, how it runs) and an Events list to find them; registering a car without
+an account (people, children, class, car, meals, questions, prices with early, late, member and code
+discounts), My registration to change or cancel, a car limit with a waitlist and offered spots, and
+RSVPs for Premium members' own events; the club's releases, signed online with every version kept and
+PDFs; the organizers' list, a page per car, emails with fill-ins, and reminders; check-in on a phone
+that works offline; online payment through Stripe Connect (sandbox keys only for now): the club's
+account set up on its Payments page after accepting the Club Payment Services Agreement (kept as
+permanent evidence), a 20-minute hold while paying, refunds, disputes and CarRallys' fee; and the
+Registration tutorial.
 """
-VERSION = "1.6.2"
+VERSION = "1.7.0"

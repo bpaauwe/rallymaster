@@ -466,7 +466,23 @@ sandbox keys are accepted for now.
 5. **Online payment:** Stripe Connect (embedded onboarding, Payment Element, destination charges), the fee,
    refunds, disputes and cancelling. Built (above); the plan subscriptions of phase 0 are still to do.
 6. **Check-in on a phone**, offline.
-7. **Tutorial and screenshots.**
+7. **Tutorial and screenshots.** Built (Dec 28): the Registration guide in How it Works; pictures from
+   `screenshots.py --only registration`.
+
+All of phases 1 to 7 are in 1.7.0.
+
+## Still to do
+
+- **Going live with payments** (later, when Bob decides): live Stripe keys; permanent webhook
+  endpoints in the Dashboard (Developers › Webhooks, API version `2026-12-16.endive`: snapshot events for
+  this account and connected accounts at `/stripe/webhook`, thin events at `/stripe/webhook/thin`) in place
+  of `stripe listen`; change `payments.key_ok`, which refuses live keys on purpose; clear test clubs'
+  sandbox accounts (`UPDATE clubs SET stripe_account_id = NULL, stripe_ready = 0, stripe_needs = ''`);
+  check the Dashboard's payment methods (cards and wallets only) in live mode too.
+- **Plan subscriptions** (phase 0): Premium and club plans billed through Stripe, in the same sandbox. Next,
+  once registration is merged.
+- From the suggestions below, not built yet: **calendar files**, and **deleting contact details** after
+  the event (data stays with the event for now).
 
 ## Open questions
 
