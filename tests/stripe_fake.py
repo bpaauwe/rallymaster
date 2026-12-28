@@ -86,6 +86,9 @@ class FakeStripe:
     def _v2_core_accounts_retrieve(self, acct, params=None):
         return self.account(acct)
 
+    def _v1_accounts_login_links_create(self, acct, params=None, options=None):
+        return {"url": f"https://connect.stripe.com/express/{acct}/login_x"}
+
     def _v1_account_sessions_create(self, params, options=None):
         return {"client_secret": "accs_secret_" + params["account"]}
 

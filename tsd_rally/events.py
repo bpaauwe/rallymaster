@@ -6,6 +6,7 @@ never public. The print list is in event_documents, one row per kind, printed in
 """
 import io
 import json
+import re
 from datetime import date, timedelta
 
 from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
@@ -310,6 +311,14 @@ def _clean_date(s):
         return date.fromisoformat((s or "").strip()).isoformat()
     except ValueError:
         return None
+
+
+def _clean_checkin(s):
+    """'HH:MM' from the form's time box, or '' (not said)."""
+    m = re.match(r"^\s*(\d{1,2}):(\d{2})", s or "")
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return ""
+    return f"{int(m.group(1)):02d}:{m.group(2)}"
 
 
 def _clean_time(s):
@@ -644,6 +653,7 @@ def details(eid):
         source = "none"
     values = dict(title=f.get("title", "").strip() or e["title"], subtitle=f.get("subtitle", "").strip(),
                   event_date=_clean_date(f.get("event_date")), start_time=_clean_time(f.get("start_time")),
+                  checkin_time=_clean_checkin(f.get("checkin_time")) if "checkin_time" in f else e["checkin_time"],
                   time_resolution="decimal" if f.get("time_resolution") == "decimal" else "second",
                   logo_source=source, logo=logo, updated_at=db.now())
     if "units" in f:

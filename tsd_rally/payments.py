@@ -415,6 +415,24 @@ def club_status(slug):
     return jsonify(ready=d["status"] == "active", needs=d["needs"], from_club=d["from_club"], checking=d["checking"])
 
 
+@bp.route("/clubs/<slug>/payments/dashboard", methods=["POST"])
+@auth.login_required
+def club_dashboard(slug):
+    """Into the club's Stripe Express dashboard (payouts, balances, the bank account): a one-time sign-in
+    link, made on the click (they last a few minutes and work once)."""
+    club = db.one("SELECT * FROM clubs WHERE slug = ?", slug)
+    if club is None or not perms.is_club_admin(g.user, club["id"]):
+        abort(403)
+    if not club["stripe_account_id"] or not enabled():
+        abort(404)
+    try:
+        link = _d(_call("create login link", client().v1.accounts.login_links.create, club["stripe_account_id"]))
+    except PaymentError as err:
+        flash(f"Stripe's dashboard couldn't be opened: {err}")
+        return redirect(url_for("payments.club_page", slug=slug))
+    return redirect(link["url"])
+
+
 @bp.route("/clubs/<slug>/payments/session", methods=["POST"])
 @auth.login_required
 def club_session(slug):

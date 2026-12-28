@@ -54,6 +54,11 @@
    {% if club.stripe_ready %}
    <p style="margin:0">The club is set up: teams can pay online for its events, and Stripe pays the money out to the club's bank account. Nothing needs doing here unless the club's details or bank change.</p>
    {% if details and details.name %}<dl class="facts" style="margin:0"><dt>With Stripe as</dt><dd>{{ details.name }}</dd></dl>{% endif %}
+   <form method="post" action="{{ url_for('payments.club_dashboard', slug=club.slug) }}" target="_blank" class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="small">Open Stripe's dashboard</button>
+    <span class="small muted">Payouts to the bank, the balance, and each payment, on Stripe's site (opens in a new tab).</span>
+   </form>
    {% elif checking %}<p style="margin:0">The details are in. Stripe usually takes a few minutes to check them{% if details and details.checking %} ({{ details.checking|join(', ') }}){% endif %}; this page changes to <b>Taking payments</b> by itself when it's done, and nothing more is needed unless Stripe asks. Events take money at check-in until then.</p>
    {% elif club.stripe_needs %}<p style="margin:0">Stripe needs some more information before the club can take payments{% if details and details.from_club %}: <b>{{ details.from_club|join(', ') }}</b>{% endif %}. Events take money at check-in until then.</p>{% endif %}
    {% set folded = club.stripe_ready or checking %}

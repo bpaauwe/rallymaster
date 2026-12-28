@@ -489,3 +489,16 @@ def test_while_stripe_checks_the_page_waits_instead_of_showing_the_form(app, cli
     other = client()
     other.signup("Eve", "eve@example.com")
     assert other.get("/clubs/gold-country-rc/payments/status").status_code == 403
+
+
+def test_club_admins_open_stripes_dashboard(app, client, club_event, fake):
+    bob, eid = club_event
+    club = ready_club(app, bob, fake)
+    assert "Open Stripe's dashboard" in bob.get("/clubs/gold-country-rc/payments").get_data(as_text=True)
+    r = bob.post("/clubs/gold-country-rc/payments/dashboard")
+    assert r.status_code == 302 and r.headers["Location"] == f"https://connect.stripe.com/express/{club['stripe_account_id']}/login_x"
+    (acct, *_), = fake.called("v1.accounts.login_links.create")
+    assert acct == club["stripe_account_id"]
+    other = client()
+    other.signup("Eve", "eve@example.com")
+    assert other.post("/clubs/gold-country-rc/payments/dashboard").status_code == 403

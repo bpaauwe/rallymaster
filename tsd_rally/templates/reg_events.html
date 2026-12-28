@@ -19,6 +19,7 @@
   <div class="ev-body">
    <span class="small muted" style="font-weight:600">{{ x.date or 'Date to be announced' }}</span>
    <h2>{{ x.e.title }}</h2>
+   {% if x.badge %}<span class="badge plain" style="align-self:flex-start">{{ x.badge }}</span>{% endif %}
    {% if x.e.subtitle %}<span class="small">{{ x.e.subtitle }}</span>{% endif %}
    <span class="small muted">{{ x.club.name if x.club else x.host }}{% if x.route.start_address %} · {{ x.route.start_address }}{% endif %}</span>
    <span class="small" style="margin-top:auto;padding-top:6px"><span class="ev-dot{{ ' open' if x.st == 'open' else '' }}" aria-hidden="true"></span>

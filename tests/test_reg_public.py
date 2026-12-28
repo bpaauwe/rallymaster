@@ -125,3 +125,25 @@ def test_organizers_are_told_why_visitors_cant_see_the_page(app, client, club_ev
     # hidden until it opens
     page = setup(bob, eid, opens_date="2031-01-01", show_before="").get_data(as_text=True)
     assert "until registration opens" in page
+
+
+def test_checkin_time_and_timing_badge(app, client, club_event):
+    bob, eid = club_event
+    with app.app_context():
+        import db
+        e = db.one("SELECT * FROM events WHERE id = ?", eid)
+    r = bob.post(f"/events/{eid}/details", {"title": e["title"], "event_date": "2030-05-04", "start_time": "09:00:00",
+                                        "checkin_time": "08:00"})
+    assert row(app, "SELECT checkin_time FROM events WHERE id = ?", eid)["checkin_time"] == "08:00"
+    setup(bob, eid)
+    slug = slug_of(app, eid)
+    page = client().get(f"/e/{slug}").get_data(as_text=True)
+    assert "Check-in 8:00 am · first car out 9:01 am" in page
+    assert "Timed with Richta" in page                                          # a TSD rally not timed by the app
+    client().post(f"/e/{slug}/register", entry())
+    mail = next(m for m in app.extensions["outbox"] if m["to"] == "jordan@example.com")
+    assert "check-in 8:00 am, first car out 9:01 am" in mail["body"]
+    with app.app_context():
+        import registration
+        assert [registration.clock12(t) for t in ("00:15", "12:00", "13:05:00", "", "x")] == [
+            "12:15 am", "12:00 pm", "1:05 pm", "", ""]

@@ -101,6 +101,9 @@ CREATE TABLE IF NOT EXISTS registrants (
 );
 CREATE INDEX IF NOT EXISTS ix_registrants_reg ON registrants(registration_id);
 """)
+    if "checkin_time" not in {r[1] for r in con.execute("PRAGMA table_info(events)")}:
+        # when check-in opens on the day, 'HH:MM' (blank: not said); shown on the public page and in emails
+        con.execute("ALTER TABLE events ADD COLUMN checkin_time TEXT NOT NULL DEFAULT ''")
     if "photo" not in {r[1] for r in con.execute("PRAGMA table_info(event_registration)")}:
         # the public page's photo (routephoto.py's files); none: the course's photo when the course is public
         con.execute("ALTER TABLE event_registration ADD COLUMN photo TEXT")
@@ -769,7 +772,7 @@ def public_events(club_id=None, q="", kind="", limit=200):
         out.append({"e": e, "s": s, "st": st, "route": route, "club": None if host else club, "host": host,
                     "photo": event_photo(s, route, small=True), "date": sheet.pretty_date(e["event_date"] or ""),
                     "left": (s["car_limit"] - cars_taken(e["id"])) if s["car_limit"] and st == "open" else None,
-                    "mode": mode_for(e)})
+                    "mode": mode_for(e), "badge": timing_badge(e, route)})
         if len(out) >= limit:
             break
     return out
@@ -869,11 +872,63 @@ def public(slug):
                            photo=event_photo(s, route), about=about_html(s["about"] or e["announcement"] or ""),
                            organizers=organizer_names(e), host=_host_name(club), drive=_drive_words(route),
                            hidden=hidden_reason(e, s) if perms.can_edit_event(e, g.user) else None,
+                           checkin=clock12(e["checkin_time"]), first_out=first_car_out(e, route),
+                           badge=timing_badge(e, route),
                            n=cars_taken(e["id"]), route=route, club=None if club["personal_user_id"] else club,
                            kind_label=route_kinds.label(route["kind"]), pretty_date=sheet.pretty_date(e["event_date"] or ""),
                            logo=events.event_logo(e, club), classes=offered_classes(e, s), when=pretty_when,
                            organizer=perms.can_edit_event(e, g.user), prices=_price_list(e, s),
                            can_join=can_join(e, s), waiting=len(waitlist(e["id"])))
+
+
+def clock12(t):
+    """'08:00' or '08:00:00' as '8:00 am' ('' for blank or unreadable)."""
+    m = re.match(r"^(\d{1,2}):(\d{2})", t or "")
+    if not m:
+        return ""
+    h, mi = int(m.group(1)), int(m.group(2))
+    return f"{(h % 12) or 12}:{mi:02d} {'am' if h < 12 else 'pm'}"
+
+
+def first_car_out(e, route):
+    """A TSD rally's first car leaves a minute after car zero."""
+    if route is None or route["kind"] != "tsd" or not e["start_time"]:
+        return ""
+    m = re.match(r"^(\d{1,2}):(\d{2})", e["start_time"])
+    if not m:
+        return ""
+    mins = int(m.group(1)) * 60 + int(m.group(2)) + 1
+    return clock12(f"{mins // 60 % 24:02d}:{mins % 60:02d}")
+
+
+def times_text(e, route=None):
+    """'check-in 8:00 am, first car out 9:01 am' ('' when neither is known)."""
+    parts = [f"check-in {clock12(e['checkin_time'])}"] if e["checkin_time"] else []
+    out = first_car_out(e, route)
+    if out:
+        parts.append(f"first car out {out}")
+    return ", ".join(parts)
+
+
+def when_text(e, route=None):
+    """'Sun, Mar 14, 2027; check-in 8:00 am, first car out 9:01 am' for emails."""
+    import sheet
+    day = sheet.pretty_date(e["event_date"]) if e["event_date"] else "date to be announced"
+    times = times_text(e, route)
+    return f"{day}; {times}" if times else day
+
+
+def timing_badge(e, route):
+    """How the event runs, for the public page and the Events list: None for a paper event."""
+    import live
+    import tsd_live
+    if route is None or live.is_paper(e):
+        return None
+    if route["kind"] == "tsd":
+        return "Timed by CarRallys on your phone" if tsd_live.timing(e) == "app" else "Timed with Richta"
+    if live.event_is_live(e, route["kind"]):
+        return "Runs on your phone"
+    return None
 
 
 def event_photo(s, route, small=False):
@@ -1273,7 +1328,7 @@ def send_confirmation(e, s, reg, changed=False, organizers=True):
     driver = next(p for p in people if p["role"] == "driver")
     link = public_url(url_for("reg.mine", code=reg["code"]))
     word = "RSVP" if reg["kind"] == "rsvp" else "registration"
-    date = e["event_date"] or "date to be announced"
+    date = when_text(e, _route_of(e))
     waiting = reg["status"] == "waitlist"
     place = next((i + 1 for i, r in enumerate(waitlist(e["id"])) if r["id"] == reg["id"]), None) if waiting else None
     lines, total = _lines_of(e, s, reg)

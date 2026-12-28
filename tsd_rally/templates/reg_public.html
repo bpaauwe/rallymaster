@@ -12,14 +12,14 @@
   {% elif organizer %}<div class="ev-photo ev-photo-empty"><span>No photo yet. <a href="{{ url_for('reg.setup', eid=e.id) }}#photo">Add one in the settings</a>; a public course's photo shows here by itself.</span></div>{% endif %}
   <div class="row between top">
    <div class="stack" style="gap:8px">
-    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge tsd">{{ kind_label }}</span>{% if e.status == 'cancelled' %}<span class="badge danger">Cancelled</span>{% endif %}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge tsd">{{ kind_label }}</span>{% if badge %}<span class="badge plain">{{ badge }}</span>{% endif %}{% if e.status == 'cancelled' %}<span class="badge danger">Cancelled</span>{% endif %}</div>
     <h1 style="margin:0">{{ e.title }}</h1>
     {% if e.subtitle %}<span style="font-size:18px" class="muted">{{ e.subtitle }}</span>{% endif %}
    </div>
    {% if logo %}<img src="{{ logo }}" alt="" style="max-width:160px;max-height:90px">{% endif %}
   </div>
   <div class="grid3">
-   <div class="card" style="padding:14px 16px"><div class="small muted" style="font-weight:600">When</div><b>{{ pretty_date or 'Date to be announced' }}</b>{% if route.kind == 'tsd' and e.start_time %}<div class="small">First car out {{ e.start_time[:5] }}</div>{% endif %}</div>
+   <div class="card" style="padding:14px 16px"><div class="small muted" style="font-weight:600">When</div><b>{{ pretty_date or 'Date to be announced' }}</b>{% if checkin or first_out %}<div class="small">{% if checkin %}Check-in {{ checkin }}{% endif %}{% if checkin and first_out %} · {% endif %}{% if first_out %}first car out {{ first_out }}{% endif %}</div>{% endif %}</div>
    {% if route.start_address %}<div class="card" style="padding:14px 16px"><div class="small muted" style="font-weight:600">Start</div><b>{{ route.start_address }}</b><div class="small"><a href="https://www.openstreetmap.org/search?query={{ route.start_address|urlencode }}" rel="noopener">Map and directions</a></div></div>{% endif %}
    {% if route.end_address or drive %}<div class="card" style="padding:14px 16px"><div class="small muted" style="font-weight:600">Finish</div>{% if route.end_address %}<b>{{ route.end_address }}</b>{% endif %}{% if drive %}<div class="small">{{ drive }}</div>{% endif %}</div>{% endif %}
   </div>

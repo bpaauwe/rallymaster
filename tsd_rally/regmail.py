@@ -265,7 +265,11 @@ def send_reminders(today=None):
             left = [x for x in waivers.needed(reg, s) if not x["signature"]]
             link = registration.public_url(url_for("reg.mine", code=reg["code"]))
             when = "tomorrow" if which == "day" else f"on {sheet.pretty_date(e['event_date'])}"
-            body = (f"Hi {d['name'].split()[0]},\n\n{e['title']} is {when}. You're car {reg['car_no']}.\n\n"
+            import registration
+            import events as events_mod
+            times = registration.times_text(e, events_mod.route_for_version(e["route_version_id"]))
+            body = (f"Hi {d['name'].split()[0]},\n\n{e['title']} is {when}"
+                    + (f" ({times})" if times else "") + f". You're car {reg['car_no']}.\n\n"
                     + (s["confirm_note"] + "\n\n" if s["confirm_note"] else "")
                     + (filled("Releases still to sign: {unsigned releases}. Sign here: ", e, reg, d, s)
                        + registration.public_url(url_for("waivers.sign_car", code=reg["code"])) + "\n\n" if left else "")
