@@ -1,0 +1,39 @@
+# Measure on a phone: changes on the road (1.9.0)
+
+Measure mode (`static/measure.js`, `templates/measure.html`, `measuring.py`, `drive_positions.measure`) was a
+straight walk: Here at each instruction in order, Skip, Undo. Bob's list (Dec 28, 2026) of what happens on a
+real measuring drive, and what each became:
+
+| Need | On the phone | Saved as |
+|---|---|---|
+| Not in order, not all at once | **Go to an instruction…** (More): the next Here there sets the meter to its mileage, measured on this drive or typed; *Keep the trip meter running* passes over a few instead. Start at is still on the first screen, and the phone keeps everything until saved | only the lines tapped change |
+| A break, or looking for another road | **Pause** / **Resume**: the meter stops counting; Resume more than 150 m from where it paused asks first | nothing extra: the paused miles never count, and the drive's line skips them |
+| Checkpoints found on the road | **Add a checkpoint here** (TSD): position and mileage taken as the form opens, an optional note for the rally master | `5.123 \| Checkpoint \| \| \| \| CP - by the red gate \| lat,lon` before the instruction shown; numbered with the rest |
+| Photo spots and the like found on the road | **Add a photo spot / card stop / question / marker here** | a new `route_stops` row, the next free key (P4), its mileage as its place (or `@LABEL +off` from the line before it after a restart, labelling that line) |
+| A new instruction, like a speed change | **Add an instruction here**, with a speed on a TSD rally | `1.402 \| CAS 25 at the school zone \| 25` |
+| An instruction that isn't there | **Delete** the instruction shown (not one a stop is placed from) | the line is dropped |
+| A speed too fast or too slow | **Change the speed** (TSD): the speed in effect, changed on the line that set it (in its timed leg) | that line's speed field |
+| Odometer to 0 | **Reset the trip meter to 0**: the instructions after get mileages from there | group drives and live-event courses: a `[ROUTE]` line before the next line, a new section; TSD: just the mileages (it only restarts at out points, so the save reports the drop) |
+
+## How it works
+
+- The phone's state is a log (`st.log`): tap, skip, add, del, speed, reset, jump. Each entry keeps the cursor as
+  it was before it (`snap`: the next item's key, the meter's offset, whether the next Here anchors, whether a
+  restart or reset came before, whether a section is due), so **Undo** takes back the last entry, whatever it
+  was. Lines added on the road join the walk (`walkNow`) before the item that was next. Stored as `measure4:`
+  in localStorage (a drive in progress under 1.8 isn't carried over).
+- Pause keeps the trip meter running underneath (so its readings stay sane) and subtracts what it counted:
+  driven = meters − paused meters.
+- The save adds `adds`, `deletes`, `speeds` and `sections` to the old taps. `drive_positions._road_changes`
+  checks them against the version's own lines (unknown lines, checkpoints on a non-TSD course, a stop kind
+  the course doesn't have and blank instructions are dropped), and `measuring.edit_body` writes the text by
+  the version's line numbers: speeds and labels in place, then lines out, `[ROUTE]` lines and added lines in.
+  The version note lists it all: "Measured on a phone: 3 lines, 1 instruction added, 1 checkpoint added and
+  1 line deleted".
+- Tests: `tests/test_measuring_road.py`; the phone was driven in headless Chrome (simulated GPS) on a TSD
+  course and a photo rally.
+
+## Tutorial
+
+**Measure on a phone** (`templates/tutorial/measure.html`, under Managing Courses & Events), with pictures from
+`tools/screenshots.py --only measure`. The group drive, TSD and live-event guides link to it.

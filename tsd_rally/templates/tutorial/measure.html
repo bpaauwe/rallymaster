@@ -1,0 +1,83 @@
+{% extends 'tutorial/_base.html' %}
+{% block title %}Measure on a phone tutorial{% endblock %}
+{% block body %}
+{% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
+<h1>Measure on a phone: drive the course, and fix it as you go</h1>
+<p>A measuring drive with your phone gives every instruction its mileage, to 1/1000 mile, and saves where things are: checkpoints and out points for a TSD rally, photo spots, card stops, questions and markers for a live event, and every instruction for a group drive's drive mode. It works for every kind of course but clue trails.</p>
+<p>The road doesn't always match the course. You stop for lunch, a road is closed, a speed limit has changed, an instruction from the map isn't really there, or you find the right place for a checkpoint as you drive. Measure mode lets you deal with all of that on the spot. Nothing changes until you save, and then it's all one new version of the course.</p>
+
+<nav class="toc"><b>Contents</b><ol>
+ <li><a href="#m1">Open it and start</a></li>
+ <li><a href="#m2">Here, Skip and Undo</a></li>
+ <li><a href="#m3">Pause for a break or a detour</a></li>
+ <li><a href="#m4">Go to another instruction</a></li>
+ <li><a href="#m5">Add a checkpoint or a stop where you are</a></li>
+ <li><a href="#m6">Add or delete an instruction</a></li>
+ <li><a href="#m7">Change a speed</a></li>
+ <li><a href="#m8">Reset the trip meter to 0</a></li>
+ <li><a href="#m9">Done: save it as a new version</a></li>
+</ol></nav>
+
+<h2 id="m1">1. Open it and start</h2>
+<p>Save the course, then press <b>Measure on a phone</b> on its page (a group drive has it on the <b>Positions</b> page, and a live event's course on its stops page too). On a computer it shows a QR code to open it on your phone. Put the phone in a mount; a passenger tapping is best.</p>
+<ul>
+ <li><b>Start at</b> picks where you begin: the course's start, or any instruction with a mileage, to measure part of the course or measure a part again. The trip meter starts from that instruction's mileage.</li>
+ <li>You can press <b>Start measuring</b> at home. Nothing counts until your first <b>Here</b>, at the instruction you started at.</li>
+ <li>The screen stays on, and no signal is needed until you save. Everything is kept on the phone, even if you close the page or the phone sleeps, so you can measure part of the course today and carry on tomorrow.</li>
+</ul>
+<div class="phones">{{ phone('measure-start.png', 'Start at any instruction') }}</div>
+
+<h2 id="m2">2. Here, Skip and Undo</h2>
+<p>The screen shows the trip meter and the next thing to measure. Press the big button as you reach it:</p>
+<ul>
+ <li><b>Here</b> at an instruction saves its mileage in place of the typed one (on a group drive, where it happens too).</li>
+ <li>A TSD checkpoint or out point gets its own orange button, <b>CP 1 here</b>, which also saves where it is, for Richta or for timing by CarRallys. One that already has a position is taken by itself as you pass it.</li>
+ <li>A photo spot, card stop, question or marker gets its own button too, and one that already has a position comes up when you're within about 300 m.</li>
+ <li><b>Skip</b> moves on without changing that line. <b>Undo</b> takes back the last thing you did, whatever it was: a Here, a skip, or any of the changes below.</li>
+</ul>
+<div class="phones">{{ phone('measure-tsd.png', 'A TSD checkpoint is next') }}</div>
+
+<h2 id="m3">3. Pause for a break or a detour</h2>
+<p><b>Pause</b> stops the trip meter. Use it to leave the course for a break, or to look for another road, without adding those miles. While it's paused, the screen shows where you paused and how far you are from there.</p>
+<p>Drive back to where you paused and press <b>Resume</b>: the meter carries on from where it stopped. If you're more than about 500 ft away, it checks with you first. You can also <b>Go to</b> another instruction instead (below).</p>
+<div class="phones">{{ phone('measure-paused.png', 'Paused, 0.4 mi from where it stopped') }}</div>
+
+<h2 id="m4">4. Go to another instruction</h2>
+<p>Measuring doesn't have to go in order. <b>More&hellip;</b> &rsaquo; <b>Go to an instruction&hellip;</b> lists the course's instructions with their mileages, measured on this drive or typed. Pick one, drive there, and the next <b>Here</b> at it sets the trip meter to its mileage, just as <b>Start at</b> does.</p>
+<p>Tick <b>Keep the trip meter running</b> to pass over a few instructions without resetting the meter, say ones you'll measure on the way back.</p>
+<div class="phones">{{ phone('measure-goto.png', 'Go to: pick the next instruction to measure') }}{{ phone('measure-more.png', 'More: everything else you can do on the road') }}</div>
+
+<h2 id="m5">5. Add a checkpoint or a stop where you are</h2>
+<p>Checkpoints are usually chosen on the road, and a photo spot or a marker may turn up as you drive. Stop at the place, then press <b>More&hellip;</b> &rsaquo; <b>Add a checkpoint here</b> (a TSD rally) or <b>Add a photo spot here</b> (or a card stop, question or marker, by the course's type).</p>
+<ul>
+ <li>It takes the car's position and the trip meter's mileage as you open it, so you can type at your own pace. A marker keeps your direction of travel too.</li>
+ <li>A checkpoint goes into the instructions before the one shown, as <code>2.814 | Checkpoint | | | | CP - by the red gate</code>, with its position. Your note is for the rally master. It's numbered with the others, so the next one becomes CP 2.</li>
+ <li>A stop gets the next free key (P4, say) and your name for it. Fill in the rest, like a question's answers or a spot's photo, on the stops page later.</li>
+</ul>
+<p>Checkpoints and instructions need a mileage, so they can be added once the trip meter is running.</p>
+<div class="phones">{{ phone('measure-add-cp.png', 'Add a checkpoint here, with a note') }}</div>
+
+<h2 id="m6">6. Add or delete an instruction</h2>
+<p><b>Add an instruction here</b> puts a new line before the one shown, with this mileage: a speed change for a new speed limit, a landmark, a turn the course missed. On a TSD rally you can give it a speed, which applies from there on.</p>
+<p><b>Delete</b> takes out the instruction shown, if it isn't there on the road (one from <b>Mileages from the map</b>, say). It goes when you save, and <b>Undo</b> brings it back. An instruction that a stop is placed from (<code>@OAK +0.40</code>) can't be deleted here: move the stop first.</p>
+<div class="phones">{{ phone('measure-add-line.png', 'Add an instruction: a speed change') }}</div>
+
+<h2 id="m7">7. Change a speed</h2>
+<p>On a TSD rally, <b>Change the speed</b> shows the speed in effect and the instruction that set it. Give it a new one if the assigned speed is too fast or too slow for the road. The whole stretch from that instruction takes the new speed, so check the perfect times on the rally master sheet after you save.</p>
+<div class="phones">{{ phone('measure-speed.png', 'The speed in effect, set at instruction 12') }}</div>
+
+<h2 id="m8">8. Reset the trip meter to 0</h2>
+<p><b>Reset the trip meter to 0</b> starts the meter again from 0.000 where you are, and the instructions after it get their mileages from there.</p>
+<ul>
+ <li>On a group drive or a live event's course, a new section of the course starts there, as after an odometer reset.</li>
+ <li>On a TSD rally, the mileage only starts again at an out point. Reset anywhere else and the perfect times after it will be off: saving says so.</li>
+</ul>
+
+<h2 id="m9">9. Done: save it as a new version</h2>
+<p><b>Done&hellip;</b> lists everything on this drive, newest first: each mileage measured (with the typed one beside it), what was skipped, added or deleted, speeds changed, resets and jumps. <b>Save version</b> needs signal. It saves it all as a new version of the course, so the version before is kept, and you go back to the course's page. <b>Start again</b> throws away what's on the phone.</p>
+<ul>
+ <li>A drive from the course's start, in order, also becomes the course's line on the map, and the course is marked as measured today.</li>
+ <li>If the course was saved somewhere else since you started, the save stops and says so. Your measurements stay on the phone.</li>
+</ul>
+<div class="phones">{{ phone('measure-done.png', 'Done: everything on this drive') }}</div>
+{% endblock %}

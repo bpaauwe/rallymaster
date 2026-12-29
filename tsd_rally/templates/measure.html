@@ -37,7 +37,7 @@
  .ms-row button:disabled{opacity:.45}
  .ms-row button.save{background:var(--cta);border-color:var(--cta)}
  .ms-status{min-height:1.2em;font-size:14px;color:var(--warn-strong);text-align:center}
- .ms-intro{flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;font-size:16px;line-height:1.5;color:var(--on-dark)}
+ .ms-intro{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;justify-content:safe center;font-size:16px;line-height:1.5;color:var(--on-dark)}
  .ms-intro h1{font-size:26px;margin:0;color:var(--on-fill)} .ms-intro p{margin:0} .ms-intro .small{font-size:14px;color:var(--on-dark-muted)}
  .ms-from{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--on-dark-muted)}
  .ms-from select{font-size:17px;padding:12px;border-radius:12px;border:1px solid var(--dark-line);background:var(--dark-panel);color:var(--on-dark);max-width:100%}
@@ -48,7 +48,7 @@
  .ms-list .in{box-sizing:border-box;display:flex;flex-direction:column;height:100%;padding:14px 16px max(14px,env(safe-area-inset-bottom))}
  .ms-list .rows{flex:1;overflow:auto;-webkit-user-select:text;user-select:text}
  .ms-list .done{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
- .ms-list .ok{color:var(--ok);font-weight:700} .ms-list .skip{color:var(--faint)} .ms-list .done b{width:1.6rem} .ms-list .done .t{flex:1}
+ .ms-list .ok{color:var(--ok);font-weight:700} .ms-list .skip{color:var(--faint)} .ms-list .done b{min-width:2.2rem;white-space:nowrap} .ms-list .done .t{flex:1}
  .ms-list .acts{display:flex;flex-direction:column;gap:8px;padding-top:12px}
  .ms-list .acts button,.ms-list .close{min-height:50px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
  .ms-list .acts button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-fill)} .ms-list .acts button:disabled{opacity:.5}
@@ -68,6 +68,27 @@
  .ms-cap .acts{display:flex;flex-direction:column;gap:8px}
  .ms-cap .acts button{min-height:52px;border-radius:12px;font-size:17px;font-weight:700;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
  .ms-cap .acts button.go{background:var(--ok-strong);border-color:var(--ok-strong);color:var(--on-fill)} .ms-cap .acts button:disabled{opacity:.5}
+ #ms-open{position:relative} #ms-open.has::after{content:'';position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--on-fill)} .ms-row{gap:6px} .ms-row button{font-size:15px;padding:0 2px}
+ .ms-next.paused{background:var(--dark-panel);box-shadow:inset 0 0 0 2px var(--warn-strong)} .ms-next.paused .h{color:var(--warn-strong)}
+ .ms-here.resume{background:var(--cta);box-shadow:0 4px 0 var(--orange-800)}
+ dialog.ms-sheet{box-sizing:border-box;width:100%;max-width:34rem;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:var(--card);color:var(--ink)}
+ dialog.ms-sheet::backdrop{background:var(--scrim-strong)}
+ .ms-sheet .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:18px}
+ .ms-sheet .close{min-height:40px;padding:0 14px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+ .ms-sheet p{margin:0 0 10px;font-size:14px;color:var(--muted);line-height:1.4} .ms-sheet p.small{font-size:13px;color:var(--subtle)}
+ .ms-sheet .acts{display:flex;flex-direction:column;gap:8px}
+ .ms-sheet .acts button{text-align:center;justify-content:center;min-height:50px;border-radius:12px;font-size:16px;font-weight:600;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+ .ms-sheet .acts button.add{background:var(--attn-strong);border-color:var(--attn-strong);color:var(--on-fill)}
+ .ms-sheet .acts button.go{background:var(--ok-strong);border-color:var(--ok-strong);color:var(--on-fill)}
+ .ms-sheet .acts button:disabled{opacity:.45} .ms-sheet .acts button[hidden]{display:none}
+ .ms-sheet small{font-size:13px;color:var(--subtle)} .ms-sheet small:empty{display:none}
+ .ms-sheet label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);margin-bottom:10px} .ms-sheet label[hidden]{display:none}
+ .ms-sheet input{font-size:17px;padding:11px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);-webkit-user-select:text;user-select:text}
+ .ms-sheet .err{color:var(--warn);font-size:14px;min-height:1.2em;margin-bottom:6px}
+ .ms-list .keep{display:flex;gap:8px;align-items:center;font-size:14px;margin:0 0 8px}
+ .ms-list button.gorow{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;padding:10px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:15px}
+ .ms-list button.gorow b{flex:none;min-width:2.4rem} .ms-list button.gorow span{flex:1;min-width:0} .ms-list button.gorow small{display:block;color:var(--subtle);font-size:13px}
+ .ms-list button.gorow.cur{background:var(--ok-bg)} .ms-list button.gorow:disabled{opacity:.45}
  .ms-list .stop .k{flex:none;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;background:var(--stop-bg);color:var(--stop-deep)}
 </style>
 </head>
@@ -89,7 +110,7 @@
   {% if collect[route.kind] %}<p>{{ collect[route.kind] }}{% if stops %} <b>Stops…</b> lists them all, to capture any one as you reach it.{% endif %}</p>{% endif %}
   <p class="small">You can start this at home: nothing counts until you tap <b>Here</b> at the first instruction you measure, which sets its mileage (0.000 at the course's start; a time check doesn't start it), and the course's line on the map starts there too. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
   <label class="ms-from"><span>Start at</span><select id="ms-from" aria-label="The instruction to start measuring at"></select></label>
-  <p class="small" style="margin-top:-6px">To measure part of the course, or measure a part again, start at the instruction before it: the trip meter starts from that instruction's mileage. Only the lines you tap change.</p>
+  <p class="small" style="margin-top:-6px">To measure part of the course, or measure a part again, start at the instruction before it: the trip meter starts from that instruction's mileage. Only the lines you tap change. On the road, <b>Pause</b> stops the meter for a break; <b>More…</b> adds{% if route.kind == 'tsd' %} a checkpoint or{% endif %} an instruction where you are, and more.</p>
   <button type="button" class="ms-start" id="ms-start">Start measuring</button>
  </div>
 
@@ -97,7 +118,7 @@
   <div class="ms-odo"><span class="v" id="ms-odo">0.000</span><span class="u">miles<br><span id="ms-moving"></span></span></div>
   <div class="ms-next" id="ms-next"><span class="h" id="ms-next-h"></span><span class="t" id="ms-next-t"></span><span class="d" id="ms-next-d"></span></div>
   <button type="button" class="ms-here" id="ms-here">Here</button>
-  <div class="ms-row"><button type="button" id="ms-skip">Skip</button><button type="button" id="ms-undo">Undo</button>{% if stops %}<button type="button" id="ms-stops">Stops…</button>{% endif %}<button type="button" id="ms-open" class="save">Done…</button></div>
+  <div class="ms-row"><button type="button" id="ms-skip">Skip</button><button type="button" id="ms-undo">Undo</button><button type="button" id="ms-pause">Pause</button><button type="button" id="ms-more-b">More…</button><button type="button" id="ms-open" class="save">Done…</button></div>
   <div class="ms-status" id="ms-status" role="status"></div>
  </div>
 </div>
@@ -112,6 +133,46 @@
   <button type="button" class="primary" id="ms-save">Save version</button>
   <button type="button" id="ms-reset">Start again</button>
  </div>
+</div></dialog>
+<dialog class="ms-sheet" id="ms-more">
+ <div class="hd"><b>More</b><button type="button" id="ms-more-close" class="close">Close</button></div>
+ <div class="acts">
+  <button type="button" id="ms-add-cp" class="add">Add a checkpoint here</button>
+  <button type="button" id="ms-add-stop" class="add">Add a stop here</button>
+  <button type="button" id="ms-add-line">Add an instruction here</button>
+  <button type="button" id="ms-del">Delete the instruction</button>
+  <small id="ms-del-why"></small>
+  <button type="button" id="ms-speed">Change the speed</button>
+  <button type="button" id="ms-reset0">Reset the trip meter to 0</button>
+  <button type="button" id="ms-goto">Go to an instruction…</button>
+  {% if stops %}<button type="button" id="ms-stops">Stops…</button>{% endif %}
+  <small id="ms-more-why"></small>
+ </div>
+</dialog>
+<dialog class="ms-sheet" id="ms-add">
+ <div class="hd"><b id="ms-add-h">Add here</b></div>
+ <p id="ms-add-at"></p>
+ <label id="ms-add-instr-l"><span>Instruction</span><input id="ms-add-instr" maxlength="200" autocomplete="off" placeholder="CAS 35 at the speed limit sign"></label>
+ <label id="ms-add-speed-l"><span>Speed from here, mph (optional)</span><input id="ms-add-speed" inputmode="decimal" maxlength="5" autocomplete="off"></label>
+ <label id="ms-add-title-l"><span id="ms-add-title-t">Name</span><input id="ms-add-title" maxlength="200" autocomplete="off"></label>
+ <label id="ms-add-note-l"><span id="ms-add-note-t">Note (optional)</span><input id="ms-add-note" maxlength="200" autocomplete="off"></label>
+ <div class="err" id="ms-add-err" role="status"></div>
+ <div class="acts"><button type="button" class="go" id="ms-add-save">Add</button><button type="button" id="ms-add-cancel">Cancel</button></div>
+</dialog>
+<dialog class="ms-sheet" id="ms-speed-d">
+ <div class="hd"><b>Change the speed</b></div>
+ <p id="ms-speed-at"></p>
+ <label><span>New speed, mph</span><input id="ms-speed-v" inputmode="decimal" maxlength="5" autocomplete="off"></label>
+ <p class="small">The whole stretch from that instruction takes the new speed, so its perfect times change.</p>
+ <div class="err" id="ms-speed-err" role="status"></div>
+ <div class="acts"><button type="button" class="go" id="ms-speed-save">Change</button><button type="button" id="ms-speed-cancel">Cancel</button></div>
+</dialog>
+<dialog class="ms-list" id="ms-go"><div class="in">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Go to</b>
+  <button type="button" id="ms-go-close" class="close">Close</button></div>
+ <p style="font-size:13px;color:var(--subtle);margin:0 0 6px">The next Here is at the instruction you pick, and sets the trip meter to its mileage (measured on this drive, or typed).</p>
+ <label class="keep"><input type="checkbox" id="ms-go-keep"> Keep the trip meter running (to pass over a few instructions)</label>
+ <div class="rows" id="ms-go-rows"></div>
 </div></dialog>
 {% if stops %}<dialog class="ms-list" id="ms-stop-list"><div class="in">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Stops</b>
