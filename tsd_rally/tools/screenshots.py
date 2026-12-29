@@ -1345,6 +1345,66 @@ def measuring_shots(app, bob, cam):
     cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-tsd.png"], width=390, height=844, full=False, wait=700,
               geo=a, before=tsd)
 
+    # The Measure on a phone tutorial (1.8.1): starting, pausing, going to, adding, the speed, and Done
+    def opened(pg):
+        pg.select_option("#ms-from", str(walk_index("tsd", "Left at Y")))
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-start.png"], width=390, height=844, full=False, wait=700,
+              geo=a, before=opened)
+    mid = (a[0] + (b[0] - a[0]) * 0.4, a[1])
+    away = (mid[0] + 0.0058, mid[1] + 0.003)       # about 0.4 mi off, for lunch
+
+    def paused(pg):
+        start_at(pg, walk_index("tsd", "Left at Y"))
+        drive(pg, a, mid, 16, wait=500, speed=20)
+        pg.tap("#ms-pause"); pg.wait_for_timeout(400)
+        drive(pg, mid, away, 12, wait=300, speed=15)
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-paused.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=paused)
+
+    def more(pg, then=None):
+        start_at(pg, walk_index("tsd", "Left at Y"))
+        drive(pg, a, mid, 16, wait=500, speed=20)
+        pg.tap("#ms-more-b"); pg.wait_for_timeout(400)
+        if then:
+            then(pg)
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-more.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=more)
+
+    def add_cp(pg):
+        pg.tap("#ms-add-cp"); pg.wait_for_timeout(400)
+        pg.fill("#ms-add-note", "by the red gate, after the bridge"); pg.locator("#ms-add-note").blur(); pg.wait_for_timeout(300)
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-add-cp.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=lambda pg: more(pg, add_cp))
+
+    def add_line(pg):
+        pg.tap("#ms-add-line"); pg.wait_for_timeout(400)
+        pg.fill("#ms-add-instr", "CAS 30 at the 30 mph sign"); pg.fill("#ms-add-speed", "30")
+        pg.locator("#ms-add-speed").blur(); pg.wait_for_timeout(300)
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-add-line.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=lambda pg: more(pg, add_line))
+
+    def speed(pg):
+        pg.tap("#ms-speed"); pg.wait_for_timeout(400)
+        pg.fill("#ms-speed-v", "30"); pg.locator("#ms-speed-v").blur(); pg.wait_for_timeout(300)
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-speed.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=lambda pg: more(pg, speed))
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-goto.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=lambda pg: more(pg, lambda p: (p.tap("#ms-goto"), p.wait_for_timeout(500))))
+
+    def done(pg):
+        pg.on("dialog", lambda d: d.accept())
+        more(pg, add_cp)
+        pg.tap("#ms-add-save"); pg.wait_for_timeout(500)
+        drive(pg, mid, b, 16, wait=500, speed=20)
+        pg.locator("#ms-here").dispatch_event("pointerdown"); pg.wait_for_timeout(800)
+        pg.tap("#ms-more-b"); pg.wait_for_timeout(300)
+        pg.tap("#ms-speed"); pg.wait_for_timeout(300)
+        pg.fill("#ms-speed-v", "30"); pg.tap("#ms-speed-save"); pg.wait_for_timeout(400)
+        pg.tap("#ms-skip"); pg.wait_for_timeout(300)
+        pg.tap("#ms-open"); pg.wait_for_timeout(500)
+    cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-done.png"], width=390, height=844, full=False,
+              wait=700, geo=a, before=done)
+
     def photo(pg):                                 # from Christian Valley Rd (3.20), on toward P3 (@CV +1.20)
         start_at(pg, walk_index("photo", "RIGHT onto Christian Valley"))
         drive(pg, a, b, 36, wait=500, speed=20)

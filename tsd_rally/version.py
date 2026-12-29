@@ -61,5 +61,12 @@ emails for failed renewals, with the plan kept while Stripe retries and Free aft
 site admin left alone by Stripe; a Prices page for site admins, choosing or creating each plan's Stripe
 price, which About, sign-up and the club levels show (the old price note on levels is gone); and the
 Getting started and Events tutorials updated for it.
+1.8.1 makes Measure on a phone flexible on the road: Go to any instruction (the next Here sets the meter to
+its mileage, or keep the meter running), Pause and Resume for a break or a detour, add a TSD checkpoint, a
+stop or an instruction (with a speed) where the car is, delete an instruction, change a TSD speed, reset the
+trip meter to 0 (a new [ROUTE] section on a group drive or live-event course), and set the starting mileage
+in place of a wrong typed one, with Undo for each. Here now replaces a position that's already set (and a
+moved pin) instead of the phone taking it by itself; a time check is no longer the course's start; the first
+screen is shorter; and a Measure on a phone tutorial.
 """
-VERSION = "1.8.0"
+VERSION = "1.8.1"

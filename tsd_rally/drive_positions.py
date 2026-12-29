@@ -205,6 +205,133 @@ def measure_photo(rid):
     return jsonify(ok=True, name=name)
 
 
+def _plural(n, one, many=None):
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def _road_changes(route, data, ls, body):
+    """What a measuring drive changed besides mileages and positions (measuring.edit_body): lines and stops
+    added on the road, lines deleted, TSD speeds changed, and trip meter resets. Returns a dict, or an
+    error message."""
+    import measuring
+    kind = route["kind"]
+    known = {x["line"]: x for x in ls}
+    out = {"adds": [], "deletes": set(), "speeds": {}, "sections": set(), "labels": {}, "stops": [], "said": [],
+           "any": False}
+
+    def mileage_of(v):
+        if v is None:
+            return None
+        try:
+            m = float(v)
+        except (TypeError, ValueError):
+            return None
+        return round(m, 3) if 0 <= m < 10000 else None
+
+    def line_ref(v):
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            return None
+        return n if n in known else None
+
+    for n in data.get("deletes") or []:
+        n = line_ref(n)
+        if n is None:
+            continue
+        if known[n].get("anchors"):
+            return "A stop is placed from one of the deleted instructions: move the stop first, on the course's stops page."
+        out["deletes"].add(n)
+    if kind == "tsd":
+        for k, v in (data.get("speeds") or {}).items():
+            n = line_ref(k)
+            try:
+                sp = float(v)
+            except (TypeError, ValueError):
+                continue
+            if n is not None and 0 < sp < 200 and not known[n]["nomile"]:
+                out["speeds"][n] = "%g" % round(sp, 1)
+    adds = [a for a in (data.get("adds") or [])[:200] if isinstance(a, dict)]
+    by_id = {}
+    stop_kind = measuring.STOP_KINDS.get(kind)
+    wanted = [stop_kind for a in adds if a.get("kind") == "stop" and stop_kind]
+    keys = iter(measuring.stop_keys(route, wanted)) if wanted else iter(())
+    lines_added = cps = 0
+    for a in adds:
+        what = a.get("kind")
+        p = drive.parse_where(str(a.get("where") or ""))
+        where = drive.fmt_where(*p) if p else None
+        mi = mileage_of(a.get("mileage"))
+        ref = {"after": line_ref(a.get("after")), "before": line_ref(a.get("before"))}
+        if what == "stop":
+            if not stop_kind or p is None:
+                continue
+            key = next(keys)
+            place = "" if mi is None else f"{mi:.3f}"
+            anchor = a.get("anchor") or {}
+            if a.get("restarted") and mi is not None:           # after a reset: placed from the line before it
+                off = mileage_of(a.get("anchor_off"))       # miles driven from that line to the stop
+                target = line_ref(anchor.get("line")) if anchor.get("line") is not None else None
+                add_target = by_id.get(str(anchor.get("add") or ""))
+                if off is not None and (target or add_target):
+                    if target:
+                        lab = measuring.label_of(body.split("\n")[target - 1], kind)
+                        if not lab:
+                            lab = out["labels"].get(target) or key
+                            out["labels"][target] = lab
+                    else:
+                        lab = add_target.setdefault("label", key)
+                    place = f"@{lab} +{off:.3f}"
+                else:
+                    place = ""
+            out["stops"].append({"key": key, "kind": stop_kind, "place": place, "title": measuring.clean(a.get("title")),
+                                 "note": measuring.clean(a.get("note"), 500), "lat": round(p[0], 7), "lon": round(p[1], 7),
+                                 "acc": mileage_of(a.get("acc")), "dir": a.get("dir") if isinstance(a.get("dir"), (int, float)) else None})
+            continue
+        if what == "cp" and kind != "tsd":
+            continue
+        if what not in ("line", "cp"):
+            continue
+        if what == "line" and not measuring.clean(a.get("instruction")):
+            continue
+        sp = None
+        if kind == "tsd" and what == "line" and a.get("speed") not in (None, ""):
+            try:
+                v = float(a["speed"])
+                sp = "%g" % round(v, 1) if 0 < v < 200 else None
+            except (TypeError, ValueError):
+                sp = None
+        item = dict(ref, kind=what, mileage=mi, where=where, instruction=a.get("instruction"), speed=sp, note=a.get("note"),
+                    section=bool(a.get("section")) and kind != "tsd")
+        by_id[str(a.get("id") or "")] = item
+        out["adds"].append(item)
+        if what == "cp":
+            cps += 1
+        else:
+            lines_added += 1
+    for item in out["adds"]:
+        item["text"] = measuring.new_line(kind, item, item.get("label"))
+    if kind != "tsd":
+        for n in data.get("sections") or []:
+            n = line_ref(n)
+            if n is not None and not known[n]["restart"]:
+                out["sections"].add(n)
+        if any(a["section"] for a in out["adds"]) or out["sections"]:
+            out["said"].append(_plural(len(out["sections"]) + sum(a["section"] for a in out["adds"]), "trip meter reset"))
+    if lines_added:
+        out["said"].append(_plural(lines_added, "instruction") + " added")
+    if cps:
+        out["said"].append(_plural(cps, "checkpoint") + " added")
+    if out["stops"]:
+        out["said"].append(_plural(len(out["stops"]), "stop") + " added")
+    if out["deletes"]:
+        out["said"].append(_plural(len(out["deletes"]), "line") + " deleted")
+    if out["speeds"]:
+        out["said"].append(_plural(len(out["speeds"]), "speed") + " changed")
+    out["any"] = bool(out["said"])
+    return out
+
+
 @bp.route("/routes/<int:rid>/measure", methods=["GET", "POST"])
 @auth.login_required
 def measure(rid):
@@ -235,7 +362,9 @@ def measure(rid):
                                        "the new version."), 409
     ls = measuring.lines(route["kind"], body)
     known = {x["line"]: x for x in ls}
-    stop_keys = {x["stop"] for x in measuring.stops(route, cur["id"], cur["text"])}
+    cur_stops = measuring.stops(route, cur["id"], cur["text"])
+    measuring.mark_anchors(ls, cur_stops)
+    stop_keys = {x["stop"] for x in cur_stops}
     changes, stop_taps, line_mileages = {}, {}, {}
     for k, v in (data.get("taps") or {}).items():
         if not isinstance(v, dict):
@@ -283,9 +412,14 @@ def measure(rid):
         if where is None and mtext is None:
             continue
         changes[n] = (where, mtext)
-    if not changes and not stop_taps:
+    road = _road_changes(route, data, ls, body)
+    if isinstance(road, str):
+        return jsonify(ok=False, error=road), 400
+    if not changes and not stop_taps and not road["any"]:
         return jsonify(ok=False, error="Nothing was measured."), 400
-    text = routeinfo.compose(route["kind"], route["name"], measuring.set_fields(body, route["kind"], changes))
+    new_body = measuring.edit_body(measuring.set_fields(body, route["kind"], changes), route["kind"], road["adds"],
+                                   road["deletes"], road["speeds"], road["sections"], road["labels"])
+    text = routeinfo.compose(route["kind"], route["name"], new_body)
     if route["kind"] == "tsd":
         _, perrors = tsd.parse_input(routeinfo.split_header(text)[1])
     else:
@@ -295,11 +429,14 @@ def measure(rid):
         parts.append(f"{len(changes)} line{'s' if len(changes) != 1 else ''}")
     if stop_taps:
         parts.append(f"{len(stop_taps)} stop{'s' if len(stop_taps) != 1 else ''}")
-    what = " and ".join(parts)
+    parts += road["said"]
+    what = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
     number = new_version(route, text, f"Measured on a phone: {what}", g.user["id"])
     vid = db.one("SELECT current_version_id AS v FROM routes WHERE id = ?", rid)["v"]
     if stop_taps:
         measuring.save_stops(route, vid, stop_taps, ls, line_mileages)
+    if road["stops"]:
+        measuring.add_stops(vid, road["stops"])
     track = []
     for pt in (data.get("track") or [])[:MAX_TRACK_POINTS]:
         try:
@@ -317,7 +454,7 @@ def measure(rid):
         # Mileages from the map's estimate: mapmiles.estimated)
         db.update("routes", "id = ?", [rid], measured_on=perms.today())
     note = ""
-    if route["kind"] == "tsd" and any(m is not None for _, m in changes.values()):
+    if route["kind"] == "tsd" and (road["any"] or any(m is not None for _, m in changes.values())):
         note = " The new mileages change the perfect times, out times and checkpoint times: check the rally master sheet before printing."
     flash(f"Saved as version {number}: {what} measured." + note + (" Check the course: " + perrors[0] if perrors else ""))
     return jsonify(ok=True, number=number, next=back)

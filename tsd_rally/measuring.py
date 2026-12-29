@@ -58,8 +58,8 @@ def lines(kind, body):
     pos, nomile, auto, label, tag}]. pos: whether the line's position is collected. restart: the mileage
     starts again from 0.000 here (a later group drive [ROUTE] section; a line typed 0.00 after the start,
     like an out point; a TSD line whose mileage drops back, like the out point after the odometer check).
-    nomile: a position only, no mileage (a TSD time check). auto: a TSD control with a typed position, so
-    the phone takes its mileage as the car passes that position (Here still overrides it)."""
+    nomile: a position only, no mileage (a TSD time check). auto: a TSD control that already has a position
+    (the phone says how far away it is; Here replaces it with where the car is)."""
     out = []
     if kind == "tsd":
         segments, _ = tsd.parse_input(body)
@@ -84,7 +84,8 @@ def lines(kind, body):
                 out.append({"key": f"L{r.line_no}", "line": r.line_no, "num": r.num, "note": False, "restart": restart,
                             "mileage": "" if nomile else _mileage_text(r), "text": plain(r.instruction),
                             "where": list(r.where) if r.where else None, "pos": pos, "nomile": nomile,
-                            "auto": pos and bool(r.where), "label": label or "Here", "tag": tag})
+                            "auto": pos and bool(r.where), "label": label or "Here", "tag": tag,
+                            "speed": "" if r.speed is None else "%g" % r.speed, "out": bool(r.is_out)})
         return out
     sections, _, _ = drive.parse_route(body, kind)
     tsd.number_rows(sections)
@@ -129,6 +130,14 @@ def stops(route, vid, text):
     return out
 
 
+def mark_anchors(ls, ss):
+    """Mark the lines a stop is placed from (@LABEL +0.40): those can't be deleted while measuring."""
+    anchors = {s["near"] for s in ss if s["place"] == "offset"}
+    for x in ls:
+        x["anchors"] = isinstance(x["num"], int) and x["num"] in anchors
+    return ls
+
+
 def items(route, vid, text):
     """The drive's walk: the lines, with each placed stop after the line it follows; and every stop, for
     the Stops... list. Returns (walk, all_stops)."""
@@ -159,6 +168,7 @@ def items(route, vid, text):
                 if mi(x) is not None and mi(x) <= s["at"]:
                     i = j
         after.setdefault(i, []).append(s)
+    mark_anchors(ls, ss)
     walk = list(sorted(after.get(-1, []), key=lambda s: s["at"]))
     for i, x in enumerate(ls):
         walk.append(dict(x, type="line"))
@@ -193,9 +203,9 @@ def set_fields(body, kind, changes):
         if mileage is not None and head != "NOTE":
             put(mi_at, ("@" if cells[mi_at].strip().startswith("@") else "") + mileage + (" " if mi_at == 0 else ""))
         if where is not None:
-            if kind == "tsd" and len(cells) > where_at:     # a measured position keeps the radius, direction and pin
-                old, _ = tsd.parse_position(cells[where_at].strip())
-                old["where"] = tsd.parse_where(where)
+            if kind == "tsd" and len(cells) > where_at:     # a measured position keeps the radius and direction;
+                old, _ = tsd.parse_position(cells[where_at].strip())   # it replaces a pin moved on the map
+                old["where"], old["pin"] = tsd.parse_where(where), None
                 where = tsd.fmt_position(**old)
             put(where_at, where)
         while len(cells) > 2 and not cells[-1].strip():
@@ -203,6 +213,147 @@ def set_fields(body, kind, changes):
         line = "|".join(cells)
         out[n - 1] = line.rstrip() if "|" in raw or len(cells) > 2 else line.strip()
     return "\n".join(out)
+
+
+# ---------------------------------------------------------------- changes made on the road (1.8.1)
+#
+# Besides each line's mileage and position, a measuring drive can add lines (an instruction, or a TSD
+# checkpoint found on the road), add stops (a photo spot, card stop, question or marker), delete lines,
+# change a TSD line's speed, and reset the trip meter to 0. edit_body() writes the text changes; new
+# stops are rows (add_stops). Everything goes by the version's own line numbers.
+
+MAX_TEXT = 200
+LABEL_RE = __import__("re").compile(r"[A-Za-z][\w-]*")
+
+
+def clean(text, limit=MAX_TEXT):
+    """Typed text for a line's field: one line, no field separators."""
+    import re
+    return re.sub(r"\s+", " ", str(text or "").replace("|", "/")).strip()[:limit]
+
+
+def speed_cell(head):
+    return 4 if head == "OUTPOINT" else 2
+
+
+def set_cell(line, i, value):
+    """`line` with field i (0-based) set to `value`, padding with empty fields; spacing elsewhere kept."""
+    cells = line.split("|")
+    while len(cells) <= i:
+        cells.append(" ")
+    cells[i] = (" " if i else "") + value + (" " if i < len(cells) - 1 or i == 0 else "")
+    while len(cells) > 2 and not cells[-1].strip():
+        cells.pop()
+    return "|".join(cells).rstrip()
+
+
+def label_of(line, kind):
+    """The first label in a route line's label field (a group drive or live-event course's third field)."""
+    cells = line.split("|")
+    if kind == "tsd" or len(cells) < 3:
+        return None
+    for word in cells[2].split():
+        if LABEL_RE.fullmatch(word):
+            return word.upper()
+    return None
+
+
+def add_label_cell(line, label):
+    """A group drive or live-event course line with `label` added to its label field (the third)."""
+    cells = [c.strip() for c in line.split("|")]
+    while len(cells) < 3:
+        cells.append("")
+    cells[2] = (cells[2] + " " + label).strip()
+    while len(cells) > 3 and not cells[-1]:
+        cells.pop()
+    return " | ".join(cells)
+
+
+def new_line(kind, add, label=None):
+    """The text of a line added on the road: {kind: 'line' | 'cp', mileage, instruction, speed, note, where}."""
+    mi = "" if add.get("mileage") is None else f"{add['mileage']:.3f}"
+    if kind == "tsd":
+        if add["kind"] == "cp":
+            note = clean(add.get("note"))
+            line = f"{mi} | {clean(add.get('instruction')) or 'Checkpoint'} | | | | CP" + (f" - {note}" if note else "")
+        else:
+            line = f"{mi} | {clean(add.get('instruction'))}" + (f" | {add['speed']}" if add.get("speed") else "")
+        if add.get("where") and add["kind"] == "cp":
+            line = set_fields(line, "tsd", {1: (add["where"], None)})
+        return line
+    line = f"{mi} | {clean(add.get('instruction'))}"
+    if label:
+        line += f" | {label}"
+    if add.get("where") and kind == "drive":
+        line = set_fields(line, kind, {1: (add["where"], None)})
+    return line
+
+
+def edit_body(body, kind, adds=(), deletes=(), speeds=None, sections=(), labels=None):
+    """The route text with lines added, deleted, speeds changed and new [ROUTE] sections started.
+    adds: [{after: line | None, before: line | None, text, section}] in walk order; deletes: line numbers;
+    speeds: {line: '35'} (TSD); sections: line numbers that start a new [ROUTE] section (an odometer reset
+    on a group drive or live-event course); labels: {line: label} to add to a line's label field."""
+    rows = body.split("\n")
+    for n, sp in (speeds or {}).items():
+        if 1 <= n <= len(rows):
+            head = rows[n - 1].split("|")[0].strip().upper()
+            rows[n - 1] = set_cell(rows[n - 1], speed_cell(head), sp)
+    for n, lab in (labels or {}).items():
+        if 1 <= n <= len(rows):
+            rows[n - 1] = add_label_cell(rows[n - 1], lab)
+    before, after = {}, {}
+    for a in adds:
+        if a.get("after"):
+            after.setdefault(a["after"], []).append(a)
+        else:
+            before.setdefault(a.get("before") or 1, []).append(a)
+
+    def emit(out, a):
+        if a.get("section"):
+            out.append("[ROUTE]")
+        out.append(a["text"])
+
+    out = []
+    for n, line in enumerate(rows, 1):
+        for a in before.get(n, []):
+            emit(out, a)
+        if n not in deletes:
+            if n in sections:
+                out.append("[ROUTE]")
+            out.append(line)
+        for a in after.get(n, []):
+            emit(out, a)
+    return "\n".join(out)
+
+
+def stop_keys(route, kinds_wanted):
+    """New keys for stops added on the road, in order: P4, P5... (after every key in use, drafts too)."""
+    import stop_editor
+    used = {r["stop_key"] for r, _ in stopstore.working_stops(route)}
+    out = []
+    for k in kinds_wanted:
+        prefix, n = stop_editor.PREFIX[k], 1
+        while f"{prefix}{n}" in used:
+            n += 1
+        used.add(f"{prefix}{n}")
+        out.append(f"{prefix}{n}")
+    return out
+
+
+def add_stops(vid, new_stops):
+    """Rows for stops added on the road: [{key, kind, place, title, note, lat, lon, acc, dir}]."""
+    seq = (db.one("SELECT MAX(seq) AS n FROM route_stops WHERE route_version_id = ?", vid)["n"] or 0) + 1
+    for s in new_stops:
+        o = {}
+        if s["kind"] == "marker" and s.get("dir") is not None:
+            o["direction"] = round(float(s["dir"])) % 360
+        if s["kind"] == "question":
+            o["qtype"] = "text"
+        db.insert("route_stops", route_version_id=vid, stop_key=s["key"], uid=stopstore.new_uid(), kind=s["kind"],
+                  seq=seq, place=s["place"], options_json=json.dumps(o), title=s.get("title") or "", details="",
+                  lat=s["lat"], lon=s["lon"], accuracy_m=s.get("acc"), samples=1, note=s.get("note") or "")
+        seq += 1
 
 
 def _place_after(place_text, measured, anchor_mileage):

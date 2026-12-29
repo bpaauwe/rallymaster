@@ -2,7 +2,7 @@
 from test_route_management import make_route, row
 
 
-ALL = ["start", "drive", "tsd", "photo", "qa", "poker", "trail", "markers", "tsdlive", "find", "routes", "events", "registration"]
+ALL = ["start", "drive", "tsd", "photo", "qa", "poker", "trail", "markers", "tsdlive", "find", "routes", "measure", "events", "registration"]
 
 
 def guides_on(page):
