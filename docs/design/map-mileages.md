@@ -290,5 +290,8 @@ What changed (`mapmiles/planner.py`):
    "trn", "Mosquito Road Cutoff" (and the map's "Mosquito Cutoff Road": words in any order), and "Pass through
    the light…, first right turn…" (a line starting "Pass" with a turn in it).
 
-Still to do: a "Leave on X" first line from the start pin; editing the text in the preview; towns (the map has
+6. **A first line that leaves on a road** ("Leave Placerville on South Hwy. 49", no turn in it) leads from the
+   start pin onto the nearest of that road: Bob's original Pony Express wording follows 13 of 13 turns.
+
+Still to do: editing the text in the preview; towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

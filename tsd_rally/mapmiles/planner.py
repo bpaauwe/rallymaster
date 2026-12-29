@@ -186,7 +186,7 @@ def parse_acts(text: str) -> list[Act]:
                      r"take\s+(?:the\s+)?(.*?)\s+exit\b", core, re.I)
         if m and road_names(m[1]) and not re.search(rf"\b{LOT}\b", m[1][:40], re.I):
             return [Act("TURN", "ANY", road_names(m[1]))]
-        m = re.match(r"(?:[\d.]+\s*)?(?:continue|follow|stay|take|back|get back|proceed|resume)\b[^(]*?"
+        m = re.match(r"(?:[\d.]+\s*)?(?:continue|follow|stay|take|back|get back|proceed|resume|leave|leaving|depart|head out)\b[^(]*?"
                      r"\b(?:on|onto|follow|take)\s+(.*)", core, re.I) or re.match(r"(?:follow|take)\s+(.*)", core, re.I)
         if m and road_names(m[1]):
             return [Act("ON", "", road_names(m[1]))]
@@ -896,7 +896,7 @@ def plan(planner: Planner, lines: list[Line], start=None, deadline=None) -> Plan
         new: list[State] = []
         for s in states:
             new += _advance(planner, s, act, start if not begun else None)
-        begun = begun or act.kind != "ON"
+        begun = begun or act.kind != "ON" or any(x.leg is not None for x in new)
         best: dict = {}
         for s in new:
             key = (id(s.leg), s.at, s.road, s.parked)
@@ -914,7 +914,7 @@ def plan(planner: Planner, lines: list[Line], start=None, deadline=None) -> Plan
 
 def _advance(p, s, act, start):
     out = []
-    if act.kind == "ON":            # 'Continue on X': only useful while we are lost
+    if act.kind == "ON" and not (start and s.leg is None):   # 'Continue on X': only useful while we are lost
         if s.leg is None and not start:
             return [State(s.cost, None, 2, 0.0, tuple(act.roads), None, True, True, s.log, s.section, s.last)]
         return [s]
@@ -944,6 +944,12 @@ def _advance(p, s, act, start):
             rec = ("bridge", act, nodes)
             out.append(State(**{**st.__dict__, "log": (st.log[0], (rec, s.log))}))
 
+    if act.kind == "ON":
+        # 'Leave Placerville on South Hwy. 49' first: from the start pin onto the nearest of that road
+        lead = Act("TURN", "ANY", act.roads, line=act.line)
+        for f in p.start_legs(start, lead):
+            out.append(go(f, f.extra, broken=False))
+        return out or [s]
     skip = State(s.cost + SKIP, s.leg, s.at, s.miles, s.road, s.parked, s.parked_known, s.broken,
                  (("skip", act, s.leg, s.at, s.section), s.log), s.section, s.last)
     if start:

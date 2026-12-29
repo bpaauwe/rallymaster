@@ -362,3 +362,8 @@ def test_place_names_allow_possessives_and_close_spellings():
     assert place_named(["ebbits", "pass"], "Ebbetts Pass")
     assert place_named(["alpine", "lake"], "Lake Alpine Resort")
     assert not place_named(["bear", "mountain"], "Bear Valley Library")
+
+
+def test_a_first_line_that_leaves_on_a_road():
+    assert read("Leave Placerville on South Hwy. 49") == [("ON", "", ["South Hwy. 49"], None, None, None)]
+    assert read("Leave the lot") == []
