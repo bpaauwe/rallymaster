@@ -1,0 +1,21 @@
+[ROUTE]
+0.00 | RIGHT out of parking lot onto White Rock Rd. | | 38.58998,-121.26329
+0.19 | STRAIGHT at STOP | | 38.59024,-121.25975
+4.65 | LEFT at T (Grant Line Rd.) | | 38.59444,-121.17802
+6.87 | STRAIGHT at SIGNAL (Prairie City Rd.) | | 38.61476,-121.14945
+12.12 | LEFT at SIGNAL (Latrobe Rd.) | | 38.64674,-121.06806
+12.49 | STRAIGHT at next 6 or 7 SIGNALS | | 38.65180,-121.06985
+16.20 | STRAIGHT at STOP | | 38.70251,-121.08238
+16.78 | STRAIGHT at SIGNAL (Green Valley Rd.) Becomes Salmon Falls Rd. | | 38.71011,-121.07865
+28.81 | RIGHT on HWY. 49 | | 38.84100,-121.01515
+35.43 | LEFT on Marshall Rd. | | 38.81014,-120.90940
+40.23 | STRAIGHT at STOP (Garden Valley Rd.) | | 38.85084,-120.86035
+40.58 | LEFT onto Greenwood Rd.. | | 38.85485,-120.85648
+45.60 | LEFT at STOP (HWY. 193) | | 38.89925,-120.91429
+52.60 | AT HWY. 49, go straight into shopping center | | 38.88698,-121.01593
+NOTE | We'll take a 15 to 20 minute break here
+52.60 | LEFT on HWY 49 out of parking lot | | 38.88698,-121.01593
+56.20 | RIGHT at STOP (Foresthill-Auburn Rd.) | | 38.91588,-121.04103
+59.56 | RIGHT at STOP (Foresthill Rd.) | | 38.93440,-121.00434
+82.46 | LEFT on Sugar Pine/Iowa Hill Rd. | | 39.11447,-120.71898
+86.04 | RIGHT into Sugar Pine Reservoir Park | | 39.12362,-120.75990

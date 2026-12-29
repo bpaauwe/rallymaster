@@ -253,3 +253,42 @@ reading **a piece at a time**:
 5. **Hosting limits** aren't known; the design assumes a few hundred MB and about 30 s a request. The
    lazy map is built so a course reads only what it drives through, and the tool says so plainly if a
    course takes too long.
+
+## Following the text better (Dec 29, with Bob)
+
+Bob's three courses, before Mileages from the map and after he fixed the positions by hand, are the answer key
+(`tests/map_courses/`, run by `tests/test_mapmiles_courses.py` when `RALLY_TEST_ROAD_MAP` points at the real
+map). With his corrected wording, lines within 75 m of where he put them:
+
+| Course | Before | After |
+|---|---|---|
+| Pony Express (Placerville to Angels Camp) | 14/28 | 23/28 |
+| Presidential Run | 7/18 | 13/18 |
+| Sugar Pine Picnic | 16/19 | 16/19 |
+
+The 16 older courses (`/home/claude/mm/compare.py`) follow as many turns or more (route 12: 30 → 35 of 41);
+runs take up to about twice as long (15 s at most).
+
+What changed (`mapmiles/planner.py`):
+
+1. **Remarks in brackets** no longer change what a line does: "RIGHT Rams Horn Grade (into Volcano where it
+   turns into Consolation St)" was a turn *into a place* with no road. Road names in a remark are still other
+   names for the road ("Pacific St. (South Hwy. 49)"), and "turns into / becomes X" adds X.
+2. **A road that doesn't meet the one we're on** (Rams Horn Grade into Volcano, several unwritten turns, then
+   LEFT on Volcano Pioneer Rd): where it starts within 6 mi (`entries_near`), reached by the shortest drive; the
+   first place the drive reaches the road wins, not a side street along it (`join_nearest`). The line says
+   "joined by the shortest drive".
+3. **Long stretches:** a road is followed up to 160 mi from the turn onto it, and the next turn is looked for up
+   to 60 mi past the last line placed on it (it was 45 mi from the turn: Hwy 4 to Hwy 49 is 75 mi). A road
+   that only joins ours (89 onto 88 at Picketts Junction) isn't a turn onto it, and slip lanes are charged by
+   distance like any other turn (one looped back onto 88 at Woodfords).
+4. **Places passed:** "STRAIGHT past Cook's Station / over Ebbits Pass / through Arnold" is placed at the map's
+   place by that name beside the road ahead (possessives and close spellings allowed); with no such place, a
+   name like "Missouri Flat" is a road crossed, as before. A place in a remark steers the turn: "L at Hwy 49
+   (Diamond Springs)", "RIGHT on Hwy. 89 (at Woodfords)".
+5. Also: "Enter Hwy 50 west", "Exit Missouri Flat Rd." (freeway ramps, either way), "junction 193" (Hwy 193),
+   "trn", "Mosquito Road Cutoff" (and the map's "Mosquito Cutoff Road": words in any order), and "Pass through
+   the light…, first right turn…" (a line starting "Pass" with a turn in it).
+
+Still to do: a "Leave on X" first line from the start pin; editing the text in the preview; towns (the map has
+businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).
