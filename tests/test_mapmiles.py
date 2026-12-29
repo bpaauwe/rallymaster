@@ -302,6 +302,9 @@ def test_the_courses_own_positions_are_kept(grid_file):
     assert [r.kept for r in res.lines] == [None, "kept", "measured again", "kept"]
     assert res.lines[1].lat == pytest.approx(1000 * K) and res.lines[1].lon == pytest.approx(900 * K)
     assert not res.lines[3].notes and res.lines[3].leg_seconds > 0
+    # the roads drawn go through the lines where they were put (Dec 29: the drive is followed from them)
+    pts = [pt for piece in res.path for pt in piece]
+    assert min(abs(a - 1000 * K) + abs(b - 900 * K) for a, b in pts) < 1e-9
     near = mapmiles.measure(text.splitlines(), (0, -30 * K), path=grid_file, fixed={2: (2000 * K, 40 * K)})
     assert metres(near) == [0, 1000, 2000, None] and near.lines[2].kept is None     # close enough: as the map has it
 

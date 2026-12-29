@@ -983,7 +983,7 @@ def _advance(p, s, act, start):
         if not out and act.or_roads:    # no place by that name: a road crossed, as 'Straight at Missouri Flat'
             act = Act("CROSS", act.side, list(act.or_roads), act.landmark, None, act.gentle, act.line)
         else:
-            out.append(State(s.cost + 1.0, s.leg, s.at, s.miles, (), None, True, s.broken,
+            out.append(State(s.cost + (2.0 if out else 1.0), s.leg, s.at, s.miles, (), None, True, s.broken,
                              (("unplaced", act, s.leg, s.at, s.section), s.log), s.section, s.last))
             return out
     if act.kind == "CROSS":

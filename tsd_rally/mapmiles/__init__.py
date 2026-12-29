@@ -192,69 +192,84 @@ def measure_to(frm, to, path=None, limit_miles=30, within=SNAP_M):
         roads.close()
 
 
-KEEP_M = 75                # a course's own position this far from the map's: the map's is moved there
+KEEP_M = 75                # a course's own position this far from the map's: the drive goes through it
+REACH_FIXED = 90 * 1609.344   # the furthest drive measured to such a line from the line above it with a position
 
 
-def _keep(p, roads, out, fixed, zeros, deadline):
-    """Put lines at the course's own positions (fixed: {index: (lat, lon)}), as the preview's Move does:
-    the line measured along the roads from the line above it with a position, the next such line measured
-    again from it, and the lines after that shifted by the difference, until the mileage starts again
-    (a zero line or a new section). So a line placed or moved earlier, then used in the editor, stays put."""
+def _meters(a, b):
+    from .store import meters
+    return meters(a, b)
+
+
+def _follow(p, roads, pieces, out, start, fixed, deadline, cuts=()):
+    """Follow the instructions in parts: from the start, and from each line with a position of its own
+    (fixed: placed or moved on the map, or the course's), taking that line's turn there as the first turn
+    is taken at the start. The drive to each such line is measured along the roads from the line above it
+    with a position, and the mileage goes on from there. Fills `out`; returns the whole drive as one Plan."""
     from . import speeds
-    from .store import meters as _m
     MILE = speeds.MILE
-    for i in sorted(fixed):
-        if i == 0 or i >= len(out) or time.monotonic() > deadline:
+    cuts = sorted(i for i in cuts if 0 < i < len(out) and i in fixed)
+    groups, at = [], 0
+    for c in cuts + [len(out)]:
+        part = [x for x in pieces if at <= x.source < c]
+        groups.append((at, c, part))
+        at = c
+    whole = _planner.Plan(pieces, {}, [], 0.0, [])
+    last = None                                   # the last line with a position, for the drive on
+    for first, end, part in groups:
+        here, offset, section, snap = start, 0.0, 0, None
+        if first > 0:
+            snap = _nearest(roads, *fixed[first])
+            here = snap[1] if snap else fixed[first]
+            got = p.drive(last.node, snap[0], limit=REACH_FIXED) if snap and last is not None and last.node is not None else None
+            if got and last.miles is not None:
+                length, nodes = got
+                offset, section = last.miles + length / MILE, last.section
+                whole.path.append([p.pos[n] for n in nodes])
+                whole.nodes.append(list(nodes))
+            else:
+                section = (last.section + 1) if last is not None else 0
+        if not part:
             continue
-        r = out[i]
-        want = fixed[i]
-        if r.lat is not None and _m((r.lat, r.lon), want) <= KEEP_M:
-            continue
-        b = _nearest(roads, *want)
-        if b is None:
-            continue
-        prev = next((x for x in reversed(out[:i]) if x.node is not None), None)
-        r.lat, r.lon, r.node, r.kept = b[1][0], b[1][1], b[0], "kept"
-        r.notes = [n for n in r.notes if n.startswith("this line has")]
-        r.leg_seconds = r.leg_mph = None
-        r.limits, r.posted_share = [], 0.0
-        got = p.drive(prev.node, b[0], limit=30 * MILE) if prev is not None else None
-        if got is None:
-            r.miles = None
-            continue
-        length, nodes = got
-        r.miles, r.section = (prev.miles + length / MILE, prev.section) if prev.miles is not None else (None, r.section)
-        st = speeds.summary(speeds.Drive(p, [nodes]).stretch((0, 0), (0, len(nodes) - 1)))
-        if st:
-            r.leg_seconds, r.leg_mph, r.posted_share, r.limits = st["seconds"], st["mph"], st["posted_share"], st["limits"]
-        k = next((j for j in range(i + 1, len(out)) if out[j].node is not None), None)
-        if k is None or r.miles is None or out[k].miles is None or k in zeros:
-            continue
-        got = p.drive(b[0], out[k].node, limit=30 * MILE)
-        if got is None:
-            continue
-        length, nodes = got
-        delta = r.miles + length / MILE - out[k].miles
-        st = speeds.summary(speeds.Drive(p, [nodes]).stretch((0, 0), (0, len(nodes) - 1)))
-        if st:
-            out[k].leg_seconds, out[k].leg_mph = st["seconds"], st["mph"]
-            out[k].posted_share, out[k].limits = st["posted_share"], st["limits"]
-        section = out[k].section
-        for j in range(k, len(out)):
-            x = out[j]
-            if j > k and (j in zeros or (x.miles is not None and x.section != section)):
-                break
-            if x.miles is None:
-                continue
-            x.miles += delta
-            x.section = r.section
-            if x.kept is None:
-                x.kept = "measured again" if j == k else "shifted"
+        res = _planner.plan(p, part, here, deadline=deadline)
+        whole.spots.update(res.spots)
+        whole.path += res.path
+        whole.nodes += res.nodes
+        whole.cost += res.cost
+        for piece in part:
+            r = out[piece.source]
+            r.turns += sum(1 for a in piece.acts if a.kind in ("TURN", "EXIT", "ENTER", "CROSS"))
+            for sp in res.spots.get(piece.number, []):
+                for f in sp.flags:
+                    if f not in r.notes:
+                        r.notes.append(f)
+            got = res.of(piece)
+            if got and r.miles is None:
+                r.miles, r.lat, r.lon, r.node = got.miles + offset, got.lat, got.lon, got.node
+                r.section = section + got.section
+        if first > 0:                             # the line itself: where it was put, at the drive's mileage
+            r = out[first]
+            if snap:
+                r.lat, r.lon, r.node = snap[1][0], snap[1][1], snap[0]
+            else:
+                r.lat, r.lon = fixed[first]
+            r.miles = offset if (snap and last is not None and section == last.section) else (r.miles if r.miles is not None else 0.0)
+            r.section, r.kept = section, "kept"
+            r.notes = [n for n in r.notes if n.startswith("this line has")]
+        if first > 0:                             # the next line placed is measured from it
+            nxt = next((x for x in out[first + 1:end] if x.node is not None), None)
+            if nxt is not None and nxt.kept is None:
+                nxt.kept = "measured again"
+        placed = [x for x in out[first:end] if x.node is not None]
+        if placed:
+            last = placed[-1]
+    return whole
 
 
 def measure(lines, start=None, path=None, time_limit=TIME_LIMIT, fixed=None, zeros=()) -> Result:
     """Follow the instructions (one per line: 'mileage | text' or just text) from start (lat, lon).
-    fixed: {line index: (lat, lon)}, the course's own positions, kept (_keep); zeros: indexes of lines
+    fixed: {line index: (lat, lon)}, positions of the course's own or placed on the map, which the drive goes
+    through (_follow); zeros: indexes of lines
     where the mileage starts again from 0. Raises TooSlow past time_limit seconds."""
     t = time.monotonic()
     roads = StoredMap(path or map_path())
@@ -262,28 +277,23 @@ def measure(lines, start=None, path=None, time_limit=TIME_LIMIT, fixed=None, zer
         names = _names_for(roads)
         p = _planner.Planner(roads, names)
         pieces = _planner.parse("\n".join(lines))
-        res = _planner.plan(p, pieces, tuple(start) if start else None, deadline=t + time_limit)
-        out = [LineResult(i, text) for i, text in enumerate(lines)]
-        for piece in pieces:
-            r = out[piece.source]
-            r.turns += sum(1 for a in piece.acts if a.kind in ("TURN", "EXIT", "ENTER", "CROSS"))
-            spots = res.spots.get(piece.number, [])
-            for s in spots:
-                for f in s.flags:
-                    if f not in r.notes:
-                        r.notes.append(f)
-            got = res.of(piece)
-            if got and r.miles is None:
-                r.miles, r.lat, r.lon, r.section, r.node = got.miles, got.lat, got.lon, got.section, got.node
+        fixed = fixed or {}
+        cuts: set = set()
+        for _ in range(3):
+            # followed whole, then again from each line whose own position is more than KEEP_M from where
+            # the map put it (placed or moved, or the course's): those are where the drive goes through
+            out = [LineResult(i, text) for i, text in enumerate(lines)]
+            res = _follow(p, roads, pieces, out, tuple(start) if start else None, fixed, t + time_limit, cuts)
+            far = {i for i, want in fixed.items() if 0 < i < len(out) and i not in cuts and
+                   (out[i].lat is None or _meters((out[i].lat, out[i].lon), want) > KEEP_M)}
+            if not far:
+                break
+            cuts |= far
         for r in out:
             if r.turns > 1:
                 r.notes.insert(0, MULTI_TURN_NOTE.format(n=r.turns))
         letter, turns, followed = grade(res)
         drive_s, timed, all_timed = _time(p, res, out)
-        if fixed:
-            _keep(p, roads, out, fixed, set(zeros), t + time_limit)
-            drive_s = sum(r.leg_seconds or 0 for r in out)
-            timed = _timed_miles(out)
         return Result(out, res.path, letter, turns, followed, time.monotonic() - t, roads.cells_read,
                       drive_s, timed, all_timed)
     finally:

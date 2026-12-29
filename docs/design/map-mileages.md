@@ -304,6 +304,13 @@ What changed (`mapmiles/planner.py`):
    carries them on to the next Follow again.
 9. **A click no longer moves the start once it's set** (looking round the map kept moving it): drag the start
    pin, or Move the start and click.
+10. **The drive goes through them** (Bob: "it's not routing to those positions"): `_keep` only moved the line
+    and shifted the mileages after it, so the roads drawn and the lines after stayed where the map first went.
+    Now `measure` follows the course whole, then again in parts (`_follow`), cut at every line whose position
+    (placed, moved, or the course's) is more than 75 m from the map's: each part starts at that line, taking
+    its turn there as the first turn is taken at the start pin, and the drive into it is measured along the
+    roads from the line above with a position (up to 90 mi). Up to three rounds, as a cut can move lines
+    after it. Bob's Pony Express with every position kept: each stretch within 0.02 mi of his but one.
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

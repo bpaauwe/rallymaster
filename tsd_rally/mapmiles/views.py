@@ -329,7 +329,7 @@ def run_tool(route, f, edited=0, placed=None):
         return _page(route, kind, f, start, error="That start is outside the area the road map covers "
                      "(Northern California, for now).")
     texts = [(f"{l['mileage']} | " if l["mileage"] else "| ") + l["text"] for l in lines]
-    # the course's own positions (from Place or Move earlier, or a measuring drive) are kept: _keep
+    # the course's own positions (from Place or Move earlier, or a measuring drive): the drive goes through them
     fixed = {i: tuple(l["where"]) for i, l in enumerate(lines) if l["where"]}
     placed = {n: w for n, w in (placed or {}).items() if any(l["line"] == n for l in lines)}
     for i, l in enumerate(lines):          # placed or moved on the map, in this run or an earlier one
