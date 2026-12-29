@@ -129,6 +129,7 @@ def rows_for(kind, body, lines, result):
     zeros = zero_lines(kind, body, lines)
     rally = tsd_speeds(body) if kind == "tsd" else {}
     out, offset, section, prev_line = [], 0.0, None, None
+    texts = body.split("\n")
     for l, r in zip(lines, result.lines):
         miles = None
         if r.miles is not None:
@@ -140,7 +141,10 @@ def rows_for(kind, body, lines, result):
         doubtful = [n for n in r.notes if not n.startswith(MULTI_TURN_START)]
         flags = speed_flags(rally.get(prev_line), r.limits) if r.leg_seconds is not None else []
         posted = [mph for _, mph, _ in r.limits]
+        cells = texts[l["line"] - 1].split("|") if l["line"] <= len(texts) else []
+        i = instruction_at(texts[l["line"] - 1]) if cells else 1
         out.append({"line": l["line"], "num": l["num"], "note": l["note"], "text": l["text"],
+                    "raw": cells[i].strip() if len(cells) > i else l["text"],
                     "mileage": l["mileage"], "where": l["where"], "map_mileage": miles,
                     "map_where": [round(r.lat, 5), round(r.lon, 5)] if r.lat is not None else None,
                     "notes": r.notes, "nomile": l["nomile"],
@@ -186,14 +190,14 @@ def view_box(route, kind, f, lines):
     return list(small)
 
 
-def _page(route, kind, f, start=None, error=None, result=None, rows=None, status=200):
+def _page(route, kind, f, start=None, error=None, result=None, rows=None, status=200, edited=0):
     carried = [(k, v) for k, v in f.items(multi=True) if k not in STEP_FIELDS]
     w, s, e, n = area()
     lines = measuring.lines(kind, _body(f))
     first = lines[0]["where"] if lines and lines[0]["where"] else None
     return render_template(
         "map_mileages.html", route=route, kind=kind, kind_label=kinds.label(kind), carried=carried,
-        start=start, error=error, result=result, rows=rows, area=[w, s, e, n], first=first,
+        start=start, error=error, result=result, rows=rows, area=[w, s, e, n], first=first, edited=edited,
         name=(f.get("title") or f.get("name") or "").strip() or (route["name"] if route else "New course"),
         start_address=f.get("start_address", "").strip(),
         results_json=json.dumps({str(r["line"]): [r["map_mileage"], r["map_where"]] for r in rows or []
@@ -220,6 +224,58 @@ def _driving(result, rows):
             "posted_share": posted_miles / result.timed_miles if result.timed_miles else 0}
 
 
+EDIT_RE = re.compile(r"(?:edit|add)_\d+(?:_\d+)?$")
+
+
+def instruction_at(line):
+    """The instruction field's index in a course line: the second, or an out point's third."""
+    return 2 if line.split("|")[0].strip().upper() == "OUTPOINT" else 1
+
+
+def apply_edits(f, route=None):
+    """The form with the preview's text changes made in its course text (data), by the body's line numbers:
+    edit_<n> (new wording for line n's instruction), add_<n>_<k> (a new line after line n), del (line n
+    goes). Returns (form, how many changes), the form unchanged when there are none."""
+    from werkzeug.datastructures import MultiDict
+    edits, adds, dels = {}, {}, set()
+    for k, v in f.items(multi=True):
+        m = re.fullmatch(r"edit_(\d+)", k)
+        if m:
+            edits[int(m[1])] = measuring.clean(v)
+        m = re.fullmatch(r"add_(\d+)_(\d+)", k)
+        if m and measuring.clean(v):
+            adds.setdefault(int(m[1]), []).append((int(m[2]), measuring.clean(v)))
+        if k == "del" and v.isdigit():
+            dels.add(int(v))
+    if not (edits or adds or dels):
+        return f, 0
+    raw = f.get("data", "").replace("\r\n", "\n")
+    body = _body(f)
+    head = raw[:raw.find(body.strip("\n"))] if body.strip("\n") and body.strip("\n") in raw else ""
+    rows = body.split("\n")
+    known = {l["line"] for l in measuring.lines(_kind(route, f), body)}
+    out, n_changes = [], 0
+    for n, line in enumerate(rows, 1):
+        if n in dels and n in known:
+            n_changes += 1
+        elif n in edits and n in known and edits[n]:
+            cells = line.split("|")
+            i = instruction_at(line)
+            if len(cells) > i and cells[i].strip() != edits[n]:
+                cells[i] = f" {edits[n]} " if i < len(cells) - 1 else f" {edits[n]}"
+                n_changes += 1
+            out.append("|".join(cells))
+        else:
+            out.append(line)
+        for _, text in sorted(adds.get(n, [])) if n in known else ():
+            note = re.match(r"note\b[:\s]*(.*)", text, re.I)
+            out.append(f"NOTE | {note[1]}" if note else f" | {text}")
+            n_changes += 1
+    new = MultiDict([(k, v) for k, v in f.items(multi=True) if not EDIT_RE.fullmatch(k) and k != "del" and k != "data"])
+    new.add("data", head + "\n".join(out))
+    return new, n_changes
+
+
 @bp.route("/map-mileages", methods=["POST"])
 @auth.login_required
 def tool():
@@ -229,10 +285,11 @@ def tool():
         abort(403)
     if not available():
         abort(404)
-    return run_tool(route, request.form)
+    f, edited = apply_edits(request.form, route)
+    return run_tool(route, f, edited)
 
 
-def run_tool(route, f):
+def run_tool(route, f, edited=0):
     kind = _kind(route, f)
     body = _body(f)
     lines = measuring.lines(kind, body)
@@ -265,7 +322,7 @@ def run_tool(route, f):
     if first and not first["map_where"] and result.lines[0].turns == 0:
         # a first line without a turn ("Start at the park-n-ride") is where the course starts: the start pin
         first.update(map_where=[round(start[0], 5), round(start[1], 5)], take=True, remark="the start pin's position")
-    return _page(route, kind, f, start, result=result, rows=rows)
+    return _page(route, kind, f, start, result=result, rows=rows, edited=edited)
 
 
 @bp.route("/map-mileages/use", methods=["POST"])

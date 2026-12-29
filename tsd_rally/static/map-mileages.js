@@ -227,3 +227,67 @@
     const first = out.querySelector('button'); if (first) first.click();
   });
 })();
+
+// Changing the wording here (mapmiles/views.py apply_edits): Edit, Add after and Delete make fields in the
+// start form (edit_<line>, add_<line>_<k>, del), which Follow again sends with the course; until then Use
+// these is held back, since its figures are for the old wording.
+(function () {
+  const form = document.getElementById('mm-start-form'), table = document.querySelector('table.mm');
+  if (!form || !table) return;
+  const run = document.getElementById('mm-run'), use = document.getElementById('mm-use'), banner = document.getElementById('mm-edited');
+  let changes = 0, added = 0;
+  function changed() {
+    changes += 1;
+    banner.hidden = false;
+    banner.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = changes + ' change' + (changes === 1 ? '' : 's') + ' to the wording';
+    banner.append(b, ': press ', Object.assign(document.createElement('b'), { textContent: 'Follow again with your changes' }),
+                  ' to see the map follow them. Use these waits until then.');
+    run.textContent = 'Follow again with your changes';
+    run.classList.add('primary');
+    if (use) { use.disabled = true; use.title = 'Follow again first: these figures are for the old wording'; }
+  }
+  const field = (name, value) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; i.setAttribute('form', form.id); form.append(i); return i; };
+  table.addEventListener('click', e => {
+    const b = e.target.closest('button[data-edit],button[data-add],button[data-del]');
+    if (!b) return;
+    e.stopPropagation();
+    const tr = b.closest('tr');
+    if (b.dataset.edit) {
+      const span = tr.querySelector('.mm-text');
+      if (tr.querySelector('input.mm-edit')) { tr.querySelector('input.mm-edit').focus(); return; }
+      const input = document.createElement('input');
+      input.className = 'mm-edit'; input.name = 'edit_' + b.dataset.edit; input.setAttribute('form', form.id);
+      input.value = span.dataset.raw; input.setAttribute('aria-label', 'New wording');
+      span.hidden = true; span.after(input);
+      let counted = false;
+      input.addEventListener('input', () => { if (!counted) { counted = true; changed(); } });
+      input.addEventListener('click', ev => ev.stopPropagation());
+      input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } });
+      input.focus(); input.select();
+    } else if (b.dataset.add) {
+      added += 1;
+      const row = document.createElement('tr'); row.className = 'added';
+      const td = document.createElement('td'); td.colSpan = 6;
+      const input = document.createElement('input');
+      input.className = 'mm-edit'; input.name = 'add_' + b.dataset.add + '_' + added; input.setAttribute('form', form.id);
+      input.placeholder = 'The new line, like RIGHT on Main St. (start it with NOTE for a note)';
+      input.setAttribute('aria-label', 'New line');
+      input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } });
+      td.append(input); row.append(td);
+      let after = tr;
+      while (after.nextElementSibling && after.nextElementSibling.classList.contains('added')) after = after.nextElementSibling;
+      after.after(row);
+      input.focus();
+      changed();
+    } else if (b.dataset.del) {
+      if (tr.classList.contains('gone')) return;
+      tr.classList.add('gone');
+      field('del', b.dataset.del);
+      b.textContent = 'Deleted';
+      b.disabled = true;
+      changed();
+    }
+  });
+})();
+

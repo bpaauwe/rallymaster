@@ -379,3 +379,27 @@ def test_a_run_the_host_stops_says_so(app, bob, monkeypatch):
     monkeypatch.setattr(views, "measure", lambda *a, **k: __import__("os")._exit(9))
     page = bob.post("/map-mileages", {"data": COURSE, "kind": "drive", "start": START}).get_data(as_text=True)
     assert "stopped following the course before it finished" in page
+
+
+def test_the_wording_is_changed_in_the_preview(app, bob):
+    """Edit, Add after and Delete (apply_edits): followed again with the new wording, which Use these takes
+    back to the editor, unsaved."""
+    rid = make_route(bob, "Grid", COURSE + "| LEFT on Nowhere Ln.\n", kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    form["start"] = START
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    assert 'data-raw="STRAIGHT at Bee Rd."' in page and 'data-edit="5"' in page
+    edited = dict(form, edit_4="STRAIGHT at Bee Rd. (watch for bikes)", add_4_1="NOTE: Regroup here")
+    edited["del"] = "6"
+    page = bob.post(f"/map-mileages?rid={rid}", edited).get_data(as_text=True)
+    assert "3 changes to the wording" in page and "Every turn followed" in page
+    form2 = editor_form(page)
+    text = form2["data"]
+    assert "| STRAIGHT at Bee Rd. (watch for bikes)" in text and "NOTE | Regroup here" in text and "Nowhere" not in text
+    assert "edit_4" not in page.split('id="mm-start-form"')[1].split("</form>")[0]     # used, not sent again
+    back = bob.post(f"/map-mileages/use?rid={rid}", dict(form2, results=results_of(page), fill="all", positions="1",
+                                                        take=["3", "4", "6"])).get_data(as_text=True)
+    out = html.unescape(re.search(r'<textarea name="data" id="data"[^>]*>(.*?)</textarea>', back, re.S).group(1))
+    assert "0.62 | STRAIGHT at Bee Rd. (watch for bikes)" in out and "NOTE | Regroup here" in out
+    assert "1.24 | RIGHT on Carbondale Rd." in out and "Nowhere" not in out
+    assert row(app, "SELECT COUNT(*) n FROM route_versions WHERE route_id = ?", rid)["n"] == 1

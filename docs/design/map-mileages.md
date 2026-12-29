@@ -293,5 +293,11 @@ What changed (`mapmiles/planner.py`):
 6. **A first line that leaves on a road** ("Leave Placerville on South Hwy. 49", no turn in it) leads from the
    start pin onto the nearest of that road: Bob's original Pony Express wording follows 13 of 13 turns.
 
-Still to do: editing the text in the preview; towns (the map has
+7. **Changing the wording in the preview** (`views.apply_edits`, `static/map-mileages.js`): each line has Edit,
+   Add after and Delete. They become fields of the start form (`edit_<line>`, `add_<line>_<k>`, `del`), which
+   Follow again sends: the server writes them into the course text (the instruction field only; an added line
+   is `| text`, or `NOTE | text`) and follows the new wording. The carried text is the new one, so Use these
+   takes it back to the editor, unsaved; it waits until Follow again, as its figures are for the old wording.
+
+Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).
