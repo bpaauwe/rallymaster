@@ -1345,7 +1345,7 @@ def measuring_shots(app, bob, cam):
     cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-tsd.png"], width=390, height=844, full=False, wait=700,
               geo=a, before=tsd)
 
-    # The Measure on a phone tutorial (1.9.0): starting, pausing, going to, adding, the speed, and Done
+    # The Measure on a phone tutorial (1.8.1): starting, pausing, going to, adding, the speed, and Done
     def opened(pg):
         pg.select_option("#ms-from", str(walk_index("tsd", "Left at Y")))
     cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-start.png"], width=390, height=844, full=False, wait=700,

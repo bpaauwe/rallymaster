@@ -215,7 +215,7 @@ def set_fields(body, kind, changes):
     return "\n".join(out)
 
 
-# ---------------------------------------------------------------- changes made on the road (1.9.0)
+# ---------------------------------------------------------------- changes made on the road (1.8.1)
 #
 # Besides each line's mileage and position, a measuring drive can add lines (an instruction, or a TSD
 # checkpoint found on the road), add stops (a photo spot, card stop, question or marker), delete lines,

@@ -8,11 +8,11 @@
 // too. A stop that already has a position comes up by itself when the car is within NEAR_M of it, so
 // a stop not placed after an instruction still gets asked for. A TSD checkpoint, out point or time
 // check that already has a position (auto) says how far away it is; Here replaces it with where the car
-// is (1.9.0: it used to be taken by itself, keeping its position, which couldn't be corrected on the
+// is (1.8.1: it used to be taken by itself, keeping its position, which couldn't be corrected on the
 // road). A time check (nomile) is a position only, and doesn't start the trip meter. A line typed 0.00 after the start (restart) is 0.000 again.
 // Stops... captures any stop out of order.
 //
-// Stuff happens on the road (1.9.0), so the drive needn't go in order or all at once:
+// Stuff happens on the road (1.8.1), so the drive needn't go in order or all at once:
 //   Go to...     jump to any instruction: the next Here there sets the meter to its mileage (or keep the
 //                meter running, to pass over a few)
 //   Pause        the meter stops counting (a break, or looking for another road) until Resume, which

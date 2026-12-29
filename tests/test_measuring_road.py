@@ -1,4 +1,4 @@
-"""Changes made on the road while measuring (1.9.0): lines and stops added, lines deleted, speeds changed and
+"""Changes made on the road while measuring (1.8.1): lines and stops added, lines deleted, speeds changed and
 trip meter resets (measuring.edit_body, drive_positions._road_changes)."""
 from test_drive_positions import post_measure
 from test_measuring import MARKERS, PHOTO, TSD, current, walk_of

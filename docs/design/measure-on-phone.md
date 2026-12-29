@@ -1,4 +1,4 @@
-# Measure on a phone: changes on the road (1.9.0)
+# Measure on a phone: changes on the road (1.8.1)
 
 Measure mode (`static/measure.js`, `templates/measure.html`, `measuring.py`, `drive_positions.measure`) was a
 straight walk: Here at each instruction in order, Skip, Undo. Bob's list (Dec 28, 2026) of what happens on a
