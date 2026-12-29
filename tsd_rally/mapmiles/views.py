@@ -32,7 +32,7 @@ bp = Blueprint("mapmiles", __name__)
 NOTE = "Mileages from the map (road data: OpenStreetMap)"
 NEED_PREMIUM = "Mileages from the map need Premium."
 STEP_FIELDS = {"csrf_token", "start", "fill", "positions", "results", "map_step", "take", "set_driving_time",
-               "map_driving_time"}
+               "map_driving_time", "placed"}
 
 
 def can_use(user):
@@ -190,7 +190,7 @@ def view_box(route, kind, f, lines):
     return list(small)
 
 
-def _page(route, kind, f, start=None, error=None, result=None, rows=None, status=200, edited=0):
+def _page(route, kind, f, start=None, error=None, result=None, rows=None, status=200, edited=0, placed=None):
     carried = [(k, v) for k, v in f.items(multi=True) if k not in STEP_FIELDS]
     w, s, e, n = area()
     lines = measuring.lines(kind, _body(f))
@@ -198,6 +198,7 @@ def _page(route, kind, f, start=None, error=None, result=None, rows=None, status
     return render_template(
         "map_mileages.html", route=route, kind=kind, kind_label=kinds.label(kind), carried=carried,
         start=start, error=error, result=result, rows=rows, area=[w, s, e, n], first=first, edited=edited,
+        placed_json=json.dumps({str(k): [round(v[0], 6), round(v[1], 6)] for k, v in (placed or {}).items()}),
         name=(f.get("title") or f.get("name") or "").strip() or (route["name"] if route else "New course"),
         start_address=f.get("start_address", "").strip(),
         results_json=json.dumps({str(r["line"]): [r["map_mileage"], r["map_where"]] for r in rows or []
@@ -248,17 +249,18 @@ def apply_edits(f, route=None):
         if k == "del" and v.isdigit():
             dels.add(int(v))
     if not (edits or adds or dels):
-        return f, 0
+        return f, 0, None
     raw = f.get("data", "").replace("\r\n", "\n")
     body = _body(f)
     head = raw[:raw.find(body.strip("\n"))] if body.strip("\n") and body.strip("\n") in raw else ""
     rows = body.split("\n")
     known = {l["line"] for l in measuring.lines(_kind(route, f), body)}
-    out, n_changes = [], 0
+    out, n_changes, renumber = [], 0, {}
     for n, line in enumerate(rows, 1):
         if n in dels and n in known:
             n_changes += 1
         elif n in edits and n in known and edits[n]:
+            renumber[n] = len(out) + 1
             cells = line.split("|")
             i = instruction_at(line)
             if len(cells) > i and cells[i].strip() != edits[n]:
@@ -266,6 +268,7 @@ def apply_edits(f, route=None):
                 n_changes += 1
             out.append("|".join(cells))
         else:
+            renumber[n] = len(out) + 1
             out.append(line)
         for _, text in sorted(adds.get(n, [])) if n in known else ():
             note = re.match(r"note\b[:\s]*(.*)", text, re.I)
@@ -273,7 +276,28 @@ def apply_edits(f, route=None):
             n_changes += 1
     new = MultiDict([(k, v) for k, v in f.items(multi=True) if not EDIT_RE.fullmatch(k) and k != "del" and k != "data"])
     new.add("data", head + "\n".join(out))
-    return new, n_changes
+    return new, n_changes, renumber
+
+
+def placed_of(f, renumber=None):
+    """The lines placed or moved on the map this time and in earlier runs ({line: (lat, lon)}, from the start
+    form's 'placed'), by the course text's line numbers now (renumber: old to new, after edits)."""
+    try:
+        got = json.loads(f.get("placed") or "{}")
+    except ValueError:
+        return {}
+    out = {}
+    for k, v in got.items() if isinstance(got, dict) else ():
+        try:
+            n, where = int(k), (float(v[0]), float(v[1]))
+        except (TypeError, ValueError, IndexError):
+            continue
+        if renumber is not None:
+            if n not in renumber:
+                continue                     # the line was deleted
+            n = renumber[n]
+        out[n] = where
+    return out
 
 
 @bp.route("/map-mileages", methods=["POST"])
@@ -285,11 +309,11 @@ def tool():
         abort(403)
     if not available():
         abort(404)
-    f, edited = apply_edits(request.form, route)
-    return run_tool(route, f, edited)
+    f, edited, renumber = apply_edits(request.form, route)
+    return run_tool(route, f, edited, placed_of(request.form, renumber))
 
 
-def run_tool(route, f, edited=0):
+def run_tool(route, f, edited=0, placed=None):
     kind = _kind(route, f)
     body = _body(f)
     lines = measuring.lines(kind, body)
@@ -307,6 +331,10 @@ def run_tool(route, f, edited=0):
     texts = [(f"{l['mileage']} | " if l["mileage"] else "| ") + l["text"] for l in lines]
     # the course's own positions (from Place or Move earlier, or a measuring drive) are kept: _keep
     fixed = {i: tuple(l["where"]) for i, l in enumerate(lines) if l["where"]}
+    placed = {n: w for n, w in (placed or {}).items() if any(l["line"] == n for l in lines)}
+    for i, l in enumerate(lines):          # placed or moved on the map, in this run or an earlier one
+        if l["line"] in placed:
+            fixed[i] = placed[l["line"]]
     zeros = zero_lines(kind, body, lines)
     zero_ix = [i for i, l in enumerate(lines) if l["line"] in zeros]
     try:
@@ -318,11 +346,14 @@ def run_tool(route, f, edited=0):
     except OutOfRoom:
         return _page(route, kind, f, start, error=STOPPED)
     rows = rows_for(kind, body, lines, result)
+    for r in rows:
+        if r["line"] in placed and r["remark"] in ("at the course's own position", None):
+            r["remark"] = "where you put it"
     first = rows[0] if rows else None
     if first and not first["map_where"] and result.lines[0].turns == 0:
         # a first line without a turn ("Start at the park-n-ride") is where the course starts: the start pin
         first.update(map_where=[round(start[0], 5), round(start[1], 5)], take=True, remark="the start pin's position")
-    return _page(route, kind, f, start, result=result, rows=rows, edited=edited)
+    return _page(route, kind, f, start, result=result, rows=rows, edited=edited, placed=placed)
 
 
 @bp.route("/map-mileages/use", methods=["POST"])

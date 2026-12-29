@@ -403,3 +403,25 @@ def test_the_wording_is_changed_in_the_preview(app, bob):
     assert "0.62 | STRAIGHT at Bee Rd. (watch for bikes)" in out and "NOTE | Regroup here" in out
     assert "1.24 | RIGHT on Carbondale Rd." in out and "Nowhere" not in out
     assert row(app, "SELECT COUNT(*) n FROM route_versions WHERE route_id = ?", rid)["n"] == 1
+
+
+def test_lines_placed_or_moved_stay_through_follow_again(app, bob):
+    """A line placed or moved on the map rides along with Follow again ('placed'), renumbered after edits,
+    and stays where it was put, in that run and the ones after."""
+    import json
+    rid = make_route(bob, "Grid", COURSE, kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    form["start"] = START
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    got = json.loads(results_of(page))
+    lat, lon = got["5"][1]
+    moved = [round(lat, 5), round(lon - 0.4 * K, 5)]            # Carbondale Rd., moved along the road
+    again = dict(form, placed=json.dumps({"5": moved}), add_3_1="NOTE: Regroup at the corner")
+    page = bob.post(f"/map-mileages?rid={rid}", again).get_data(as_text=True)
+    got2 = json.loads(results_of(page))
+    assert got2["6"][1] == moved                                 # line 5 is line 6 now, still where it was put
+    assert "where you put it" in page
+    field = html.unescape(re.search(r'name="placed" id="mm-placed" value="([^"]*)"', page).group(1))
+    assert json.loads(field) == {"6": moved}                     # and carried on to the next Follow again
+    page = bob.post(f"/map-mileages?rid={rid}", dict(editor_form(page), start=START, placed=field)).get_data(as_text=True)
+    assert json.loads(results_of(page))["6"][1] == moved

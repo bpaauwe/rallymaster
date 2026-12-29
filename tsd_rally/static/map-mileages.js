@@ -87,6 +87,16 @@
     el.style.cursor = 'crosshair';
   }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && placing) stopPlacing(); });
+  // Lines placed or moved here ride along with Follow again (the start form's 'placed'), so the map keeps
+  // them where they were put, this run and the ones after
+  const placedField = document.getElementById('mm-placed');
+  function keepPlaced(line, where) {
+    if (!placedField) return;
+    let p = {};
+    try { p = JSON.parse(placedField.value || '{}'); } catch (e) { p = {}; }
+    p[line] = where;
+    placedField.value = JSON.stringify(p);
+  }
   function stopPlacing() { placing = null; note.hidden = true; el.style.cursor = ''; }
   function has(line) { const g = got[line]; return g && g[1] ? { line: +line, where: g[1], miles: g[0] } : null; }
   function before(line) {           // the nearest line above with a position (from the map, or placed)
@@ -166,6 +176,7 @@
         } else msgs.push(d.error);
       } else msgs.push('No line above it has a position, so its mileage is left as it is.');
       got[line] = [mileage, where];
+      keepPlaced(line, where);
       show(line, mileage, byLine[line].map_where ? 'moved' : 'placed', true);
       if (pins[line]) pins[line].setLatLng(where);
       else {

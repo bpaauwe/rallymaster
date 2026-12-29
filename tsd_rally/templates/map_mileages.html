@@ -37,6 +37,7 @@
 <form method="post" action="{{ url_for('mapmiles.tool', rid=route.id if route else None) }}" id="mm-start-form" class="card stack" style="gap:10px;margin-bottom:16px">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ carry() }}
  <input type="hidden" name="map_step" value="start">
+ <input type="hidden" name="placed" id="mm-placed" value="{{ placed_json or '{}' }}">
  <input type="hidden" name="start" id="mm-start" value="{{ '%.5f,%.5f'|format(start[0], start[1]) if start else '' }}">
  <div class="row between" style="gap:12px;flex-wrap:wrap;align-items:center">
   <div><b>Where it starts</b> <span class="muted small" id="mm-start-text">{% if start %}{{ '%.5f, %.5f'|format(start[0], start[1]) }}: drag the start pin, or click the map, to move it{% else %}Click the map at the start: the parking lot or the corner the first instruction leaves from{% endif %}</span></div>

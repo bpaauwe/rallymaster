@@ -298,6 +298,10 @@ What changed (`mapmiles/planner.py`):
    Follow again sends: the server writes them into the course text (the instruction field only; an added line
    is `| text`, or `NOTE | text`) and follows the new wording. The carried text is the new one, so Use these
    takes it back to the editor, unsaved; it waits until Follow again, as its figures are for the old wording.
+8. **Placed and moved lines survive Follow again** (Bob, Dec 29: "I have to re-do all the placements"): each
+   one goes into the start form's `placed` ({line: [lat, lon]}), renumbered by `apply_edits` when lines are
+   added or deleted, and becomes a fixed position for that run (`_keep`), marked "where you put it". The page
+   carries them on to the next Follow again.
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).
