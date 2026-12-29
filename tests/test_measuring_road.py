@@ -157,3 +157,11 @@ def test_checkpoints_only_on_tsd_and_nothing_bogus(app, client):
         "deletes": [99]})
     assert r.status_code == 400 and r.get_json()["error"] == "Nothing was measured."
     assert row(app, "SELECT COUNT(*) AS n FROM route_versions")["n"] == 1
+
+
+def test_a_measured_position_replaces_a_moved_pin(app, client):
+    """A position set from a map, or a pin moved after a pre-run, is corrected by measuring: Here replaces it."""
+    import measuring
+    body = "2.80 | Checkpoint 1 | | | | CP 1 | 38.94,-121.06 r=150ft dir=90 pin=38.9405,-121.0601\n"
+    out = measuring.set_fields(body, "tsd", {1: ("38.95,-121.07", "2.815")})
+    assert out.splitlines()[0] == "2.815 | Checkpoint 1 | | | | CP 1 | 38.950000,-121.070000 r=150ft dir=90"

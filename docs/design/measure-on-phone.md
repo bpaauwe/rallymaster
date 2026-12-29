@@ -15,6 +15,18 @@ real measuring drive, and what each became:
 | A speed too fast or too slow | **Change the speed** (TSD): the speed in effect, changed on the line that set it (in its timed leg) | that line's speed field |
 | Odometer to 0 | **Reset the trip meter to 0**: the instructions after get mileages from there | group drives and live-event courses: a `[ROUTE]` line before the next line, a new section; TSD: just the mileages (it only restarts at out points, so the save reports the drop) |
 
+## After the first look (Dec 28)
+
+- **Positions are corrected, not kept.** A checkpoint, out point or time check that already has a position (from
+  a map, the Checkpoints page or a pre-run) used to be taken by itself as the car passed it, keeping that
+  position. Now the phone only says how far away it is: Here replaces it with where the car is (and drops a
+  pin moved on the map), Skip keeps it.
+- **Set the starting mileage…** (More, before the meter is set: at the start or after Go to): what the next Here
+  sets the meter to, in place of a typed mileage that's wrong, with Start at 0.000.
+- The course's start (0.000) is its first line with a mileage: a time check before it no longer makes the
+  first instruction take its typed mileage.
+- The first screen's text is shorter, with a How it works link to the tutorial.
+
 ## How it works
 
 - The phone's state is a log (`st.log`): tap, skip, add, del, speed, reset, jump. Each entry keeps the cursor as

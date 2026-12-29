@@ -7,9 +7,9 @@
 // the phone averages its GPS readings for up to 30 s (gps.js), and the spot's photo can be taken there
 // too. A stop that already has a position comes up by itself when the car is within NEAR_M of it, so
 // a stop not placed after an instruction still gets asked for. A TSD checkpoint, out point or time
-// check with a typed position (auto) is taken by itself as the car passes that position: its mileage
-// there, its position kept (Here still takes it where the car is). A time check (nomile) is a position
-// only, and doesn't start the trip meter. A line typed 0.00 after the start (restart) is 0.000 again.
+// check that already has a position (auto) says how far away it is; Here replaces it with where the car
+// is (1.9.0: it used to be taken by itself, keeping its position, which couldn't be corrected on the
+// road). A time check (nomile) is a position only, and doesn't start the trip meter. A line typed 0.00 after the start (restart) is 0.000 again.
 // Stops... captures any stop out of order.
 //
 // Stuff happens on the road (1.9.0), so the drive needn't go in order or all at once:
@@ -21,6 +21,8 @@
 //                and mileage, put before the instruction shown
 //   Delete       the instruction shown: it isn't on the road
 //   Speed        a TSD rally's speed in effect, changed on the instruction that set it
+//   Set the starting mileage   before the meter is set (at the start, or after Go to): what the next
+//                Here sets it to, in place of a typed mileage that's wrong
 //   Reset to 0   the meter starts again from 0.000: the instructions after it get mileages from here (on
 //                a group drive or live-event course, a new [ROUTE] section starts there)
 // Each of these is an entry in st.log, with the cursor as it was before it (snap), so Undo takes back the
@@ -43,9 +45,12 @@
   const RESUME_FAR_M = 150;              // Resume farther than this from where it paused asks first
   const $ = id => document.getElementById(id);
   const firstLineKey = (base.find(x => x.type === 'line') || {}).key || null;
+  // The course's start, at 0.000: its first line with a mileage (not a time check, which is a position
+  // only, or a note before it)
+  const zeroKey = (base.find(x => x.type === 'line' && !x.nomile && !x.note) || {}).key || null;
 
   const NEAR_M = 300, AWAY_M = 400;      // a stop with a position comes up within NEAR_M, and goes again past AWAY_M
-  const cursor = (next, restarted) => ({ next, offset: 0, anchor: true, restarted: !!restarted, section: false });
+  const cursor = (next, restarted) => ({ next, offset: 0, anchor: true, restarted: !!restarted, section: false, startAt: null });
   const blank = () => ({ started: false, from: firstLineKey, jumped: false, meter: TM.fresh(), pausedM: 0, pause: null,
                          cur: cursor(firstLineKey), log: [], extra: {}, passed: {}, track: [], n: 0 });
   let st = load() || blank();
@@ -108,9 +113,11 @@
   function knownMileage(x) {
     const t = lastTapOf(x.key);
     if (t && t.mileage != null) return t.mileage;
-    if (x.key === firstLineKey || x.restart) return 0;
+    if (x.key === zeroKey || x.restart) return 0;
     return mileageOf(x);
   }
+  // What the next Here sets the meter to: the starting mileage set in More, else the line's own
+  const startsAt = x => (st.cur.startAt != null ? st.cur.startAt : (knownMileage(x) || 0));
   const here_ = () => fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6);
 
   // The direction of travel, degrees from north: the phone's course when moving, else the last 30 m driven
@@ -139,7 +146,6 @@
     if (cap && Date.now() - cap.start <= CAP_MS && c.accuracy <= 50) cap.fixes.push({ lat: c.latitude, lon: c.longitude, acc: c.accuracy });
     const added = TM.step(st.meter, f);
     moving = added > 0 || (typeof c.speed === 'number' && c.speed >= TM.WALK);
-    if (st.started && !st.pause) passTyped(f);
     if (added > 0 && counting() && !st.pause) {        // the course's line: from the start, not from home or a break
       const last = st.track[st.track.length - 1], pt = [+f.lat.toFixed(6), +f.lon.toFixed(6)];
       if (!last || TM.dist(last, pt) >= 5) st.track.push(pt);
@@ -180,32 +186,6 @@
     nearStop = best;
   }
 
-  // A line with a typed position (auto): the closest the car comes to it, on the stretch between
-  // readings, within AUTO_M; taken once the car is PAST_M farther away than that
-  const AUTO_M = 75, PAST_M = 25;
-  let typed = null;
-  function closest(a, b, q) {          // the point on a-b nearest q: {t (0..1 along a-b), d (meters)}
-    const kx = Math.cos(q[0] * Math.PI / 180) * 111320, ky = 110540;
-    const ax = (a[1] - q[1]) * kx, ay = (a[0] - q[0]) * ky, bx = (b[1] - q[1]) * kx, by = (b[0] - q[0]) * ky;
-    const vx = bx - ax, vy = by - ay, len = vx * vx + vy * vy;
-    const t = len ? Math.max(0, Math.min(1, -(ax * vx + ay * vy) / len)) : 0;
-    return { t, d: Math.hypot(ax + t * vx, ay + t * vy) };
-  }
-  function passTyped(f) {
-    const x = nextItem();
-    if (nearStop || !isLine(x) || !x.auto || !x.where || !(f.acc <= TM.MAX_ACC)) { typed = null; return; }
-    const p = [f.lat, f.lon], meters = drv();
-    if (!typed || typed.key !== x.key) typed = { key: x.key, best: null, prev: null };
-    let d = TM.dist(p, x.where), m = meters;
-    if (typed.prev) { const c = closest(typed.prev.pt, p, x.where); d = c.d; m = typed.prev.meters + c.t * (meters - typed.prev.meters); }
-    typed.prev = { pt: p, meters };
-    if (d <= AUTO_M && (!typed.best || d < typed.best.d)) typed.best = { d, meters: m };
-    if (typed.best && TM.dist(p, x.where) > typed.best.d + PAST_M) {
-      take(x, typed.best.meters, x.where[0].toFixed(6) + ',' + x.where[1].toFixed(6), true);
-      typed = null;
-      if (navigator.vibrate) { try { navigator.vibrate([60, 80, 60]); } catch (e) { /* fine */ } }
-    }
-  }
   // Record line x at the driven reading `at` (meters), at position `where`
   function take(x, at, where, auto) {
     const idx = walk.indexOf(x);
@@ -213,8 +193,9 @@
     push({ type: 'tap', key: x.key, where, mileage: null, drv: at, typed: auto });
     const e = st.log[st.log.length - 1];
     if (st.cur.anchor) {                             // the start, or after Go to: the line's own mileage here
-      st.cur.offset = at - (knownMileage(x) || 0) * M_PER_MI;
+      st.cur.offset = at - startsAt(x) * M_PER_MI;     // (or the one set with Set the starting mileage)
       st.cur.anchor = false;
+      st.cur.startAt = null;
       if (!st.track.length) st.track = [where.split(',').map(Number)];
     } else if (x.restart) { st.cur.offset = at; st.cur.restarted = true; }     // typed 0.00, or a later section: 0.000 again
     if (st.cur.section && !x.note) { e.section = true; st.cur.section = false; }
@@ -230,7 +211,7 @@
       if (!x.note) h += 'typed ' + (x.mileage || 'none');
       else h = 'Note';
       if (TSD && speedOf(x)) h += ' \u00b7 ' + speedOf(x) + ' mph';
-      if (st.cur.anchor) h += ' \u00b7 sets ' + (knownMileage(x) || 0).toFixed(3);
+      if (st.cur.anchor) h += ' \u00b7 sets ' + startsAt(x).toFixed(3);
       else if (x.restart) h += ' \u00b7 restarts at 0.000';
       return h + typedAway(x);
     }
@@ -242,7 +223,7 @@
   const feet = m => { const ft = m * 3.28084; return ft >= 2640 ? (ft / 5280).toFixed(1) + ' mi' : Math.round(ft / 10) * 10 + ' ft'; };
   function typedAway(x) {          // how far the typed position is
     if (!x.auto || !x.where || !fix) return '';
-    return ' \u00b7 typed spot ' + feet(TM.dist([fix.lat, fix.lon], x.where)) + ' away';
+    return ' \u00b7 its position ' + feet(TM.dist([fix.lat, fix.lon], x.where)) + ' away';
   }
   function paint() {
     findNear();
@@ -280,7 +261,7 @@
       h.append(heading(x));
       $('ms-next-t').textContent = x.type === 'stop' ? (x.title || x.stop) : x.text;
       $('ms-next-d').textContent = x.type === 'stop' ? x.details
-        : x.auto ? 'Taken by itself as you pass the typed position, which is kept. Here takes it where you are instead.' : '';
+        : x.auto ? 'It has a position: Here replaces it with where you are. Skip keeps it.' : '';
       let label = x.label;
       if (x.kind === 'marker' && fix) { const d = direction(); if (d !== null) label += '\n' + 'heading ' + compass(d) + ', ' + d + '\u00b0'; }
       btn.textContent = label;
@@ -318,7 +299,7 @@
     const num = (x.tag === 'Out point' ? 'Out' : x.tag) || x.num || x.stop || '';
     switch (e.type) {
       case 'tap': return { mark: '\u2713', ok: true, num, text: isLine(x) ? x.text : (x.title || x.name),
-        info: isLine(x) ? (e.mileage == null ? 'position' : e.mileage.toFixed(3) + ' (' + (x.mileage || 'none') + ')') + (e.typed ? ' \u00b7 at typed spot' : '')
+        info: isLine(x) ? (e.mileage == null ? 'position' : e.mileage.toFixed(3) + ' (' + (x.mileage || 'none') + ')') + ''
           : (e.dir != null ? ARROWS[Math.round(e.dir / 45) % 8] + ' ' : '') + (e.mileage != null ? e.mileage.toFixed(3) : 'position') +
             (e.samples > 1 ? ' \u00b7 \u00b1' + Math.round(e.acc) + ' m' : '') + (e.photo ? ' \u00b7 photo' : '') };
       case 'skip': return { mark: '\u2013', num, text: isLine(x) ? x.text : (x.title || x.name), info: 'skipped' };
@@ -326,6 +307,7 @@
         info: 'added' + (e.mileage != null ? ' at ' + e.mileage.toFixed(3) : '') + (e.speed ? ' \u00b7 ' + e.speed + ' mph' : '') }; }
       case 'del': return { mark: '\u00d7', num, text: x.text, info: 'deleted' };
       case 'speed': return { mark: '\u2192', ok: true, num, text: x.text, info: 'speed ' + (e.from || 'none') + ' \u2192 ' + e.speed };
+      case 'startat': return { mark: '0', ok: true, num: '', text: 'Starting mileage set to ' + e.value.toFixed(3), info: '' };
       case 'reset': return { mark: '0', ok: true, num: '', text: 'Trip meter reset to 0.000', info: '' };
       case 'jump': return { mark: '\u21aa', num: '', text: 'Went to ' + (x.num || '') + '. ' + (x.text || ''), info: e.keepMeter ? 'meter kept' : '' };
     }
@@ -389,7 +371,6 @@
     lastTap = now;
     if (x.kind === 'photo' && $('ms-cap')) { openCapture(x, false); return; }
     if (isLine(x)) {
-      typed = null;
       take(x, drv(), here_(), false);
     } else {
       push({ type: 'tap', key: x.key, where: here_(), mileage: counting() ? +miles().toFixed(3) : null, drv: drv(),
@@ -427,7 +408,6 @@
   function pause() {
     if (st.pause) { resume(); return; }
     st.pause = { at: st.meter.meters, where: fix ? [fix.lat, fix.lon] : null };
-    typed = null;
     keep(); paint();
   }
   function resume() {
@@ -456,7 +436,9 @@
     $('ms-del-why').textContent = isLine(x) && x.anchors ? 'A stop is placed from this instruction, so it stays: move the stop first on the stops page.' : '';
     $('ms-speed').hidden = !TSD;
     $('ms-speed').disabled = !speedLine();
-    $('ms-reset0').disabled = !counting() || !!st.pause;
+    $('ms-reset0').hidden = !counting();
+    $('ms-reset0').disabled = !!st.pause;
+    $('ms-startmi').hidden = counting() || !isLine(x) || x.nomile || x.note;
     $('ms-more-why').textContent = !fix ? 'Waiting for GPS.' : st.pause ? 'Paused: Resume first to add here.' : !counting() ? 'The trip meter starts at the next Here: until then a checkpoint or instruction would have no mileage.' : '';
     sheet.showModal();
   }
@@ -550,6 +532,25 @@
     st.cur.offset = drv();
     st.cur.restarted = true;
     st.cur.section = !TSD;
+    keep(); paint();
+  }
+
+  // Before the meter is set: what the next Here sets it to, in place of the line's typed mileage
+  function openStartMi() {
+    sheet.close();
+    const x = nextItem();
+    if (!isLine(x)) return;
+    $('ms-mi-at').textContent = (x.tag || 'Instruction ' + x.num) + ', "' + x.text + '": typed ' + (x.mileage || 'none') + '.';
+    $('ms-mi-v').value = startsAt(x).toFixed(3);
+    $('ms-mi-err').textContent = '';
+    $('ms-mi-d').showModal();
+  }
+  function saveStartMi(v) {
+    v = String(v).trim();
+    if (!/^\d+(\.\d{1,3})?$/.test(v) || +v >= 10000) { $('ms-mi-err').textContent = 'A mileage, like 0.000 or 12.35.'; return; }
+    push({ type: 'startat', value: +v });
+    st.cur.startAt = +v;
+    $('ms-mi-d').close();
     keep(); paint();
   }
 
@@ -760,7 +761,7 @@
     if (!isLine(r) || r.note || (r.key !== firstLineKey && !r.restart && mileageOf(r) === null)) return;
     const o = document.createElement('option');
     o.value = i;
-    o.textContent = (r.tag || r.num) + '. ' + (r.key === firstLineKey || r.restart ? '0.00' : r.mileage) + ' \u00b7 ' + r.text;
+    o.textContent = (r.tag || r.num) + '. ' + (r.key === zeroKey || r.restart ? '0.00' : r.mileage) + ' \u00b7 ' + r.text;
     pick.append(o);
   });
   const pickedKey = () => (base[+pick.value] || {}).key || firstLineKey;
@@ -785,6 +786,10 @@
   $('ms-speed-save').addEventListener('click', saveSpeed);
   $('ms-speed-cancel').addEventListener('click', () => $('ms-speed-d').close());
   $('ms-reset0').addEventListener('click', reset0);
+  $('ms-startmi').addEventListener('click', openStartMi);
+  $('ms-mi-zero').addEventListener('click', () => saveStartMi('0'));
+  $('ms-mi-save').addEventListener('click', () => saveStartMi($('ms-mi-v').value));
+  $('ms-mi-cancel').addEventListener('click', () => $('ms-mi-d').close());
   $('ms-goto').addEventListener('click', openGo);
   $('ms-go-close').addEventListener('click', () => $('ms-go').close());
   $('ms-open').addEventListener('click', () => { $('ms-list-status').textContent = ''; $('ms-list').showModal(); });

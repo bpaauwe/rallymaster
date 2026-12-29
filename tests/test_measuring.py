@@ -52,7 +52,7 @@ def test_tsd_walk_and_save(app, client):
     rid = make_route(bob, "Loop", TSD, kind="tsd")
     vid = current(app)["id"]
     walk, stops, page = walk_of(bob, rid)
-    assert stops == [] and "Checkpoints and out points get their own button" in page
+    assert stops == [] and "Checkpoints and out points have their own button" in page
     assert [(x["label"], x["pos"], x["restart"]) for x in walk] == [
         ("Here", False, False), ("Here", False, False), ("Out point here", True, True), ("Here", False, False),
         ("CP 1 here", True, False), ("Out point here", True, False), ("Here", False, False)]       # the NOTE isn't walked
@@ -259,7 +259,7 @@ OUTPOINT | 0.00 | Out: the old school | CZT +20 | 30 | | | 38.90000,-121.06000
 
 def test_tsd_time_checks_typed_zero_and_typed_positions(app, client):
     """A time check is a position only; a line typed 0.00 after the start is 0.000 again (even straight
-    after the start); a control with a typed position is taken as the car passes it (auto)."""
+    after the start); a control that already has a position (auto) says how far it is; Here replaces it."""
     bob = client().signup("Bob", "bob@example.com")
     rid = make_route(bob, "Loop", TC_TSD, kind="tsd")
     vid = current(app)["id"]

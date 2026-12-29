@@ -101,16 +101,16 @@
  <div class="ms-intro" id="ms-intro">
   <div class="ms-qr">{{ qr_svg|safe }}<span>Measure mode is for a phone in the car. Scan this to open it there.</span></div>
   <h1>Measure the course</h1>
-  <p>Drive the course with this screen open, and tap <b>Here</b> as you reach each instruction. Each tap saves its mileage, to 1/1000 mile, in place of the typed mileage{% if route.kind == 'drive' %}, and where the instruction is{% endif %}.</p>
-  {% set collect = {'tsd': "Checkpoints and out points get their own button, which also saves where they are, for setting up checkpoints in Richta. One that already has a position is taken by itself as you pass it, keeping that position. A time check is a position only, with no mileage.",
-                    'photo': "Each photo spot gets its own button as you come to it, to save where it is.",
-                    'poker': "Each card stop gets its own button as you come to it, to save where it is.",
-                    'hunt': "Questions placed on the course come up as you reach them: tap to save where each one is, or Skip.",
-                    'markers': "Each marker on the course gets its own button as you come to it: it saves where it is and your direction of travel. Markers on a trap are placed on the Markers page."} %}
-  {% if collect[route.kind] %}<p>{{ collect[route.kind] }}{% if stops %} <b>Stops…</b> lists them all, to capture any one as you reach it.{% endif %}</p>{% endif %}
-  <p class="small">You can start this at home: nothing counts until you tap <b>Here</b> at the first instruction you measure, which sets its mileage (0.000 at the course's start; a time check doesn't start it), and the course's line on the map starts there too. A passenger tapping is best. The screen stays on, and nothing needs signal until you save. Version {{ version.number }}.</p>
+  <p>Tap <b>Here</b> at each instruction to save its mileage{% if route.kind == 'drive' %} and where it is{% endif %}.</p>
+  {% set collect = {'tsd': "Checkpoints and out points have their own button, which saves where they are too, replacing any position they had.",
+                    'photo': "Photo spots get their own button as you reach them, to save where each one is.",
+                    'poker': "Card stops get their own button as you reach them, to save where each one is.",
+                    'hunt': "Questions get their own button as you reach them, to save where each answer is, or Skip.",
+                    'markers': "Markers get their own button as you reach them, to save where each one is and your direction."} %}
+  {% if collect[route.kind] %}<p>{{ collect[route.kind] }}</p>{% endif %}
+  <p class="small">Nothing counts until your first Here, so you can start at home. Everything stays on this phone until you save. Version {{ version.number }}.</p>
   <label class="ms-from"><span>Start at</span><select id="ms-from" aria-label="The instruction to start measuring at"></select></label>
-  <p class="small" style="margin-top:-6px">To measure part of the course, or measure a part again, start at the instruction before it: the trip meter starts from that instruction's mileage. Only the lines you tap change. On the road, <b>Pause</b> stops the meter for a break; <b>More…</b> adds{% if route.kind == 'tsd' %} a checkpoint or{% endif %} an instruction where you are, and more.</p>
+  <p class="small" style="margin-top:-6px">Start further on to measure part of the course again. On the road, <b>Pause</b> is for a break and <b>More…</b> has the rest. <a href="{{ url_for('tutorial_guide', guide='measure') }}" style="color:inherit">How it works</a></p>
   <button type="button" class="ms-start" id="ms-start">Start measuring</button>
  </div>
 
@@ -143,6 +143,7 @@
   <button type="button" id="ms-del">Delete the instruction</button>
   <small id="ms-del-why"></small>
   <button type="button" id="ms-speed">Change the speed</button>
+  <button type="button" id="ms-startmi">Set the starting mileage…</button>
   <button type="button" id="ms-reset0">Reset the trip meter to 0</button>
   <button type="button" id="ms-goto">Go to an instruction…</button>
   {% if stops %}<button type="button" id="ms-stops">Stops…</button>{% endif %}
@@ -166,6 +167,14 @@
  <p class="small">The whole stretch from that instruction takes the new speed, so its perfect times change.</p>
  <div class="err" id="ms-speed-err" role="status"></div>
  <div class="acts"><button type="button" class="go" id="ms-speed-save">Change</button><button type="button" id="ms-speed-cancel">Cancel</button></div>
+</dialog>
+<dialog class="ms-sheet" id="ms-mi-d">
+ <div class="hd"><b>Set the starting mileage</b></div>
+ <p id="ms-mi-at"></p>
+ <label><span>The next Here sets the trip meter to</span><input id="ms-mi-v" inputmode="decimal" maxlength="9" autocomplete="off"></label>
+ <p class="small">That instruction gets this mileage, in place of the typed one, and the ones after it are measured from there.</p>
+ <div class="err" id="ms-mi-err" role="status"></div>
+ <div class="acts"><button type="button" class="go" id="ms-mi-zero">Start at 0.000</button><button type="button" id="ms-mi-save">Set</button><button type="button" id="ms-mi-cancel">Cancel</button></div>
 </dialog>
 <dialog class="ms-list" id="ms-go"><div class="in">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Go to</b>

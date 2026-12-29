@@ -58,8 +58,8 @@ def lines(kind, body):
     pos, nomile, auto, label, tag}]. pos: whether the line's position is collected. restart: the mileage
     starts again from 0.000 here (a later group drive [ROUTE] section; a line typed 0.00 after the start,
     like an out point; a TSD line whose mileage drops back, like the out point after the odometer check).
-    nomile: a position only, no mileage (a TSD time check). auto: a TSD control with a typed position, so
-    the phone takes its mileage as the car passes that position (Here still overrides it)."""
+    nomile: a position only, no mileage (a TSD time check). auto: a TSD control that already has a position
+    (the phone says how far away it is; Here replaces it with where the car is)."""
     out = []
     if kind == "tsd":
         segments, _ = tsd.parse_input(body)
@@ -203,9 +203,9 @@ def set_fields(body, kind, changes):
         if mileage is not None and head != "NOTE":
             put(mi_at, ("@" if cells[mi_at].strip().startswith("@") else "") + mileage + (" " if mi_at == 0 else ""))
         if where is not None:
-            if kind == "tsd" and len(cells) > where_at:     # a measured position keeps the radius, direction and pin
-                old, _ = tsd.parse_position(cells[where_at].strip())
-                old["where"] = tsd.parse_where(where)
+            if kind == "tsd" and len(cells) > where_at:     # a measured position keeps the radius and direction;
+                old, _ = tsd.parse_position(cells[where_at].strip())   # it replaces a pin moved on the map
+                old["where"], old["pin"] = tsd.parse_where(where), None
                 where = tsd.fmt_position(**old)
             put(where_at, where)
         while len(cells) > 2 and not cells[-1].strip():
