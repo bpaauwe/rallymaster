@@ -302,6 +302,8 @@ What changed (`mapmiles/planner.py`):
    one goes into the start form's `placed` ({line: [lat, lon]}), renumbered by `apply_edits` when lines are
    added or deleted, and becomes a fixed position for that run (`_keep`), marked "where you put it". The page
    carries them on to the next Follow again.
+9. **A click no longer moves the start once it's set** (looking round the map kept moving it): drag the start
+   pin, or Move the start and click.
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

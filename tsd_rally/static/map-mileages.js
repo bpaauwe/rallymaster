@@ -9,16 +9,19 @@
   const map = L.map(el);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
   const field = document.getElementById('mm-start'), run = document.getElementById('mm-run'),
-        text = document.getElementById('mm-start-text');
+        text = document.getElementById('mm-start-text'), moveBtn = document.getElementById('mm-move-start');
+  let movingStart = false;
   const bounds = L.latLngBounds([]);
 
-  // the start: drag the pin or click the map
+  // the start: click the map to set it; once it's set, only dragging its pin or Move the start (then a
+  // click) moves it, so clicks while looking round the map don't
   const startIcon = L.divIcon({ className: 'mm-start', html: 'S', iconSize: [20, 20] });
   let startPin = null;
   function setStart(ll) {
     start = [ll.lat, ll.lng];
     field.value = ll.lat.toFixed(5) + ',' + ll.lng.toFixed(5);
-    text.textContent = ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) + ': drag the start pin, or click the map, to move it';
+    text.textContent = ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) + ': drag the start pin to move it';
+    moveBtn.hidden = false;
     run.disabled = false;
     if (!startPin) {
       startPin = L.marker(ll, { icon: startIcon, draggable: true, title: 'Start', zIndexOffset: 1000 }).addTo(map);
@@ -26,7 +29,20 @@
     } else startPin.setLatLng(ll);
   }
   if (start) { setStart(L.latLng(start[0], start[1])); bounds.extend(startPin.getLatLng()); }
-  map.on('click', e => placing ? place(e.latlng, placing) : setStart(e.latlng));
+  map.on('click', e => {
+    if (placing) { place(e.latlng, placing); return; }
+    if (!start || movingStart) {
+      movingStart = false; el.style.cursor = ''; moveBtn.classList.remove('primary');
+      setStart(e.latlng);
+    }
+  });
+  moveBtn.addEventListener('click', () => {
+    movingStart = !movingStart;
+    el.style.cursor = movingStart ? 'crosshair' : '';
+    moveBtn.classList.toggle('primary', movingStart);
+    if (movingStart) text.textContent = 'Click the map where the course starts';
+    else if (start) text.textContent = start[0].toFixed(5) + ', ' + start[1].toFixed(5) + ': drag the start pin to move it';
+  });
 
   // the roads the map followed, and a pin per line
   path.forEach(piece => { if (piece.length > 1) { const p = L.polyline(piece, { color: '#1f5f93', weight: 4, opacity: 0.85 }).addTo(map); bounds.extend(p.getBounds()); } });
