@@ -220,7 +220,7 @@ def _follow(p, roads, pieces, out, start, fixed, deadline, cuts=()):
         here, offset, section, snap = start, 0.0, 0, None
         if first > 0:
             snap = _nearest(roads, *fixed[first])
-            here = snap[1] if snap else fixed[first]
+            here = snap[1] if snap else None      # off the road map, or no road near: followed as if lost
             got = p.drive(last.node, snap[0], limit=REACH_FIXED) if snap and last is not None and last.node is not None else None
             if got and last.miles is not None:
                 length, nodes = got
@@ -247,7 +247,10 @@ def _follow(p, roads, pieces, out, start, fixed, deadline, cuts=()):
             if got and r.miles is None:
                 r.miles, r.lat, r.lon, r.node = got.miles + offset, got.lat, got.lon, got.node
                 r.section = section + got.section
-        if first > 0:                             # the line itself: where it was put, at the drive's mileage
+        if first > 0 and snap is None:
+            r = out[first]
+            r.miles = r.lat = r.lon = r.node = None
+        elif first > 0:                           # the line itself: where it was put, at the drive's mileage
             r = out[first]
             if snap:
                 r.lat, r.lon, r.node = snap[1][0], snap[1][1], snap[0]

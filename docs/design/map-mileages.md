@@ -311,6 +311,12 @@ What changed (`mapmiles/planner.py`):
     its turn there as the first turn is taken at the start pin, and the drive into it is measured along the
     roads from the line above with a position (up to 90 mi). Up to three rounds, as a cut can move lines
     after it. Bob's Pony Express with every position kept: each stretch within 0.02 mi of his but one.
+11. **Off the road map** (Bob's Davis to Jenner run: everything past Winters is west of the map's 122.01° W
+    edge): lines whose own positions are outside the map's box (with 200 m to spare) are noted, unticked,
+    and a notice says which and where the map ends; a line with no road near its position isn't given a
+    0.00 in a new section any more, and the course is followed on as if lost from it. And a run of lines all
+    typed 0.00 (an earlier broken run's 0.00s, used in the editor) is no longer a string of odometer resets.
+    To cover Napa, Sonoma and the coast, rebuild the map with a wider `--bbox` (west to about -123.7).
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

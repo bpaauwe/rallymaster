@@ -425,3 +425,26 @@ def test_lines_placed_or_moved_stay_through_follow_again(app, bob):
     assert json.loads(field) == {"6": moved}                     # and carried on to the next Follow again
     page = bob.post(f"/map-mileages?rid={rid}", dict(editor_form(page), start=START, placed=field)).get_data(as_text=True)
     assert json.loads(results_of(page))["6"][1] == moved
+
+
+def test_lines_outside_the_road_map_say_so(app, bob):
+    """A course that runs off the road map (Bob's Davis to Jenner run, west of 122.0° W): its lines there say
+    so and get nothing from the map, and the page says where the map ends."""
+    course = COURSE + "| LEFT on Far Away Rd. | | 0.5,-60.0\n| RIGHT on Further Rd. | | 0.6,-61.0\n"
+    rid = make_route(bob, "Grid", course, kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    form["start"] = START
+    page = html.unescape(bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True))
+    assert "Lines 5 to 6 are outside the area the road map covers (it has nothing west of" in page
+    assert page.count("outside the road map: it can't follow this part") == 2
+    got = results_of(page)
+    assert '"6"' not in got and '"7"' not in got
+
+
+def test_a_run_of_zeros_isnt_a_string_of_odometer_resets():
+    import measuring
+    from mapmiles.views import zero_lines
+    body = "[ROUTE]\n0.00 | Start\n2.10 | LEFT on A St.\n0.00 | RIGHT on B St.\n0.00 | LEFT on C St.\n0.00 | RIGHT on D St.\n"
+    assert zero_lines("drive", body, measuring.lines("drive", body)) == set()
+    reset = "[ROUTE]\n0.00 | Start\n2.10 | LEFT on A St.\n0.00 | RIGHT on B St.\n0.40 | LEFT on C St.\n"
+    assert zero_lines("drive", reset, measuring.lines("drive", reset)) == {4}

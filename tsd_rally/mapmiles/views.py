@@ -76,11 +76,24 @@ def _start(text):
     return (lat, lon) if -90 <= lat <= 90 and -180 <= lon <= 180 else None
 
 
+def _typed(l):
+    try:
+        return float(str(l["mileage"]).lstrip("@"))
+    except (TypeError, ValueError):
+        return None
+
+
 def zero_lines(kind, body, lines):
     """Lines where the course's mileage starts again from zero: those measuring knows (a later group
     drive [ROUTE] section, a 0.00 typed after the start), and a TSD rally's first line after its odometer
     check."""
     out = {l["line"] for l in lines if l["restart"]}
+    # a run of lines all typed 0.00 isn't a string of odometer resets (an earlier run's 0.00s used in the
+    # editor, say): a 0.00 beside another one doesn't start the mileage again
+    typed = [(l["line"], _typed(l)) for l in lines if _typed(l) is not None]
+    for k, (n, v) in enumerate(typed):
+        if n in out and v == 0 and ((k > 0 and typed[k - 1][1] == 0) or (k + 1 < len(typed) and typed[k + 1][1] == 0)):
+            out.discard(n)
     if kind == "tsd":
         segments, _ = tsd.parse_input(body)
         seen_odo = False
@@ -190,14 +203,15 @@ def view_box(route, kind, f, lines):
     return list(small)
 
 
-def _page(route, kind, f, start=None, error=None, result=None, rows=None, status=200, edited=0, placed=None):
+def _page(route, kind, f, start=None, error=None, result=None, rows=None, status=200, edited=0, placed=None,
+          off_map=None):
     carried = [(k, v) for k, v in f.items(multi=True) if k not in STEP_FIELDS]
     w, s, e, n = area()
     lines = measuring.lines(kind, _body(f))
     first = lines[0]["where"] if lines and lines[0]["where"] else None
     return render_template(
         "map_mileages.html", route=route, kind=kind, kind_label=kinds.label(kind), carried=carried,
-        start=start, error=error, result=result, rows=rows, area=[w, s, e, n], first=first, edited=edited,
+        start=start, error=error, result=result, rows=rows, area=[w, s, e, n], first=first, edited=edited, off_map=off_map,
         placed_json=json.dumps({str(k): [round(v[0], 6), round(v[1], 6)] for k, v in (placed or {}).items()}),
         name=(f.get("title") or f.get("name") or "").strip() or (route["name"] if route else "New course"),
         start_address=f.get("start_address", "").strip(),
@@ -313,6 +327,34 @@ def tool():
     return run_tool(route, f, edited, placed_of(request.form, renumber))
 
 
+OFF_MAP = "outside the road map: it can't follow this part"
+
+
+def _off_map_words(outside, box):
+    """The notice for lines whose own positions are outside the road map: which lines, and where its edge is."""
+    if not outside:
+        return None
+    w, s, e, n = box
+    nums = [str(l["num"]) for l in outside if l["num"]]
+    which = (f"line {nums[0]}" if len(nums) == 1 else f"lines {nums[0]} to {nums[-1]}" if nums else
+             f"{len(outside)} line{'s' if len(outside) != 1 else ''}")
+    lon = lambda v: f"{abs(v):.2f}° {'W' if v < 0 else 'E'}"
+    lat = lambda v: f"{abs(v):.2f}° {'N' if v >= 0 else 'S'}"
+    edges = []
+    if any(l["where"][1] < w for l in outside):
+        edges.append(f"west of {lon(w)}")
+    if any(l["where"][1] > e for l in outside):
+        edges.append(f"east of {lon(e)}")
+    if any(l["where"][0] > n for l in outside):
+        edges.append(f"north of {lat(n)}")
+    if any(l["where"][0] < s for l in outside):
+        edges.append(f"south of {lat(s)}")
+    one = len(outside) == 1
+    return (f"{which[0].upper() + which[1:]} {'is' if one else 'are'} outside the area the road map covers "
+            f"(it has nothing {' or '.join(edges)}), so the map can't follow {'it' if one else 'them'}: "
+            f"{'it keeps the mileage and position it has' if one else 'they keep the mileages and positions they have'}.")
+
+
 def run_tool(route, f, edited=0, placed=None):
     kind = _kind(route, f)
     body = _body(f)
@@ -346,6 +388,13 @@ def run_tool(route, f, edited=0, placed=None):
     except OutOfRoom:
         return _page(route, kind, f, start, error=STOPPED)
     rows = rows_for(kind, body, lines, result)
+    edge = 0.002                           # about 200 m: a line on the map's very edge is on it
+    outside = [l for l in lines if l["where"] and not (s - edge <= l["where"][0] <= n + edge and
+                                                       w - edge <= l["where"][1] <= e + edge)]
+    for r in rows:
+        if any(l["line"] == r["line"] for l in outside):
+            r["notes"] = [OFF_MAP] + [x for x in r["notes"] if x != OFF_MAP]
+            r["take"] = False
     for r in rows:
         if r["line"] in placed and r["remark"] in ("at the course's own position", None):
             r["remark"] = "where you put it"
@@ -353,7 +402,8 @@ def run_tool(route, f, edited=0, placed=None):
     if first and not first["map_where"] and result.lines[0].turns == 0:
         # a first line without a turn ("Start at the park-n-ride") is where the course starts: the start pin
         first.update(map_where=[round(start[0], 5), round(start[1], 5)], take=True, remark="the start pin's position")
-    return _page(route, kind, f, start, result=result, rows=rows, edited=edited, placed=placed)
+    return _page(route, kind, f, start, result=result, rows=rows, edited=edited, placed=placed,
+                 off_map=_off_map_words(outside, (w, s, e, n)))
 
 
 @bp.route("/map-mileages/use", methods=["POST"])

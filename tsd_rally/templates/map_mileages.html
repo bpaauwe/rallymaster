@@ -33,6 +33,7 @@
 <h1 style="margin:10px 0 6px">Mileages from the map</h1>
 <p class="muted" style="margin:0 0 16px;max-width:64rem">The course's instructions followed on a road map, for a first mileage and position on each line before anyone drives it. Nothing changes until you choose <b>Use these</b>, and even then the editor shows them first, unsaved. They follow the roads' centrelines, not a car's odometer: drive and measure the course before an event.</p>
 {% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+{% if off_map %}<div class="notice warn" role="status" style="margin-bottom:14px">{{ off_map }}</div>{% endif %}
 
 <form method="post" action="{{ url_for('mapmiles.tool', rid=route.id if route else None) }}" id="mm-start-form" class="card stack" style="gap:10px;margin-bottom:16px">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ carry() }}
