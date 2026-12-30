@@ -20,10 +20,12 @@ import plans
 import routeinfo
 import tsd
 
-from . import MULTI_TURN_NOTE, OutOfRoom, TooSlow, area, available, in_child, map_path, measure, warm
+from . import MULTI_TURN_NOTE, Busy, OutOfRoom, TooSlow, area, available, in_child, map_path, measure
 
 STOPPED = ("The server stopped following the course before it finished, most likely for using too much "
            "memory. Try again in a minute; if it keeps happening, try the course in two parts.")
+
+BUSY = "Another course is being followed on the map right now. Try again in a moment."
 
 MULTI_TURN_START = MULTI_TURN_NOTE.split("{")[0]       # 'this line has ': only a remark, not a doubt
 
@@ -380,13 +382,15 @@ def run_tool(route, f, edited=0, placed=None):
     zeros = zero_lines(kind, body, lines)
     zero_ix = [i for i, l in enumerate(lines) if l["line"] in zeros]
     try:
-        warm()
         result = in_child(measure, texts, start, path=map_path(), fixed=fixed, zeros=zero_ix)
     except TooSlow:
         return _page(route, kind, f, start, error="The course took too long to follow on the map. Try it in "
                      "two parts: the first half's instructions, then the rest from where the first half ends.")
     except OutOfRoom:
         return _page(route, kind, f, start, error=STOPPED)
+    except Busy:
+        return _page(route, kind, f, start, error=BUSY)
+
     rows = rows_for(kind, body, lines, result)
     edge = 0.002                           # about 200 m: a line on the map's very edge is on it
     outside = [l for l in lines if l["where"] and not (s - edge <= l["where"][0] <= n + edge and
@@ -472,10 +476,11 @@ def measure_point():
     except (TypeError, ValueError):
         within = SNAP_M
     try:
-        warm()
         got = in_child(measure_to, frm, to, path=map_path(), within=within)
     except OutOfRoom:
         return {"ok": False, "error": "The server stopped measuring that before it finished: try again."}
+    except Busy:
+        return {"ok": False, "error": BUSY}
     if got is None:
         return {"ok": False, "error": "No road near that point, or no drive to it from the line before: zoom in and "
                                       "click on the road."}

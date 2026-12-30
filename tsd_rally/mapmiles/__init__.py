@@ -43,13 +43,31 @@ def estimated_text(day):
 
 
 def local_speeds(path=None):
-    """{road type: typical posted mph} saved in the map file when it was built, or {}."""
-    from .store import shared
+    """{road type: typical posted mph} saved in the map file when it was built, or {}. Read from the meta
+    table alone (see area)."""
     import json as _json
     try:
-        return {k: int(v) for k, v in _json.loads(shared(path or map_path()).meta.get("default_mph") or "{}").items()}
+        return {k: int(v) for k, v in _json.loads(_meta(path or map_path()).get("default_mph") or "{}").items()}
     except (OSError, ValueError, TypeError):
         return {}
+
+
+_METAS: dict = {}
+
+
+def _meta(path):
+    """The map file's meta table, read once per file in a process, without its names and places."""
+    import sqlite3
+    key = (os.path.abspath(path), os.path.getmtime(path))
+    if key not in _METAS:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            meta = dict(con.execute("SELECT key, value FROM meta"))
+        finally:
+            con.close()
+        _METAS.clear()
+        _METAS[key] = meta
+    return _METAS[key]
 
 
 def map_path():
@@ -62,9 +80,10 @@ def available(path=None):
 
 
 def area(path=None):
-    """(west, south, east, north) the map covers."""
-    from .store import shared
-    return shared(path or map_path()).bbox
+    """(west, south, east, north) the map covers: read from the file's meta table alone, so an app
+    process that only shows the page doesn't hold the map's names and places (store._Shared, about 65 MB;
+    runs read those in their child process)."""
+    return tuple(float(v) for v in _meta(path or map_path())["bbox"].split(","))
 
 
 @dataclass
@@ -304,13 +323,40 @@ def measure(lines, start=None, path=None, time_limit=TIME_LIMIT, fixed=None, zer
 
 
 def warm(path=None):
-    """Read what every run shares (store._Shared, the name matcher) in this process, before a child is
-    forked for a run (in_child), so each child starts with it instead of reading it again."""
+    """Read what every run shares (store._Shared, the name matcher) in this process. Not done before a run
+    any more (Dec 29: on a 512 MB host it stayed in every app process); the child reads it, in 0.3 s."""
     roads = StoredMap(path or map_path())
     try:
         _names_for(roads)
     finally:
         roads.close()
+
+
+class Busy(Exception):
+    """Another run is following a course on this server: one at a time, so two don't need the memory at once."""
+
+
+LOCK_WAIT = 40                  # seconds a run waits for the one before it
+
+
+def _one_at_a_time():
+    """A lock held while a run's child works: an open file, or None where locks aren't offered."""
+    try:
+        import fcntl
+    except ImportError:
+        return None
+    import tempfile
+    f = open(os.path.join(tempfile.gettempdir(), f"carrallys-map-{os.getuid()}.lock"), "w")
+    t = time.monotonic()
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            if time.monotonic() - t > LOCK_WAIT:
+                f.close()
+                raise Busy()
+            time.sleep(0.25)
 
 
 class OutOfRoom(Exception):
@@ -325,6 +371,15 @@ def in_child(fn, *args, **kw):
     (Windows) or with RALLY_MAP_IN_PROCESS set, fn runs here."""
     if not hasattr(os, "fork") or os.environ.get("RALLY_MAP_IN_PROCESS"):
         return fn(*args, **kw)
+    lock = _one_at_a_time()
+    try:
+        return _forked(fn, *args, **kw)
+    finally:
+        if lock is not None:
+            lock.close()
+
+
+def _forked(fn, *args, **kw):
     r, w = os.pipe()
     pid = os.fork()
     if pid == 0:                                    # the child: run, send the answer, and leave at once

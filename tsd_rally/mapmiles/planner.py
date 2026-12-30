@@ -29,7 +29,7 @@ MAX_LEG = 60 * MILE     # furthest to look for a named road (from the last line 
 MAX_FOLLOW = 160 * MILE # furthest a road is followed from the turn onto it (lines placed on the way move the start
                         # of the MAX_LEG window along it: Hwy 4 to Hwy 49, 75 mi, past Ebbetts Pass and Lake Alpine)
 MAX_BLIND = 12 * MILE   # furthest to look for a turn with no road name
-ENTRY_REACH = 6 * MILE  # how far from the last sure position to look for where a named road starts
+ENTRY_REACH = 9 * MILE  # how far a drive from the last sure position goes to find where a named road starts
 SKIP = 9.0              # penalty for giving up on an instruction
 PER_MILE = 0.12         # penalty per mile driven, so near matches win
 
@@ -452,6 +452,7 @@ class Planner:
         self.drives: dict = {}
         self.gaps: dict = {}
         self.place_names: dict = {}
+        self.reached: dict = {}
 
     def edge(self, a, b):
         return self.adj[a].get(b) or self.gaps[a, b]
@@ -580,11 +581,20 @@ class Planner:
             path, node = leg.path, leg.path[i]
             options = self.exits(path[i - 1], node)
             if len(options) > 1 or (named and options and not (leg.road[i] & loose)) or (len(options) == 1 and act.landmark == "T"):
+                touches = not leg.road[i] & loose and any(
+                    self.names.of(self.adj[node][v][0]) & (exact or loose) for v in options)
+                if named:
+                    # only a road by that name, a ramp, or (where one touches) a named road can be the turn:
+                    # the others' directions aren't needed, which saves reading the map beyond them
+                    options = [v for v in options if self.names.of(self.adj[node][v][0]) & loose or
+                               self.adj[node][v][0]["highway"].endswith("_link") or
+                               (touches and self.names.of(self.adj[node][v][0]))]
+                    if not options:
+                        i += 1
+                        continue
                 came = self.heading_in(path, i)
                 angles = {v: _turn(came, self.heading_out(node, v)) for v in options}
                 ahead = min(abs(a) for a in angles.values())
-                touches = not leg.road[i] & loose and any(
-                    self.names.of(self.adj[node][v][0]) & (exact or loose) for v in options)
                 for v, angle in angles.items():
                     tags = self.adj[node][v][0]
                     ids = self.names.of(tags)
@@ -710,6 +720,9 @@ class Planner:
             cells.setdefault((round(la, 2), round(lo, 2)), []).append((name, la, lo))
         if not cells:
             return []
+        here = self.pos[state.leg.path[state.at]]
+        if not any(meters(here, spot[1:]) < 32 * MILE for spots in cells.values() for spot in spots):
+            return []                       # none within reach: don't read 30 miles of road to find out
         leg, i, best = state.leg, state.at, {}
         while leg.reach(i) and leg.odo[i] - leg.odo[state.at] < 30 * MILE:
             la, lo = self.pos[leg.path[i]]
@@ -732,7 +745,7 @@ class Planner:
         goal = self.pos[b]
         best, came, heap, found = {a: 0.0}, {}, [(meters(self.pos[a], goal), a)], None
         done = set()
-        while heap and len(done) < 120000:
+        while heap and len(done) < 60000:
             _, n = heapq.heappop(heap)
             if n == b:
                 path = [b]
@@ -761,6 +774,55 @@ class Planner:
                 if got:
                     # arriving by the expected road is likelier to be right
                     yield f, got[0], got[1], 0 if len(got[1]) > 1 and got[1][-2] == f.prefix[0] else 2
+
+    def reach_road(self, last, act, want=3, nodes_cap=15000):
+        """reach_road_, once per place and road: it's asked for again by every way of reaching here."""
+        key = last[0], act.side, tuple(act.roads), act.gentle
+        if key not in self.reached:
+            self.reached[key] = self.reach_road_(last, act, want, nodes_cap)
+        return self.reached[key]
+
+    def reach_road_(self, last, act, want=3, nodes_cap=15000):
+        """Turns onto the named road where a drive out from the last sure position first reaches it
+        (searching outward, so only the roads nearer than it are read): (fit, metres, nodes, extra cost)
+        for up to `want` places, the nearest first; a later one costs more for each extra mile."""
+        node, _ = last
+        _, wanted, notes = self._wanted(act)
+        if not wanted:
+            return []
+        best, came, heap, done, found = {node: 0.0}, {}, [(0.0, node)], set(), []
+        while heap and len(done) < nodes_cap and len(found) < want:
+            d, n = heapq.heappop(heap)
+            if n in done:
+                continue
+            done.add(n)
+            if found and d > found[0][1] + 1.5 * MILE:
+                break
+            u = came.get(n)
+            if u is not None and not (self.names.of(self.adj[u][n][0]) & wanted):
+                fits = []
+                for v in self.exits(u, n):
+                    ids = self.names.of(self.adj[n][v][0])
+                    if ids & wanted:
+                        cost = self.side_cost(act.side, _turn(self.bearing(u, n), self.heading_out(n, v)), act.gentle)
+                        if cost is not None:
+                            fits.append(Fit(0, (u, n, v), cost + 0.5, tuple(notes),
+                                            next((x for x in ids & wanted if x[0] == "#"), None)))
+                if fits:
+                    path = [n]
+                    while path[-1] != node:
+                        path.append(came[path[-1]])
+                    found.append((fits, d, path[::-1]))
+                    continue                    # don't search on past the road
+            for v, (_, length) in self.adj.get(n, {}).items():
+                nd = d + length
+                if nd < best.get(v, 1e18) and nd < ENTRY_REACH:
+                    best[v], came[v] = nd, n
+                    heapq.heappush(heap, (nd, v))
+        if not found:
+            return []
+        nearest = found[0][1]
+        return [(f, d, path, 1.5 * (d - nearest) / MILE) for fits, d, path in found for f in fits]
 
     def join_nearest(self, last, fits, keep=12):
         """Like bridge, for turns onto a road found anywhere near (entries_near): the first place the drive
@@ -935,7 +997,7 @@ def _advance(p, s, act, start):
         if not near and s.last:
             # the road turned onto doesn't meet the one we're on: where it starts near here, reached by the
             # shortest drive (Rams Horn Grade into Volcano, then on to Volcano Pioneer Rd)
-            joins = p.join_nearest(s.last, p.entries_near(act, s.last[0]))
+            joins = p.reach_road(s.last, act)
             extra += 1.0
         for f, d, nodes, odd in joins:
             g = Fit(0, f.prefix, f.cost + extra + odd + 0.35 * d / MILE, f.flags, f.number)

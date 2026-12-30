@@ -317,6 +317,19 @@ What changed (`mapmiles/planner.py`):
     0.00 in a new section any more, and the course is followed on as if lost from it. And a run of lines all
     typed 0.00 (an earlier broken run's 0.00s, used in the editor) is no longer a string of odometer resets.
     To cover Napa, Sonoma and the coast, rebuild the map with a wider `--bbox` (west to about -123.7).
+12. **Memory on a 512 MB host** (Bob, Dec 29: memory faults on GoDaddy on almost every run). Measured through
+    the app: on main each app process stayed at 127 MB after a run (the map's names and places, read before
+    forking the run's child, stayed in every process), and the child added about 45 MB; the changes above made
+    the child read 20 to 75% more of the map. Now:
+    - nothing of the map is kept in the app processes: the page reads the map's edges and speeds from its meta
+      table alone (`_meta`), and the child reads the names (0.3 s): an app process stays at 77 MB;
+    - one run at a time (`_one_at_a_time`, a lock file; a second waits up to 40 s, then "try again");
+    - a run keeps at most `MAX_NODES` road points (100,000, about 80 MB; `RALLY_MAP_MAX_NODES`): past it the
+      cells read longest ago are dropped and read again if needed, so the answer is the same in bounded
+      memory, a little slower on long or dense courses (Presidential Run 8 s to 13 s);
+    - the search for where a road starts is remembered per place, turns onto a named road skip junctions
+      with no road of that name, and places passed are only looked for when one is within reach.
+    A run's child now adds about 115 MB (a short course) to 150 MB (Pony Express) while it runs.
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

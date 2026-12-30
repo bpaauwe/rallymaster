@@ -370,3 +370,17 @@ def test_place_names_allow_possessives_and_close_spellings():
 def test_a_first_line_that_leaves_on_a_road():
     assert read("Leave Placerville on South Hwy. 49") == [("ON", "", ["South Hwy. 49"], None, None, None)]
     assert read("Leave the lot") == []
+
+
+def test_a_run_keeps_a_bounded_part_of_the_map(grid_file, monkeypatch):
+    """Past MAX_NODES road points, the cells read longest ago are dropped, and read again when they're
+    needed: the same answer, in bounded memory (Dec 29: 512 MB hosts)."""
+    text = "LEFT out of lot onto A St.\nSTRAIGHT at Bee Rd.\nRIGHT on Carbondale Rd."
+    whole = drive(grid_file, text)
+    monkeypatch.setattr(store, "MAX_NODES", 3)
+    seen = []
+    orig = store.StoredMap.close
+    monkeypatch.setattr(store.StoredMap, "close", lambda self: (seen.append((len(self._pos), self.cells_read)), orig(self)))
+    small = drive(grid_file, text)
+    assert [(r.miles, r.lat, r.lon) for r in small.lines] == [(r.miles, r.lat, r.lon) for r in whole.lines]
+    assert seen[-1][1] > 0
