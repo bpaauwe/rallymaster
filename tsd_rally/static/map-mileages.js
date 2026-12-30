@@ -257,64 +257,90 @@
 
 // Changing the wording here (mapmiles/views.py apply_edits): Edit, Add after and Delete make fields in the
 // start form (edit_<line>, add_<line>_<k>, del), which Follow again sends with the course; until then Use
-// these is held back, since its figures are for the old wording.
+// these is held back, since its figures are for the old wording. Each can be taken back: Undo on an edit,
+// Remove on an added line, Undo delete on a deleted one; with nothing left changed, the page is as it was.
 (function () {
   const form = document.getElementById('mm-start-form'), table = document.querySelector('table.mm');
   if (!form || !table) return;
   const run = document.getElementById('mm-run'), use = document.getElementById('mm-use'), banner = document.getElementById('mm-edited');
-  let changes = 0, added = 0;
-  function changed() {
-    changes += 1;
+  const runText = run.textContent, runPrimary = run.classList.contains('primary'), bannerHTML = banner.innerHTML, bannerHidden = banner.hidden;
+  const changes = new Set();           // 'edit:<line>', 'add:<line>_<k>', 'del:<line>'
+  let added = 0;
+  function paint() {
+    if (!changes.size) {
+      banner.innerHTML = bannerHTML; banner.hidden = bannerHidden;
+      run.textContent = runText; run.classList.toggle('primary', runPrimary);
+      if (use) { use.disabled = false; use.title = ''; }
+      return;
+    }
+    const n = changes.size;
     banner.hidden = false;
     banner.innerHTML = '';
-    const b = document.createElement('b'); b.textContent = changes + ' change' + (changes === 1 ? '' : 's') + ' to the wording';
-    banner.append(b, ': press ', Object.assign(document.createElement('b'), { textContent: 'Follow again with your changes' }),
+    banner.append(Object.assign(document.createElement('b'), { textContent: n + ' change' + (n === 1 ? '' : 's') + ' to the wording' }),
+                  ': press ', Object.assign(document.createElement('b'), { textContent: 'Follow again with your changes' }),
                   ' to see the map follow them. Use these waits until then.');
     run.textContent = 'Follow again with your changes';
     run.classList.add('primary');
     if (use) { use.disabled = true; use.title = 'Follow again first: these figures are for the old wording'; }
   }
-  const field = (name, value) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; i.setAttribute('form', form.id); form.append(i); return i; };
+  const mark = (key, on) => { if (on) changes.add(key); else changes.delete(key); paint(); };
+  const button = (text, title) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'link tiny'; b.textContent = text; if (title) b.title = title; return b; };
+  function stopKeys(input) {
+    input.addEventListener('click', ev => ev.stopPropagation());
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } });
+  }
   table.addEventListener('click', e => {
     const b = e.target.closest('button[data-edit],button[data-add],button[data-del]');
     if (!b) return;
     e.stopPropagation();
-    const tr = b.closest('tr');
+    const tr = b.closest('tr'), line = b.dataset.edit || b.dataset.add || b.dataset.del;
     if (b.dataset.edit) {
       const span = tr.querySelector('.mm-text');
-      if (tr.querySelector('input.mm-edit')) { tr.querySelector('input.mm-edit').focus(); return; }
-      const input = document.createElement('input');
-      input.className = 'mm-edit'; input.name = 'edit_' + b.dataset.edit; input.setAttribute('form', form.id);
+      let input = tr.querySelector('input.mm-edit');
+      if (input) { input.focus(); return; }
+      input = document.createElement('input');
+      input.className = 'mm-edit'; input.name = 'edit_' + line; input.setAttribute('form', form.id);
       input.value = span.dataset.raw; input.setAttribute('aria-label', 'New wording');
-      span.hidden = true; span.after(input);
-      let counted = false;
-      input.addEventListener('input', () => { if (!counted) { counted = true; changed(); } });
-      input.addEventListener('click', ev => ev.stopPropagation());
-      input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } });
+      const undo = button('Undo', 'Put the wording back as it was');
+      undo.addEventListener('click', ev => {
+        ev.stopPropagation();
+        input.remove(); undo.remove(); span.hidden = false; b.hidden = false;
+        mark('edit:' + line, false);
+      });
+      span.hidden = true; b.hidden = true;
+      span.after(input);
+      b.after(undo);
+      stopKeys(input);
+      input.addEventListener('input', () => mark('edit:' + line, input.value.trim() !== span.dataset.raw.trim()));
       input.focus(); input.select();
     } else if (b.dataset.add) {
       added += 1;
+      const key = 'add:' + line + '_' + added;
       const row = document.createElement('tr'); row.className = 'added';
       const td = document.createElement('td'); td.colSpan = 6;
       const input = document.createElement('input');
-      input.className = 'mm-edit'; input.name = 'add_' + b.dataset.add + '_' + added; input.setAttribute('form', form.id);
+      input.className = 'mm-edit'; input.name = 'add_' + line + '_' + added; input.setAttribute('form', form.id);
       input.placeholder = 'The new line, like RIGHT on Main St. (start it with NOTE for a note)';
       input.setAttribute('aria-label', 'New line');
-      input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); } });
-      td.append(input); row.append(td);
+      const remove = button('Remove', 'Take this new line out');
+      remove.addEventListener('click', ev => { ev.stopPropagation(); row.remove(); mark(key, false); });
+      stopKeys(input);
+      input.addEventListener('input', () => mark(key, !!input.value.trim()));
+      td.append(input, remove); row.append(td);
       let after = tr;
       while (after.nextElementSibling && after.nextElementSibling.classList.contains('added')) after = after.nextElementSibling;
       after.after(row);
       input.focus();
-      changed();
     } else if (b.dataset.del) {
-      if (tr.classList.contains('gone')) return;
-      tr.classList.add('gone');
-      field('del', b.dataset.del);
-      b.textContent = 'Deleted';
-      b.disabled = true;
-      changed();
+      const gone = !tr.classList.contains('gone');
+      tr.classList.toggle('gone', gone);
+      let field = form.querySelector('input[name="del"][value="' + line + '"]');
+      if (gone && !field) {
+        field = document.createElement('input'); field.type = 'hidden'; field.name = 'del'; field.value = line; form.append(field);
+      } else if (!gone && field) field.remove();
+      b.textContent = gone ? 'Undo delete' : 'Delete';
+      b.title = gone ? 'Keep this line after all' : 'Take this line out';
+      mark('del:' + line, gone);
     }
   });
 })();
-

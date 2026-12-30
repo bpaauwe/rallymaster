@@ -15,7 +15,7 @@
  table.mm tr.sel td{background:var(--accent-bg)} table.mm tr[data-line]{cursor:pointer}
  table.mm .mm-acts{display:block;margin-top:2px;opacity:.75} table.mm tr:hover .mm-acts,table.mm tr.sel .mm-acts{opacity:1}
  table.mm input.mm-edit{width:100%;box-sizing:border-box;font:inherit;padding:5px 7px;border:1px solid var(--accent);border-radius:6px}
- table.mm tr.gone td{opacity:.5} table.mm tr.gone .mm-text{text-decoration:line-through}
+ table.mm tr.gone td{color:var(--faint)} table.mm tr.gone .mm-text{text-decoration:line-through}
  table.mm tr.added td{background:var(--accent-bg)}
  #mm-edited{margin:0 0 10px} #mm-use:disabled{opacity:.45;cursor:not-allowed}
  .mm-pin{background:var(--navy-950);color:var(--on-fill);border:2px solid var(--white);border-radius:50%;box-shadow:var(--shadow-pin);font:700 10px/18px Inter,Arial;text-align:center}
@@ -78,7 +78,7 @@
  </div>
  {% if result %}
  <div class="stack" style="gap:14px">
-  <div class="notice" id="mm-edited" role="status"{% if not edited %} hidden{% endif %}>{% if edited %}<b>{{ edited }} change{{ 's' if edited != 1 }} to the wording</b>, followed again with them. <b>Use these</b> takes the new wording back to the editor too.{% endif %}</div>
+  <div class="notice" id="mm-edited" role="status"{% if not edited %} hidden{% endif %}>{% if edited %}<b>{{ edited }} change{{ 's' if edited != 1 }} to the wording</b>, followed again with {{ 'them' if edited != 1 else 'it' }}. <b>Use these</b> takes the new wording back to the editor too.{% endif %}</div>
   <form method="post" action="{{ url_for('mapmiles.use', rid=route.id if route else None) }}" class="card stack" style="gap:10px">
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ carry() }}
    <textarea name="results" hidden>{{ results_json }}</textarea>
