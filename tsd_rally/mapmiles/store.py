@@ -186,10 +186,12 @@ class _Shared:
         self.lock = threading.RLock()       # name_nodes() is asked for while the matcher is made
 
 
-# The most road points a run keeps at once (about 0.8 KB each: 100,000 is about 80 MB). Past it, the cells
+# The most road points a run keeps at once (about 0.8 KB each: 160,000 is about 130 MB). Past it, the cells
 # read longest ago are dropped as new ones are read, and read again if they're needed again, so a run's
-# memory stays the same however long or dense the course (Dec 29: 512 MB hosts). RALLY_MAP_MAX_NODES.
-MAX_NODES = int(os.environ.get("RALLY_MAP_MAX_NODES") or 100000)
+# memory stays the same however long or dense the course (Dec 29: 512 MB hosts). Lower means less memory
+# but more reading again (CPU and disk: Dec 30, at 100,000 Presidential Run read 1,793 cells for 680; at
+# 160,000, 796). RALLY_MAP_MAX_NODES.
+MAX_NODES = int(os.environ.get("RALLY_MAP_MAX_NODES") or 160000)
 
 _SHARED: dict = {}
 

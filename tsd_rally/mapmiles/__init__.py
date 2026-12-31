@@ -301,7 +301,7 @@ def measure(lines, start=None, path=None, time_limit=TIME_LIMIT, fixed=None, zer
         pieces = _planner.parse("\n".join(lines))
         fixed = fixed or {}
         cuts: set = set()
-        for _ in range(3):
+        for _ in range(2):              # (a third round rarely changed anything: Dec 30, CPU limits)
             # followed whole, then again from each line whose own position is more than KEEP_M from where
             # the map put it (placed or moved, or the course's): those are where the drive goes through
             out = [LineResult(i, text) for i, text in enumerate(lines)]

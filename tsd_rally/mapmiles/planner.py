@@ -147,6 +147,57 @@ def place_named(words, name) -> bool:
     return True
 
 
+def word_fits(w, h) -> bool:
+    """place_named's test for one word against one word of a place's name."""
+    stem = w[:-1] if w.endswith("s") and len(w) > 4 else w
+    return (h.startswith(w[:6]) or h.startswith(stem[:6]) or
+            (len(w) > 4 and len(h) > 4 and difflib.SequenceMatcher(None, w, h).ratio() >= 0.76))
+
+
+class PlaceWords:
+    """The map's places by the words in their names, to find those with some words (as place_named does)
+    without testing every place: each word is tested against the words in use, once (Dec 30: CPU limits)."""
+
+    def __init__(self, places):
+        self.places = places
+        self.by_word: dict[str, list[int]] = {}
+        for i, (name, _, _) in enumerate(places):
+            for h in set(re.findall(r"[a-z0-9]+", re.sub(r"['’]", "", name.lower()))):
+                self.by_word.setdefault(h, []).append(i)
+        self.by_letter: dict[str, list[str]] = {}
+        for h in self.by_word:
+            self.by_letter.setdefault(h[0], []).append(h)
+        self.matches: dict[str, set] = {}
+
+    def having(self, word) -> set:
+        """Indexes of the places with a word that fits `word`."""
+        if word not in self.matches:
+            got = set()
+            # a fitting word starts with its first letters, or (a close spelling) is like it: and close
+            # spellings here share the first letter ('ebbits', 'ebbetts')
+            for h in self.by_letter.get(word[0], ()):
+                if abs(len(h) - len(word)) <= 4 and word_fits(word, h) or h.startswith(word[:6]):
+                    got.update(self.by_word[h])
+            stem = word[:-1] if word.endswith("s") and len(word) > 4 else word
+            if stem != word:
+                for h in self.by_letter.get(word[0], ()):
+                    if h.startswith(stem[:6]):
+                        got.update(self.by_word[h])
+            self.matches[word] = got
+        return self.matches[word]
+
+    def named(self, words) -> list:
+        """The places (name, lat, lon) with all these words (place_named)."""
+        if not words:
+            return []
+        ids = None
+        for w in words:
+            ids = self.having(w) if ids is None else ids & self.having(w)
+            if not ids:
+                return []
+        return [self.places[i] for i in sorted(ids)]
+
+
 def renamed(text: str) -> list[str]:
     """Names the road takes later, from a remark: '(into Volcano where it turns into Consolation St)'."""
     out = []
@@ -457,6 +508,7 @@ class Planner:
         self.gaps: dict = {}
         self.place_names: dict = {}
         self.reached: dict = {}
+        self._place_words = None
 
     def edge(self, a, b):
         return self.adj[a].get(b) or self.gaps[a, b]
@@ -545,7 +597,7 @@ class Planner:
             return fits
         key = tuple(words)
         if key not in self.place_names:
-            self.place_names[key] = [(n, la, lo) for n, la, lo in self.r.places if place_named(words, n)]
+            self.place_names[key] = self.place_words.named(words)
         out = []
         for f in fits:
             here = self.pos[leg.path[f.index]]
@@ -719,7 +771,7 @@ class Planner:
         cells = {}
         key = tuple(words[:2])
         if key not in self.place_names:
-            self.place_names[key] = [(n, la, lo) for n, la, lo in self.r.places if place_named(words[:2], n)]
+            self.place_names[key] = self.place_words.named(words[:2])
         for name, la, lo in self.place_names[key]:
             cells.setdefault((round(la, 2), round(lo, 2)), []).append((name, la, lo))
         if not cells:
@@ -795,6 +847,9 @@ class Planner:
         if not wanted:
             return []
         best, came, heap, done, found = {node: 0.0}, {}, [(0.0, node)], set(), []
+        on_road = set()                     # the points on the road wanted: only they can be where it starts
+        for name in wanted:
+            on_road |= set(self.names.nodes.get(name, ()))
         while heap and len(done) < nodes_cap and len(found) < want:
             d, n = heapq.heappop(heap)
             if n in done:
@@ -803,7 +858,7 @@ class Planner:
             if found and d > found[0][1] + 1.5 * MILE:
                 break
             u = came.get(n)
-            if u is not None and not (self.names.of(self.adj[u][n][0]) & wanted):
+            if u is not None and n in on_road and not (self.names.of(self.adj[u][n][0]) & wanted):
                 fits = []
                 # the way the drive comes in, or (as in bridge, for 2 more) another road into the junction:
                 # the shortest way in may make a right turn a left one
@@ -877,6 +932,12 @@ class Planner:
                         out.append(Fit(0, (u, node, v), cost, tuple(notes),
                                        next((n for n in ids & wanted if n[0] == "#"), None)))
         return out
+
+    @property
+    def place_words(self):
+        if self._place_words is None:
+            self._place_words = PlaceWords(self.r.places)
+        return self._place_words
 
     def entries_near(self, act, node, within=ENTRY_REACH):
         """Turns onto the named road at junctions within `within` metres of node, whatever road they're from."""

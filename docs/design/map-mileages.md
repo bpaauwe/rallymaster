@@ -339,6 +339,14 @@ What changed (`mapmiles/planner.py`):
     Outingdale Rd. 0.11 mi on (left) (`tests/map_courses/pit_stop_fairplay.txt`).
     Also: the search outward for where a road starts (`reach_road`) tries every road into a junction, not
     only the way the drive first reached it, as the bridge did (route 12's "RIGHT Nevada City Hwy" was lost).
+14. **CPU and disk on shared hosting** (Bob, Dec 30: resource limits while testing). Profiled: matching place
+    names letter by letter against every place on the map (for close spellings) was 14 of Pony Express's 30
+    CPU seconds; now `PlaceWords` indexes the words of the map's place names once per run and compares each
+    word against those words. The road search checks the wanted road's points first. And at 100,000 road points
+    Presidential Run read 1,793 cells for 680 (dropping cells it needed again): `MAX_NODES` is 160,000 (about
+    35 MB more while a run goes), and Follow again with placed lines follows the course at most twice, not
+    three times. Same answers on every course; CPU per run: Pony Express 10.5 s to 4.1 s, Presidential Run
+    8.8 s to 4.8 s, the 16 older courses 141 s to 78 s in all.
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).
