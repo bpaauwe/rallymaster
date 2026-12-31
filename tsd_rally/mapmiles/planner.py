@@ -47,6 +47,7 @@ class Act:
     line: int = 0
     near: str | None = None         # a place the turn is at, from a remark: 'L at Hwy 49 (Diamond Springs)'
     or_roads: list = field(default_factory=list)   # 'Straight at Missouri Flat': the road, if no place has the name
+    at_roads: list = field(default_factory=list)   # 'STRAIGHT at Fairplay Rd. into park': the junction it's at
 
 
 @dataclass
@@ -224,6 +225,9 @@ def parse_acts(text: str) -> list[Act]:
         elif lot and not re.search(r"\bonto\b", bare_tail[:lot.start()], re.I) and not re.search(r"\blane", lot[1][:20]):
             act.kind = "ENTER"
             act.place = re.split(r"[.(,;]|\s+(?:to|for|and|after|at)\s", lot[1])[0].strip()
+            m = re.search(r"\bat\s+(.*)", bare_tail[:lot.start()], re.I)
+            if m:                           # 'STRAIGHT at Fairplay Rd. into park': in at that junction
+                act.at_roads = road_names(m[1])
         options = []
         for pattern in (r"\bonto\s+(.*)", r"\bon to\s+(.*)", r"(?<!go )(?<!back )\bon\s+(.*)", r"^\(([^)]*)\)", r"\bat\s+(.*)", r"^(.*)"):
             m = re.search(pattern, rest, re.I)
@@ -801,13 +805,19 @@ class Planner:
             u = came.get(n)
             if u is not None and not (self.names.of(self.adj[u][n][0]) & wanted):
                 fits = []
-                for v in self.exits(u, n):
-                    ids = self.names.of(self.adj[n][v][0])
-                    if ids & wanted:
-                        cost = self.side_cost(act.side, _turn(self.bearing(u, n), self.heading_out(n, v)), act.gentle)
-                        if cost is not None:
-                            fits.append(Fit(0, (u, n, v), cost + 0.5, tuple(notes),
-                                            next((x for x in ids & wanted if x[0] == "#"), None)))
+                # the way the drive comes in, or (as in bridge, for 2 more) another road into the junction:
+                # the shortest way in may make a right turn a left one
+                for w in [u] + [x for x in self.adj.get(n, {}) if x != u]:
+                    into = self.adj.get(w, {}).get(n)          # the road from w into the junction
+                    if into is None or self.names.of(into[0]) & wanted:
+                        continue
+                    for v in self.exits(w, n):
+                        ids = self.names.of(self.adj[n][v][0])
+                        if ids & wanted:
+                            cost = self.side_cost(act.side, _turn(self.bearing(w, n), self.heading_out(n, v)), act.gentle)
+                            if cost is not None:
+                                fits.append(Fit(0, (w, n, v), cost + 0.5 + (0 if w == u else 2), tuple(notes),
+                                                next((x for x in ids & wanted if x[0] == "#"), None)))
                 if fits:
                     path = [n]
                     while path[-1] != node:
@@ -1061,6 +1071,15 @@ def _advance(p, s, act, start):
             cost = 0.0 if found else 2.0
         return [State(s.cost + cost, s.leg, s.at, s.miles, s.road, None, True, s.broken,
                       (("cross", act, s.leg, s.at, s.miles, s.section), s.log), s.section, s.last)]
+    if act.kind == "ENTER" and act.at_roads and s.leg is not None:
+        # 'STRAIGHT at Fairplay Rd. into park for a pit stop': the stop is at the junction with that road,
+        # across it (or to the side said); the line goes at the junction, and so does the way out
+        junction = Act("TURN", "ANY", act.at_roads, line=act.line)
+        for f in p.turn_fits(s, junction)[:3]:
+            i = f.index
+            rec = ("enter", act, s.leg, s.at, i, here(i), s.leg.path[i], (), s.section, None)
+            out.append(State(s.cost + f.cost, s.leg, i, s.miles, (), act.side, True, s.broken, (rec, s.log),
+                             s.section, (s.leg.path[i], here(i))))
     if act.kind == "ENTER":
         for i, cost, name in p.place_fits(s, act):
             rec = ("enter", act, s.leg, s.at, i, here(i), s.leg.path[i], (), s.section, None)
@@ -1069,6 +1088,23 @@ def _advance(p, s, act, start):
         out.append(State(s.cost + 3.5, s.leg, s.at, s.miles, (), act.side, False, s.broken,
                          (("unplaced", act, s.leg, s.at, s.section), s.log), s.section, s.last))
         return out
+    if act.kind == "EXIT" and s.parked == "STRAIGHT" and s.parked_known and s.leg is not None and s.at > 0:
+        # out of a stop straight across a junction: you come back to the junction facing the way you came
+        # from, so 'RIGHT out of park on Fairplay Rd.' is judged from that side
+        node, back = s.leg.path[s.at], s.leg.path[s.at - 1]
+        _, wanted, notes = p._wanted(act) if act.roads else (None, None, ())
+        came = (p.bearing(back, node) + 180) % 360
+        for v in p.adj.get(node, {}):
+            ids = p.names.of(p.adj[node][v][0])
+            if wanted is not None and not ids & wanted:
+                continue
+            cost = p.side_cost(act.side, _turn(came, p.heading_out(node, v)), act.gentle)
+            if cost is not None:
+                number = next((x for x in ids & wanted if x[0] == "#"), None) if wanted else None
+                f = Fit(s.at, (back, node, v), cost + (0 if wanted else 1.0), tuple(notes), number)
+                out.append(go(f, here(s.at)))
+        if out:
+            return out + [skip]
     if act.kind == "EXIT":
         side = s.parked
         if side and s.parked_known and side != act.side and side != "STRAIGHT":     # turn back

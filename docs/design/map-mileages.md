@@ -330,6 +330,15 @@ What changed (`mapmiles/planner.py`):
     - the search for where a road starts is remembered per place, turns onto a named road skip junctions
       with no road of that name, and places passed are only looked for when one is within reach.
     A run's child now adds about 115 MB (a short course) to 150 MB (Pony Express) while it runs.
+13. **A pit stop across a junction** (Bob, Dec 30): "STRAIGHT at Fairplay Rd. into park for a pit stop" then
+    "RIGHT out of park on the Fairplay Rd.". The first was a turn into a place called "park", with the junction
+    lost. Now an "at <road>" before "into" is the junction the stop is at (`Act.at_roads`): the line goes at the
+    junction, parked straight across; and the way out of a stop across a junction is judged facing back the way
+    you came, so "RIGHT out of park" is the right turn as you leave it. No new section is needed. Real map:
+    Fairplay Rd. to Mt. Aukum Rd., both lines at the junction, Horseshoe Bend Rd. 0.47 mi on (right) or Old
+    Outingdale Rd. 0.11 mi on (left) (`tests/map_courses/pit_stop_fairplay.txt`).
+    Also: the search outward for where a road starts (`reach_road`) tries every road into a junction, not
+    only the way the drive first reached it, as the bridge did (route 12's "RIGHT Nevada City Hwy" was lost).
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

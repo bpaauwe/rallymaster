@@ -33,3 +33,15 @@ def test_lines_land_where_the_owner_put_them(name, at_least):
     good = [l["text"] for r, l, t in zip(res.lines, lines, truth)
             if t and r.lat is not None and meters((r.lat, r.lon), t) <= WITHIN_M]
     assert len(good) >= at_least, f"{len(good)} of {sum(1 for t in truth if t)} lines within {WITHIN_M} m"
+
+
+def test_a_pit_stop_across_a_junction():
+    """'STRAIGHT at Mt. Aukum Rd. into park for a pit stop', then 'RIGHT out of park on Mt. Aukum Rd.': both at
+    the junction (Fairplay Rd. comes into it from the southeast), and right out of the stop is southwest, so
+    the drive reaches Horseshoe Bend Rd. 0.47 mi on (Bob, Dec 30)."""
+    lines = measuring.lines("drive", (HERE / "pit_stop_fairplay.txt").read_text())
+    res = mapmiles.measure(["| " + l["text"] for l in lines], (38.60189, -120.69872), path=MAP, time_limit=60)
+    into, out, on = res.lines[2], res.lines[3], res.lines[4]
+    assert (into.lat, into.lon) == (out.lat, out.lon) and into.miles == out.miles
+    assert meters((into.lat, into.lon), (38.6100827, -120.7034641)) < 5
+    assert abs(on.miles - out.miles - 0.47) < 0.02

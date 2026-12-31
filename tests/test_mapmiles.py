@@ -384,3 +384,12 @@ def test_a_run_keeps_a_bounded_part_of_the_map(grid_file, monkeypatch):
     small = drive(grid_file, text)
     assert [(r.miles, r.lat, r.lon) for r in small.lines] == [(r.miles, r.lat, r.lon) for r in whole.lines]
     assert seen[-1][1] > 0
+
+
+def test_a_stop_at_a_junction_is_read_with_its_junction():
+    from mapmiles import planner as P
+    a = P.parse_acts("STRAIGHT at Fairplay Rd. into park for a pit stop")[0]
+    assert (a.kind, a.side, a.place, a.at_roads) == ("ENTER", "STRAIGHT", "park", ["Fairplay Rd"])
+    assert P.parse_acts("LEFT into Cutthroat Tavern parking lot")[0].at_roads == []
+    b = P.parse_acts("RIGHT out of park on the Fairplay Rd.")[0]
+    assert (b.kind, b.side, b.roads) == ("EXIT", "RIGHT", ["Fairplay Rd"])

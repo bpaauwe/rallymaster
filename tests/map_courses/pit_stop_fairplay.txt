@@ -1,0 +1,6 @@
+[ROUTE]
+ | Start at Dorado Canyon Rd.
+ | Leave on Fairplay Rd.
+ | STRAIGHT at Mt. Aukum Rd. into park for a pit stop
+ | RIGHT out of park on Mt. Aukum Rd.
+ | STRAIGHT at Horseshoe Bend Rd.
