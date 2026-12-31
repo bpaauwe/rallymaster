@@ -253,3 +253,100 @@ reading **a piece at a time**:
 5. **Hosting limits** aren't known; the design assumes a few hundred MB and about 30 s a request. The
    lazy map is built so a course reads only what it drives through, and the tool says so plainly if a
    course takes too long.
+
+## Following the text better (1.8.2, Dec 29–30, with Bob)
+
+Bob's three courses, before Mileages from the map and after he fixed the positions by hand, are the answer key
+(`tests/map_courses/`, run by `tests/test_mapmiles_courses.py` when `RALLY_TEST_ROAD_MAP` points at the real
+map). With his corrected wording, lines within 75 m of where he put them:
+
+| Course | Before | After |
+|---|---|---|
+| Pony Express (Placerville to Angels Camp) | 14/28 | 23/28 |
+| Presidential Run | 7/18 | 13/18 |
+| Sugar Pine Picnic | 16/19 | 16/19 |
+
+The 16 older courses (`/home/claude/mm/compare.py`) follow as many turns or more (route 12: 30 → 35 of 41);
+runs take up to about twice as long (15 s at most).
+
+What changed (`mapmiles/planner.py`):
+
+1. **Remarks in brackets** no longer change what a line does: "RIGHT Rams Horn Grade (into Volcano where it
+   turns into Consolation St)" was a turn *into a place* with no road. Road names in a remark are still other
+   names for the road ("Pacific St. (South Hwy. 49)"), and "turns into / becomes X" adds X.
+2. **A road that doesn't meet the one we're on** (Rams Horn Grade into Volcano, several unwritten turns, then
+   LEFT on Volcano Pioneer Rd): where it starts within 6 mi (`entries_near`), reached by the shortest drive; the
+   first place the drive reaches the road wins, not a side street along it (`join_nearest`). The line says
+   "joined by the shortest drive".
+3. **Long stretches:** a road is followed up to 160 mi from the turn onto it, and the next turn is looked for up
+   to 60 mi past the last line placed on it (it was 45 mi from the turn: Hwy 4 to Hwy 49 is 75 mi). A road
+   that only joins ours (89 onto 88 at Picketts Junction) isn't a turn onto it, and slip lanes are charged by
+   distance like any other turn (one looped back onto 88 at Woodfords).
+4. **Places passed:** "STRAIGHT past Cook's Station / over Ebbits Pass / through Arnold" is placed at the map's
+   place by that name beside the road ahead (possessives and close spellings allowed); with no such place, a
+   name like "Missouri Flat" is a road crossed, as before. A place in a remark steers the turn: "L at Hwy 49
+   (Diamond Springs)", "RIGHT on Hwy. 89 (at Woodfords)".
+5. Also: "Enter Hwy 50 west", "Exit Missouri Flat Rd." (freeway ramps, either way), "junction 193" (Hwy 193),
+   "trn", "Mosquito Road Cutoff" (and the map's "Mosquito Cutoff Road": words in any order), and "Pass through
+   the light…, first right turn…" (a line starting "Pass" with a turn in it).
+
+6. **A first line that leaves on a road** ("Leave Placerville on South Hwy. 49", no turn in it) leads from the
+   start pin onto the nearest of that road: Bob's original Pony Express wording follows 13 of 13 turns.
+
+7. **Changing the wording in the preview** (`views.apply_edits`, `static/map-mileages.js`): each line has Edit,
+   Add after and Delete. They become fields of the start form (`edit_<line>`, `add_<line>_<k>`, `del`), which
+   Follow again sends: the server writes them into the course text (the instruction field only; an added line
+   is `| text`, or `NOTE | text`) and follows the new wording. The carried text is the new one, so Use these
+   takes it back to the editor, unsaved; it waits until Follow again, as its figures are for the old wording.
+8. **Placed and moved lines survive Follow again** (Bob, Dec 29: "I have to re-do all the placements"): each
+   one goes into the start form's `placed` ({line: [lat, lon]}), renumbered by `apply_edits` when lines are
+   added or deleted, and becomes a fixed position for that run (`_keep`), marked "where you put it". The page
+   carries them on to the next Follow again.
+9. **A click no longer moves the start once it's set** (looking round the map kept moving it): drag the start
+   pin, or Move the start and click.
+10. **The drive goes through them** (Bob: "it's not routing to those positions"): `_keep` only moved the line
+    and shifted the mileages after it, so the roads drawn and the lines after stayed where the map first went.
+    Now `measure` follows the course whole, then again in parts (`_follow`), cut at every line whose position
+    (placed, moved, or the course's) is more than 75 m from the map's: each part starts at that line, taking
+    its turn there as the first turn is taken at the start pin, and the drive into it is measured along the
+    roads from the line above with a position (up to 90 mi). Up to three rounds, as a cut can move lines
+    after it. Bob's Pony Express with every position kept: each stretch within 0.02 mi of his but one.
+11. **Off the road map** (Bob's Davis to Jenner run: everything past Winters is west of the map's 122.01° W
+    edge): lines whose own positions are outside the map's box (with 200 m to spare) are noted, unticked,
+    and a notice says which and where the map ends; a line with no road near its position isn't given a
+    0.00 in a new section any more, and the course is followed on as if lost from it. And a run of lines all
+    typed 0.00 (an earlier broken run's 0.00s, used in the editor) is no longer a string of odometer resets.
+    To cover Napa, Sonoma and the coast, rebuild the map with a wider `--bbox` (west to about -123.7).
+12. **Memory on a 512 MB host** (Bob, Dec 29: memory faults on GoDaddy on almost every run). Measured through
+    the app: on main each app process stayed at 127 MB after a run (the map's names and places, read before
+    forking the run's child, stayed in every process), and the child added about 45 MB; the changes above made
+    the child read 20 to 75% more of the map. Now:
+    - nothing of the map is kept in the app processes: the page reads the map's edges and speeds from its meta
+      table alone (`_meta`), and the child reads the names (0.3 s): an app process stays at 77 MB;
+    - one run at a time (`_one_at_a_time`, a lock file; a second waits up to 40 s, then "try again");
+    - a run keeps at most `MAX_NODES` road points (100,000, about 80 MB; `RALLY_MAP_MAX_NODES`): past it the
+      cells read longest ago are dropped and read again if needed, so the answer is the same in bounded
+      memory, a little slower on long or dense courses (Presidential Run 8 s to 13 s);
+    - the search for where a road starts is remembered per place, turns onto a named road skip junctions
+      with no road of that name, and places passed are only looked for when one is within reach.
+    A run's child now adds about 115 MB (a short course) to 150 MB (Pony Express) while it runs.
+13. **A pit stop across a junction** (Bob, Dec 30): "STRAIGHT at Fairplay Rd. into park for a pit stop" then
+    "RIGHT out of park on the Fairplay Rd.". The first was a turn into a place called "park", with the junction
+    lost. Now an "at <road>" before "into" is the junction the stop is at (`Act.at_roads`): the line goes at the
+    junction, parked straight across; and the way out of a stop across a junction is judged facing back the way
+    you came, so "RIGHT out of park" is the right turn as you leave it. No new section is needed. Real map:
+    Fairplay Rd. to Mt. Aukum Rd., both lines at the junction, Horseshoe Bend Rd. 0.47 mi on (right) or Old
+    Outingdale Rd. 0.11 mi on (left) (`tests/map_courses/pit_stop_fairplay.txt`).
+    Also: the search outward for where a road starts (`reach_road`) tries every road into a junction, not
+    only the way the drive first reached it, as the bridge did (route 12's "RIGHT Nevada City Hwy" was lost).
+14. **CPU and disk on shared hosting** (Bob, Dec 30: resource limits while testing). Profiled: matching place
+    names letter by letter against every place on the map (for close spellings) was 14 of Pony Express's 30
+    CPU seconds; now `PlaceWords` indexes the words of the map's place names once per run and compares each
+    word against those words. The road search checks the wanted road's points first. And at 100,000 road points
+    Presidential Run read 1,793 cells for 680 (dropping cells it needed again): `MAX_NODES` is 160,000 (about
+    35 MB more while a run goes), and Follow again with placed lines follows the course at most twice, not
+    three times. Same answers on every course; CPU per run: Pony Express 10.5 s to 4.1 s, Presidential Run
+    8.8 s to 4.8 s, the 16 older courses 141 s to 78 s in all.
+
+Still to do: towns (the map has
+businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

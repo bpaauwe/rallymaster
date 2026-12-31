@@ -379,3 +379,72 @@ def test_a_run_the_host_stops_says_so(app, bob, monkeypatch):
     monkeypatch.setattr(views, "measure", lambda *a, **k: __import__("os")._exit(9))
     page = bob.post("/map-mileages", {"data": COURSE, "kind": "drive", "start": START}).get_data(as_text=True)
     assert "stopped following the course before it finished" in page
+
+
+def test_the_wording_is_changed_in_the_preview(app, bob):
+    """Edit, Add after and Delete (apply_edits): followed again with the new wording, which Use these takes
+    back to the editor, unsaved."""
+    rid = make_route(bob, "Grid", COURSE + "| LEFT on Nowhere Ln.\n", kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    form["start"] = START
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    assert 'data-raw="STRAIGHT at Bee Rd."' in page and 'data-edit="5"' in page
+    edited = dict(form, edit_4="STRAIGHT at Bee Rd. (watch for bikes)", add_4_1="NOTE: Regroup here")
+    edited["del"] = "6"
+    page = bob.post(f"/map-mileages?rid={rid}", edited).get_data(as_text=True)
+    assert "3 changes to the wording" in page and "Every turn followed" in page
+    form2 = editor_form(page)
+    text = form2["data"]
+    assert "| STRAIGHT at Bee Rd. (watch for bikes)" in text and "NOTE | Regroup here" in text and "Nowhere" not in text
+    assert "edit_4" not in page.split('id="mm-start-form"')[1].split("</form>")[0]     # used, not sent again
+    back = bob.post(f"/map-mileages/use?rid={rid}", dict(form2, results=results_of(page), fill="all", positions="1",
+                                                        take=["3", "4", "6"])).get_data(as_text=True)
+    out = html.unescape(re.search(r'<textarea name="data" id="data"[^>]*>(.*?)</textarea>', back, re.S).group(1))
+    assert "0.62 | STRAIGHT at Bee Rd. (watch for bikes)" in out and "NOTE | Regroup here" in out
+    assert "1.24 | RIGHT on Carbondale Rd." in out and "Nowhere" not in out
+    assert row(app, "SELECT COUNT(*) n FROM route_versions WHERE route_id = ?", rid)["n"] == 1
+
+
+def test_lines_placed_or_moved_stay_through_follow_again(app, bob):
+    """A line placed or moved on the map rides along with Follow again ('placed'), renumbered after edits,
+    and stays where it was put, in that run and the ones after."""
+    import json
+    rid = make_route(bob, "Grid", COURSE, kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    form["start"] = START
+    page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
+    got = json.loads(results_of(page))
+    lat, lon = got["5"][1]
+    moved = [round(lat, 5), round(lon - 0.4 * K, 5)]            # Carbondale Rd., moved along the road
+    again = dict(form, placed=json.dumps({"5": moved}), add_3_1="NOTE: Regroup at the corner")
+    page = bob.post(f"/map-mileages?rid={rid}", again).get_data(as_text=True)
+    got2 = json.loads(results_of(page))
+    assert got2["6"][1] == moved                                 # line 5 is line 6 now, still where it was put
+    assert "where you put it" in page
+    field = html.unescape(re.search(r'name="placed" id="mm-placed" value="([^"]*)"', page).group(1))
+    assert json.loads(field) == {"6": moved}                     # and carried on to the next Follow again
+    page = bob.post(f"/map-mileages?rid={rid}", dict(editor_form(page), start=START, placed=field)).get_data(as_text=True)
+    assert json.loads(results_of(page))["6"][1] == moved
+
+
+def test_lines_outside_the_road_map_say_so(app, bob):
+    """A course that runs off the road map (Bob's Davis to Jenner run, west of 122.0° W): its lines there say
+    so and get nothing from the map, and the page says where the map ends."""
+    course = COURSE + "| LEFT on Far Away Rd. | | 0.5,-60.0\n| RIGHT on Further Rd. | | 0.6,-61.0\n"
+    rid = make_route(bob, "Grid", course, kind="drive")
+    form = editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True))
+    form["start"] = START
+    page = html.unescape(bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True))
+    assert "Lines 5 to 6 are outside the area the road map covers (it has nothing west of" in page
+    assert page.count("outside the road map: it can't follow this part") == 2
+    got = results_of(page)
+    assert '"6"' not in got and '"7"' not in got
+
+
+def test_a_run_of_zeros_isnt_a_string_of_odometer_resets():
+    import measuring
+    from mapmiles.views import zero_lines
+    body = "[ROUTE]\n0.00 | Start\n2.10 | LEFT on A St.\n0.00 | RIGHT on B St.\n0.00 | LEFT on C St.\n0.00 | RIGHT on D St.\n"
+    assert zero_lines("drive", body, measuring.lines("drive", body)) == set()
+    reset = "[ROUTE]\n0.00 | Start\n2.10 | LEFT on A St.\n0.00 | RIGHT on B St.\n0.40 | LEFT on C St.\n"
+    assert zero_lines("drive", reset, measuring.lines("drive", reset)) == {4}

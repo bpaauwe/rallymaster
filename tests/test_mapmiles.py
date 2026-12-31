@@ -302,6 +302,9 @@ def test_the_courses_own_positions_are_kept(grid_file):
     assert [r.kept for r in res.lines] == [None, "kept", "measured again", "kept"]
     assert res.lines[1].lat == pytest.approx(1000 * K) and res.lines[1].lon == pytest.approx(900 * K)
     assert not res.lines[3].notes and res.lines[3].leg_seconds > 0
+    # the roads drawn go through the lines where they were put (Dec 29: the drive is followed from them)
+    pts = [pt for piece in res.path for pt in piece]
+    assert min(abs(a - 1000 * K) + abs(b - 900 * K) for a, b in pts) < 1e-9
     near = mapmiles.measure(text.splitlines(), (0, -30 * K), path=grid_file, fixed={2: (2000 * K, 40 * K)})
     assert metres(near) == [0, 1000, 2000, None] and near.lines[2].kept is None     # close enough: as the map has it
 
@@ -318,3 +321,75 @@ def test_a_run_in_a_child_process(grid_file):
 
 def _too_slow():
     raise mapmiles.TooSlow()
+
+
+# ---- reading instructions (Dec 29, 2026: the Pony Express, Presidential Run and Sugar Pine Picnic courses)
+
+def read(text):
+    from mapmiles import planner as P
+    return [(a.kind, a.side, a.roads, a.place, a.landmark, a.near) for a in P.parse_acts(text)]
+
+
+def test_remarks_in_brackets_dont_make_a_turn_into_a_place():
+    assert read("RIGHT Rams Horn Grade (into Volcano where it turns into Consolation St)") == [
+        ("TURN", "RIGHT", ["Rams Horn Grade", "Consolation St"], None, None, None)]
+    assert read("STRAIGHT on Hwy. 4 South (89 turns into 4)") == [("TURN", "STRAIGHT", ["Hwy. 4"], None, None, None)]
+    assert read("RIGHT on Pacific St. (South Hwy. 49)")[0][2] == ["Pacific St", "South Hwy. 49"]
+    assert read("LEFT into Cutthroat Tavern parking lot")[0][:4] == ("ENTER", "LEFT", [], "Cutthroat Tavern parking lot")
+
+
+def test_places_passed_and_places_turned_at():
+    assert read("STRAIGHT at Black's Station") == [("CROSS", "STRAIGHT", [], "Black's Station", None, None)]
+    assert read("STRAIGHT over Ebbits Pass")[0][3] == "Ebbits Pass"
+    assert read("STRAIGHT at STOP") == [("CROSS", "STRAIGHT", [], None, "STOP", None)]
+    assert read("STRAIGHT at Elm St")[0][2] == ["Elm St"]
+    assert read("STRAIGHT past Hwy 49")[0][2:4] == (["Hwy 49"], None)
+    assert read("L at Hwy 49 (Diamond Springs)")[0][5] == "Diamond Springs"
+    assert read("RIGHT on Hwy. 89 (at Woodfords)")[0][5] == "Woodfords"
+    assert read("Immediate R on Mother Lode Rd. (will regroup after turn)")[0][5] is None
+
+
+def test_freeways_junctions_and_spellings():
+    assert read("Enter Hwy 50 west") == [("TURN", "ANY", ["Hwy 50"], None, None, None)]
+    assert read("Exit Missouri Flat Rd. - regroup") == [("TURN", "ANY", ["Missouri Flat Rd"], None, None, None)]
+    assert read("R at junction 193 - towards Georgetown")[0][2] == ["Hwy 193"]
+    assert read("R at Mosquito Road Cutoff")[0][2] == ["Mosquito Road Cutoff"]
+    assert read("Left on Oak Rd. cutoff ahead")[0][2] == ["Oak Rd"]
+    assert read("Pass through light at Sutter St., first right trn after light into paved parking lot")[0][:2] == ("ENTER", "RIGHT")
+    assert read("Pass the old mill") == []
+
+
+def test_place_names_allow_possessives_and_close_spellings():
+    from mapmiles.planner import place_named
+    assert place_named(["blacks"], "Black Station Inn")
+    assert place_named(["ebbits", "pass"], "Ebbetts Pass")
+    assert place_named(["alpine", "lake"], "Lake Alpine Resort")
+    assert not place_named(["bear", "mountain"], "Bear Valley Library")
+
+
+def test_a_first_line_that_leaves_on_a_road():
+    assert read("Leave Placerville on South Hwy. 49") == [("ON", "", ["South Hwy. 49"], None, None, None)]
+    assert read("Leave the lot") == []
+
+
+def test_a_run_keeps_a_bounded_part_of_the_map(grid_file, monkeypatch):
+    """Past MAX_NODES road points, the cells read longest ago are dropped, and read again when they're
+    needed: the same answer, in bounded memory (Dec 29: 512 MB hosts)."""
+    text = "LEFT out of lot onto A St.\nSTRAIGHT at Bee Rd.\nRIGHT on Carbondale Rd."
+    whole = drive(grid_file, text)
+    monkeypatch.setattr(store, "MAX_NODES", 3)
+    seen = []
+    orig = store.StoredMap.close
+    monkeypatch.setattr(store.StoredMap, "close", lambda self: (seen.append((len(self._pos), self.cells_read)), orig(self)))
+    small = drive(grid_file, text)
+    assert [(r.miles, r.lat, r.lon) for r in small.lines] == [(r.miles, r.lat, r.lon) for r in whole.lines]
+    assert seen[-1][1] > 0
+
+
+def test_a_stop_at_a_junction_is_read_with_its_junction():
+    from mapmiles import planner as P
+    a = P.parse_acts("STRAIGHT at Fairplay Rd. into park for a pit stop")[0]
+    assert (a.kind, a.side, a.place, a.at_roads) == ("ENTER", "STRAIGHT", "park", ["Fairplay Rd"])
+    assert P.parse_acts("LEFT into Cutthroat Tavern parking lot")[0].at_roads == []
+    b = P.parse_acts("RIGHT out of park on the Fairplay Rd.")[0]
+    assert (b.kind, b.side, b.roads) == ("EXIT", "RIGHT", ["Fairplay Rd"])

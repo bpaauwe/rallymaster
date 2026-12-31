@@ -1644,6 +1644,16 @@ def map_mileages(app, bob, cam, road_map):
     cam.shoot(bob, f"/routes/{rid}/edit", [T / "mapmiles-preview.png"], height=1100, full=False, served=True,
               before=to_preview)
     cam.shoot(bob, f"/routes/{rid}/edit", [T / "mapmiles-editor.png"], clip="#route-form", served=True, before=to_editor)
+
+    def to_edit(pg):                       # changing a line's wording in the preview, before following again
+        to_preview(pg)
+        pg.locator("button[data-edit]").nth(2).click()
+        pg.keyboard.type("RIGHT on Latrobe Rd. (at the STOP)")
+        pg.locator("button[data-add]").nth(3).click()
+        pg.keyboard.type("STRAIGHT at the SIGNAL (Golden Foothill Pkwy.)")
+        pg.locator("#mm-search").click()
+        pg.wait_for_timeout(300)
+    cam.shoot(bob, f"/routes/{rid}/edit", [T / "mapmiles-edit.png"], clip=".mm-grid > .stack", served=True, before=to_edit)
     with app.app_context():
         db.run("UPDATE routes SET mileages_from_map = ? WHERE id = ?", db.now()[:10], rid)
     cam.shoot(bob, f"/routes/{rid}", [T / "mapmiles-course.png"], clip=".rt-show", served=True)

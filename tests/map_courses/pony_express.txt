@@ -1,0 +1,33 @@
+[ROUTE]
+ | Start at Buttercup Pantry in Placerville | | 38.72749,-120.80446
+0.00 | RIGHT out of parking lot onto Main St. | | 38.72751,-120.80447
+0.02 | RIGHT on Pacific St. (South Hwy. 49) | | 38.72766,-120.80407
+2.86 | LEFT on Pleasant Valley Rd.  (Diamond Springs) | | 38.69484,-120.81337
+7.51 | RIGHT on Bucks Bar Rd. (heading to Somerset) | | 38.67984,-120.73770
+12.29 | RIGHT on Mt. Aukum Rd. past River Pines | | 38.64778,-120.68600
+23.47 | LEFT on Ostrom Rd. | | 38.53303,-120.76574
+25.98 | LEFT Fiddletown Rd. | | 38.50465,-120.76129
+28.17 | RIGHT Hale Rd. | | 38.49696,-120.72368
+34.30 | LEFT Shake Ridge Rd. | | 38.46045,-120.65897
+36.46 | RIGHT Rams Horn Grade (into Volcano where it turns into Consolation St) | | 38.47327,-120.62600
+40.04 | LEFT on Volcano Pioneer Rd. | | 38.43625,-120.62888
+42.33 | LEFT on Hwy. 88 East (towards Pioneer) | | 38.41671,-120.60928
+ | STRAIGHT at Pioneer Station
+52.09 | STRAIGHT at Black's Station | | 38.50224,-120.50009
+ | STRAIGHT at Diamond Station
+56.62 | STRAIGHT at Cook's Station | | 38.52677,-120.43319
+60.27 | STRAIGHT at Ham's Station | | 38.54471,-120.37695
+0.00 | RIGHT on Hwy. 89 (at Woodfords) | | 38.77561,-119.82378
+6.34 | RIGHT on Montgomery St. | | 38.69492,-119.78031
+6.35 | LEFT into Cutthroat Tavern parking lot | | 38.69488,-119.78039
+NOTE | Lunch break at Markleeville, Continue on Hwy. 89 after lunch
+0.00 | RIGHT out of parking lot onto Montgomery St. | | 38.69488,-119.78039
+6.35 | RIGHT on Hwy. 89 | | 38.69492,-119.78031
+11.24 | STRAIGHT on Hwy. 4 South (89 turns into 4) | | 38.66058,-119.72640
+24.38 | STRAIGHT over Ebbits Pass | | 38.54431,-119.81191
+39.03 | STRAIGHT past Alpine Lake | | 38.47818,-120.00338
+42.11 | STRAIGHT past Bear Mountain | | 38.46113,-120.04215
+62.61 | STRAIGHT past Big Trees | | 38.29236,-120.29075
+67.24 | STRAIGHT through Arnold | | 38.25541,-120.35130
+86.39 | RIGHT on Hwy. 49 (this is a guess) | | 38.08248,-120.55880
+ | Finish at Rod's Grill in Angels Camp

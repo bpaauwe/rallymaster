@@ -1,0 +1,21 @@
+[ROUTE]
+0.00 | L out of parking lot | | 38.65815,-120.97072
+0.09 | R onto Cameron Park Dr./Durock Rd. | | 38.65814,-120.96905
+2.25 | L on South Shingle Rd. | | 38.66104,-120.93687
+2.29 | Immediate R on Mother Lode Rd. (will regroup after turn) | | 38.66158,-120.93712
+6.26 | Veer R on Pleasant Valley Rd./Hwy 49 (towards El Dorado/Diamond Springs | | 38.68025,-120.86981
+9.70 | L at Hwy 49 (Diamond Springs) | | 38.69484,-120.81337
+12.42 | L on Pacific St. | | 38.72643,-120.80293
+12.63 | Follow Hwy 49 signs across Hwy 50 | | 38.72808,-120.80538
+13.44 | R at junction 193 - towards Georgetown | | 38.73762,-120.81131
+16.58 | R at Rock Creek Rd. | | 38.77344,-120.81380
+25.37 | R at Mosquito Road Cutoff | | 38.79459,-120.75134
+33.22 | Regroup | | 38.73277,-120.78927
+33.31 | Enter Hwy 50 west | | 38.73170,-120.78952
+36.57 | Exit Missouri Flat Rd. - regroup | | 38.71467,-120.83760
+38.48 | L at Green Valley Rd. | | 38.72014,-120.86683
+54.92 | R at East Natoma St. | | 38.69124,-121.12314
+58.18 | R at Riley | | 38.67534,-121.17414
+58.47 | Pass through light at Sutter St., first right trn after light into paved parking lot | | 38.67884,-121.17647
+ | From paved parking lot, walk towards Sutter St. Turn right, cross street.
+ | Wildwood BBQ Co. 703 Sutter St.

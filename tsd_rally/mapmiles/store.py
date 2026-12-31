@@ -12,6 +12,7 @@ Both kinds of map give the planner the same things:
 """
 from __future__ import annotations
 
+import collections
 import json
 import math
 import os
@@ -185,6 +186,13 @@ class _Shared:
         self.lock = threading.RLock()       # name_nodes() is asked for while the matcher is made
 
 
+# The most road points a run keeps at once (about 0.8 KB each: 160,000 is about 130 MB). Past it, the cells
+# read longest ago are dropped as new ones are read, and read again if they're needed again, so a run's
+# memory stays the same however long or dense the course (Dec 29: 512 MB hosts). Lower means less memory
+# but more reading again (CPU and disk: Dec 30, at 100,000 Presidential Run read 1,793 cells for 680; at
+# 160,000, 796). RALLY_MAP_MAX_NODES.
+MAX_NODES = int(os.environ.get("RALLY_MAP_MAX_NODES") or 160000)
+
 _SHARED: dict = {}
 
 
@@ -257,11 +265,22 @@ class StoredMap:
         self.places = self.s.places
         self._pos, self._adj, self._marks = {}, {}, {}
         self._cells, self._seen_nodes = set(), set()
+        self._cell_nodes = collections.OrderedDict()   # cell: its nodes, oldest read first (to drop them)
         self.pos, self.adj, self.tags = _Lazy(self, self._pos), _Lazy(self, self._adj), _Lazy(self, self._marks)
         self.cells_read = 0
 
     def close(self):
         self.con.close()
+
+    def _drop(self, item):
+        """Forget a cell read a while ago (MAX_CELLS): its nodes are read again if they're asked for."""
+        cell, nodes = item
+        self._cells.discard(cell)
+        for n in nodes:
+            self._pos.pop(n, None)
+            self._adj.pop(n, None)
+            self._marks.pop(n, None)
+            self._seen_nodes.discard(n)
 
     def _load_node(self, node):
         self._seen_nodes.add(node)
@@ -272,13 +291,18 @@ class StoredMap:
     def _load_cell(self, cell):
         if cell in self._cells:
             return
+        while self._cell_nodes and len(self._pos) > MAX_NODES:
+            self._drop(self._cell_nodes.popitem(last=False))
         self._cells.add(cell)
         self.cells_read += 1
+        nodes = []
         for n, la, lo, mark in self.con.execute("SELECT id, lat, lon, mark FROM nodes WHERE cell = ?", (cell,)):
             self._pos[n] = (la, lo)
             self._seen_nodes.add(n)
+            nodes.append(n)
             if mark:
                 self._marks[n] = mark
+        self._cell_nodes[cell] = nodes
         tagsets = self.s.tagsets
         for a, b, t, length in self.con.execute("SELECT a, b, tagset, meters FROM edges WHERE cell = ?", (cell,)):
             self._adj.setdefault(a, {})[b] = (tagsets[t], length)
