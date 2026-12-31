@@ -60,7 +60,11 @@
   //        speed, note, title, acc, dir, section, restarted
   //   speed: key (the line or added line), speed
   // extra (from Stops...): {key: {where, mileage, acc, dir}}
-  let fix = null, wake = null, moving = false, lastTap = 0;
+  let fix = null, wake = null, moving = false, lastTap = 0, blurred = 0;
+  const BLURRED_M = 500;
+  const BLURRED_SAY = "This phone is only giving an approximate location, so nothing can be measured. Turn on Precise " +
+    "Location for your browser: on an iPhone, Settings \u203a Privacy & Security \u203a Location Services \u203a " +
+    "Safari Websites (or Chrome) \u203a Precise Location; on Android, the site's location permission \u203a Use precise location.";
 
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.meter && s.cur ? s : null; } catch (e) { return null; } }
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full: keep going in memory */ } }
@@ -105,6 +109,10 @@
   // ---------- the meter ----------
   // Driven meters: the trip meter's, less what it counted while paused
   const drv = () => st.meter.meters - st.pausedM - (st.pause ? st.meter.meters - st.pause.at : 0);
+  // Driven meters at the moment of a touch (ms, the readings' clock): the last reading can be a second
+  // old, so the meter is carried on from it at the speed then (TripMeter.at)
+  const drvAt = t => (st.pause ? drv() : TM.at(st.meter, t) - st.pausedM);
+  const touchTime = e => (e && e.timeStamp && performance.timeOrigin ? performance.timeOrigin + e.timeStamp : Date.now());
   const miles = () => Math.max(0, (drv() - st.cur.offset) / M_PER_MI);
   const counting = () => !st.cur.anchor;                // the meter is set: a line has been taken since the start or a Go to
   const isLine = x => x && x.type === 'line';
@@ -143,6 +151,9 @@
     const c = p.coords;
     const f = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed, heading: c.heading, t: p.timestamp || Date.now() };
     fix = f;
+    // readings far rougher than GPS, again and again: the phone is blurring the position (Precise Location off)
+    blurred = c.accuracy > BLURRED_M ? blurred + 1 : 0;
+    $('ms-status').textContent = blurred >= 3 ? BLURRED_SAY : ($('ms-status').textContent === BLURRED_SAY ? '' : $('ms-status').textContent);
     if (cap && Date.now() - cap.start <= CAP_MS && c.accuracy <= 50) cap.fixes.push({ lat: c.latitude, lon: c.longitude, acc: c.accuracy });
     const added = TM.step(st.meter, f);
     moving = added > 0 || (typeof c.speed === 'number' && c.speed >= TM.WALK);
@@ -361,8 +372,8 @@
     const b = $('ms-here'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180);
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) { /* fine */ } }
   }
-  function here() {
-    const now = Date.now();
+  function here(ev) {
+    const now = Date.now(), touched = touchTime(ev);
     if (now - lastTap < 700) return;                   // one tap, however the finger lands
     if (st.pause) { lastTap = now; resume(); return; }
     if (nearStop && fix) { lastTap = now; const s = nearStop; captureExtra(s); if (s.kind !== 'photo') tapFeedback(); return; }
@@ -371,9 +382,10 @@
     lastTap = now;
     if (x.kind === 'photo' && $('ms-cap')) { openCapture(x, false); return; }
     if (isLine(x)) {
-      take(x, drv(), here_(), false);
+      take(x, drvAt(touched), here_(), false);
     } else {
-      push({ type: 'tap', key: x.key, where: here_(), mileage: counting() ? +miles().toFixed(3) : null, drv: drv(),
+      const at = drvAt(touched);
+      push({ type: 'tap', key: x.key, where: here_(), mileage: counting() ? +Math.max(0, (at - st.cur.offset) / M_PER_MI).toFixed(3) : null, drv: at,
              acc: Math.round(fix.acc * 10) / 10, dir: x.kind === 'marker' ? direction() : null });
       advance(walk.indexOf(x));
     }
@@ -753,8 +765,8 @@
   }
 
   // Here reacts as the finger touches it, so a tap in a moving car isn't lost to a slip of the finger
-  $('ms-here').addEventListener('pointerdown', e => { e.preventDefault(); here(); });
-  $('ms-here').addEventListener('click', e => { if (e.detail === 0) here(); });      // the keyboard
+  $('ms-here').addEventListener('pointerdown', e => { e.preventDefault(); here(e); });
+  $('ms-here').addEventListener('click', e => { if (e.detail === 0) here(e); });      // the keyboard
   // Start at: any instruction with a mileage, to measure a part of the course or measure one again
   const pick = $('ms-from');
   base.forEach((r, i) => {

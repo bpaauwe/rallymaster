@@ -76,5 +76,9 @@ Follow again with the new wording; lines placed or moved stay where they were pu
 them; a click no longer moves the start; lines off the road map say so; a run of 0.00s isn't a string of
 odometer resets; and a run uses bounded memory (nothing kept in app processes, one run at a time, at most
 160,000 road points) and about half the CPU.
+1.8.3 makes Measure on a phone's trip meter handle GPS errors better: a tap is measured at the moment of the
+touch (carried on from the last reading at its speed), a dropout under trees or in a tunnel is measured by
+speed x time along the road's curves, a false speed reading (a reflection) is set aside, and the screen says
+when Precise Location is off.
 """
-VERSION = "1.8.2"
+VERSION = "1.8.3"
