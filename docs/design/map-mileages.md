@@ -254,7 +254,7 @@ reading **a piece at a time**:
    lazy map is built so a course reads only what it drives through, and the tool says so plainly if a
    course takes too long.
 
-## Following the text better (Dec 29, with Bob)
+## Following the text better (1.8.2, Dec 29–30, with Bob)
 
 Bob's three courses, before Mileages from the map and after he fixed the positions by hand, are the answer key
 (`tests/map_courses/`, run by `tests/test_mapmiles_courses.py` when `RALLY_TEST_ROAD_MAP` points at the real

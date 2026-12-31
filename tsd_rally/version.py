@@ -68,5 +68,13 @@ trip meter to 0 (a new [ROUTE] section on a group drive or live-event course), a
 in place of a wrong typed one, with Undo for each. Here now replaces a position that's already set (and a
 moved pin) instead of the phone taking it by itself; a time check is no longer the course's start; the first
 screen is shorter; and a Measure on a phone tutorial.
+1.8.2 makes Mileages from the map follow more of the text and fit a small host: remarks in brackets (another
+name, the next name, the town a turn is at), roads that start off the road ahead (found by the shortest
+drive), long highway stretches, places passed ("past Cook's Station"), freeway ramps, a first "Leave on X"
+line, and pit stops across a junction; Edit, Add after and Delete a line in the preview (each undoable), then
+Follow again with the new wording; lines placed or moved stay where they were put and the drive goes through
+them; a click no longer moves the start; lines off the road map say so; a run of 0.00s isn't a string of
+odometer resets; and a run uses bounded memory (nothing kept in app processes, one run at a time, at most
+160,000 road points) and about half the CPU.
 """
-VERSION = "1.8.1"
+VERSION = "1.8.2"
