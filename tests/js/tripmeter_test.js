@@ -1,4 +1,4 @@
-// Tests for the Measure mode trip meter (tsd_rally/static/tripmeter.js). Run by tests/test_drive_positions.py.
+// Tests for the Drive & Measure trip meter (tsd_rally/static/tripmeter.js). Run by tests/test_drive_positions.py.
 'use strict';
 const path = require('path');
 require(path.join(__dirname, '..', '..', 'tsd_rally', 'static', 'tripmeter.js'));

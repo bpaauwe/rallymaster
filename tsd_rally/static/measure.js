@@ -1,4 +1,4 @@
-// Measure mode (drive_positions.measure, measuring.py): a measuring drive on a phone, for every route
+// Drive & Measure (drive_positions.measure, measuring.py): a measuring drive on a phone, for every route
 // type but clue trails. The trip meter (static/tripmeter.js) adds up the distance driven, ignoring GPS
 // wander while the car is stopped. The drive walks the route's lines in order, with the stops between
 // them where they're placed: Here at a line saves the meter's reading (and, for a group drive, a TSD

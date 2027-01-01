@@ -1,4 +1,4 @@
-"""Mileages from the map, the tool (docs/design/map-mileages.md, phase 2).
+"""Map & Measure, the tool (docs/design/map-mileages.md, phase 2).
 
 The course editor's form is sent here as it stands, saved or not (its text, details and all): the tool
 needs a start, follows the instructions on the road map, and shows each line's mileage and position from
@@ -31,8 +31,8 @@ MULTI_TURN_START = MULTI_TURN_NOTE.split("{")[0]       # 'this line has ': only 
 
 bp = Blueprint("mapmiles", __name__)
 
-NOTE = "Mileages from the map (road data: OpenStreetMap)"
-NEED_PREMIUM = "Mileages from the map need Premium."
+NOTE = "Map & Measure (road data: OpenStreetMap)"
+NEED_PREMIUM = "Map & Measure needs Premium."
 STEP_FIELDS = {"csrf_token", "start", "fill", "positions", "results", "map_step", "take", "set_driving_time",
                "map_driving_time", "placed"}
 
@@ -90,6 +90,11 @@ def zero_lines(kind, body, lines):
     drive [ROUTE] section, a 0.00 typed after the start), and a TSD rally's first line after its odometer
     check."""
     out = {l["line"] for l in lines if l["restart"]}
+    # the first line with a mileage typed 0.00 is where the odometer is zeroed, after a "Start at..." line
+    # without one (Bob, Dec 31): the map's mileages count from there, as from a 0.00 typed later on
+    first = next((l for l in lines if _typed(l) is not None), None)
+    if first is not None and _typed(first) == 0 and first is not lines[0]:
+        out.add(first["line"])
     # a run of lines all typed 0.00 isn't a string of odometer resets (an earlier run's 0.00s used in the
     # editor, say): a 0.00 beside another one doesn't start the mileage again
     typed = [(l["line"], _typed(l)) for l in lines if _typed(l) is not None]

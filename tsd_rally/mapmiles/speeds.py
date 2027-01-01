@@ -1,4 +1,4 @@
-"""Road speeds and driving times for Mileages from the map (docs/design/map-mileages.md, speeds).
+"""Road speeds and driving times for Map & Measure (docs/design/map-mileages.md, speeds).
 
 A road's speed is its posted limit where OpenStreetMap has one (maxspeed, kept by build.py), else a
 usual speed for its type in California, as routing apps assume. A stretch's time is its roads at those

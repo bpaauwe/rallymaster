@@ -343,7 +343,7 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--road-map", help="a road map file (mapmiles) for the Mileages from the map pictures; "
+    ap.add_argument("--road-map", help="a road map file (mapmiles) for the Map & Measure pictures; "
                                        "without one they're skipped")
     ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure", "tsdlive", "start",
                                        "mapmiles", "registration"],
@@ -1244,7 +1244,7 @@ DRIVE_ROAD = ((38.9194, -121.0602), (38.9262, -121.0597), (38.9317, -121.0526), 
 
 
 def drive_mode(app, bob, cam):
-    """The group drive example with positions: the Positions page, Measure mode and drive mode on a phone,
+    """The group drive example with positions: the Positions page, Drive & Measure and drive mode on a phone,
     and the event's Drive mode section."""
     import db
     import drive_positions
@@ -1303,7 +1303,7 @@ def drive_mode(app, bob, cam):
 
 
 def measuring_shots(app, bob, cam):
-    """Measure mode on each route type's example (1.2.1): a TSD checkpoint, a photo spot and its held
+    """Drive & Measure on each route type's example (1.2.1): a TSD checkpoint, a photo spot and its held
     capture, a card stop and a marker coming up as the car nears them, and a question along the way."""
     import db
     import measuring
@@ -1345,7 +1345,7 @@ def measuring_shots(app, bob, cam):
     cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-tsd.png"], width=390, height=844, full=False, wait=700,
               geo=a, before=tsd)
 
-    # The Measure on a phone tutorial (1.8.1): starting, pausing, going to, adding, the speed, and Done
+    # The Drive & Measure tutorial (1.8.1): starting, pausing, going to, adding, the speed, and Done
     def opened(pg):
         pg.select_option("#ms-from", str(walk_index("tsd", "Left at Y")))
     cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-start.png"], width=390, height=844, full=False, wait=700,
@@ -1602,14 +1602,14 @@ LATROBE = """[ROUTE]
 
 
 def map_mileages(app, bob, cam, road_map):
-    """Your courses' Mileages from the map: a group drive on real roads (Bob's Latrobe sample) followed on
+    """Your courses' Map & Measure: a group drive on real roads (Bob's Latrobe sample) followed on
     the road map. Needs the map file (--road-map); skipped without it."""
     import db
     if not road_map or not os.path.exists(road_map):
-        print("Mileages from the map: skipped (no --road-map)")
+        print("Map & Measure: skipped (no --road-map)")
         return
     T = TUTORIAL
-    print("Mileages from the map")
+    print("Map & Measure")
     app.config["ROAD_MAP"] = road_map
     with app.app_context():
         db.run("UPDATE users SET plan = 'premium' WHERE email = 'bob@example.com'")
@@ -1618,7 +1618,7 @@ def map_mileages(app, bob, cam, road_map):
     rid = int(re.search(r"/routes/(\d+)", r.headers["Location"]).group(1))
 
     def to_start(pg):
-        pg.click("text=Mileages from the map >> nth=0")
+        pg.click("text=Map & Measure >> nth=0")
         pg.wait_for_load_state("load")
         pg.wait_for_timeout(900)
 

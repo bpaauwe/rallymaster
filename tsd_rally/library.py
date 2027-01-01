@@ -772,7 +772,7 @@ def save(route):
     values.update(name=name, kind=kind, difficulty=f.get("difficulty") if f.get("difficulty") in DIFFICULTIES else "",
                   tags=_tags(f.get("tags")), measured_on=_date_or_none(f.get("measured_on")))
     values["author_name"] = values["author_name"] or g.user["name"]
-    if f.get("from_map") == "1":            # back from Mileages from the map: the mileages are estimates
+    if f.get("from_map") == "1":            # back from Map & Measure: the mileages are estimates
         values["mileages_from_map"] = perms.today()
     if "distance" in f:
         try:
@@ -1148,7 +1148,7 @@ def table_view(rid):
                         created_by=g.user["id"], created_at=stamp, **routeinfo.stats(route["kind"], text))
         positions.copy_forward(cur["id"], vid)
         marks = {}
-        if request.form.get("from_map") == "1":       # back from Mileages from the map: estimates (mapmiles)
+        if request.form.get("from_map") == "1":       # back from Map & Measure: estimates (mapmiles)
             marks["mileages_from_map"] = perms.today()
             secs = routeinfo.parse_duration(request.form.get("driving_time", ""))
             if secs:
@@ -1163,7 +1163,7 @@ def table_view(rid):
 
 
 def table_page(route, body, from_map=None, note=""):
-    """The Table editor on this text: the current version's, or the text back from Mileages from the map
+    """The Table editor on this text: the current version's, or the text back from Map & Measure
     (not saved yet)."""
     import course
     import mapmiles.views
@@ -1176,7 +1176,7 @@ def table_page(route, body, from_map=None, note=""):
 @bp.route("/routes/<int:rid>/table/map-mileages", methods=["POST"])
 @auth.login_required
 def table_map(rid):
-    """The Table editor's Mileages from the map: its rows as text, to the tool, and back to the table."""
+    """The Table editor's Map & Measure: its rows as text, to the tool, and back to the table."""
     import json
     import course
     import mapmiles.views

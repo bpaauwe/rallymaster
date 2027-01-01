@@ -235,7 +235,7 @@
   {% else %}<p class="small muted" style="margin:0">An organizer can make the drive link.</p>{% endif %}
   <div class="notice small" style="margin:0"><b>{{ drive.placed }} of {{ drive.n }} instructions have a position</b>{% if drive.track %}, and the course has a line from a measuring drive{% endif %}.
    Instructions without a position are spoken by mileage.
-   {% if drive.can_edit and route_edit %}<a href="{{ url_for('drive_positions.page', rid=drive.rid) }}">Positions…</a> · <a href="{{ url_for('drive_positions.measure', rid=drive.rid) }}">Measure on a phone</a>
+   {% if drive.can_edit and route_edit %}<a href="{{ url_for('drive_positions.page', rid=drive.rid) }}">Positions…</a> · <a href="{{ url_for('drive_positions.measure', rid=drive.rid) }}">Drive &amp; Measure</a>
    <br><span class="muted">Positions and measured mileages are saved as a new version of the course: use that version for the event to hear them.</span>{% endif %}</div>
  </div>
 </details>{% endif %}
@@ -288,7 +288,7 @@
       {% else %}It's before the car zero time.{% endif %}</div>{% endif %}</td>
      <td>{{ c.message }}</td><td>{% if c.where %}<span style="color:var(--ok);font-weight:600">✓</span>{% else %}<span style="color:var(--warn);font-weight:600">none</span>{% endif %}</td></tr>{% endfor %}</table></div>
    {% else %}<p class="small muted" style="margin:0">The course has no out points or checkpoints.</p>{% endif %}
-   <p class="small" style="margin:6px 0 0">{% if tm.can_edit and route_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}">Checkpoints (CSV, for Richta)</a>
+   <p class="small" style="margin:6px 0 0">{% if tm.can_edit and route_edit %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints…</a> · <a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Drive &amp; Measure</a> · {% endif %}<a href="{{ url_for('library.download', rid=route.id, fmt='checkpoints', v=route.version_number, czt=e.start_time) }}">Checkpoints (CSV, for Richta)</a>
     {% if tm.timing == 'app' and tm.missing %}<br><span class="muted">Positions are saved as a new version of the course: use that version for the event.</span>{% endif %}</p>
   </div>
   {% if tm.timing == 'app' and tm.can_edit %}

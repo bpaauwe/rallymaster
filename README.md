@@ -88,7 +88,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `convert.py` | Copy as another route type: rewrites the route text and lists what changed |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
 | `events.py` | The dashboard, events and event printing; Run this course, events on paper, Run this event again |
-| `mapmiles/` | Mileages from the map: reading driving instructions, following them on a road map read a cell at a time, and building the map file (`flask --app app road-map`; setting `RALLY_ROAD_MAP`) |
+| `mapmiles/` | Map & Measure: reading driving instructions, following them on a road map read a cell at a time, and building the map file (`flask --app app road-map`; setting `RALLY_ROAD_MAP`) |
 | `eventroute.py`, `course.py`, `audience.py` | Courses and events: an event's own copy of its course (and Just the roads, Change the roads); the course split from what an event lays on it; who can see an event |
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
@@ -126,7 +126,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `static/lists.js` | My Dashboard: search, filters and the scrolling box for long event and route lists (the filters are remembered per account) |
 | `version.py` | The site's version (`VERSION`), shown only on the Site admin pages; raise it with each release you deploy |
 | `static/` | Favicon and app icons (regenerate with `python tools/make_icons.py`; source logo in `tools/`) |
-| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from demo events of each type: `python tsd_rally/tools/screenshots.py` (`--only markers`, `trail`, `area`, `routes`, `drive` or `measure` for one set; `--road-map` with a map file for the Mileages from the map pictures, which are skipped without one). It needs Playwright and Pillow. |
+| `static/tutorial/`, `tools/screenshots.py` | The tutorials' screenshots, and the script that remakes them (and the design docs' "as built" images) from demo events of each type: `python tsd_rally/tools/screenshots.py` (`--only markers`, `trail`, `area`, `routes`, `drive` or `measure` for one set; `--road-map` with a map file for the Map & Measure pictures, which are skipped without one). It needs Playwright and Pillow. |
 | `fonts/` | Bundled Liberation Sans for the PDF (see `fonts/LICENSE-LiberationSans.txt`) |
 
 ## Running a photo rally
@@ -155,7 +155,7 @@ A live event can warn teams that leave the area around its stops. On the event p
 
 ## Group drive positions
 
-A group drive line can have a fourth field: where the instruction happens, as latitude,longitude (`2.10 | Right at the T | | 38.9412,-121.0360`). It's never printed. The route's **Positions** page places them on a map, and **Measure mode** (`/routes/<id>/measure`) is a measuring drive on a phone: tap **Here** at each instruction to save its position and its mileage from a GPS trip meter, to 1/1000 mile, in place of the typed mileage (`drive_positions.py`, `static/measure.js`). Since 1.2.1, Measure mode works for every route type but clue trails (`measuring.py`). Each type measures every instruction's mileage and collects the positions it needs:
+A group drive line can have a fourth field: where the instruction happens, as latitude,longitude (`2.10 | Right at the T | | 38.9412,-121.0360`). It's never printed. The route's **Positions** page places them on a map, and **Drive & Measure** (`/routes/<id>/measure`) is a measuring drive on a phone: tap **Here** at each instruction to save its position and its mileage from a GPS trip meter, to 1/1000 mile, in place of the typed mileage (`drive_positions.py`, `static/measure.js`). Since 1.2.1, Drive & Measure works for every route type but clue trails (`measuring.py`). Each type measures every instruction's mileage and collects the positions it needs:
 - **TSD rallies:** checkpoints and out points. Their position goes in a field after general, never printed, and **Checkpoints (CSV, for Richta)** lists them with their Richta checkpoint types.
 - **Photo rallies:** photo spots, with a held capture (about 30 s of GPS readings averaged, parked where the photo is taken) and the spot's photo if you take it there.
 - **Poker runs:** card stops.

@@ -1,4 +1,4 @@
-"""Real courses with the positions their owner placed by hand (the answer key): Mileages from the map must
+"""Real courses with the positions their owner placed by hand (the answer key): Map & Measure must
 put at least as many lines within 75 m of them as it did when these were added (Dec 29, 2026).
 
 They need the real road map (about 260 MB, not in the repository): set RALLY_TEST_ROAD_MAP to its path, or

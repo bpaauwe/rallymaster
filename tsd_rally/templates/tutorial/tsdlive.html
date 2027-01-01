@@ -24,7 +24,7 @@
 <h2 id="l1">1. What you need</h2>
 <ul>
  <li>An account in a club, as an organizer or admin.</li>
- <li>A TSD course with its mileages measured, and a <b>position for every out point and checkpoint</b> (an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field). <b>Measure on a phone</b> captures them as you drive the course (see the <a href="{{ url_for('tutorial_guide', guide='tsd') }}#s9-phone">TSD rally</a> tutorial), or place them on the Checkpoints page (step 3).</li>
+ <li>A TSD course with its mileages measured, and a <b>position for every out point and checkpoint</b> (an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field). <b>Drive &amp; Measure</b> captures them as you drive the course (see the <a href="{{ url_for('tutorial_guide', guide='tsd') }}#s9-phone">TSD rally</a> tutorial), or place them on the Checkpoints page (step 3).</li>
  <li>One phone per car, with the event open and its screen on, in a mount where it can see the sky. Teams join with a code or QR card, or sign themselves up; they don't need accounts.</li>
  <li>A car number for every team, and a class if your club has classes (step 4).</li>
 </ul>
@@ -51,7 +51,7 @@
  <li><b>Direction</b>: <b>Any</b>, or <b>Set</b> (type degrees, or drag the arrow on the map), or <b>Use my travel</b> while driving past it slowly. With a direction, a car passing the other way, or coming back from a wrong turn, isn't timed there.</li>
  <li><b>Position</b>: <b>Capture here</b> standing at it, type it, or paste it as copied from a map ("38.9406, -121.0600" in Latitude is split for you). One with no position yet has a map to click. <b>Adjust pin</b> moves the point the phones time against, keeping the position captured.</li>
 </ul>
-<p>Changes are kept until <b>Save version</b>, which makes one new version of the course with all of them. They're written into each line's position field (<code>38.940570,-121.060000 r=150ft dir=0</code>), so <b>Measure on a phone</b> can also capture the positions as you drive the course, keeping the radius and direction.</p>
+<p>Changes are kept until <b>Save version</b>, which makes one new version of the course with all of them. They're written into each line's position field (<code>38.940570,-121.060000 r=150ft dir=0</code>), so <b>Drive &amp; Measure</b> can also capture the positions as you drive the course, keeping the radius and direction.</p>
 {{ shot('tsdlive-checkpoints.png', 'The Checkpoints page on a computer, with CP 1 open') }}
 <div class="phones">{{ phone('tsdlive-checkpoints-phone.png', 'CP 1 on a phone: radius and direction') }}</div>
 <div class="richta"><span class="tag">Richta</span> <b>Checkpoints (CSV, for Richta)</b> on the course and event pages lists the same out points and checkpoints with Richta's names for them (CZT, Flying Start Next Minute, Since last CP), so the course works with either.</div>

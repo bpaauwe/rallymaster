@@ -86,7 +86,7 @@ def test_the_routes_line(app, client):
     assert "The blue line is the course" in bob.get(f"/routes/{rid}/positions").data.decode()
 
 
-# ---------------------------------------------------------------- step 3: Measure mode
+# ---------------------------------------------------------------- step 3: Drive & Measure
 
 TWO = """[ROUTE]
 0.00 | Start at the Grange hall

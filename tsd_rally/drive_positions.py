@@ -4,7 +4,7 @@ Phase 7).
 A position is the optional fourth field of a [ROUTE] line, `mileage | instruction | label | where`,
 so it lives in the route text: it survives edits, copies and files, and the sheets never print it.
 The Positions page (/routes/<id>/positions) lists the instructions beside a map, to place or move
-a pin for each; Save version writes them into the text as one new version. Measure mode
+a pin for each; Save version writes them into the text as one new version. Drive & Measure
 (/routes/<id>/measure, on a phone) is a measuring drive: Here at each instruction records where it
 is and its mileage from the phone's GPS trip meter, replacing the typed mileage, and the drive's
 track is kept as the route's line (route_tracks).
@@ -179,7 +179,7 @@ def page(rid):
                            n_placed=sum(1 for r in rs if r["where"]))
 
 
-# ---------------------------------------------------------------- Measure mode
+# ---------------------------------------------------------------- Drive & Measure
 
 MAX_TRACK_POINTS = 20000               # a long day's drive at one point every 5 m or so
 
@@ -187,7 +187,7 @@ MAX_TRACK_POINTS = 20000               # a long day's drive at one point every 5
 @bp.route("/routes/<int:rid>/measure/photo", methods=["POST"])
 @auth.login_required
 def measure_photo(rid):
-    """A photo spot's photo from Measure mode's held capture, uploaded just before the drive is saved
+    """A photo spot's photo from Drive & Measure's held capture, uploaded just before the drive is saved
     (the drive then names it). Stored like the Photo spots page's photos, by content."""
     from flask import jsonify
 
@@ -354,7 +354,7 @@ def measure(rid):
         url = live.public_base() + url_for("drive_positions.measure", rid=rid)
         walk, all_stops = measuring.items(route, cur["id"], cur["text"])
         return render_template("measure.html", route=route, version=cur, walk=walk, stops=all_stops, back=back,
-                               qr_svg=qr.svg(url, "QR code to open Measure mode on a phone"))
+                               qr_svg=qr.svg(url, "QR code to open Drive & Measure on a phone"))
     data = request.get_json(silent=True) or {}
     if data.get("version") != cur["id"]:
         return jsonify(ok=False, error="The course has been saved since you started measuring, so the instructions may "
@@ -451,7 +451,7 @@ def measure(rid):
         save_track(rid, vid, track, g.user["id"])
     if data.get("from_start") and line_mileages:
         # a drive from the start that measured mileages: the course was measured today (this also clears
-        # Mileages from the map's estimate: mapmiles.estimated)
+        # Map & Measure's estimate: mapmiles.estimated)
         db.update("routes", "id = ?", [rid], measured_on=perms.today())
     note = ""
     if route["kind"] == "tsd" and (road["any"] or any(m is not None for _, m in changes.values())):

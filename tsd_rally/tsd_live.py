@@ -116,7 +116,7 @@ def active_blocks(e):
         problems.append("The course has no checkpoints to time.")
     if missing:
         problems.append(f"{', '.join(missing)} {'has' if len(missing) == 1 else 'have'} no position. "
-                        f"Add {'it' if len(missing) == 1 else 'them'} on the course's Checkpoints page, or with Measure on a phone.")
+                        f"Add {'it' if len(missing) == 1 else 'them'} on the course's Checkpoints page, or with Drive & Measure.")
     teams = db.all("SELECT * FROM teams WHERE event_id = ?", e["id"])
     no_car = [t["name"] for t in teams if t["car_no"] is None]
     if no_car:

@@ -1,4 +1,4 @@
-# Mileages from the map
+# Map & Measure
 
 Dec 21, 2026 · branch `prototype/map-mileages` · prototype in `prototype/route-mileages/`
 
@@ -57,7 +57,7 @@ over the library.
 
 ### Where
 
-- **In the course editor**, for anyone who can edit the course: **Mileages from the map** beside the
+- **In the course editor**, for anyone who can edit the course: **Map & Measure** beside the
   text (and on the Table editor for TSD rallies). It works on the text in the editor, saved or not, so the
   same tool serves an existing course and a new one being designed.
 - **Not on an event's own copy**: its roads come from its course (phase 2). The organizer runs it on the
@@ -76,7 +76,7 @@ over the library.
 4. **Choose what to take:** fill in only the lines with no mileage (the default when some lines have one),
    or replace them all; positions too, or not. Lines the map couldn't follow stay as they were.
 5. **Back in the editor** with the new figures in the text, not yet saved, so the editor reviews and saves
-   as usual. Saving makes a new version with the note "Mileages from the map (OpenStreetMap)". A public
+   as usual. Saving makes a new version with the note "Map & Measure (OpenStreetMap)". A public
    course still needs its note for a change to the roads (phase 3).
 
 **Lines with several turns** keep one mileage (their first turn's) and get a note in the preview; the
@@ -91,8 +91,8 @@ Map mileages follow road centrelines and won't match a car's odometer. A TSD ral
 them. So:
 
 - The version's note says where they came from, and the course's **Last measured** stays blank.
-- The course page and editor say "Mileages from the map: drive and measure before an event", until the
-  course is measured (Measure mode or Positions page saves) or the mileages are typed over.
+- The course page and editor say "Map & Measure: drive and measure before an event", until the
+  course is measured (Drive & Measure or Positions page saves) or the mileages are typed over.
 - A TSD event on such a course gets the same reminder in its Course section.
 
 ## How it runs on the server
@@ -157,7 +157,7 @@ reading **a piece at a time**:
      a later group drive [ROUTE] section, or a 0.00 typed after the start; and where the map picked up
      again after a stretch it couldn't follow.
    - **Back in the editor:** the text with the chosen figures, "Unsaved changes", a notice of how many
-     mileages and positions came in, and the version note "Mileages from the map (road data: OpenStreetMap)"
+     mileages and positions came in, and the version note "Map & Measure (road data: OpenStreetMap)"
      filled in. Saving works as always (a public course's lock takes that note).
    - The TSD Table editor has no button yet: run the tool from the text editor.
 
@@ -234,7 +234,7 @@ reading **a piece at a time**:
    course's own when it takes a newer course.
 4. **Tutorial** sections (Your courses, TSD rally, group drive) and pictures.
 
-   **Built Dec 21:** Your courses has **8. Mileages from the map** (the steps, the preview, ticking lines,
+   **Built Dec 21:** Your courses has **8. Map & Measure** (the steps, the preview, ticking lines,
    estimates until measured) with four pictures; the Group drive guide (after measuring) and the TSD rally
    guide (measuring: the measure sheet) point to it, the TSD one with what it means for times and
    checkpoints. Your courses' "Running an event?" note now says anyone can run this course. The
@@ -256,7 +256,7 @@ reading **a piece at a time**:
 
 ## Following the text better (1.8.2, Dec 29–30, with Bob)
 
-Bob's three courses, before Mileages from the map and after he fixed the positions by hand, are the answer key
+Bob's three courses, before Map & Measure and after he fixed the positions by hand, are the answer key
 (`tests/map_courses/`, run by `tests/test_mapmiles_courses.py` when `RALLY_TEST_ROAD_MAP` points at the real
 map). With his corrected wording, lines within 75 m of where he put them:
 

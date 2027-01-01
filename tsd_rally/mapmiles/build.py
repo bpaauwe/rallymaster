@@ -87,7 +87,7 @@ def add_places(m: MemoryMap, places_file):
 
 @click.group("road-map")
 def road_map():
-    """Build the road map that Mileages from the map follows (docs/design/map-mileages.md)."""
+    """Build the road map that Map & Measure follows (docs/design/map-mileages.md)."""
 
 
 @road_map.command("build")

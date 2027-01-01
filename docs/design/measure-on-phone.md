@@ -1,6 +1,6 @@
-# Measure on a phone: changes on the road (1.8.1)
+# Drive & Measure: changes on the road (1.8.1)
 
-Measure mode (`static/measure.js`, `templates/measure.html`, `measuring.py`, `drive_positions.measure`) was a
+Drive & Measure (`static/measure.js`, `templates/measure.html`, `measuring.py`, `drive_positions.measure`) was a
 straight walk: Here at each instruction in order, Skip, Undo. Bob's list (Dec 28, 2026) of what happens on a
 real measuring drive, and what each became:
 
@@ -47,7 +47,7 @@ real measuring drive, and what each became:
 
 ## Tutorial
 
-**Measure on a phone** (`templates/tutorial/measure.html`, under Managing Courses & Events), with pictures from
+**Drive & Measure** (`templates/tutorial/measure.html`, under Managing Courses & Events), with pictures from
 `tools/screenshots.py --only measure`. The group drive, TSD and live-event guides link to it.
 
 ## The trip meter's GPS errors (Dec 31, after GPS.ultra's "Sources of error")

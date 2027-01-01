@@ -1,4 +1,4 @@
-"""Mileages from the map, the tool (phase 2; tsd_rally/mapmiles/views.py): from the editor's form to a
+"""Map & Measure, the tool (phase 2; tsd_rally/mapmiles/views.py): from the editor's form to a
 start, the preview, and back to the editor with the figures in the text, not yet saved."""
 import html
 import re
@@ -60,7 +60,7 @@ def test_the_editor_offers_it_to_premium_members(app, client, road_map):
     amy = client().signup("Amy", "amy@example.com", plan="free")
     rid = make_route(amy, "Grid", COURSE, kind="drive")
     page = amy.get(f"/routes/{rid}/edit").get_data(as_text=True)
-    assert "Mileages from the map need Premium." in page and 'formaction="/map-mileages' not in page
+    assert "Map &amp; Measure needs Premium." in page and 'formaction="/map-mileages' not in page
     assert amy.post(f"/map-mileages?rid={rid}", {"data": COURSE}).status_code == 403
     premium(app, "amy@example.com")
     page = amy.get(f"/routes/{rid}/edit").get_data(as_text=True)
@@ -72,7 +72,7 @@ def test_no_map_no_button(app, client):
     bob = client().signup("Bob", "bob@example.com")
     premium(app, "bob@example.com")
     rid = make_route(bob, "Grid", COURSE, kind="drive")
-    assert "Mileages from the map" not in bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
+    assert "Map &amp; Measure" not in bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
 
 
 def test_from_the_start_to_the_editor(app, bob):
@@ -94,7 +94,7 @@ def test_from_the_start_to_the_editor(app, bob):
     assert "0.62 | STRAIGHT at Bee Rd." in text and "1.24 | RIGHT on Carbondale Rd." in text
     assert "| Start at the lot" in text                                         # no turn: left as it was
     assert "Round the block, twice</textarea>" in page                          # nothing typed was lost
-    assert 'value="Mileages from the map (road data: OpenStreetMap)"' in page    # the version's note
+    assert 'value="Map &amp; Measure (road data: OpenStreetMap)"' in page    # the version's note
     assert row(app, "SELECT COUNT(*) n FROM route_versions WHERE route_id = ?", rid)["n"] == 1   # not saved
     v = row(app, "SELECT text FROM route_versions WHERE route_id = ?", rid)["text"]
     assert "0.62" not in v
@@ -142,7 +142,7 @@ def test_not_on_an_events_own_copy(app, bob):
     eid = row(app, "SELECT id FROM events")["id"]
     bob.post(f"/events/{eid}/route/own-copy")
     copy = row(app, "SELECT id FROM routes WHERE event_id = ?", eid)["id"]
-    assert "Mileages from the map" not in bob.get(f"/routes/{copy}/edit").get_data(as_text=True)
+    assert "Map &amp; Measure" not in bob.get(f"/routes/{copy}/edit").get_data(as_text=True)
     assert bob.post(f"/map-mileages?rid={copy}", {"data": COURSE, "start": START}).status_code == 400
 
 
@@ -305,7 +305,7 @@ def test_the_table_editor_has_it_too(app, bob):
     rows = json.loads(html.unescape(back.split('id="tt-data" type="application/json">')[1].split("</script>")[0]))
     assert [r.get("mileage") for r in rows if r.get("type") in ("line", "out")][:3] == ["0.00", "0.62", ""]   # 3rd: a note
     saved = bob.post(f"/routes/{rid}/table", {"rows": json.dumps(rows), "from_map": "1", "driving_time": "0:04",
-                                              "note": "Mileages from the map (road data: OpenStreetMap)"})
+                                              "note": "Map & Measure (road data: OpenStreetMap)"})
     assert saved.status_code == 302
     r = row(app, "SELECT * FROM routes WHERE id = ?", rid)
     assert r["mileages_from_map"] and r["driving_time_s"] == 240
@@ -448,3 +448,16 @@ def test_a_run_of_zeros_isnt_a_string_of_odometer_resets():
     assert zero_lines("drive", body, measuring.lines("drive", body)) == set()
     reset = "[ROUTE]\n0.00 | Start\n2.10 | LEFT on A St.\n0.00 | RIGHT on B St.\n0.40 | LEFT on C St.\n"
     assert zero_lines("drive", reset, measuring.lines("drive", reset)) == {4}
+
+
+def test_a_first_turn_typed_zero_is_where_the_odometer_is_zeroed():
+    """After a "Start at..." line without a mileage, a 0.00 on the first turn is the odometer's zero: the map
+    counts from there (Bob, Dec 31: the Cameron Park loop's 'Right on Cameron Park Dr.' at 0.00, not 0.11)."""
+    import measuring
+    from mapmiles.views import zero_lines
+    body = "[ROUTE]\n| Start at the lot || 38.65747,-120.97100\n0.00 | Right on A St.\nLeft on B St.\n"
+    assert zero_lines("drive", body, measuring.lines("drive", body)) == {3}
+    started = "[ROUTE]\n0.00 | Start at the lot\nRight on A St.\n"          # already zero at the start
+    assert zero_lines("drive", started, measuring.lines("drive", started)) == set()
+    two = "[ROUTE]\n| Start at the lot\n0.00 | Right on A St.\n0.00 | Left on B St.\n"   # a run of 0.00s
+    assert zero_lines("drive", two, measuring.lines("drive", two)) == set()

@@ -28,7 +28,7 @@ Settings come from environment variables:
   RALLY_PHOTOS          folder for photo rally photos (default instance/photos)
   RALLY_PROOF           folder for Q&A proof photos (default instance/proof); deleted after events
   RALLY_ROUTE_PHOTOS    folder for routes' photos (default instance/route-photos)
-  RALLY_ROAD_MAP        the road map for Mileages from the map (default instance/maps/norcal.sqlite;
+  RALLY_ROAD_MAP        the road map for Map & Measure (default instance/maps/norcal.sqlite;
                         build it with `flask --app app road-map`, see mapmiles/build.py)
   STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_THIN_WEBHOOK_SECRET
                         online payment for event registration (sandbox keys only for now; payments.py)
@@ -392,7 +392,7 @@ def register_sheet_routes(app):
     ACTIVITY_GUIDES = (("drive", "Group drive"), ("tsd", "TSD rally"), ("photo", "Photo rally"), ("qa", "Q&A rally"),
                        ("poker", "Poker run"), ("trail", "Clue trail"), ("markers", "Course markers"),
                        ("tsdlive", "TSD, timed live"))
-    MANAGE_GUIDES = (("find", "Find a course"), ("routes", "Your courses"), ("measure", "Measure on a phone"),
+    MANAGE_GUIDES = (("find", "Find a course"), ("routes", "Your courses"), ("measure", "Drive & Measure"),
                      ("events", "Events"), ("registration", "Registration"))
     TUTORIALS = tuple(k for k, _ in START_GUIDE + ACTIVITY_GUIDES + MANAGE_GUIDES)
 

@@ -18,7 +18,7 @@
   <a href="{{ url_for('library.route_page', rid=route.id) }}">View course page</a>
   {% if route.kind == 'drive' %}<a href="{{ url_for('drive_positions.page', rid=route.id) }}">Positions</a>{% endif %}
   {% if route.kind == 'tsd' %}<a href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}">Checkpoints</a>{% endif %}
-  {% if route.kind in measure_kinds %}<a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>{% endif %}{% endif %}
+  {% if route.kind in measure_kinds %}<a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Drive &amp; Measure</a>{% endif %}{% endif %}
  </div>
 </div>
 {% if back and back.switch_url %}<div class="notice row between" role="status" style="margin:0 0 12px;display:flex;justify-content:space-between;gap:12px;align-items:center">

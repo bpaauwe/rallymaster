@@ -28,7 +28,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ version.id }}">
   <input type="hidden" name="positions" id="pos-data">
   <span class="small muted" id="pos-state">{{ n_placed }} of {{ rows|length }} line{{ 's' if rows|length != 1 }} have a position</span>
-  <a class="btn" href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>
+  <a class="btn" href="{{ url_for('drive_positions.measure', rid=route.id) }}">Drive &amp; Measure</a>
   <button class="primary" id="pos-save" disabled>Save version</button>
  </form>
 </div>

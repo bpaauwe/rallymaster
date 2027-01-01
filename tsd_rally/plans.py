@@ -3,7 +3,7 @@
 Accounts (users.plan):
   free     - view any public route and print its participant sheets; create and edit their own routes of the
              paper types (PAPER_KINDS) with all their stops and positions, and print them for a paper event;
-             copy public routes of those types; measure on a phone; join clubs (club routes, sharing, helper).
+             copy public routes of those types; Drive & Measure; join clubs (club routes, sharing, helper).
              Their own events on paper (events.paper: no teams' phones). Clue trails and course markers are
              view only.
   premium  - all of Free, plus events (their own, through a personal club, and a club's as its organizer),
