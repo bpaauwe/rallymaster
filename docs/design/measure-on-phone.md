@@ -40,7 +40,7 @@ real measuring drive, and what each became:
   checks them against the version's own lines (unknown lines, checkpoints on a non-TSD route, a stop kind
   the route doesn't have and blank instructions are dropped), and `measuring.edit_body` writes the text by
   the version's line numbers: speeds and labels in place, then lines out, `[ROUTE]` lines and added lines in.
-  The version note lists it all: "Measured on a phone: 3 lines, 1 instruction added, 1 checkpoint added and
+  The version note lists it all: "Measured with Drive & Measure: 3 lines, 1 instruction added, 1 checkpoint added and
   1 line deleted".
 - Tests: `tests/test_measuring_road.py`; the phone was driven in headless Chrome (simulated GPS) on a TSD
   route and a photo rally.

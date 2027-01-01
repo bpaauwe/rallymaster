@@ -39,7 +39,7 @@ def test_tsd_checkpoint_instruction_speed_and_delete(app, client):
                                 "speeds": {str(out2): "30"}})
     assert r.status_code == 200, r.get_json()
     v = current(app)
-    assert v["note"] == ("Measured on a phone: 1 instruction added, 1 checkpoint added, 1 line deleted and "
+    assert v["note"] == ("Measured with Drive & Measure: 1 instruction added, 1 checkpoint added, 1 line deleted and "
                          "1 speed changed")
     assert body_lines(v)[4:] == [
         "[RALLY]",

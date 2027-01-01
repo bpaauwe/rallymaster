@@ -431,7 +431,7 @@ def measure(rid):
         parts.append(f"{len(stop_taps)} stop{'s' if len(stop_taps) != 1 else ''}")
     parts += road["said"]
     what = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
-    number = new_version(route, text, f"Measured on a phone: {what}", g.user["id"])
+    number = new_version(route, text, f"Measured with Drive & Measure: {what}", g.user["id"])
     vid = db.one("SELECT current_version_id AS v FROM routes WHERE id = ?", rid)["v"]
     if stop_taps:
         measuring.save_stops(route, vid, stop_taps, ls, line_mileages)
