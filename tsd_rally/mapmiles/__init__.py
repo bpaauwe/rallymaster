@@ -1,4 +1,4 @@
-"""Mileages from the map: follow a course's written instructions on a road map, giving each line a
+"""Map & Measure: follow a course's written instructions on a road map, giving each line a
 mileage and a position (docs/design/map-mileages.md; Bob Paauwe's prototype on prototype/map-mileages).
 
     result = mapmiles.measure(["0.00 | Left out of the lot onto Main St.", " | Right on Oak Rd."], start)

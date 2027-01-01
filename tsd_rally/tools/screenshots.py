@@ -343,7 +343,7 @@ def main():
     ap.add_argument("--chrome", help="a Chrome or Chromium to use instead of Playwright's own")
     ap.add_argument("--leaflet", help="a directory with leaflet.js and leaflet.css")
     ap.add_argument("--flat-tiles", action="store_true")
-    ap.add_argument("--road-map", help="a road map file (mapmiles) for the Mileages from the map pictures; "
+    ap.add_argument("--road-map", help="a road map file (mapmiles) for the Map & Measure pictures; "
                                        "without one they're skipped")
     ap.add_argument("--only", choices=["markers", "trail", "area", "routes", "drive", "measure", "tsdlive", "start",
                                        "mapmiles", "registration"],
@@ -1602,14 +1602,14 @@ LATROBE = """[ROUTE]
 
 
 def map_mileages(app, bob, cam, road_map):
-    """Your courses' Mileages from the map: a group drive on real roads (Bob's Latrobe sample) followed on
+    """Your courses' Map & Measure: a group drive on real roads (Bob's Latrobe sample) followed on
     the road map. Needs the map file (--road-map); skipped without it."""
     import db
     if not road_map or not os.path.exists(road_map):
-        print("Mileages from the map: skipped (no --road-map)")
+        print("Map & Measure: skipped (no --road-map)")
         return
     T = TUTORIAL
-    print("Mileages from the map")
+    print("Map & Measure")
     app.config["ROAD_MAP"] = road_map
     with app.app_context():
         db.run("UPDATE users SET plan = 'premium' WHERE email = 'bob@example.com'")
@@ -1618,7 +1618,7 @@ def map_mileages(app, bob, cam, road_map):
     rid = int(re.search(r"/routes/(\d+)", r.headers["Location"]).group(1))
 
     def to_start(pg):
-        pg.click("text=Mileages from the map >> nth=0")
+        pg.click("text=Map & Measure >> nth=0")
         pg.wait_for_load_state("load")
         pg.wait_for_timeout(900)
 

@@ -1,4 +1,4 @@
-// Mileages from the map (templates/map_mileages.html): the start pin, the roads followed and a pin per
+// Map & Measure (templates/map_mileages.html): the start pin, the roads followed and a pin per
 // line, and the table and map picking each other's line.
 (function () {
   const el = document.getElementById('mm-map');

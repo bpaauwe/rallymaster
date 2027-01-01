@@ -1,4 +1,4 @@
-"""Mileages from the map, phase 1 (tsd_rally/mapmiles; docs/design/map-mileages.md): reading
+"""Map & Measure, phase 1 (tsd_rally/mapmiles; docs/design/map-mileages.md): reading
 instructions, the map file read a cell at a time, following a course on it, and building the file.
 The reading and grid tests are the prototype's (prototype/route-mileages on prototype/map-mileages)."""
 import pickle

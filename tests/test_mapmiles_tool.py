@@ -1,4 +1,4 @@
-"""Mileages from the map, the tool (phase 2; tsd_rally/mapmiles/views.py): from the editor's form to a
+"""Map & Measure, the tool (phase 2; tsd_rally/mapmiles/views.py): from the editor's form to a
 start, the preview, and back to the editor with the figures in the text, not yet saved."""
 import html
 import re
@@ -60,7 +60,7 @@ def test_the_editor_offers_it_to_premium_members(app, client, road_map):
     amy = client().signup("Amy", "amy@example.com", plan="free")
     rid = make_route(amy, "Grid", COURSE, kind="drive")
     page = amy.get(f"/routes/{rid}/edit").get_data(as_text=True)
-    assert "Mileages from the map need Premium." in page and 'formaction="/map-mileages' not in page
+    assert "Map &amp; Measure needs Premium." in page and 'formaction="/map-mileages' not in page
     assert amy.post(f"/map-mileages?rid={rid}", {"data": COURSE}).status_code == 403
     premium(app, "amy@example.com")
     page = amy.get(f"/routes/{rid}/edit").get_data(as_text=True)
@@ -72,7 +72,7 @@ def test_no_map_no_button(app, client):
     bob = client().signup("Bob", "bob@example.com")
     premium(app, "bob@example.com")
     rid = make_route(bob, "Grid", COURSE, kind="drive")
-    assert "Mileages from the map" not in bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
+    assert "Map &amp; Measure" not in bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
 
 
 def test_from_the_start_to_the_editor(app, bob):
@@ -94,7 +94,7 @@ def test_from_the_start_to_the_editor(app, bob):
     assert "0.62 | STRAIGHT at Bee Rd." in text and "1.24 | RIGHT on Carbondale Rd." in text
     assert "| Start at the lot" in text                                         # no turn: left as it was
     assert "Round the block, twice</textarea>" in page                          # nothing typed was lost
-    assert 'value="Mileages from the map (road data: OpenStreetMap)"' in page    # the version's note
+    assert 'value="Map &amp; Measure (road data: OpenStreetMap)"' in page    # the version's note
     assert row(app, "SELECT COUNT(*) n FROM route_versions WHERE route_id = ?", rid)["n"] == 1   # not saved
     v = row(app, "SELECT text FROM route_versions WHERE route_id = ?", rid)["text"]
     assert "0.62" not in v
@@ -142,7 +142,7 @@ def test_not_on_an_events_own_copy(app, bob):
     eid = row(app, "SELECT id FROM events")["id"]
     bob.post(f"/events/{eid}/route/own-copy")
     copy = row(app, "SELECT id FROM routes WHERE event_id = ?", eid)["id"]
-    assert "Mileages from the map" not in bob.get(f"/routes/{copy}/edit").get_data(as_text=True)
+    assert "Map &amp; Measure" not in bob.get(f"/routes/{copy}/edit").get_data(as_text=True)
     assert bob.post(f"/map-mileages?rid={copy}", {"data": COURSE, "start": START}).status_code == 400
 
 
@@ -305,7 +305,7 @@ def test_the_table_editor_has_it_too(app, bob):
     rows = json.loads(html.unescape(back.split('id="tt-data" type="application/json">')[1].split("</script>")[0]))
     assert [r.get("mileage") for r in rows if r.get("type") in ("line", "out")][:3] == ["0.00", "0.62", ""]   # 3rd: a note
     saved = bob.post(f"/routes/{rid}/table", {"rows": json.dumps(rows), "from_map": "1", "driving_time": "0:04",
-                                              "note": "Mileages from the map (road data: OpenStreetMap)"})
+                                              "note": "Map & Measure (road data: OpenStreetMap)"})
     assert saved.status_code == 302
     r = row(app, "SELECT * FROM routes WHERE id = ?", rid)
     assert r["mileages_from_map"] and r["driving_time_s"] == 240

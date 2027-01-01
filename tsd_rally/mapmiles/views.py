@@ -1,4 +1,4 @@
-"""Mileages from the map, the tool (docs/design/map-mileages.md, phase 2).
+"""Map & Measure, the tool (docs/design/map-mileages.md, phase 2).
 
 The course editor's form is sent here as it stands, saved or not (its text, details and all): the tool
 needs a start, follows the instructions on the road map, and shows each line's mileage and position from
@@ -31,8 +31,8 @@ MULTI_TURN_START = MULTI_TURN_NOTE.split("{")[0]       # 'this line has ': only 
 
 bp = Blueprint("mapmiles", __name__)
 
-NOTE = "Mileages from the map (road data: OpenStreetMap)"
-NEED_PREMIUM = "Mileages from the map need Premium."
+NOTE = "Map & Measure (road data: OpenStreetMap)"
+NEED_PREMIUM = "Map & Measure needs Premium."
 STEP_FIELDS = {"csrf_token", "start", "fill", "positions", "results", "map_step", "take", "set_driving_time",
                "map_driving_time", "placed"}
 

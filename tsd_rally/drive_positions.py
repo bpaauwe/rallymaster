@@ -451,7 +451,7 @@ def measure(rid):
         save_track(rid, vid, track, g.user["id"])
     if data.get("from_start") and line_mileages:
         # a drive from the start that measured mileages: the course was measured today (this also clears
-        # Mileages from the map's estimate: mapmiles.estimated)
+        # Map & Measure's estimate: mapmiles.estimated)
         db.update("routes", "id = ?", [rid], measured_on=perms.today())
     note = ""
     if route["kind"] == "tsd" and (road["any"] or any(m is not None for _, m in changes.values())):
