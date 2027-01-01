@@ -1,5 +1,5 @@
-"""Derived courses (phase 4 step 4): Copy Course credits the original, public variations are grouped
-under their original in Explore, and an event's own copy can Change the roads into a course of its own."""
+"""Derived routes (phase 4 step 4): Copy Route credits the original, public variations are grouped
+under their original in Explore, and an event's own copy can Change the roads into a route of its own."""
 import io
 
 from test_photo_rally import BODY, PNG, capture
@@ -80,7 +80,7 @@ def test_change_the_roads_for_an_event(app, client):
     import db
     with app.app_context():
         assert len(db.all("SELECT * FROM route_stops WHERE route_version_id = ?", new["vid"])) == 3   # stops kept
-    # now the roads change freely: it's her own private course, used directly
+    # now the roads change freely: it's her own private route, used directly
     import routeinfo
     body = routeinfo.body(row(app, "SELECT text FROM route_versions WHERE id = ?", new["vid"])["text"])
     r = ann.post(f"/routes/{new['id']}/save", {"title": new["name"], "data": body.replace("4.25", "4.40"), "action": "save"})

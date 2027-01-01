@@ -85,12 +85,12 @@ EVENT_SORTS = {
     "title": ("Event", lambda e: e["title"].lower()),
     "date": ("Date", lambda e: e["event_date"]),
     "club": ("Club", lambda e: e["club_name"].lower()),
-    "route": ("Course", lambda e: e["route_name"].lower()),
+    "route": ("Route", lambda e: e["route_name"].lower()),
     "role": ("Your role", lambda e: e["role"]),
     "status": ("Status", lambda e: STATUS_ORDER.get(e["status"], 9)),
 }
 ROUTE_SORTS = {
-    "name": ("Course", lambda r: r["name"].lower()),
+    "name": ("Route", lambda r: r["name"].lower()),
     "type": ("Type", lambda r: r["kind_label"]),
     "miles": ("Miles", lambda r: r["eff_distance"]),
     "visibility": ("Visibility", lambda r: r["vis_label"]),
@@ -387,7 +387,7 @@ def _new_event_page(form, error=None, status=200):
 
 
 def create_event(f, route, kind, paper_flag, values=None, version_id=None):
-    """A new draft event on the route's current version, from the New event or Run this course form f
+    """A new draft event on the route's current version, from the New event or Run this route form f
     (club_id, title, event_date, start_time, car_count), for an event of type `kind`. Returns its id."""
     # after the checks, so a refused event doesn't leave a personal club behind
     club_id = (plans.personal_club(g.user, create=True)["id"] if f.get("club_id") == "personal"
@@ -429,9 +429,9 @@ def new_event():
         return _new_event_page(f, "Choose who the event is for.", 403)
     route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
     if route is None or not perms.can_view_route(route, g.user):
-        return _new_event_page(f, "Choose a course for the event.", 400)
+        return _new_event_page(f, "Choose a route for the event.", 400)
     if eventroute.is_copy(route):
-        return _new_event_page(f, "Choose a course for the event.", 400)
+        return _new_event_page(f, "Choose a route for the event.", 400)
     # Any route the organizer can see: a published one (or one they can't edit) is used as published, and
     # changes for the event go to the event's own copy (eventroute.py).
     paper_flag, why = paper_choice(route["kind"], owner_paper_only(g.user, f.get("club_id")), f.get("run_on"))
@@ -575,8 +575,8 @@ def change_stage(eid):
                 stages.sync_car_count(eid)
         stages.move(e, to, g.user["id"], live=is_live)
         flash({"open": "The event is open. Add teams; their phones see only the name and date until it's active.",
-               "active": "The event is active. Every team now sees the course" + (" and photo spots" if route["kind"] == "photo" else "")
-                         + "; details, course and print list are locked.",
+               "active": "The event is active. Every team now sees the route" + (" and photo spots" if route["kind"] == "photo" else "")
+                         + "; details, route and print list are locked.",
                "closed": "The event is closed." + (" Teams can now see the final results." if is_live else "")}[to])
     elif action == "back" and stages.BACK.get(st):
         problem = stages.back_problem(e)
@@ -624,7 +624,7 @@ def copy(eid):
         if live.event_is_live(e, route["kind"]) and row["kind"] in stages.PER_CAR:
             row["copies"] = 1
         db.insert("event_documents", event_id=new, **row)
-    flash("A new draft of this event, to run it again: the same course, layer, rules and print list, and no teams. "
+    flash("A new draft of this event, to run it again: the same route, layer, rules and print list, and no teams. "
           "Set its date, then open it when you're ready.")
     return redirect(url_for("events.event", eid=new))
 
@@ -729,13 +729,13 @@ def run_on(eid):
 def change_route(eid):
     e = editable_event(eid)
     if stages.setup_locked(e):
-        flash("The course is locked once the event is active.")
+        flash("The route is locked once the event is active.")
         return redirect(url_for("events.event", eid=eid))
     f = request.form
     if f.get("action") == "latest":
         route = route_for_version(e["route_version_id"])
         vid = route["current_version_id"]
-        flash("The event now uses the latest version of the course.")
+        flash("The event now uses the latest version of the route.")
     else:
         route = db.one("SELECT * FROM routes WHERE id = ?", f.get("route_id", type=int))
         if route is None or not perms.can_view_route(route, g.user) or eventroute.is_copy(route):
@@ -743,8 +743,8 @@ def change_route(eid):
         vid = route["current_version_id"]
         new_kind, old_kind = route["kind"], route_for_version(e["route_version_id"])["kind"]
         if new_kind != old_kind:
-            flash(f"Choose a course of the same type ({route_kinds.label(old_kind)}) as the event's current course, "
-                  f"or use Change course type.")
+            flash(f"Choose a route of the same type ({route_kinds.label(old_kind)}) as the event's current route, "
+                  f"or use Change route type.")
             return redirect(url_for("events.event", eid=eid) + "#route")
         flash(f"The event now uses \"{route['name']}\".")
     old = route_for_version(e["route_version_id"])["id"]
@@ -756,7 +756,7 @@ def change_route(eid):
 
 
 def _publishable(e, route):
-    """The course to offer Make the course public for, once the event has run: the course the event used
+    """The route to offer Make the route public for, once the event has run: the route the event used
     (or its copy's source), if it isn't public yet and the user manages it."""
     if e["status"] != "closed":
         return None
@@ -845,14 +845,14 @@ def public_event(e):
 @bp.route("/events/<int:eid>/publish-course", methods=["POST"])
 @auth.login_required
 def publish_course(eid):
-    """Once an event has run, make the course it used public (its owner's step, phase 3)."""
+    """Once an event has run, make the route it used public (its owner's step, phase 3)."""
     e = editable_event(eid)
     r = db.one("SELECT * FROM routes WHERE id = ?", route_for_version(e["route_version_id"])["id"])
     course = db.one("SELECT * FROM routes WHERE id = ?", r["copied_from_id"]) if r["event_id"] else r
     if e["status"] != "closed" or course is None or not perms.can_manage_route(course, g.user):
         abort(403)
     if not g.user["email_verified_at"]:
-        flash("Confirm your email address before making a course public.")
+        flash("Confirm your email address before making a route public.")
     else:
         db.update("routes", "id = ?", [course["id"]], visibility="public", public_after=None, updated_at=db.now())
         flash(f"\"{course['name']}\" is public now: anyone can find it, and see that this event ran on it.")
@@ -866,7 +866,7 @@ def own_copy(eid):
     e = editable_event(eid)
     route = route_for_version(e["route_version_id"])
     if stages.setup_locked(e):
-        flash("The course is locked once the event is active.")
+        flash("The route is locked once the event is active.")
     elif eventroute.uses_as_published(e, route):
         eventroute.make_copy(e, g.user)
         flash(f"This event now has its own copy of \"{route['name']}\". Changes you make from here are this "
@@ -877,7 +877,7 @@ def own_copy(eid):
 @bp.route("/events/<int:eid>/route/change-roads", methods=["POST"])
 @auth.login_required
 def change_roads(eid):
-    """The event's own copy becomes a course of the organizer's own (a derived course), so its roads can
+    """The event's own copy becomes a route of the organizer's own (a derived route), so its roads can
     change for the event: a different lunch stop, a detour."""
     e = editable_event(eid)
     route = route_for_version(e["route_version_id"])
@@ -886,7 +886,7 @@ def change_roads(eid):
         return redirect(url_for("events.event", eid=eid) + "#route")
     new = eventroute.derive(e, g.user)
     name = db.one("SELECT name FROM routes WHERE id = ?", new)["name"]
-    flash(f"The event now uses \"{name}\", a course of your own based on the one it was made from. It's private, "
+    flash(f"The event now uses \"{name}\", a route of your own based on the one it was made from. It's private, "
           "so change its roads freely. Make it public later and it shows as a variation of the original.")
     return redirect(url_for("library.edit_route", rid=new))
 
@@ -898,7 +898,7 @@ def take_source_update(eid):
     e = editable_event(eid)
     route = db.one("SELECT * FROM routes WHERE id = ?", route_for_version(e["route_version_id"])["id"])
     if stages.setup_locked(e):
-        flash("The course is locked once the event is active.")
+        flash("The route is locked once the event is active.")
     elif route["event_id"] == e["id"] and eventroute.source_update(route) is not None:
         newer = eventroute.source_update(route)
         vid = eventroute.take_source_update(route, g.user)
@@ -934,7 +934,7 @@ def type_change_blocks(e, route, kind):
     """(why the event can't change to route type kind at all, why the route itself can't be changed
     in place); None where it can."""
     if stages.setup_locked(e):
-        return "The course is locked once the event is active.", None
+        return "The route is locked once the event is active.", None
     if live.is_paper(e) and kind not in plans.PAPER_EVENT_KINDS:
         return (f"This event runs on paper, and a {route_kinds.in_sentence(kind)} runs on the teams' phones."), None
     n_teams = db.one("SELECT COUNT(*) n FROM teams WHERE event_id = ?", e["id"])["n"]
@@ -942,14 +942,14 @@ def type_change_blocks(e, route, kind):
         return (f"The event has {n_teams} team{'s' if n_teams != 1 else ''}, and a "
                 f"{route_kinds.in_sentence(kind)} doesn't run from phones. Remove the teams first."), None
     if not eventroute.can_edit_for_event(e, route):
-        return None, ("The event uses this course as it was published, so its type isn't changed here; "
+        return None, ("The event uses this route as it was published, so its type isn't changed here; "
                       "you can make a copy.")
     if not perms.can_manage_route(route, g.user):
-        return None, "Only the course's owner or managers can change its type; you can make a copy."
+        return None, "Only the route's owner or managers can change its type; you can make a copy."
     others = db.one("SELECT COUNT(DISTINCT e.id) n FROM events e JOIN route_versions v ON v.id = e.route_version_id "
                     "WHERE v.route_id = ? AND e.id != ?", route["id"], e["id"])["n"]
     if others:
-        return None, (f"{others} other event{'s use' if others != 1 else ' uses'} this course and would change "
+        return None, (f"{others} other event{'s use' if others != 1 else ' uses'} this route and would change "
                       f"type too; make a copy for this event instead.")
     return None, None
 
@@ -985,13 +985,13 @@ def route_type(eid):
             vid = db.one("SELECT current_version_id v FROM routes WHERE id = ?", route["id"])["v"]
             msg = f"\"{route['name']}\" is now a {label}, and the event uses its new version."
             if n_bad:
-                msg += f" {n_bad} line{'s' if n_bad != 1 else ''} need{'s' if n_bad == 1 else ''} checking in the course editor."
+                msg += f" {n_bad} line{'s' if n_bad != 1 else ''} need{'s' if n_bad == 1 else ''} checking in the route editor."
         else:
             body = library.converted(full, v, kind)[0]
             new = library.save_copy(full, v, kind, copy_name, body,
                                     f"Copied from {route['name']} v{v['number']} as a {label} for {e['title']}")
             vid = db.one("SELECT current_version_id v FROM routes WHERE id = ?", new)["v"]
-            msg = (f"Copied to your courses as \"{copy_name}\", and the event uses the copy. "
+            msg = (f"Copied to your routes as \"{copy_name}\", and the event uses the copy. "
                    f"\"{route['name']}\" isn't changed.")
         _switch_to(e, vid, fresh=True)
         bump_public_after(route["id"], e["event_date"])
@@ -1187,7 +1187,7 @@ def doc_file(eid, kind):
     except ImportError:
         return Response("PDF output needs the reportlab package: pip install reportlab", status=501, mimetype="text/plain")
     if data is None:
-        flash("This course has no additional information to print." if kind == "info"
+        flash("This route has no additional information to print." if kind == "info"
               else "Choose or upload general instructions for this event first.")
         return redirect(url_for("share.shared_event", eid=eid) if kinds else url_for("events.event", eid=eid) + "#print")
     name = routeinfo.file_name(f"{e['title']} {DOC_LABELS[kind]}")
@@ -1259,7 +1259,7 @@ def packet_response(e, kinds=None):
                     headers={"Content-Disposition": f'inline; filename="{name}.pdf"'})
 
 
-# ---------------------------------------------------------------- Run this course (phase 4)
+# ---------------------------------------------------------------- Run this route (phase 4)
 
 def _run_course_page(route, form, error=None, status=200):
     org_clubs = event_owner_choices(g.user)
@@ -1275,7 +1275,7 @@ def _run_course_page(route, form, error=None, status=200):
 @bp.route("/routes/<int:rid>/run", methods=["GET", "POST"])
 @auth.login_required
 def run_course(rid):
-    """Run this course: a new event on it, As published (with its own speeds, checkpoints or stops) or
+    """Run this route: a new event on it, As published (with its own speeds, checkpoints or stops) or
     with Just the roads, as a type of the member's choosing (the event's own copy, empty layer)."""
     route = db.one("SELECT * FROM routes WHERE id = ?", rid)
     if route is None or not perms.can_view_route(route, g.user) or eventroute.is_copy(route):
@@ -1297,7 +1297,7 @@ def run_course(rid):
     if not published and (kind != route["kind"] or eventroute.has_layer(route)):
         eventroute.make_bare_copy(db.one("SELECT * FROM events WHERE id = ?", eid), g.user, kind)
         flash(f"Event created, with the roads of {route['name']} as a {route_kinds.in_sentence(kind)}. "
-              "Lay out the event on them from its Course section, then fill in the details and the print list.")
+              "Lay out the event on them from its Route section, then fill in the details and the print list.")
     else:
         flash("Event created. Fill in the details and the print list.")
     return redirect(url_for("events.event", eid=eid))
@@ -1351,7 +1351,7 @@ def _rerun_page(e, route, form, error=None, status=200):
 @bp.route("/events/<int:eid>/rerun", methods=["GET", "POST"])
 @auth.login_required
 def rerun(eid):
-    """Run this event again, for someone who isn't its organizer: a new event of their own with its course,
+    """Run this event again, for someone who isn't its organizer: a new event of their own with its route,
     layer, secrets and settings, and none of its running details (date, times, cover page, general
     instructions, logo, organizers), teams or results."""
     e = db.one("SELECT * FROM events WHERE id = ?", eid)
@@ -1388,6 +1388,6 @@ def rerun(eid):
         if d["kind"] in old and d["kind"] not in ("cover", "general_instructions"):
             db.run("UPDATE event_documents SET include = ? WHERE event_id = ? AND kind = ?",
                    old[d["kind"]]["include"], new, d["kind"])
-    flash(f"Your own event from {e['title']}: its course, {route_kinds.in_sentence(route['kind'])} and settings, "
+    flash(f"Your own event from {e['title']}: its route, {route_kinds.in_sentence(route['kind'])} and settings, "
           "in a copy of your own. Set its date and details, then open it when you're ready.")
     return redirect(url_for("events.event", eid=new))

@@ -40,7 +40,7 @@
     movingStart = !movingStart;
     el.style.cursor = movingStart ? 'crosshair' : '';
     moveBtn.classList.toggle('primary', movingStart);
-    if (movingStart) text.textContent = 'Click the map where the course starts';
+    if (movingStart) text.textContent = 'Click the map where the route starts';
     else if (start) text.textContent = start[0].toFixed(5) + ', ' + start[1].toFixed(5) + ': drag the start pin to move it';
   });
 
@@ -80,7 +80,7 @@
     box.addEventListener('change', () => toggle(box.dataset.pick, box.checked));
   });
 
-  // where the map opens: what's on it, else the course's own positions or region (view), else the map's area
+  // where the map opens: what's on it, else the route's own positions or region (view), else the map's area
   const view = read('view');
   if (bounds.isValid()) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 16 });
   else if (view) map.fitBounds([[view[1], view[0]], [view[3], view[2]]], { padding: [24, 24], maxZoom: 15 });
@@ -133,7 +133,7 @@
     return res.json();
   }
   const fix = (v) => (Math.max(0, v)).toFixed(2);
-  // the stretch times: a moved line's and the next one's change, and with them the course's driving time
+  // the stretch times: a moved line's and the next one's change, and with them the route's driving time
   const legs = {}; rows.forEach(r => { legs[r.line] = r.seconds; });
   const driveEl = document.getElementById('mm-drive');
   let driveS = driveEl ? parseFloat(driveEl.dataset.seconds) : null;
@@ -256,7 +256,7 @@
 })();
 
 // Changing the wording here (mapmiles/views.py apply_edits): Edit, Add after and Delete make fields in the
-// start form (edit_<line>, add_<line>_<k>, del), which Follow again sends with the course; until then Use
+// start form (edit_<line>, add_<line>_<k>, del), which Follow again sends with the route; until then Use
 // these is held back, since its figures are for the old wording. Each can be taken back: Undo on an edit,
 // Remove on an added line, Undo delete on a deleted one; with nothing left changed, the page is as it was.
 (function () {

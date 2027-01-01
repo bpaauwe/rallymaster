@@ -13,7 +13,7 @@ real measuring drive, and what each became:
 | A new instruction, like a speed change | **Add an instruction here**, with a speed on a TSD rally | `1.402 \| CAS 25 at the school zone \| 25` |
 | An instruction that isn't there | **Delete** the instruction shown (not one a stop is placed from) | the line is dropped |
 | A speed too fast or too slow | **Change the speed** (TSD): the speed in effect, changed on the line that set it (in its timed leg) | that line's speed field |
-| Odometer to 0 | **Reset the trip meter to 0**: the instructions after get mileages from there | group drives and live-event courses: a `[ROUTE]` line before the next line, a new section; TSD: just the mileages (it only restarts at out points, so the save reports the drop) |
+| Odometer to 0 | **Reset the trip meter to 0**: the instructions after get mileages from there | group drives and live-event routes: a `[ROUTE]` line before the next line, a new section; TSD: just the mileages (it only restarts at out points, so the save reports the drop) |
 
 ## After the first look (Dec 28)
 
@@ -23,7 +23,7 @@ real measuring drive, and what each became:
   pin moved on the map), Skip keeps it.
 - **Set the starting mileage…** (More, before the meter is set: at the start or after Go to): what the next Here
   sets the meter to, in place of a typed mileage that's wrong, with Start at 0.000.
-- The course's start (0.000) is its first line with a mileage: a time check before it no longer makes the
+- The route's start (0.000) is its first line with a mileage: a time check before it no longer makes the
   first instruction take its typed mileage.
 - The first screen's text is shorter, with a How it works link to the tutorial.
 
@@ -37,17 +37,17 @@ real measuring drive, and what each became:
 - Pause keeps the trip meter running underneath (so its readings stay sane) and subtracts what it counted:
   driven = meters − paused meters.
 - The save adds `adds`, `deletes`, `speeds` and `sections` to the old taps. `drive_positions._road_changes`
-  checks them against the version's own lines (unknown lines, checkpoints on a non-TSD course, a stop kind
-  the course doesn't have and blank instructions are dropped), and `measuring.edit_body` writes the text by
+  checks them against the version's own lines (unknown lines, checkpoints on a non-TSD route, a stop kind
+  the route doesn't have and blank instructions are dropped), and `measuring.edit_body` writes the text by
   the version's line numbers: speeds and labels in place, then lines out, `[ROUTE]` lines and added lines in.
   The version note lists it all: "Measured on a phone: 3 lines, 1 instruction added, 1 checkpoint added and
   1 line deleted".
 - Tests: `tests/test_measuring_road.py`; the phone was driven in headless Chrome (simulated GPS) on a TSD
-  course and a photo rally.
+  route and a photo rally.
 
 ## Tutorial
 
-**Drive & Measure** (`templates/tutorial/measure.html`, under Managing Courses & Events), with pictures from
+**Drive & Measure** (`templates/tutorial/measure.html`, under Managing Routes & Events), with pictures from
 `tools/screenshots.py --only measure`. The group drive, TSD and live-event guides link to it.
 
 ## The trip meter's GPS errors (Dec 31, after GPS.ultra's "Sources of error")
@@ -71,5 +71,5 @@ touches; Pause and Undo. Added (`static/tripmeter.js`, `static/measure.js`, test
 Not done: hills (GPS speed is horizontal; web pages can't read the barometer, and GPS height is too noisy:
 an optional setting to test against a measured climb, later); fusing the motion sensors (a few hundredths of a
 percent in normal driving, and they stop when the screen goes off); calibration and the bumper offset (the
-phone is the course's own reference, and the offset cancels between instructions).
+phone is the route's own reference, and the offset cancels between instructions).
 

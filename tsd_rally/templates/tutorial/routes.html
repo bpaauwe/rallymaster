@@ -1,79 +1,79 @@
 {% extends 'tutorial/_base.html' %}
-{% block title %}Your courses: save, change and share{% endblock %}
+{% block title %}Your routes: save, change and share{% endblock %}
 {% block body %}
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
-<h1>Your courses: save, change and share</h1>
-<p>With an account, your courses are kept online, on <b>My Dashboard</b>. Each keeps its versions, so you can go back to an earlier one, and you decide who can see it. This tutorial follows a public course from the library: copied, changed, saved, printed and shared.</p>
+<h1>Your routes: save, change and share</h1>
+<p>With an account, your routes are kept online, on <b>My Dashboard</b>. Each keeps its versions, so you can go back to an earlier one, and you decide who can see it. This tutorial follows a public route from the library: copied, changed, saved, printed and shared.</p>
 
 <nav class="toc"><b>Steps</b><ol>
- <li><a href="#r1">Make a course yours</a></li>
+ <li><a href="#r1">Make a route yours</a></li>
  <li><a href="#r2">Change it, and save</a></li>
  <li><a href="#r3">Versions</a></li>
- <li><a href="#r4">Course details, and who can see it</a></li>
+ <li><a href="#r4">Route details, and who can see it</a></li>
  <li><a href="#r5">Print it</a></li>
  <li><a href="#r6">Export and share</a></li>
  <li><a href="#r7">My Dashboard</a></li>
  <li><a href="#r8">Map &amp; Measure</a></li>
 </ol></nav>
 
-<h2 id="r1">1. Make a course yours</h2>
+<h2 id="r1">1. Make a route yours</h2>
 <p>There are three ways to start:</p>
 <ul>
- <li><b>Copy to my courses</b> on a course's page in the library makes your own copy, private to you. The author's credit is kept, it says which course it's based on, and you can rename it. Made public, it's a variation of the original.</li>
- <li><b>+ New course</b> on My Dashboard starts an empty one: choose its type, then type or paste the course.</li>
- <li><b>Import</b> in the editor loads a text or CSV file you kept, or the text of another course in the library.</li>
+ <li><b>Copy to my routes</b> on a route's page in the library makes your own copy, private to you. The author's credit is kept, it says which route it's based on, and you can rename it. Made public, it's a variation of the original.</li>
+ <li><b>+ New route</b> on My Dashboard starts an empty one: choose its type, then type or paste the route.</li>
+ <li><b>Import</b> in the editor loads a text or CSV file you kept, or the text of another route in the library.</li>
 </ul>
-{{ shot('routes-copy.png', "Copy to my courses on a public course's page") }}
+{{ shot('routes-copy.png', "Copy to my routes on a public route's page") }}
 
 <h2 id="r2">2. Change it, and save</h2>
-<p>The copy opens in the course editor: the course's text, with its details below. Change it as you would in the editor without an account (the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> and <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a> tutorials explain every kind of line), and generate the sheets to check it.</p>
-{{ shot('routes-editor.png', 'The course editor, right after copying') }}
+<p>The copy opens in the route editor: the route's text, with its details below. Change it as you would in the editor without an account (the <a href="{{ url_for('tutorial_guide', guide='tsd') }}">TSD rally</a> and <a href="{{ url_for('tutorial_guide', guide='drive') }}">group drive</a> tutorials explain every kind of line), and generate the sheets to check it.</p>
+{{ shot('routes-editor.png', 'The route editor, right after copying') }}
 <p><b>Save</b> keeps your changes in the current version. <b>Save as new version</b> keeps the current version as it is and saves your changes as the next one, with an optional note ("Measured again in May"). Once an event uses a version, saving a change always makes a new one, so the event's sheets don't change under it.</p>
 
 <h2 id="r3">3. Versions</h2>
-<p>The course's page lists every version under <b>Version history</b>, with its date, who saved it and its note. <b>Restore</b> brings an earlier version back as the newest one (version 2 restored as version 5, say), so nothing is lost.</p>
-{{ shot('routes-versions.png', 'Version history on the course page') }}
+<p>The route's page lists every version under <b>Version history</b>, with its date, who saved it and its note. <b>Restore</b> brings an earlier version back as the newest one (version 2 restored as version 5, say), so nothing is lost.</p>
+{{ shot('routes-versions.png', 'Version history on the route page') }}
 
-<h2 id="r4">4. Course details, and who can see it</h2>
-<p><b>Course details</b> in the editor describe the course itself, whatever event runs it: its name, a description, the author and any credit, its <b>regions</b>, where it starts and finishes, the towns and counties it passes through, its difficulty and tags, and when it was last measured. Search in the library matches them. Once the course has positions (measured on a phone, or typed in), <b>Suggest from the course's positions</b> offers the regions it runs through.</p>
+<h2 id="r4">4. Route details, and who can see it</h2>
+<p><b>Route details</b> in the editor describe the route itself, whatever event runs it: its name, a description, the author and any credit, its <b>regions</b>, where it starts and finishes, the towns and counties it passes through, its difficulty and tags, and when it was last measured. Search in the library matches them. Once the route has positions (measured on a phone, or typed in), <b>Suggest from the route's positions</b> offers the regions it runs through.</p>
 <p><b>Who can see it</b>:</p>
 <table class="ref">
- <tr><th>Visibility</th><th>Who can see the course</th></tr>
+ <tr><th>Visibility</th><th>Who can see the route</th></tr>
  <tr><td>Private</td><td>You, and anyone you've made an editor.</td></tr>
  <tr><td>My club</td><td>Members of your club.</td></tr>
  <tr><td>Public after the event</td><td>Hidden until it has been run, so entrants can't study it, then public.</td></tr>
- <tr><td>Public</td><td>Anyone, in the course library, signed in or not.</td></tr>
+ <tr><td>Public</td><td>Anyone, in the route library, signed in or not.</td></tr>
 </table>
-{{ shot('routes-details.png', 'Course details in the editor') }}
-<p>On the course's page, <b>Who can see and edit</b> adds other people as editors by the email of their account.</p>
+{{ shot('routes-details.png', 'Route details in the editor') }}
+<p>On the route's page, <b>Who can see and edit</b> adds other people as editors by the email of their account.</p>
 
 <h2 id="r5">5. Print it</h2>
-<p><b>Print-ready sheets</b> on the course's page prints the current version, with your own title, subtitle, date and logo for this run. Nothing typed there is saved. The editor prints too, from the text in front of you, saved or not.</p>
+<p><b>Print-ready sheets</b> on the route's page prints the current version, with your own title, subtitle, date and logo for this run. Nothing typed there is saved. The editor prints too, from the text in front of you, saved or not.</p>
 
 <h2 id="r6">6. Export and share</h2>
-<p><b>Export</b> in the editor, and <b>Download</b> on the course's page, give the course as a text file or CSV (and the spreadsheet with formulas for a TSD rally), to keep a copy or load it elsewhere.</p>
-<p><b>Share</b> on the course's page sends the course to someone, even when it's private: <b>Copy link</b>, <b>Share to…</b> (your phone's share sheet), or <b>Email a link or manage links…</b>, which emails up to 10 people at once and lists every link with how often it was opened. Turn a link off and it stops working. Someone with the link can see the course, print it, and open a copy in the editor; they can't change yours.</p>
-{{ shot('routes-share.png', 'Sharing a private course') }}
+<p><b>Export</b> in the editor, and <b>Download</b> on the route's page, give the route as a text file or CSV (and the spreadsheet with formulas for a TSD rally), to keep a copy or load it elsewhere.</p>
+<p><b>Share</b> on the route's page sends the route to someone, even when it's private: <b>Copy link</b>, <b>Share to…</b> (your phone's share sheet), or <b>Email a link or manage links…</b>, which emails up to 10 people at once and lists every link with how often it was opened. Turn a link off and it stops working. Someone with the link can see the route, print it, and open a copy in the editor; they can't change yours.</p>
+{{ shot('routes-share.png', 'Sharing a private route') }}
 
 <h2 id="r7">7. My Dashboard</h2>
-<p><b>My Dashboard</b> lists your courses, with their type, length, who can see them, your role and when each was last changed. Sort by any column. Once the list is long, it scrolls in its own box, with a search box and filters for the type and visibility. Tick courses to change several at once: their owning club, who can see them or their type, or to delete them.</p>
-{{ shot('routes-dashboard.png', 'My courses') }}
-<div class="note"><p><b>Running an event?</b> Put a course on a date with <b>Run this course</b> on its page: your own event (on paper on Free), or your club's if you're one of its organizers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a> tutorial.</p></div>
+<p><b>My Dashboard</b> lists your routes, with their type, length, who can see them, your role and when each was last changed. Sort by any column. Once the list is long, it scrolls in its own box, with a search box and filters for the type and visibility. Tick routes to change several at once: their owning club, who can see them or their type, or to delete them.</p>
+{{ shot('routes-dashboard.png', 'My routes') }}
+<div class="note"><p><b>Running an event?</b> Put a route on a date with <b>Run this route</b> on its page: your own event (on paper on Free), or your club's if you're one of its organizers. See the <a href="{{ url_for('tutorial_guide', guide='events') }}">Events</a> tutorial.</p></div>
 
 <h2 id="r8">8. Map &amp; Measure</h2>
-<p>A course with no mileages yet, or one you're still designing, can get a first mileage and position on each line from a road map, before anyone drives it. The app reads each instruction ("Left at the signal onto Latrobe Rd.", "RIGHT at STOP", "at the T") and follows it on OpenStreetMap's roads. It's for Premium members (and club organizers and admins with a seat), and covers Northern California for now.</p>
+<p>A route with no mileages yet, or one you're still designing, can get a first mileage and position on each line from a road map, before anyone drives it. The app reads each instruction ("Left at the signal onto Latrobe Rd.", "RIGHT at STOP", "at the T") and follows it on OpenStreetMap's roads. It's for Premium members (and club organizers and admins with a seat), and covers Northern California for now.</p>
 <ol>
- <li><b>In the editor</b>, press <b>Map &amp; Measure</b>, above the course text (or above the table, in a TSD rally's Table editor). It works on the course as it is, saved or not, and keeps everything you've typed.</li>
- <li><b>Set the start.</b> If the first line has a position, that's the start. Otherwise click the map where the course leaves from (the parking lot or the corner its first instruction turns out of), or search for the place. The map opens on the course's other positions or its region, or on its start address. Knowing the start matters most: the map follows the first turn from there. Once it's set, clicking the map doesn't move it, so you can look round freely: drag the start pin, or press <b>Move the start</b> and click.</li>
+ <li><b>In the editor</b>, press <b>Map &amp; Measure</b>, above the route text (or above the table, in a TSD rally's Table editor). It works on the route as it is, saved or not, and keeps everything you've typed.</li>
+ <li><b>Set the start.</b> If the first line has a position, that's the start. Otherwise click the map where the route leaves from (the parking lot or the corner its first instruction turns out of), or search for the place. The map opens on the route's other positions or its region, or on its start address. Knowing the start matters most: the map follows the first turn from there. Once it's set, clicking the map doesn't move it, so you can look round freely: drag the start pin, or press <b>Move the start</b> and click.</li>
  <li><b>Press Follow the instructions.</b> It takes a few seconds.</li>
 </ol>
 {{ shot('mapmiles-start.png', 'Setting the start') }}
 <p>The page shows how it went ("Every turn followed", "A few lines to check" or "Needs work"), the roads it drove and a pin for each line on the map, and a table of each line's mileage now beside the map's. Lines in orange have a note: the map guessed where a stop sign is, matched a road name that's written differently ("Jackson Hwy" for Jackson Road), or couldn't follow that part. Drag the start pin and press <b>Follow again</b> if the start was off.</p>
-<p><b>Driving time.</b> Each line also shows the time to reach it from the line before, and its average speed: the roads at their posted limits where the map has them, else the typical posted limit for that type of road in the area (or, without any, the usual speed for it: 25 mph on a residential street, 55 on an open two-lane road), with a little time for each stop sign, signal and turn. Added up, that's the course's rough driving time, which you can take as its <b>Driving time</b> in Course details. In a TSD rally, a stretch where the rally speed is above the posted limit is marked "over the posted".</p>
+<p><b>Driving time.</b> Each line also shows the time to reach it from the line before, and its average speed: the roads at their posted limits where the map has them, else the typical posted limit for that type of road in the area (or, without any, the usual speed for it: 25 mph on a residential street, 55 on an open two-lane road), with a little time for each stop sign, signal and turn. Added up, that's the route's rough driving time, which you can take as its <b>Driving time</b> in Route details. In a TSD rally, a stretch where the rally speed is above the posted limit is marked "over the posted".</p>
 <p><b>Place.</b> A line the map couldn't follow has a <b>Place</b> button: press it, then click the map where the instruction is. It's measured along the roads from the line before, for its mileage. (Zoom in to click on the right road.)</p>
 <p><b>Move.</b> A line the map put in the wrong place (one it guessed, say) has a <b>Move</b> button: press it and click where the instruction really is, or just drag its pin there. The line is measured again from the one before, the next line from the new spot, and the lines after it shift by the difference, up to where the mileage starts again. The driving time changes with them.</p>
 <p><b>Follow again keeps them.</b> Lines you placed or moved stay where you put them when you press <b>Follow again</b>, after changing the wording or moving the start pin, and they're marked "where you put it". The map drives through each one: it measures the drive there along the roads, then follows the instructions on from it, so the roads drawn, the lines after it and their mileages all go from where you put it.</p>
-<p><b>Next time.</b> With <b>Positions too</b> ticked, a line you placed or moved takes its position into the course when you use the figures. Run <b>Map &amp; Measure</b> again later, after rewording a few lines say, and those lines stay where you put them: the map measures them, and the line after each, from there.</p>
+<p><b>Next time.</b> With <b>Positions too</b> ticked, a line you placed or moved takes its position into the route when you use the figures. Run <b>Map &amp; Measure</b> again later, after rewording a few lines say, and those lines stay where you put them: the map measures them, and the line after each, from there.</p>
 {{ shot('mapmiles-preview.png', 'The map, and each line from it') }}
 <p><b>Fix the wording here.</b> When a line is flagged because the instruction itself is wrong (a road name that's spelled differently on the signs, a turn that isn't written down, a line that isn't there), fix it without going back to the editor. Each line has <b>Edit</b> (change its wording), <b>Add after</b> (a new line after it, like a turn through town; start it with NOTE for a note) and <b>Delete</b>. Changed your mind? <b>Undo</b> puts an edit back, <b>Remove</b> takes out a line you added, and <b>Undo delete</b> keeps a deleted line. Then press <b>Follow again with your changes</b>: the map follows the new wording, and <b>Use these</b> takes it back to the editor with the figures. <b>Use these</b> waits until you've followed again, as its figures are for the old wording.</p>
 {{ shot('mapmiles-edit.png', 'Changing the wording: one line edited, one added') }}
@@ -81,6 +81,6 @@
 <p>Tick the lines to use: lines with a note start unticked, so tick one only when the map's figure looks right. Choose whether to fill in only lines with no mileage or every line, and whether to take the positions too. A line with several turns ("Left on A Rd. to B Rd. Right on B Rd.") gets its first turn's mileage, and says so. Lines the map couldn't follow keep what they have.</p>
 <p><b>Use these in the editor</b> takes you back to the editor with the figures in the text, not yet saved, and the version's note filled in. Check them, then <b>Save</b>.</p>
 {{ shot('mapmiles-editor.png', 'Back in the editor, not saved yet') }}
-<div class="note"><p><b>Estimates, not measurements.</b> Map mileages follow the middle of the road, not your odometer. The course's page, the editor and its events say the mileages are from the map until it's measured: measure it on a phone from the start (see the <a href="{{ url_for('tutorial_guide', guide='drive') }}#measure">group drive</a> tutorial), or set <b>Last measured</b> in Course details once you've driven it.</p></div>
-{{ shot('mapmiles-course.png', "The course's page, until it's measured") }}
+<div class="note"><p><b>Estimates, not measurements.</b> Map mileages follow the middle of the road, not your odometer. The route's page, the editor and its events say the mileages are from the map until it's measured: measure it on a phone from the start (see the <a href="{{ url_for('tutorial_guide', guide='drive') }}#measure">group drive</a> tutorial), or set <b>Last measured</b> in Route details once you've driven it.</p></div>
+{{ shot('mapmiles-course.png', "The route's page, until it's measured") }}
 {% endblock %}

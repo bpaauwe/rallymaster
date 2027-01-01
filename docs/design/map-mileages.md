@@ -4,18 +4,18 @@ Dec 21, 2026 · branch `prototype/map-mileages` · prototype in `prototype/route
 
 ## Why
 
-Measuring a course means driving it. Two kinds of course would be better off with figures from a map
+Measuring a route means driving it. Two kinds of route would be better off with figures from a map
 first:
 
-1. **Courses with no mileages**, such as many of the routes imported from the old route database.
-2. **New courses being designed**: the designer wants first mileages and a map view before anyone
+1. **Routes with no mileages**, such as many of the routes imported from the old route database.
+2. **New routes being designed**: the designer wants first mileages and a map view before anyone
    drives it.
 
 Bob's prototype reads written instructions ("Left on Silva Valley Pkwy. to Green Valley Rd.", "RIGHT at
 STOP", "at the T") and follows them on an OpenStreetMap road map, giving each line a mileage and a
 position.
 
-**A tool the course's editor chooses to run on one course** (decided with Bob, Dec 21), not a batch run
+**A tool the route's editor chooses to run on one route** (decided with Bob, Dec 21), not a batch run
 over the library.
 
 ## What the prototype does
@@ -57,16 +57,16 @@ over the library.
 
 ### Where
 
-- **In the course editor**, for anyone who can edit the course: **Map & Measure** beside the
+- **In the route editor**, for anyone who can edit the route: **Map & Measure** beside the
   text (and on the Table editor for TSD rallies). It works on the text in the editor, saved or not, so the
-  same tool serves an existing course and a new one being designed.
-- **Not on an event's own copy**: its roads come from its course (phase 2). The organizer runs it on the
-  course, or uses Change the roads.
+  same tool serves an existing route and a new one being designed.
+- **Not on an event's own copy**: its roads come from its route (phase 2). The organizer runs it on the
+  route, or uses Change the roads.
 
 ### Steps
 
-1. **Start.** The planner needs to know where the course starts. It uses the first line's position if
-   there is one, else asks: tap the start on a map (centred on the course's region or start address).
+1. **Start.** The planner needs to know where the route starts. It uses the first line's position if
+   there is one, else asks: tap the start on a map (centred on the route's region or start address).
 2. **Run.** The server follows the instructions (a few seconds) and returns, for each line, a mileage, a
    position and any notes.
 3. **Preview** (modelled on `measure_db.py`'s review page): the map with the path driven and a numbered pin
@@ -77,7 +77,7 @@ over the library.
    or replace them all; positions too, or not. Lines the map couldn't follow stay as they were.
 5. **Back in the editor** with the new figures in the text, not yet saved, so the editor reviews and saves
    as usual. Saving makes a new version with the note "Map & Measure (OpenStreetMap)". A public
-   course still needs its note for a change to the roads (phase 3).
+   route still needs its note for a change to the roads (phase 3).
 
 **Lines with several turns** keep one mileage (their first turn's) and get a note in the preview; the
 tool doesn't split them.
@@ -90,10 +90,10 @@ Premium note.
 Map mileages follow road centrelines and won't match a car's odometer. A TSD rally's times depend on
 them. So:
 
-- The version's note says where they came from, and the course's **Last measured** stays blank.
-- The course page and editor say "Map & Measure: drive and measure before an event", until the
-  course is measured (Drive & Measure or Positions page saves) or the mileages are typed over.
-- A TSD event on such a course gets the same reminder in its Course section.
+- The version's note says where they came from, and the route's **Last measured** stays blank.
+- The route page and editor say "Map & Measure: drive and measure before an event", until the
+  route is measured (Drive & Measure or Positions page saves) or the mileages are typed over.
+- A TSD event on such a route gets the same reminder in its Route section.
 
 ## How it runs on the server
 
@@ -104,10 +104,10 @@ reading **a piece at a time**:
   computer with `osmium` (the tool `roadmap.py` becomes), and uploaded to the server. Tables for road
   points by grid cell, the road segments between them with their names and one-way rules, stop signs and
   signals, named places, and road names to the cells they pass through.
-- **The planner reads cells as it drives into them** and keeps them for the one course, so a 100-mile
-  course loads a few MB, not 1.15 GB. Its own code changes little: `pos`, `adj`, `tags` and the name index
+- **The planner reads cells as it drives into them** and keeps them for the one route, so a 100-mile
+  route loads a few MB, not 1.15 GB. Its own code changes little: `pos`, `adj`, `tags` and the name index
   become lookups that load a cell when first asked.
-- **Coverage:** the map's area. A course that starts outside it is told so. More areas later are more map
+- **Coverage:** the map's area. A route that starts outside it is told so. More areas later are more map
   files, or one bigger file, since only the cells used are read.
 - **Updates:** rebuild the file from a fresh extract now and then (roads change), and upload it.
 - **Dependencies:** none new on the server; the planner is plain Python. `osmium` is only for building.
@@ -125,48 +125,48 @@ reading **a piece at a time**:
      (the prototype's, reading the map through lookups), `store.py` (the map file, `StoredMap` read a 0.02°
      cell at a time, `MemoryMap` for tests and building), `build.py` (`flask --app app road-map build` from
      an `.osm.pbf` with osmium, or `convert` from a prototype `.map`), and `measure(lines, start)`, which
-     gives each line of the course its first turn's mileage and position, the notes, the grade, and
+     gives each line of the route its first turn's mileage and position, the notes, the grade, and
      `TooSlow` past 25 s. Setting `RALLY_ROAD_MAP` (default `instance/maps/norcal.sqlite`).
    - **Same results:** on the two samples and 14 old routes (A to C), all 575 lines get exactly the
      prototype's mileage, and the grades match Bob's results page.
    - **The file:** Bob's `foothills.map` converts in 22 s to a 262 MB `norcal.sqlite`.
-   - **Memory:** 72 MB once the shared parts are read (road names, tags, places); a course adds 150 to
+   - **Memory:** 72 MB once the shared parts are read (road names, tags, places); a route adds 150 to
      260 MB while it runs (route 70, 58 turns, reads 855 cells and peaks at 337 MB), against 1.2 GB for the
-     prototype. Python keeps what a run used, so a process stays near its largest course; Passenger
+     prototype. Python keeps what a run used, so a process stays near its largest route; Passenger
      restarts processes, and later runs reuse that memory rather than adding to it.
-   - **Time:** 0.6 to 10 s a course (the prototype: 0.5 to 7.6 s with the map already in memory).
+   - **Time:** 0.6 to 10 s a route (the prototype: 0.5 to 7.6 s with the map already in memory).
    - Tests: `tests/test_mapmiles.py` (the prototype's reading and grid tests, the file, building).
 2. **The tool**: the editor button, choosing the start, the preview page with its map and table, choosing
    what to take, filling the editor.
 
    **Built Dec 21** (`mapmiles/views.py`, `templates/map_mileages.html`, `static/map-mileages.js`):
    - **The button** sits above the editor's text box for Premium members and seat holders (others see it
-     greyed out with the Premium note), on new courses and saved ones, when a road map is installed; not on
+     greyed out with the Premium note), on new routes and saved ones, when a road map is installed; not on
      an event's own copy. It sends the editor's whole form, saved or not, and every field rides along
      (hidden) through the tool's pages, so nothing typed is lost.
    - **The start:** the first line's position if it has one, else a click on the map (with a place search,
-     as on the Positions page); the pin can be dragged and the course followed again. A start outside the
-     map's area is refused with a message, as is a course that takes over 25 s.
+     as on the Positions page); the pin can be dragged and the route followed again. A start outside the
+     map's area is refused with a message, as is a route that takes over 25 s.
    - **The preview:** the grade ("Every turn followed", "A few lines to check", "Needs work"), turns
      followed, the roads driven and a pin per line on the map (orange where there's a note), and a table
-     of lines with the course's mileage beside the map's, the notes, and a **tick box per line**. Lines
+     of lines with the route's mileage beside the map's, the notes, and a **tick box per line**. Lines
      with a note start unticked (not the note for several turns in one line), so a doubtful figure is only
      used if the editor ticks it. Choices: only lines with no mileage (the default when any line has one)
      or every line; positions too (a TSD checkpoint keeps its radius and direction).
-   - **Mileages start again** where the course's do: a TSD rally's out point after its odometer check,
+   - **Mileages start again** where the route's do: a TSD rally's out point after its odometer check,
      a later group drive [ROUTE] section, or a 0.00 typed after the start; and where the map picked up
      again after a stretch it couldn't follow.
    - **Back in the editor:** the text with the chosen figures, "Unsaved changes", a notice of how many
      mileages and positions came in, and the version note "Map & Measure (road data: OpenStreetMap)"
-     filled in. Saving works as always (a public course's lock takes that note).
+     filled in. Saving works as always (a public route's lock takes that note).
    - The TSD Table editor has no button yet: run the tool from the text editor.
 
    **Gaps, built Dec 21 before merging:**
    - **The TSD Table editor** has the button (`/routes/<id>/table/map-mileages`): its rows go to the tool as
      text, and **Use these** comes back to the table, unsaved, with the notice; saving it marks the mileages
      as from the map and takes the Driving time.
-   - **The start map opens near the course:** on the lines' own positions, else the smallest map box of the
-     course's regions (or a parent's), else on the start address's first search result, else the map's
+   - **The start map opens near the route:** on the lines' own positions, else the smallest map box of the
+     route's regions (or a parent's), else on the start address's first search result, else the map's
      area. Only the first line's position is taken as the start (another line's was, by mistake).
    - **Place** (Bob): a line with no position has a Place button; click the map where it is and it's
      measured along the roads from the nearest line above with a position (`mapmiles.measure_to`, the
@@ -178,11 +178,11 @@ reading **a piece at a time**:
      and the lines after it shift by that difference until a zero line or a new section. The stretch times
      of the two re-measured lines, and the driving time with them, change too; shifted lines keep theirs.
      Ticks: a moved or placed line is ticked; the re-measured and shifted ones keep their ticks.
-   - **Kept positions** (Bob, Dec 22): a line with its own position in the course (from Place or Move used
+   - **Kept positions** (Bob, Dec 22): a line with its own position in the route (from Place or Move used
      earlier, or a measuring drive) more than 75 m (`KEEP_M`) from where the map puts it is put back at
      its own position after the run (`mapmiles._keep`), the same way as Move: measured from the line above,
      the next line measured again, later lines shifted. Within 75 m the map's figure stands. Its notes go,
-     it's ticked, and the preview says "at the course's own position".
+     it's ticked, and the preview says "at the route's own position".
    - **Runs in a child process** (Dec 22): a run reads a few hundred MB of map, and Python keeps memory it
      has used, so on the host each app process that ran one stayed at about 340 MB, and a second one
      could push the account past its memory limit: Passenger's "Incomplete response received from
@@ -201,8 +201,8 @@ reading **a piece at a time**:
      street 15, ramps 25 to 40); a stretch adds 10 s per stop sign, 15 s per signal and 5 s for its turn.
      The planner now reports the nodes it drove (`Plan.nodes`, joined into chains), and each line gets the
      time, average speed and posted limits of the stretch that reaches it.
-   - **The preview** shows each line's time and speed ("limit 45" where posted), the course's driving time
-     and average, how much of it had posted limits, and a choice to set the course's **Driving time**.
+   - **The preview** shows each line's time and speed ("limit 45" where posted), the route's driving time
+     and average, how much of it had posted limits, and a choice to set the route's **Driving time**.
    - **TSD rallies:** a stretch whose rally speed (in effect from the line before) is above a posted limit
      on more than 0.1 mile of it is noted "rally speed 45 mph is over the posted 35 mph on Latrobe Rd."; it
      doesn't untick the line.
@@ -222,51 +222,51 @@ reading **a piece at a time**:
    - On Bob's routes (defaults only): Latrobe 16.6 mi in 0:23, route 3 46.2 mi in 1:31, route 61 119.8 mi
      in 2:54. Mileages unchanged: 575 of 575 lines still match the prototype.
    - Tests: `tests/test_mapmiles_tool.py`.
-3. **Estimated mileages** on the course, editor and event pages, cleared by measuring.
+3. **Estimated mileages** on the route, editor and event pages, cleared by measuring.
 
-   **Built Dec 21:** `routes.mileages_from_map`, the date a course was saved with figures from the tool
+   **Built Dec 21:** `routes.mileages_from_map`, the date a route was saved with figures from the tool
    (the editor carries a hidden `from_map` back from **Use these**). `mapmiles.estimated(route)` holds
-   while the course's **Last measured** date is missing or earlier; setting it in Course details, or a
-   measuring drive from the course's start (which now sets Last measured to the day), clears it. A
-   measuring drive over part of the course doesn't. Shown on the course page (for everyone; editors also
-   see how to clear it), in the editor, and in an event's Course section (every type; a TSD rally adds that
-   its times depend on them). Copies and derived courses keep the date; an event's own copy takes the
-   course's own when it takes a newer course.
-4. **Tutorial** sections (Your courses, TSD rally, group drive) and pictures.
+   while the route's **Last measured** date is missing or earlier; setting it in Route details, or a
+   measuring drive from the route's start (which now sets Last measured to the day), clears it. A
+   measuring drive over part of the route doesn't. Shown on the route page (for everyone; editors also
+   see how to clear it), in the editor, and in an event's Route section (every type; a TSD rally adds that
+   its times depend on them). Copies and derived routes keep the date; an event's own copy takes the
+   route's own when it takes a newer route.
+4. **Tutorial** sections (Your routes, TSD rally, group drive) and pictures.
 
-   **Built Dec 21:** Your courses has **8. Map & Measure** (the steps, the preview, ticking lines,
+   **Built Dec 21:** Your routes has **8. Map & Measure** (the steps, the preview, ticking lines,
    estimates until measured) with four pictures; the Group drive guide (after measuring) and the TSD rally
    guide (measuring: the measure sheet) point to it, the TSD one with what it means for times and
-   checkpoints. Your courses' "Running an event?" note now says anyone can run this course. The
+   checkpoints. Your routes' "Running an event?" note now says anyone can run this route. The
    pictures come from `tools/screenshots.py --road-map instance/maps/norcal.sqlite` (or `--only mapmiles`),
    on Bob's Latrobe sample; without a map file they're skipped.
 
 ## Decided (Dec 21, with Bob)
 
-1. **A tool for one course**, run by its editor; not a batch run over the library.
+1. **A tool for one route**, run by its editor; not a batch run over the library.
 2. **Lines with several turns aren't split.** A line takes the mileage and position of its first turn,
-   and the preview flags it: "this line has 3 turns; the mileage is the first one's". Few courses have
+   and the preview flags it: "this line has 3 turns; the mileage is the first one's". Few routes have
    such lines.
 3. **Premium only for now** (and club account seat holders, who get Premium's abilities). Others see the
    button with the Premium note, as for clue trails.
 4. **Northern California first:** the current map's area.
 5. **Hosting limits** aren't known; the design assumes a few hundred MB and about 30 s a request. The
-   lazy map is built so a course reads only what it drives through, and the tool says so plainly if a
-   course takes too long.
+   lazy map is built so a route reads only what it drives through, and the tool says so plainly if a
+   route takes too long.
 
 ## Following the text better (1.8.2, Dec 29–30, with Bob)
 
-Bob's three courses, before Map & Measure and after he fixed the positions by hand, are the answer key
+Bob's three routes, before Map & Measure and after he fixed the positions by hand, are the answer key
 (`tests/map_courses/`, run by `tests/test_mapmiles_courses.py` when `RALLY_TEST_ROAD_MAP` points at the real
 map). With his corrected wording, lines within 75 m of where he put them:
 
-| Course | Before | After |
+| Route | Before | After |
 |---|---|---|
 | Pony Express (Placerville to Angels Camp) | 14/28 | 23/28 |
 | Presidential Run | 7/18 | 13/18 |
 | Sugar Pine Picnic | 16/19 | 16/19 |
 
-The 16 older courses (`/home/claude/mm/compare.py`) follow as many turns or more (route 12: 30 → 35 of 41);
+The 16 older routes (`/home/claude/mm/compare.py`) follow as many turns or more (route 12: 30 → 35 of 41);
 runs take up to about twice as long (15 s at most).
 
 What changed (`mapmiles/planner.py`):
@@ -295,7 +295,7 @@ What changed (`mapmiles/planner.py`):
 
 7. **Changing the wording in the preview** (`views.apply_edits`, `static/map-mileages.js`): each line has Edit,
    Add after and Delete. They become fields of the start form (`edit_<line>`, `add_<line>_<k>`, `del`), which
-   Follow again sends: the server writes them into the course text (the instruction field only; an added line
+   Follow again sends: the server writes them into the route text (the instruction field only; an added line
    is `| text`, or `NOTE | text`) and follows the new wording. The carried text is the new one, so Use these
    takes it back to the editor, unsaved; it waits until Follow again, as its figures are for the old wording.
 8. **Placed and moved lines survive Follow again** (Bob, Dec 29: "I have to re-do all the placements"): each
@@ -306,15 +306,15 @@ What changed (`mapmiles/planner.py`):
    pin, or Move the start and click.
 10. **The drive goes through them** (Bob: "it's not routing to those positions"): `_keep` only moved the line
     and shifted the mileages after it, so the roads drawn and the lines after stayed where the map first went.
-    Now `measure` follows the course whole, then again in parts (`_follow`), cut at every line whose position
-    (placed, moved, or the course's) is more than 75 m from the map's: each part starts at that line, taking
+    Now `measure` follows the route whole, then again in parts (`_follow`), cut at every line whose position
+    (placed, moved, or the route's) is more than 75 m from the map's: each part starts at that line, taking
     its turn there as the first turn is taken at the start pin, and the drive into it is measured along the
     roads from the line above with a position (up to 90 mi). Up to three rounds, as a cut can move lines
     after it. Bob's Pony Express with every position kept: each stretch within 0.02 mi of his but one.
 11. **Off the road map** (Bob's Davis to Jenner run: everything past Winters is west of the map's 122.01° W
     edge): lines whose own positions are outside the map's box (with 200 m to spare) are noted, unticked,
     and a notice says which and where the map ends; a line with no road near its position isn't given a
-    0.00 in a new section any more, and the course is followed on as if lost from it. And a run of lines all
+    0.00 in a new section any more, and the route is followed on as if lost from it. And a run of lines all
     typed 0.00 (an earlier broken run's 0.00s, used in the editor) is no longer a string of odometer resets.
     To cover Napa, Sonoma and the coast, rebuild the map with a wider `--bbox` (west to about -123.7).
 12. **Memory on a 512 MB host** (Bob, Dec 29: memory faults on GoDaddy on almost every run). Measured through
@@ -326,10 +326,10 @@ What changed (`mapmiles/planner.py`):
     - one run at a time (`_one_at_a_time`, a lock file; a second waits up to 40 s, then "try again");
     - a run keeps at most `MAX_NODES` road points (100,000, about 80 MB; `RALLY_MAP_MAX_NODES`): past it the
       cells read longest ago are dropped and read again if needed, so the answer is the same in bounded
-      memory, a little slower on long or dense courses (Presidential Run 8 s to 13 s);
+      memory, a little slower on long or dense routes (Presidential Run 8 s to 13 s);
     - the search for where a road starts is remembered per place, turns onto a named road skip junctions
       with no road of that name, and places passed are only looked for when one is within reach.
-    A run's child now adds about 115 MB (a short course) to 150 MB (Pony Express) while it runs.
+    A run's child now adds about 115 MB (a short route) to 150 MB (Pony Express) while it runs.
 13. **A pit stop across a junction** (Bob, Dec 30): "STRAIGHT at Fairplay Rd. into park for a pit stop" then
     "RIGHT out of park on the Fairplay Rd.". The first was a turn into a place called "park", with the junction
     lost. Now an "at <road>" before "into" is the junction the stop is at (`Act.at_roads`): the line goes at the
@@ -344,9 +344,9 @@ What changed (`mapmiles/planner.py`):
     CPU seconds; now `PlaceWords` indexes the words of the map's place names once per run and compares each
     word against those words. The road search checks the wanted road's points first. And at 100,000 road points
     Presidential Run read 1,793 cells for 680 (dropping cells it needed again): `MAX_NODES` is 160,000 (about
-    35 MB more while a run goes), and Follow again with placed lines follows the course at most twice, not
-    three times. Same answers on every course; CPU per run: Pony Express 10.5 s to 4.1 s, Presidential Run
-    8.8 s to 4.8 s, the 16 older courses 141 s to 78 s in all.
+    35 MB more while a run goes), and Follow again with placed lines follows the route at most twice, not
+    three times. Same answers on every route; CPU per run: Pony Express 10.5 s to 4.1 s, Presidential Run
+    8.8 s to 4.8 s, the 16 older routes 141 s to 78 s in all.
 
 Still to do: towns (the map has
 businesses and landmarks, not town names: rebuilding it with them would place "through Arnold" at the town).

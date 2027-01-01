@@ -7,7 +7,7 @@ Organizers write meals, codes and questions as lines, as route text is written:
               Tri-tip sandwich | $18                               T-shirt size | choice | S / M / L / XL
               Vegetarian pasta | $16 | 20                          Bringing a dog? | yes/no
               Kids' grilled cheese | $8 | | under 18               Anything else? | text
-  codes       WORKER | entry | 6 | Course workers ride free
+  codes       WORKER | entry | 6 | Route workers ride free
               NEWBIE10 | $10 | | First rally
 
 Each person picks one choice of each meal (or none). A choice "for under 18" is offered for children only;

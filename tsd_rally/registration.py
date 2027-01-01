@@ -105,7 +105,7 @@ CREATE INDEX IF NOT EXISTS ix_registrants_reg ON registrants(registration_id);
         # when check-in opens on the day, 'HH:MM' (blank: not said); shown on the public page and in emails
         con.execute("ALTER TABLE events ADD COLUMN checkin_time TEXT NOT NULL DEFAULT ''")
     if "photo" not in {r[1] for r in con.execute("PRAGMA table_info(event_registration)")}:
-        # the public page's photo (routephoto.py's files); none: the course's photo when the course is public
+        # the public page's photo (routephoto.py's files); none: the route's photo when the route is public
         con.execute("ALTER TABLE event_registration ADD COLUMN photo TEXT")
 
 
@@ -794,7 +794,7 @@ def photo(eid):
     if request.form.get("action") == "remove":
         db.update("event_registration", "event_id = ?", [eid], photo=None)
         routephoto.forget(old)
-        return _photo_done(eid, "Photo removed." + (" The page shows the course's photo."
+        return _photo_done(eid, "Photo removed." + (" The page shows the route's photo."
                                                     if event_photo(settings(eid), _route_of(e)) else ""), True)
     f = request.files.get("photo")
     if f is None or not f.filename:
@@ -932,7 +932,7 @@ def timing_badge(e, route):
 
 
 def event_photo(s, route, small=False):
-    """The public page's photo: the event's own, or else its course's when the course is public."""
+    """The public page's photo: the event's own, or else its route's when the route is public."""
     import routephoto
     if s is not None and s["photo"]:
         return url_for("routephoto.get", file=f"{s['photo']}{'-sm' if small else ''}.jpg")

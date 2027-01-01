@@ -171,7 +171,7 @@ def test_only_the_ticked_lines(app, bob):
 # ---------------------------------------------------------------- phase 3: estimated, not measured
 
 def save_from_map(bob, rid):
-    """Run the tool on the saved course, use every figure, and save what comes back to the editor."""
+    """Run the tool on the saved route, use every figure, and save what comes back to the editor."""
     form = dict(editor_form(bob.get(f"/routes/{rid}/edit").get_data(as_text=True)), start=START)
     page = bob.post(f"/map-mileages?rid={rid}", form).get_data(as_text=True)
     back = bob.post(f"/map-mileages/use?rid={rid}", dict(form, results=results_of(page), fill="all",
@@ -196,7 +196,7 @@ def test_saved_mileages_from_the_map_are_marked(app, client, bob):
         db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
     for who in (bob, client()):
         page = who.get(f"/routes/{rid}").get_data(as_text=True)
-        assert 'id="estimated-note"' in page and "Drive and measure the course before an event." in page
+        assert 'id="estimated-note"' in page and "Drive and measure the route before an event." in page
     assert "setting <b>Last measured</b>" in bob.get(f"/routes/{rid}").get_data(as_text=True)          # editors: how
     assert "setting <b>Last measured</b>" not in client().get(f"/routes/{rid}").get_data(as_text=True)
     assert 'id="estimated-note"' in bob.get(f"/routes/{rid}/edit").get_data(as_text=True)
@@ -242,7 +242,7 @@ def test_events_say_so(app, bob):
     bob.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Grid Day"})
     eid = row(app, "SELECT id FROM events")["id"]
     page = bob.get(f"/events/{eid}").get_data(as_text=True)
-    assert "The course's mileages are from the map" in page and "this rally's times" not in page
+    assert "The route's mileages are from the map" in page and "this rally's times" not in page
     bob.post(f"/routes/{rid}/copy")
     copy = row(app, "SELECT * FROM routes WHERE copied_from_id = ? AND event_id IS NULL", rid)
     assert copy["mileages_from_map"]                                                   # a copy keeps the mark
@@ -260,7 +260,7 @@ def test_the_preview_times_the_course(app, bob):
     assert 'name="set_driving_time" value="1" checked' in page
     back = bob.post(f"/map-mileages/use?rid={rid}", dict(form, results=results_of(page), fill="all", take=["3", "4", "5"],
                                                          set_driving_time="1", map_driving_time="0:03")).get_data(as_text=True)
-    assert "a Driving time of 0:03 in Course details" in back and 'value="0:03"' in back
+    assert "a Driving time of 0:03 in Route details" in back and 'value="0:03"' in back
 
 
 def test_a_tsd_speed_over_the_posted_limit_is_flagged(app, bob, tmp_path):
@@ -357,12 +357,12 @@ def test_every_line_on_the_map_can_be_moved(app, bob):
 
 def test_lines_placed_before_stay_placed(app, bob):
     """Place a line, use it in the editor, change some wording, and run the tool again: the line is where
-    it was put (its position is in the course now), not where the map would put it."""
+    it was put (its position is in the route now), not where the map would put it."""
     where = f"{2000 * K:.7f},{900 * K:.7f}"
     page = bob.post("/map-mileages", {"data": COURSE + f"| LEFT on Nowhere Rd. | | {where}\n", "kind": "drive",
                                       "start": START}).get_data(as_text=True)
     got = __import__("json").loads(results_of(page))
-    assert got["6"][0] == "1.80"                    # 2,900 m: Carbondale Rd, then 900 m on and "at the course&#39;s own position" in page
+    assert got["6"][0] == "1.80"                    # 2,900 m: Carbondale Rd, then 900 m on and "at the route&#39;s own position" in page
     assert 'name="take" value="6"' in page
 
 
@@ -378,7 +378,7 @@ def test_a_run_the_host_stops_says_so(app, bob, monkeypatch):
     from mapmiles import views
     monkeypatch.setattr(views, "measure", lambda *a, **k: __import__("os")._exit(9))
     page = bob.post("/map-mileages", {"data": COURSE, "kind": "drive", "start": START}).get_data(as_text=True)
-    assert "stopped following the course before it finished" in page
+    assert "stopped following the route before it finished" in page
 
 
 def test_the_wording_is_changed_in_the_preview(app, bob):
@@ -428,7 +428,7 @@ def test_lines_placed_or_moved_stay_through_follow_again(app, bob):
 
 
 def test_lines_outside_the_road_map_say_so(app, bob):
-    """A course that runs off the road map (Bob's Davis to Jenner run, west of 122.0° W): its lines there say
+    """A route that runs off the road map (Bob's Davis to Jenner run, west of 122.0° W): its lines there say
     so and get nothing from the map, and the page says where the map ends."""
     course = COURSE + "| LEFT on Far Away Rd. | | 0.5,-60.0\n| RIGHT on Further Rd. | | 0.6,-61.0\n"
     rid = make_route(bob, "Grid", course, kind="drive")

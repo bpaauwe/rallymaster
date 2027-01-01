@@ -209,7 +209,7 @@ def _apply_user(uid, entitled, customer):
         db.update("users", "id = ?", [uid], plan="free", plan_source="")
         auth.send_mail(u["email"], "CarRallys: Premium has ended",
                        f"Hi {u['name'].split()[0]},\n\nYour Premium subscription has ended, so your account is on Free. "
-                       "Your courses and events are all still there. To take Premium again:\n"
+                       "Your routes and events are all still there. To take Premium again:\n"
                        + _url(url_for("checkout.checkout", plan="premium")) + "\n\nCarRallys")
 
 
@@ -231,7 +231,7 @@ def _apply_club(cid, entitled, items, customer):
         db.update("clubs", "id = ?", [cid], plan="none", plan_source="", extra_admins=0, extra_organizers=0)
         for to in payments._club_admin_emails(c):
             auth.send_mail(to, f"{c['name']}: the Club account has ended",
-                           f"The {c['name']} Club account has ended, so the club has its courses and members but no "
+                           f"The {c['name']} Club account has ended, so the club has its routes and members but no "
                            "events, seats or online payment. Its events and registrations are kept. To take a Club "
                            "account again, ask CarRallys.\n\nCarRallys")
 

@@ -118,7 +118,7 @@ HELD_STATUSES = ("open", "active")
 def held_back(route, user):
     """Routes used to be held back from everyone else while an event used them. Since phase 3 of
     docs/design/courses-and-events.md, an event's audience sees only its announcement until it runs,
-    and a course built for an event stays private until its owner publishes it, so nothing is held
+    and a route built for an event stays private until its owner publishes it, so nothing is held
     back: kept so callers needn't change."""
     return False
 

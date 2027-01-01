@@ -1,10 +1,10 @@
-"""Map & Measure: follow a course's written instructions on a road map, giving each line a
+"""Map & Measure: follow a route's written instructions on a road map, giving each line a
 mileage and a position (docs/design/map-mileages.md; Bob Paauwe's prototype on prototype/map-mileages).
 
     result = mapmiles.measure(["0.00 | Left out of the lot onto Main St.", " | Right on Oak Rd."], start)
 
 The map file (store.py) is built on a computer (build.py) and uploaded to RALLY_ROAD_MAP, by default
-instance/maps/norcal.sqlite. measure() reads only the cells a course drives through.
+instance/maps/norcal.sqlite. measure() reads only the cells a route drives through.
 """
 from __future__ import annotations
 
@@ -17,13 +17,13 @@ from . import planner as _planner
 from .planner import TooSlow  # noqa: F401  (for callers)
 from .store import StoredMap
 
-TIME_LIMIT = 25.0           # seconds for one course: under the host's request time (design: about 30 s)
+TIME_LIMIT = 25.0           # seconds for one route: under the host's request time (design: about 30 s)
 MULTI_TURN_NOTE = "this line has {n} turns; the mileage and position are its first one's"
 
 
 def estimated(route):
-    """The date a course's mileages came from the map, while it hasn't been measured since (its Last
-    measured date, set in Course details or by a measuring drive from the start), else None."""
+    """The date a route's mileages came from the map, while it hasn't been measured since (its Last
+    measured date, set in Route details or by a measuring drive from the start), else None."""
     if route is None or "mileages_from_map" not in route.keys() or not route["mileages_from_map"]:
         return None
     measured = route["measured_on"] if "measured_on" in route.keys() else None
@@ -102,7 +102,7 @@ class LineResult:
     leg_mph: int | None = None      # average, with the stops and turns
     posted_share: float = 0.0       # of its distance with a posted limit
     limits: list = field(default_factory=list)   # [(road, posted mph, miles)], longest first
-    kept: str | None = None         # 'kept' (at the course's own position), 'measured again' or 'shifted'
+    kept: str | None = None         # 'kept' (at the route's own position), 'measured again' or 'shifted'
 
 
 @dataclass
@@ -211,7 +211,7 @@ def measure_to(frm, to, path=None, limit_miles=30, within=SNAP_M):
         roads.close()
 
 
-KEEP_M = 75                # a course's own position this far from the map's: the drive goes through it
+KEEP_M = 75                # a route's own position this far from the map's: the drive goes through it
 REACH_FIXED = 90 * 1609.344   # the furthest drive measured to such a line from the line above it with a position
 
 
@@ -222,7 +222,7 @@ def _meters(a, b):
 
 def _follow(p, roads, pieces, out, start, fixed, deadline, cuts=()):
     """Follow the instructions in parts: from the start, and from each line with a position of its own
-    (fixed: placed or moved on the map, or the course's), taking that line's turn there as the first turn
+    (fixed: placed or moved on the map, or the route's), taking that line's turn there as the first turn
     is taken at the start. The drive to each such line is measured along the roads from the line above it
     with a position, and the mileage goes on from there. Fills `out`; returns the whole drive as one Plan."""
     from . import speeds
@@ -290,7 +290,7 @@ def _follow(p, roads, pieces, out, start, fixed, deadline, cuts=()):
 
 def measure(lines, start=None, path=None, time_limit=TIME_LIMIT, fixed=None, zeros=()) -> Result:
     """Follow the instructions (one per line: 'mileage | text' or just text) from start (lat, lon).
-    fixed: {line index: (lat, lon)}, positions of the course's own or placed on the map, which the drive goes
+    fixed: {line index: (lat, lon)}, positions of the route's own or placed on the map, which the drive goes
     through (_follow); zeros: indexes of lines
     where the mileage starts again from 0. Raises TooSlow past time_limit seconds."""
     t = time.monotonic()
@@ -303,7 +303,7 @@ def measure(lines, start=None, path=None, time_limit=TIME_LIMIT, fixed=None, zer
         cuts: set = set()
         for _ in range(2):              # (a third round rarely changed anything: Dec 30, CPU limits)
             # followed whole, then again from each line whose own position is more than KEEP_M from where
-            # the map put it (placed or moved, or the course's): those are where the drive goes through
+            # the map put it (placed or moved, or the route's): those are where the drive goes through
             out = [LineResult(i, text) for i, text in enumerate(lines)]
             res = _follow(p, roads, pieces, out, tuple(start) if start else None, fixed, t + time_limit, cuts)
             far = {i for i, want in fixed.items() if 0 < i < len(out) and i not in cuts and
@@ -333,7 +333,7 @@ def warm(path=None):
 
 
 class Busy(Exception):
-    """Another run is following a course on this server: one at a time, so two don't need the memory at once."""
+    """Another run is following a route on this server: one at a time, so two don't need the memory at once."""
 
 
 LOCK_WAIT = 40                  # seconds a run waits for the one before it

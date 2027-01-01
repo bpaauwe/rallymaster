@@ -36,11 +36,11 @@ def editable(rid, kinds=KINDS):
     if route["kind"] not in kinds:
         abort(404)
     if route["event_id"] is not None:
-        # an event's own copy: its mileages and positions are its source's course (course.py)
+        # an event's own copy: its mileages and positions are its source's route (course.py)
         from flask import flash, redirect, url_for
         from werkzeug.exceptions import HTTPException
-        flash("This is an event's copy: its mileages and instruction positions come from the course it was made "
-              "from. Measure that course, and the event is offered the new course.")
+        flash("This is an event's copy: its mileages and instruction positions come from the route it was made "
+              "from. Measure that route, and the event is offered the new route.")
         raise HTTPException(response=redirect(url_for("library.route_page", rid=rid)))
     return route
 
@@ -140,7 +140,7 @@ def page(rid):
     meta, body = routeinfo.split_header(cur["text"])
     if request.method == "POST":
         if request.form.get("version", type=int) != cur["id"]:
-            flash("The course was saved somewhere else while you were placing pins, so nothing was saved. "
+            flash("The route was saved somewhere else while you were placing pins, so nothing was saved. "
                   "Here it is as it is now: place them again.")
             return redirect(url_for("drive_positions.page", rid=rid))
         try:
@@ -240,7 +240,7 @@ def _road_changes(route, data, ls, body):
         if n is None:
             continue
         if known[n].get("anchors"):
-            return "A stop is placed from one of the deleted instructions: move the stop first, on the course's stops page."
+            return "A stop is placed from one of the deleted instructions: move the stop first, on the route's stops page."
         out["deletes"].add(n)
     if kind == "tsd":
         for k, v in (data.get("speeds") or {}).items():
@@ -357,7 +357,7 @@ def measure(rid):
                                qr_svg=qr.svg(url, "QR code to open Drive & Measure on a phone"))
     data = request.get_json(silent=True) or {}
     if data.get("version") != cur["id"]:
-        return jsonify(ok=False, error="The course has been saved since you started measuring, so the instructions may "
+        return jsonify(ok=False, error="The route has been saved since you started measuring, so the instructions may "
                                        "have moved. Your measurements are still on this phone: Start again to measure "
                                        "the new version."), 409
     ls = measuring.lines(route["kind"], body)
@@ -450,11 +450,11 @@ def measure(rid):
     if len(track) >= 2 and (data.get("from_start") or track_of(rid) is None):
         save_track(rid, vid, track, g.user["id"])
     if data.get("from_start") and line_mileages:
-        # a drive from the start that measured mileages: the course was measured today (this also clears
+        # a drive from the start that measured mileages: the route was measured today (this also clears
         # Map & Measure's estimate: mapmiles.estimated)
         db.update("routes", "id = ?", [rid], measured_on=perms.today())
     note = ""
     if route["kind"] == "tsd" and (road["any"] or any(m is not None for _, m in changes.values())):
         note = " The new mileages change the perfect times, out times and checkpoint times: check the rally master sheet before printing."
-    flash(f"Saved as version {number}: {what} measured." + note + (" Check the course: " + perrors[0] if perrors else ""))
+    flash(f"Saved as version {number}: {what} measured." + note + (" Check the route: " + perrors[0] if perrors else ""))
     return jsonify(ok=True, number=number, next=back)

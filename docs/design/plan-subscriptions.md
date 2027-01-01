@@ -27,7 +27,7 @@ involved. Code: `tsd_rally/subscriptions.py`; tests: `tests/test_subscriptions.p
   metadata; promotion codes allowed). The return page (`/plans/done`) and `checkout.session.completed` both
   finish it, whichever is first: for a club, the club is made and the subscription tagged with it.
 - **The plan follows the subscription** (`apply`): active, trialing or past due (Stripe retrying) keeps it;
-  anything else drops it, to Free, or to "No account" (courses and members, no events, seats or online
+  anything else drops it, to Free, or to "No account" (routes and members, no events, seats or online
   payment; events and registrations kept). A plan set by a site admin (`plan_source = 'admin'`) is never
   changed by Stripe; on the first start, today's Premium accounts and Club accounts became that.
 - **Managing:** **Manage billing** on My account, or on the club's page for its admins, opens Stripe's billing

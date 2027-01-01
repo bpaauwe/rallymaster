@@ -9,7 +9,7 @@ from test_route_management import row
 
 MEALS = "[Lunch at the Old Mill]\nTri-tip sandwich | $18\nVegetarian pasta | $16 | 1\nKids' grilled cheese | $8 | | under 18"
 QUESTIONS = "Is this your first rally? | choice | Yes, first one / A few / Lots | required\nBringing a dog? | yes/no"
-CODES = "WORKER | entry | 1 | Course workers\nNEWBIE10 | $10"
+CODES = "WORKER | entry | 1 | Route workers\nNEWBIE10 | $10"
 
 
 def priced(bob, eid, **extra):
@@ -42,7 +42,7 @@ def test_settings_lines_round_trip(app, client, club_event):
     page = bob.get(f"/events/{eid}/registration").get_data(as_text=True)
     assert "Vegetarian pasta | $16 | 1" in page and "Kids&#39; grilled cheese | $8 | | under 18" in page
     assert "Is this your first rally? | choice | Yes, first one / A few / Lots | required" in page
-    assert "WORKER | entry | 1 | Course workers" in page and 'value="45"' in page
+    assert "WORKER | entry | 1 | Route workers" in page and 'value="45"' in page
     bad = priced(bob, eid, meals="[Lunch]\nSoup | lots")
     assert b"isn&#39;t an amount" in bad.data or b"isn't an amount" in bad.data
     bad = priced(bob, eid, questions="Size? | choice | Small")

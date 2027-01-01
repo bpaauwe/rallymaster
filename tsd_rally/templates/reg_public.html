@@ -9,7 +9,7 @@
 <div class="cols">
  <div class="main stack" style="gap:16px">
   {% if photo %}<img class="ev-photo" src="{{ photo }}" alt="">
-  {% elif organizer %}<div class="ev-photo ev-photo-empty"><span>No photo yet. <a href="{{ url_for('reg.setup', eid=e.id) }}#photo">Add one in the settings</a>; a public course's photo shows here by itself.</span></div>{% endif %}
+  {% elif organizer %}<div class="ev-photo ev-photo-empty"><span>No photo yet. <a href="{{ url_for('reg.setup', eid=e.id) }}#photo">Add one in the settings</a>; a public route's photo shows here by itself.</span></div>{% endif %}
   <div class="row between top">
    <div class="stack" style="gap:8px">
     <div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge tsd">{{ kind_label }}</span>{% if badge %}<span class="badge plain">{{ badge }}</span>{% endif %}{% if e.status == 'cancelled' %}<span class="badge danger">Cancelled</span>{% endif %}</div>

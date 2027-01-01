@@ -1,8 +1,8 @@
 """Map & Measure, the tool (docs/design/map-mileages.md, phase 2).
 
-The course editor's form is sent here as it stands, saved or not (its text, details and all): the tool
+The route editor's form is sent here as it stands, saved or not (its text, details and all): the tool
 needs a start, follows the instructions on the road map, and shows each line's mileage and position from
-the map beside the course's own, on a map. **Use these** sends the form back to the editor with the
+the map beside the route's own, on a map. **Use these** sends the form back to the editor with the
 chosen figures written into the text, not yet saved. Every field of the editor's form rides along in the
 pages between (hidden), so nothing typed in the editor is lost.
 """
@@ -22,10 +22,10 @@ import tsd
 
 from . import MULTI_TURN_NOTE, Busy, OutOfRoom, TooSlow, area, available, in_child, map_path, measure
 
-STOPPED = ("The server stopped following the course before it finished, most likely for using too much "
-           "memory. Try again in a minute; if it keeps happening, try the course in two parts.")
+STOPPED = ("The server stopped following the route before it finished, most likely for using too much "
+           "memory. Try again in a minute; if it keeps happening, try the route in two parts.")
 
-BUSY = "Another course is being followed on the map right now. Try again in a moment."
+BUSY = "Another route is being followed on the map right now. Try again in a moment."
 
 MULTI_TURN_START = MULTI_TURN_NOTE.split("{")[0]       # 'this line has ': only a remark, not a doubt
 
@@ -45,7 +45,7 @@ def can_use(user):
 def editor_button(route, user):
     """What the editor shows: None (no button), or {'ok': bool, 'why': text}."""
     if route is not None and route["event_id"] is not None:
-        return None                        # an event's own copy: its roads are its course's
+        return None                        # an event's own copy: its roads are its route's
     if not available():
         return None
     return {"ok": can_use(user), "why": "" if can_use(user) else NEED_PREMIUM}
@@ -86,7 +86,7 @@ def _typed(l):
 
 
 def zero_lines(kind, body, lines):
-    """Lines where the course's mileage starts again from zero: those measuring knows (a later group
+    """Lines where the route's mileage starts again from zero: those measuring knows (a later group
     drive [ROUTE] section, a 0.00 typed after the start), and a TSD rally's first line after its odometer
     check."""
     out = {l["line"] for l in lines if l["restart"]}
@@ -128,7 +128,7 @@ def tsd_speeds(body):
 
 
 def clock(seconds):
-    """'3:05' (minutes and seconds) for a stretch, '1:31' (hours and minutes) for a whole course."""
+    """'3:05' (minutes and seconds) for a stretch, '1:31' (hours and minutes) for a whole route."""
     if seconds is None:
         return ""
     m, s = divmod(int(round(seconds)), 60)
@@ -144,7 +144,7 @@ def speed_flags(rally_mph, limits):
 
 
 def rows_for(kind, body, lines, result):
-    """The preview's table: one row per line, with the course's mileage and position and the map's, and
+    """The preview's table: one row per line, with the route's mileage and position and the map's, and
     the time and speed of the stretch that reaches it (speeds.py)."""
     zeros = zero_lines(kind, body, lines)
     rally = tsd_speeds(body) if kind == "tsd" else {}
@@ -173,7 +173,7 @@ def rows_for(kind, body, lines, result):
                     "posted": (f"{min(posted)}-{max(posted)}" if min(posted) != max(posted) else f"{posted[0]}") if posted else "",
                     "posted_most": r.posted_share >= 0.5, "speed_flags": flags,
                     "section": r.section if r.miles is not None else None, "zero": l["line"] in zeros,
-                    "remark": {"kept": "at the course's own position", "measured again": "measured again from the line before",
+                    "remark": {"kept": "at the route's own position", "measured again": "measured again from the line before",
                                "shifted": "shifted with the line before"}.get(r.kept)})
         if r.kept == "kept":
             out[-1]["take"] = bool(miles or r.lat is not None)
@@ -183,7 +183,7 @@ def rows_for(kind, body, lines, result):
 
 
 def view_box(route, kind, f, lines):
-    """Where the start map opens when the start isn't known: the lines' own positions, else the course's
+    """Where the start map opens when the start isn't known: the lines' own positions, else the route's
     regions (their map boxes), else None (the whole map, or the start address's search)."""
     wheres = [l["where"] for l in lines if l["where"]]
     if wheres:
@@ -220,7 +220,7 @@ def _page(route, kind, f, start=None, error=None, result=None, rows=None, status
         "map_mileages.html", route=route, kind=kind, kind_label=kinds.label(kind), carried=carried,
         start=start, error=error, result=result, rows=rows, area=[w, s, e, n], first=first, edited=edited, off_map=off_map,
         placed_json=json.dumps({str(k): [round(v[0], 6), round(v[1], 6)] for k, v in (placed or {}).items()}),
-        name=(f.get("title") or f.get("name") or "").strip() or (route["name"] if route else "New course"),
+        name=(f.get("title") or f.get("name") or "").strip() or (route["name"] if route else "New route"),
         start_address=f.get("start_address", "").strip(),
         results_json=json.dumps({str(r["line"]): [r["map_mileage"], r["map_where"]] for r in rows or []
                                  if r["map_mileage"] or r["map_where"]}),
@@ -232,7 +232,7 @@ def _page(route, kind, f, start=None, error=None, result=None, rows=None, status
 
 
 def _driving(result, rows):
-    """The course's driving time from the map, for the preview and the Driving time choice."""
+    """The route's driving time from the map, for the preview and the Driving time choice."""
     if result is None or not result.drive_seconds:
         return None
     import routeinfo as _ri
@@ -250,12 +250,12 @@ EDIT_RE = re.compile(r"(?:edit|add)_\d+(?:_\d+)?$")
 
 
 def instruction_at(line):
-    """The instruction field's index in a course line: the second, or an out point's third."""
+    """The instruction field's index in a route line: the second, or an out point's third."""
     return 2 if line.split("|")[0].strip().upper() == "OUTPOINT" else 1
 
 
 def apply_edits(f, route=None):
-    """The form with the preview's text changes made in its course text (data), by the body's line numbers:
+    """The form with the preview's text changes made in its route text (data), by the body's line numbers:
     edit_<n> (new wording for line n's instruction), add_<n>_<k> (a new line after line n), del (line n
     goes). Returns (form, how many changes), the form unchanged when there are none."""
     from werkzeug.datastructures import MultiDict
@@ -302,7 +302,7 @@ def apply_edits(f, route=None):
 
 def placed_of(f, renumber=None):
     """The lines placed or moved on the map this time and in earlier runs ({line: (lat, lon)}, from the start
-    form's 'placed'), by the course text's line numbers now (renumber: old to new, after edits)."""
+    form's 'placed'), by the route text's line numbers now (renumber: old to new, after edits)."""
     try:
         got = json.loads(f.get("placed") or "{}")
     except ValueError:
@@ -370,7 +370,7 @@ def run_tool(route, f, edited=0, placed=None):
     if start is None and f.get("map_step") != "start":
         start = tuple(lines[0]["where"]) if lines and lines[0]["where"] else None   # the first line's position
     if not lines:
-        return _page(route, kind, f, error="The course has no instructions to follow yet.")
+        return _page(route, kind, f, error="The route has no instructions to follow yet.")
     if start is None:
         return _page(route, kind, f)
     w, s, e, n = area()
@@ -378,7 +378,7 @@ def run_tool(route, f, edited=0, placed=None):
         return _page(route, kind, f, start, error="That start is outside the area the road map covers "
                      "(Northern California, for now).")
     texts = [(f"{l['mileage']} | " if l["mileage"] else "| ") + l["text"] for l in lines]
-    # the course's own positions (from Place or Move earlier, or a measuring drive): the drive goes through them
+    # the route's own positions (from Place or Move earlier, or a measuring drive): the drive goes through them
     fixed = {i: tuple(l["where"]) for i, l in enumerate(lines) if l["where"]}
     placed = {n: w for n, w in (placed or {}).items() if any(l["line"] == n for l in lines)}
     for i, l in enumerate(lines):          # placed or moved on the map, in this run or an earlier one
@@ -389,7 +389,7 @@ def run_tool(route, f, edited=0, placed=None):
     try:
         result = in_child(measure, texts, start, path=map_path(), fixed=fixed, zeros=zero_ix)
     except TooSlow:
-        return _page(route, kind, f, start, error="The course took too long to follow on the map. Try it in "
+        return _page(route, kind, f, start, error="The route took too long to follow on the map. Try it in "
                      "two parts: the first half's instructions, then the rest from where the first half ends.")
     except OutOfRoom:
         return _page(route, kind, f, start, error=STOPPED)
@@ -405,11 +405,11 @@ def run_tool(route, f, edited=0, placed=None):
             r["notes"] = [OFF_MAP] + [x for x in r["notes"] if x != OFF_MAP]
             r["take"] = False
     for r in rows:
-        if r["line"] in placed and r["remark"] in ("at the course's own position", None):
+        if r["line"] in placed and r["remark"] in ("at the route's own position", None):
             r["remark"] = "where you put it"
     first = rows[0] if rows else None
     if first and not first["map_where"] and result.lines[0].turns == 0:
-        # a first line without a turn ("Start at the park-n-ride") is where the course starts: the start pin
+        # a first line without a turn ("Start at the park-n-ride") is where the route starts: the start pin
         first.update(map_where=[round(start[0], 5), round(start[1], 5)], take=True, remark="the start pin's position")
     return _page(route, kind, f, start, result=result, rows=rows, edited=edited, placed=placed,
                  off_map=_off_map_words(outside, (w, s, e, n)))
