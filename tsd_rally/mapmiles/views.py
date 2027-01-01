@@ -90,6 +90,11 @@ def zero_lines(kind, body, lines):
     drive [ROUTE] section, a 0.00 typed after the start), and a TSD rally's first line after its odometer
     check."""
     out = {l["line"] for l in lines if l["restart"]}
+    # the first line with a mileage typed 0.00 is where the odometer is zeroed, after a "Start at..." line
+    # without one (Bob, Dec 31): the map's mileages count from there, as from a 0.00 typed later on
+    first = next((l for l in lines if _typed(l) is not None), None)
+    if first is not None and _typed(first) == 0 and first is not lines[0]:
+        out.add(first["line"])
     # a run of lines all typed 0.00 isn't a string of odometer resets (an earlier run's 0.00s used in the
     # editor, say): a 0.00 beside another one doesn't start the mileage again
     typed = [(l["line"], _typed(l)) for l in lines if _typed(l) is not None]

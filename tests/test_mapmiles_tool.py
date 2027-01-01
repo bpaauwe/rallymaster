@@ -448,3 +448,16 @@ def test_a_run_of_zeros_isnt_a_string_of_odometer_resets():
     assert zero_lines("drive", body, measuring.lines("drive", body)) == set()
     reset = "[ROUTE]\n0.00 | Start\n2.10 | LEFT on A St.\n0.00 | RIGHT on B St.\n0.40 | LEFT on C St.\n"
     assert zero_lines("drive", reset, measuring.lines("drive", reset)) == {4}
+
+
+def test_a_first_turn_typed_zero_is_where_the_odometer_is_zeroed():
+    """After a "Start at..." line without a mileage, a 0.00 on the first turn is the odometer's zero: the map
+    counts from there (Bob, Dec 31: the Cameron Park loop's 'Right on Cameron Park Dr.' at 0.00, not 0.11)."""
+    import measuring
+    from mapmiles.views import zero_lines
+    body = "[ROUTE]\n| Start at the lot || 38.65747,-120.97100\n0.00 | Right on A St.\nLeft on B St.\n"
+    assert zero_lines("drive", body, measuring.lines("drive", body)) == {3}
+    started = "[ROUTE]\n0.00 | Start at the lot\nRight on A St.\n"          # already zero at the start
+    assert zero_lines("drive", started, measuring.lines("drive", started)) == set()
+    two = "[ROUTE]\n| Start at the lot\n0.00 | Right on A St.\n0.00 | Left on B St.\n"   # a run of 0.00s
+    assert zero_lines("drive", two, measuring.lines("drive", two)) == set()
