@@ -1,4 +1,4 @@
-"""Measure mode for every route type (1.2.1, measuring.py): what each type walks and collects, and saving."""
+"""Drive & Measure for every route type (1.2.1, measuring.py): what each type walks and collects, and saving."""
 import html
 import json
 

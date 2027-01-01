@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Measure - {{ route.name }} - CarRallys</title>
+<html lang="en"><head><meta charset="utf-8"><title>Drive &amp; Measure - {{ route.name }} - CarRallys</title>
 <link rel="icon" href="{{ url_for('favicon') }}" sizes="any">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#071f35">
@@ -95,11 +95,11 @@
 <body class="ms">
 <div class="ms-screen" id="measure" data-route="{{ route.id }}" data-version="{{ version.id }}" data-save-url="{{ url_for('drive_positions.measure', rid=route.id) }}" data-photo-url="{{ url_for('drive_positions.measure_photo', rid=route.id) if route.kind == 'photo' else '' }}"
      data-csrf="{{ csrf_token() }}" data-kind="{{ route.kind }}" data-walk="{{ walk|tojson|forceescape }}" data-stops="{{ stops|tojson|forceescape }}">
- <div class="ms-top"><a class="x" href="{{ back }}" aria-label="Leave Measure mode">&#10005;</a>
+ <div class="ms-top"><a class="x" href="{{ back }}" aria-label="Leave Drive &amp; Measure">&#10005;</a>
   <span class="name">{{ route.name }}</span><span class="gps" id="ms-gps"></span></div>
 
  <div class="ms-intro" id="ms-intro">
-  <div class="ms-qr">{{ qr_svg|safe }}<span>Measure mode is for a phone in the car. Scan this to open it there.</span></div>
+  <div class="ms-qr">{{ qr_svg|safe }}<span>Drive &amp; Measure is for a phone in the car. Scan this to open it there.</span></div>
   <h1>Measure the course</h1>
   <p>Tap <b>Here</b> at each instruction to save its mileage{% if route.kind == 'drive' %} and where it is{% endif %}.</p>
   {% set collect = {'tsd': "Checkpoints and out points have their own button, which saves where they are too, replacing any position they had.",

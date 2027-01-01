@@ -40,7 +40,7 @@
    <span class="meta">{% if c.mileage %}{{ c.mileage }} mi · {% endif %}{{ meta(c) }}{% if c.v.message %} · “{{ c.v.message|truncate(60) }}”{% endif %}</span></a>
  </li>{% else %}<li class="card">This course has no out points or checkpoints yet. A checkpoint is a line with <b>CP</b> in its general field; an out point is an <code>OUTPOINT</code> line, or NEXTMIN in a line's pause field.</li>{% endfor %}
  </ol>
- <p class="small" style="margin:10px 0 6px"><a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Measure on a phone</a>: a measuring drive saves every instruction's mileage, and where each checkpoint and out point is as you pass it.</p>
+ <p class="small" style="margin:10px 0 6px"><a href="{{ url_for('drive_positions.measure', rid=route.id) }}">Drive &amp; Measure</a>: a measuring drive saves every instruction's mileage, and where each checkpoint and out point is as you pass it.</p>
  <p class="small muted">Changes are kept as drafts until you save a version.</p>
 </section>
 

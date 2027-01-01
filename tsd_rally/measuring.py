@@ -1,4 +1,4 @@
-"""Measure mode for every route type but clue trails (1.2.1; drive_positions.measure is the page).
+"""Drive & Measure for every route type but clue trails (1.2.1; drive_positions.measure is the page).
 
 A measuring drive on a phone records every instruction's mileage, to 1/1000 mile, and collects
 the positions the route type needs, and only those:

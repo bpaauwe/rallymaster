@@ -124,7 +124,7 @@ class Stop:
     check: str = ""               # places: the check question (its answers are in answers)
     hint: str = ""                # places: for a team that's stuck
     found: str = ""               # places: button | auto
-    along: bool = False           # questions: no one place (Measure mode doesn't ask for its position)
+    along: bool = False           # questions: no one place (Drive & Measure doesn't ask for its position)
 
 
 def parse_distance(text):

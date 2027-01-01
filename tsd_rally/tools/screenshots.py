@@ -1244,7 +1244,7 @@ DRIVE_ROAD = ((38.9194, -121.0602), (38.9262, -121.0597), (38.9317, -121.0526), 
 
 
 def drive_mode(app, bob, cam):
-    """The group drive example with positions: the Positions page, Measure mode and drive mode on a phone,
+    """The group drive example with positions: the Positions page, Drive & Measure and drive mode on a phone,
     and the event's Drive mode section."""
     import db
     import drive_positions
@@ -1303,7 +1303,7 @@ def drive_mode(app, bob, cam):
 
 
 def measuring_shots(app, bob, cam):
-    """Measure mode on each route type's example (1.2.1): a TSD checkpoint, a photo spot and its held
+    """Drive & Measure on each route type's example (1.2.1): a TSD checkpoint, a photo spot and its held
     capture, a card stop and a marker coming up as the car nears them, and a question along the way."""
     import db
     import measuring
@@ -1345,7 +1345,7 @@ def measuring_shots(app, bob, cam):
     cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-tsd.png"], width=390, height=844, full=False, wait=700,
               geo=a, before=tsd)
 
-    # The Measure on a phone tutorial (1.8.1): starting, pausing, going to, adding, the speed, and Done
+    # The Drive & Measure tutorial (1.8.1): starting, pausing, going to, adding, the speed, and Done
     def opened(pg):
         pg.select_option("#ms-from", str(walk_index("tsd", "Left at Y")))
     cam.shoot(bob, f"/routes/{rids['tsd']}/measure", [T / "measure-start.png"], width=390, height=844, full=False, wait=700,

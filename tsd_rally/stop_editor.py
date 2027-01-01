@@ -321,7 +321,7 @@ def question_from_form(route, key, f, base):
     s.text = _clean(f.get("text"), "question", errors, required=True)
     qtype = f.get("qtype") if f.get("qtype") in ("text", "number", "choice", "photo") else "text"
     s.qtype = qtype
-    s.along = f.get("along") == "1"                 # no one place: Measure mode won't ask for its position
+    s.along = f.get("along") == "1"                 # no one place: Drive & Measure won't ask for its position
     try:
         s.points = int(f.get("points") or 1)
         if not 0 <= s.points <= MAX_PTS:

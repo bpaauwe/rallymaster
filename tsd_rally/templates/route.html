@@ -76,7 +76,7 @@
   {% set ed = stop_editor(route.kind) %}{% if can_edit and ed %}<a class="btn" href="{{ url_for(ed.endpoint, rid=route.id) }}">{{ ed.title }}</a>{% endif %}
   {% if can_edit and route.kind == 'drive' %}<a class="btn" href="{{ url_for('drive_positions.page', rid=route.id) }}">Positions</a>{% endif %}
   {% if can_edit and route.kind == 'tsd' %}<a class="btn" href="{{ url_for('tsd_checkpoints.page', rid=route.id) }}" title="Each checkpoint's kind, message and position, for timing by CarRallys">Checkpoints</a>{% endif %}
-  {% if can_edit and route.kind in measure_kinds and not route.event_id %}<a class="btn" href="{{ url_for('drive_positions.measure', rid=route.id) }}" title="A measuring drive on a phone: every instruction's mileage, to 1/1000 mile{{ measure_collects.get(route.kind, '') }}">Measure on a phone</a>{% endif %}
+  {% if can_edit and route.kind in measure_kinds and not route.event_id %}<a class="btn" href="{{ url_for('drive_positions.measure', rid=route.id) }}" title="A measuring drive on a phone: every instruction's mileage, to 1/1000 mile{{ measure_collects.get(route.kind, '') }}">Drive &amp; Measure</a>{% endif %}
   {% if can_share %}{{ route_share_menu(route, is_public) }}{% endif %}
   {% if organizer_clubs and not from_event and not route.event_id %}<a class="btn" href="{{ url_for('events.run_course', rid=route.id) }}">Run this course</a>{% endif %}
   {% if g.user %}

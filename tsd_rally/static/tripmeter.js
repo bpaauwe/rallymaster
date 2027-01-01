@@ -1,4 +1,4 @@
-// A GPS trip meter for Measure mode (static/measure.js), on its own so it can be tested (tests/js).
+// A GPS trip meter for Drive & Measure (static/measure.js), on its own so it can be tested (tests/js).
 //
 // Raw GPS positions wander by several meters even when the car is parked, and adding up the
 // distance between them counts that wander as driving: a parked car "drove" a fifth of a mile, and

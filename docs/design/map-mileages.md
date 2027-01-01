@@ -92,7 +92,7 @@ them. So:
 
 - The version's note says where they came from, and the course's **Last measured** stays blank.
 - The course page and editor say "Map & Measure: drive and measure before an event", until the
-  course is measured (Measure mode or Positions page saves) or the mileages are typed over.
+  course is measured (Drive & Measure or Positions page saves) or the mileages are typed over.
 - A TSD event on such a course gets the same reminder in its Course section.
 
 ## How it runs on the server
