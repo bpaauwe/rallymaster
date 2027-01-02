@@ -142,13 +142,13 @@ def test_what_locks_when_active(app, client, rally):
 def test_pre_run_teams(app, client, rally):
     bob, rid, eid = rally
     set_stage(bob, eid, "open")
-    add_team(bob, eid, "Course Crew", "1", prerun="1")
+    add_team(bob, eid, "Route Crew", "1", prerun="1")
     add_team(bob, eid, "Gravel Travelers", "12")
-    crew, gt = join(app, client, "Course Crew"), join(app, client, "Gravel Travelers")
+    crew, gt = join(app, client, "Route Crew"), join(app, client, "Gravel Travelers")
     photo = row(app, "SELECT photo FROM route_stops WHERE photo IS NOT NULL")["photo"]
     # an early team sees only the name and date
     page = gt.get("/team/").data.decode()
-    assert "Not active yet" in page and "Course instructions" not in page and "/team/stop/" not in page
+    assert "Not active yet" in page and "Route instructions" not in page and "/team/stop/" not in page
     assert gt.get(f"/photos/{photo}").status_code == 404
     assert b"Right onto Main St" not in gt.get("/team/route").data
     assert mark(crew).status_code == 200                                   # the pre-run team can mark
@@ -157,7 +157,7 @@ def test_pre_run_teams(app, client, rally):
     assert b"Right onto Main St" in crew.get("/team/route").data
     # pre-run marks are Test on the board and results
     feed = bob.get(f"/events/{eid}/board.json").get_json()["feed"]
-    assert feed[0]["test"] is True and feed[0]["team"] == "Car 1 · Course Crew"
+    assert feed[0]["test"] is True and feed[0]["team"] == "Car 1 · Route Crew"
     assert "badge warn\">Test" in bob.get(f"/events/{eid}/results").data.decode()
     # the toggle
     bob.post(f"/events/{eid}/teams", {"action": "prerun", "team_id": team_id(app, "Gravel Travelers"), "prerun_set": "1", "prerun": "1"})
@@ -170,19 +170,19 @@ def test_pre_run_teams(app, client, rally):
     assert row(app, "SELECT COUNT(*) n FROM teams")["n"] == 1 and row(app, "SELECT COUNT(*) n FROM checkins")["n"] == 0
     assert row(app, "SELECT car_count FROM events")["car_count"] == 1
     assert crew.get("/team/").status_code == 302                          # its phone is let go
-    assert "Course instructions" in gt.get("/team/").data.decode()        # everyone sees the route now
+    assert "Route instructions" in gt.get("/team/").data.decode()        # everyone sees the route now
     assert gt.get(f"/photos/{photo}").status_code == 200
 
 
 def test_keep_pre_run_teams(app, client, rally):
     bob, rid, eid = rally
     set_stage(bob, eid, "open")
-    add_team(bob, eid, "Course Crew", "1", prerun="1")
-    crew = join(app, client, "Course Crew")
+    add_team(bob, eid, "Route Crew", "1", prerun="1")
+    crew = join(app, client, "Route Crew")
     mark(crew)
     move(bob, eid, "forward", tests="keep")
     t = row(app, "SELECT * FROM teams")
-    assert t["name"] == "Course Crew" and t["prerun"] == 0 and row(app, "SELECT COUNT(*) n FROM checkins")["n"] == 0
+    assert t["name"] == "Route Crew" and t["prerun"] == 0 and row(app, "SELECT COUNT(*) n FROM checkins")["n"] == 0
 
 
 def test_helpers(app, client, rally):
@@ -208,8 +208,8 @@ def test_helpers(app, client, rally):
 
 
 def test_an_event_no_longer_holds_its_route_back(app, client, rally):
-    """Phase 3: an event's audience sees only its announcement until it runs, and a course built for an
-    event stays private until its owner publishes it, so a public course isn't hidden during an event."""
+    """Phase 3: an event's audience sees only its announcement until it runs, and a route built for an
+    event stays private until its owner publishes it, so a public route isn't hidden during an event."""
     bob, rid, eid = rally
     import db
     with app.app_context():

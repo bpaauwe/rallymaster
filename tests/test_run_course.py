@@ -1,4 +1,4 @@
-"""Run this course (phase 4 step 2): a new event on a course, As published, or with Just the roads as
+"""Run this route (phase 4 step 2): a new event on a route, As published, or with Just the roads as
 a type of the member's choosing (the event's own copy, with nothing laid on it)."""
 import io
 
@@ -39,7 +39,7 @@ def test_a_course_with_a_layer_offers_both(app, client):
     page = ann.get(f"/routes/{rid}/run").get_data(as_text=True)
     assert "As published" in page and "Just the roads" in page
     assert '<option value="photo"' in page and '<option value="markers"' not in page      # Free: the paper types
-    # as published: the event uses the course as it is (no copy)
+    # as published: the event uses the route as it is (no copy)
     ann.post(f"/routes/{rid}/run", {"start": "published", "club_id": "personal", "title": "Published"})
     e = row(app, "SELECT * FROM events WHERE title = 'Published'")
     assert event_route(app, e["id"])["id"] == rid and e["paper"] == 1
@@ -61,7 +61,7 @@ def test_just_the_roads_as_a_tsd_rally(app, client):
         c, uids, layer = course.stored(copy["vid"])
         assert not any(any(v["rest"]) or v["out"] for v in layer["lines"].values())        # nothing laid on yet
         src = course.stored(row(app, "SELECT current_version_id FROM routes WHERE id = ?", rid)["current_version_id"])
-        assert uids == src[1]                                                               # the course's own lines
+        assert uids == src[1]                                                               # the route's own lines
 
 
 def test_just_the_roads_as_another_type(app, client):
@@ -77,7 +77,7 @@ def test_just_the_roads_as_another_type(app, client):
     copy = event_route(app, e["id"])
     assert copy["kind"] == "hunt" and copy["event_id"] == e["id"] and e["paper"] == 0
     assert "Type: Q&A rally" in copy["text"] and "Carson Rd" in copy["text"]
-    assert stops_of(app, copy["vid"]) == []                                  # the photo spots stay with the course
+    assert stops_of(app, copy["vid"]) == []                                  # the photo spots stay with the route
     import db
     with app.app_context():
         kinds = {d["kind"] for d in db.all("SELECT kind FROM event_documents WHERE event_id = ?", e["id"])}
@@ -97,10 +97,10 @@ def test_a_newer_course_reaches_a_roads_copy_of_another_type(app, client):
     r = bob.post(f"/routes/{copy['id']}/save", {"title": "Fall Colors", "data": body, "action": "save"})
     bob.post(f"/events/{e['id']}/route", {"action": "latest"})            # the event takes its new version
     assert r.status_code == 302 and "| 30" in event_route(app, e["id"])["text"]
-    # the course is re-measured
+    # the route is re-measured
     bob.post(f"/routes/{rid}/save", {"title": "Fall Colors", "data": DRIVE.replace("4.25", "4.31"), "action": "new_version"})
     page = bob.get(f"/events/{e['id']}").get_data(as_text=True)
-    assert "Use the new course" in page
+    assert "Use the new route" in page
     bob.post(f"/events/{e['id']}/route/source-update")
     newer = event_route(app, e["id"])["text"]
     assert "4.31" in newer and "Main St | 30" in newer and "Type: TSD rally" in newer

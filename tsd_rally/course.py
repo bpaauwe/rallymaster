@@ -1,28 +1,28 @@
-"""Courses and event layers (docs/design/courses-and-events.md, phase 2, step 1).
+"""Routes and event layers (docs/design/courses-and-events.md, phase 2, step 1).
 
-A route's text holds two things: the **course** (the roads: instructions, mileages, where they happen)
+A route's text holds two things: the **route** (the roads: instructions, mileages, where they happen)
 and the **layer** an event lays on it (a TSD rally's speeds, pauses, out times, sections, checkpoints,
 notes). This module splits a route's text into the two and composes them back, so that everything that
-reads route text (sheets, PDFs, timing, phones) keeps working while the course and the layer are kept
+reads route text (sheets, PDFs, timing, phones) keeps working while the route and the layer are kept
 apart.
 
-**Course text** is a group drive's route format, so any course can be driven as a group drive:
+**Route text** is a group drive's route format, so any route can be driven as a group drive:
 
     [BEFORE] / [AFTER]        free text (group drives)
     [ODOMETER CHECK]          the measured stretch an event may use
     [ROUTE]                   mileage | instruction | label | where
     NOTE | text               an unnumbered line
 
-Each instruction line of a course has a hidden id (`uid`), kept from one revision of the course to the
+Each instruction line of a route has a hidden id (`uid`), kept from one revision of the route to the
 next, which the layer points at.
 
-**A TSD layer** keeps, for each course line, the rest of its TSD fields (speed, pause, suffix, general,
+**A TSD layer** keeps, for each route line, the rest of its TSD fields (speed, pause, suffix, general,
 message; or for an out point, its out time, speed, suffix, general, message) and whether its mileage is
-hidden (@), plus everything that isn't a course line, in order, anchored before the next course line:
+hidden (@), plus everything that isn't a route line, in order, anchored before the next route line:
 file headers (Title:, Date:...), section headers ([RALLY], [TRANSIT: Lunch stop]...), NOTE lines,
 checkpoint and time check lines (they change from one event to the next), comments and blank lines.
 
-**Group drives and the live types** (photo rallies, poker runs...) are already course text: their stops
+**Group drives and the live types** (photo rallies, poker runs...) are already route text: their stops
 are kept apart in route_stops. Their layer is empty for now.
 
 split(text, kind) -> (course_text, uids, layer); compose(course_text, uids, layer, kind) -> text.
@@ -62,10 +62,10 @@ def _trim(fields):
     return fields
 
 
-# ---------------------------------------------------------------- course text
+# ---------------------------------------------------------------- route text
 
 def course_lines(course_text):
-    """The course's lines, in order: dicts with section ('odo' | 'route'), note (bool), mileage (raw
+    """The route's lines, in order: dicts with section ('odo' | 'route'), note (bool), mileage (raw
     text), text, label, where. Text sections ([BEFORE], [AFTER]) and comments are left out."""
     out, section, in_text = [], "route", False
     for raw in course_text.splitlines():
@@ -114,13 +114,13 @@ def _course_text(lines):
 # ---------------------------------------------------------------- split and compose
 
 def split(text, kind):
-    """(course_text, uids, layer) for a route's text. uids: one per course instruction line (NOTE lines
+    """(course_text, uids, layer) for a route's text. uids: one per route instruction line (NOTE lines
     included), in order."""
     if kind not in TSD_KINDS:
         lines = course_lines(text)
         return text, [new_uid() for _ in lines], {"kind": kind}
     lines, uids, per_line, extras = [], [], {}, []
-    pending = []                         # non-course lines waiting for the next course line
+    pending = []                         # non-course lines waiting for the next route line
     section = "route"
     for raw in text.splitlines():
         line = raw.strip()
@@ -168,7 +168,7 @@ def split(text, kind):
 
 
 def compose(course_text, uids, layer, kind):
-    """Route text for the course with the layer laid on it."""
+    """Route text for the route with the layer laid on it."""
     if kind not in TSD_KINDS:
         return course_text
     lines = course_lines(course_text)
@@ -177,7 +177,7 @@ def compose(course_text, uids, layer, kind):
     order = layer.get("order", [])
 
     def place(anchor):
-        """A line the course no longer has: the next line after it that it still has."""
+        """A line the route no longer has: the next line after it that it still has."""
         if anchor in known or anchor is None:
             return anchor
         if anchor in order:
@@ -225,7 +225,7 @@ def _parsed(text):
 
 def model(text, kind):
     """What a route's text means, to compare: a TSD route's header, sections, rows (without line numbers)
-    and warnings, or for other types the course's lines."""
+    and warnings, or for other types the route's lines."""
     if kind not in TSD_KINDS:
         return course_lines(text)
     meta, segs, rows, errors = _parsed(text)
@@ -265,7 +265,7 @@ def check_version(text, kind):
         c, uids, layer = split(text, kind)
         composed = compose(c, uids, layer, kind)
         if model(composed, kind) != model(text, kind):
-            return difference(text, composed) if kind in TSD_KINDS else "the course's lines differ"
+            return difference(text, composed) if kind in TSD_KINDS else "the route's lines differ"
     except Exception as e:                                # noqa: BLE001 - report, don't stop the check
         return f"{type(e).__name__}: {e}"
     return None
@@ -273,7 +273,7 @@ def check_version(text, kind):
 
 def check_all():
     """[(route id, route name, version number, problem)] for every saved route version: its text
-    splits and composes back the same, and so does the course and layer stored for it."""
+    splits and composes back the same, and so does the route and layer stored for it."""
     import db
     bad = []
     for v in db.all("SELECT v.id AS vid, v.number, v.text, v.course_revision_id, r.id, r.name, r.kind "
@@ -282,7 +282,7 @@ def check_all():
         if problem is None and v["course_revision_id"] is not None:
             c, uids, layer = stored(v["vid"])
             if model(compose(c, uids, layer, v["kind"]), v["kind"]) != model(v["text"], v["kind"]):
-                problem = "the stored course and layer compose to something different"
+                problem = "the stored route and layer compose to something different"
         if problem:
             bad.append((v["id"], v["name"], v["number"], problem))
     return bad
@@ -295,20 +295,20 @@ from flask.cli import with_appcontext          # noqa: E402
 @click.command("check-courses")
 @with_appcontext
 def check_courses():
-    """Split every saved route version into course and layer and compose it back, and list any that
+    """Split every saved route version into route and layer and compose it back, and list any that
     don't come back the same (docs/design/courses-and-events.md, phase 2). Changes nothing."""
     import db
     n = db.one("SELECT COUNT(*) AS n FROM route_versions")["n"]
     bad = check_all()
     for rid, name, number, problem in bad:
         click.echo(f"Route {rid} \"{name}\" version {number}: {problem}")
-    click.echo(f"{n - len(bad)} of {n} course versions split and compose back the same.")
+    click.echo(f"{n - len(bad)} of {n} route versions split and compose back the same.")
 
 
 # ---------------------------------------------------------------- line ids across revisions
 
 def _key(c):
-    """What identifies a course line from one revision to the next: its words, not its mileage (a
+    """What identifies a route line from one revision to the next: its words, not its mileage (a
     re-measured mileage is the same line)."""
     return ("note:" if c["note"] else "") + re.sub(r"\s+", " ", c["text"]).strip().lower()
 
@@ -359,7 +359,7 @@ def relabel(uids, layer, mapping):
 
 
 def resplit(text, kind, old_text=None, old_uids=None):
-    """split(), with the course's line ids kept from the previous revision (its course text and ids)."""
+    """split(), with the route's line ids kept from the previous revision (its route text and ids)."""
     c, uids, layer = split(text, kind)
     if old_text is None or not old_uids:
         return c, uids, layer
@@ -370,9 +370,9 @@ def resplit(text, kind, old_text=None, old_uids=None):
 
 # ---------------------------------------------------------------- stored apart (phase 2, step 3)
 #
-# Each route version keeps its course revision (course_revisions: the course text and its line ids)
+# Each route version keeps its route revision (course_revisions: the route text and its line ids)
 # and its layer (route_versions.layer_json). route_versions.text stays the composed text, which
-# everything still reads. A version whose course is unchanged shares the previous revision. Kept in
+# everything still reads. A version whose route is unchanged shares the previous revision. Kept in
 # step by db.insert / db.update on route_versions, and filled in for older versions on start.
 
 def migrate(con):
@@ -400,7 +400,7 @@ def _one(con, sql, *args):
 
 
 def _previous(con, v, route):
-    """The version a version's course carries its line ids from: the route's previous version, or for
+    """The version a version's route carries its line ids from: the route's previous version, or for
     an event's own copy (eventroute.py) its source version, so the copy's lines have the source's ids."""
     prev = _one(con, "SELECT * FROM route_versions WHERE route_id = ? AND number < ? AND course_revision_id "
                      "IS NOT NULL ORDER BY number DESC LIMIT 1", v["route_id"], v["number"])
@@ -411,7 +411,7 @@ def _previous(con, v, route):
 
 
 def store(con, vid, commit=True):
-    """Split a version's text into its course revision and layer, and save them."""
+    """Split a version's text into its route revision and layer, and save them."""
     import json
     v = _one(con, "SELECT * FROM route_versions WHERE id = ?", vid)
     route = _one(con, "SELECT * FROM routes WHERE id = ?", v["route_id"])
@@ -420,7 +420,7 @@ def store(con, vid, commit=True):
     old_text, old_uids = (rev["text"], json.loads(rev["uids_json"])) if rev else (None, None)
     c, uids, layer = resplit(v["text"], route["kind"], old_text, old_uids)
     if rev is not None and rev["text"] == c and old_uids == uids:
-        rid = rev["id"]                                        # the course didn't change
+        rid = rev["id"]                                        # the route didn't change
     else:
         owner = rev["route_id"] if rev is not None and route["event_id"] is not None else route["id"]
         rid = con.execute("INSERT INTO course_revisions (route_id, text, uids_json, created_at) VALUES (?, ?, ?, ?)",
@@ -433,7 +433,7 @@ def store(con, vid, commit=True):
 
 
 def stored(vid):
-    """(course text, uids, layer) as stored for a version."""
+    """(route text, uids, layer) as stored for a version."""
     import json
     import db
     v = db.one("SELECT v.layer_json, c.text, c.uids_json FROM route_versions v "
@@ -441,27 +441,27 @@ def stored(vid):
     return v["text"], json.loads(v["uids_json"]), json.loads(v["layer_json"])
 
 
-# ---------------------------------------------------------------- a public course is locked
+# ---------------------------------------------------------------- a public route is locked
 
 def needs_reason(route, old_text, new_text, note):
-    """A message if a change would alter a **public** course's roads without saying what changed on the
-    road, else None. A public course changes only when the real world does (phase 3); its own layer
+    """A message if a change would alter a **public** route's roads without saying what changed on the
+    road, else None. A public route changes only when the real world does (phase 3); its own layer
     (speeds, stops) can still change freely. The note goes with the version, and events using the
-    course see it when offered the new course."""
+    route see it when offered the new route."""
     import perms
     if route is None or route["event_id"] is not None or not perms.is_public(route) or (note or "").strip():
         return None
     changed = course_change(old_text, new_text, route["kind"])
     if changed is None:
         return None
-    return (f"This course is public, so its roads change only when the real world does. Say what changed on "
+    return (f"This route is public, so its roads change only when the real world does. Say what changed on "
             f"the road (such as \"Hwy 49 roundabout\") in What changed, and save again. Not saved: {changed}.")
 
 
 # ---------------------------------------------------------------- what an event's copy may change
 
 def course_change(old_text, new_text, kind):
-    """None if two route texts have the same course (instructions, mileages, where), else the first
+    """None if two route texts have the same route (instructions, mileages, where), else the first
     difference in words. An event's own copy may change only its layer (docs/design phase 2, step 5)."""
     old = course_lines(split(old_text, kind)[0])
     new = course_lines(split(new_text, kind)[0])

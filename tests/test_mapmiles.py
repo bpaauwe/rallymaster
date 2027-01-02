@@ -1,5 +1,5 @@
 """Map & Measure, phase 1 (tsd_rally/mapmiles; docs/design/map-mileages.md): reading
-instructions, the map file read a cell at a time, following a course on it, and building the file.
+instructions, the map file read a cell at a time, following a route on it, and building the file.
 The reading and grid tests are the prototype's (prototype/route-mileages on prototype/map-mileages)."""
 import pickle
 
@@ -291,7 +291,7 @@ def test_typical_posted_limits_fill_in(tmp_path):
 
 
 def test_the_courses_own_positions_are_kept(grid_file):
-    """A line placed or moved in the preview, then used in the editor, has its position in the course:
+    """A line placed or moved in the preview, then used in the editor, has its position in the route:
     the next run keeps it there (as Move does), and measures the line after it again from it."""
     text = "LEFT out of lot onto A St.\nSTRAIGHT at Bee Rd.\nRIGHT on Carbondale Rd.\nRIGHT on Nowhere Rd."
     plain = drive(grid_file, text)
@@ -323,7 +323,7 @@ def _too_slow():
     raise mapmiles.TooSlow()
 
 
-# ---- reading instructions (Dec 29, 2026: the Pony Express, Presidential Run and Sugar Pine Picnic courses)
+# ---- reading instructions (Dec 29, 2026: the Pony Express, Presidential Run and Sugar Pine Picnic routes)
 
 def read(text):
     from mapmiles import planner as P

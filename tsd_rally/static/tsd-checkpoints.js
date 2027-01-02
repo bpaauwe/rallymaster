@@ -1,6 +1,6 @@
 // The Checkpoints page of a TSD route (tsd_checkpoints.py, tsd_checkpoints.html): a map of every out point
 // and checkpoint (tap one to open it); and, with one open, the radius stepper, the direction (Any, Set:
-// type degrees or drag the arrow on the map photo-spot.js draws, or Use my travel: the phone's GPS course
+// type degrees or drag the arrow on the map photo-spot.js draws, or Use my travel: the phone's GPS route
 // while driving past slowly), and a map to place one that has no position yet. The position, capture and
 // adjusted pin are photo-spot.js's, as on the other stop editors.
 (function () {

@@ -66,7 +66,7 @@ def test_tsd_walk_and_save(app, client):
     r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": [[38.9, -121], [38.95, -121.02]], "from_start": True})
     assert r.status_code == 200 and r.get_json()["next"] == f"/routes/{rid}"
     v = current(app)
-    assert v["note"] == "Measured on a phone: 6 lines"
+    assert v["note"] == "Measured with Drive & Measure: 6 lines"
     lines = [x for x in v["text"].splitlines() if "|" in x]
     assert lines == ["0.000 | Start of odometer check",                              # no position: not collected
                      "1.012 | Mile marker 1 | | | | End of check",
@@ -112,7 +112,7 @@ def test_photo_rally_walks_its_spots(app, client):
     r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": [], "from_start": True})
     assert r.status_code == 200
     v = current(app)
-    assert v["note"] == "Measured on a phone: 2 lines and 3 stops"
+    assert v["note"] == "Measured with Drive & Measure: 2 lines and 3 stops"
     assert "0.000 | Start at the hall\n" in v["text"] and "1.034 | Left onto Oak Rd | OAK\n" in v["text"]
     with app.app_context():
         import db

@@ -100,7 +100,7 @@
 
  <div class="ms-intro" id="ms-intro">
   <div class="ms-qr">{{ qr_svg|safe }}<span>Drive &amp; Measure is for a phone in the car. Scan this to open it there.</span></div>
-  <h1>Measure the course</h1>
+  <h1>Measure the route</h1>
   <p>Tap <b>Here</b> at each instruction to save its mileage{% if route.kind == 'drive' %} and where it is{% endif %}.</p>
   {% set collect = {'tsd': "Checkpoints and out points have their own button, which saves where they are too, replacing any position they had.",
                     'photo': "Photo spots get their own button as you reach them, to save where each one is.",
@@ -110,7 +110,7 @@
   {% if collect[route.kind] %}<p>{{ collect[route.kind] }}</p>{% endif %}
   <p class="small">Nothing counts until your first Here, so you can start at home. Everything stays on this phone until you save. Version {{ version.number }}.</p>
   <label class="ms-from"><span>Start at</span><select id="ms-from" aria-label="The instruction to start measuring at"></select></label>
-  <p class="small" style="margin-top:-6px">Start further on to measure part of the course again. On the road, <b>Pause</b> is for a break and <b>More…</b> has the rest. <a href="{{ url_for('tutorial_guide', guide='measure') }}" style="color:inherit">How it works</a></p>
+  <p class="small" style="margin-top:-6px">Start further on to measure part of the route again. On the road, <b>Pause</b> is for a break and <b>More…</b> has the rest. <a href="{{ url_for('tutorial_guide', guide='measure') }}" style="color:inherit">How it works</a></p>
   <button type="button" class="ms-start" id="ms-start">Start measuring</button>
  </div>
 
@@ -127,7 +127,7 @@
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Measured</b>
   <button type="button" id="ms-close" class="close">Close</button></div>
  <div class="rows"><div id="ms-done"></div>
-  <p style="font-size:13px;color:var(--subtle);margin:12px 0 0">Measurements stay on this phone until you save, even if the page is closed. Saving makes a new version of the course; nothing changes before that.</p></div>
+  <p style="font-size:13px;color:var(--subtle);margin:12px 0 0">Measurements stay on this phone until you save, even if the page is closed. Saving makes a new version of the route; nothing changes before that.</p></div>
  <div class="acts">
   <span id="ms-list-status" style="color:var(--warn);font-size:14px" role="status"></span>
   <button type="button" class="primary" id="ms-save">Save version</button>
@@ -186,7 +186,7 @@
 {% if stops %}<dialog class="ms-list" id="ms-stop-list"><div class="in">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:18px">Stops</b>
   <button type="button" id="ms-stops-close" class="close">Close</button></div>
- <p style="font-size:13px;color:var(--subtle);margin:0 0 6px">Tap Here at any stop as you reach it, even one out of order or not placed on the course.</p>
+ <p style="font-size:13px;color:var(--subtle);margin:0 0 6px">Tap Here at any stop as you reach it, even one out of order or not placed on the route.</p>
  <div class="rows" id="ms-stop-rows"></div>
 </div></dialog>{% endif %}
 {% if route.kind == 'photo' %}<dialog class="ms-cap" id="ms-cap">

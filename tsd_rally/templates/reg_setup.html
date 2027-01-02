@@ -75,7 +75,7 @@
    </div>
    <label class="f" style="max-width:260px"><span>Club members, off the entry ($)</span><input name="price_member_off" inputmode="decimal" value="{{ v('price_member_off', money_field(s.member_off_cents) if s and s.member_off_cents else '') }}"><span class="small muted">Members on the club's list, signed in or registering with a member's email.</span></label>
    <label class="f"><span>Discount codes <span class="muted" style="font-weight:400">(one a line: CODE | $10 or entry | most uses | note)</span></span>
-    <textarea name="codes" rows="3" placeholder="WORKER | entry | 6 | Course workers ride free&#10;NEWBIE10 | $10 | | First rally">{{ form.get('codes', '') if form else codes_text }}</textarea>
+    <textarea name="codes" rows="3" placeholder="WORKER | entry | 6 | Route workers ride free&#10;NEWBIE10 | $10 | | First rally">{{ form.get('codes', '') if form else codes_text }}</textarea>
     {% if code_uses %}<span class="small muted">Used so far: {% for c, n in code_uses.items() %}{{ c }} {{ n }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</label>
    {% set pay_now = (form.get('pay') if form else ('online' if s and s.pay_online else 'checkin')) %}
    <fieldset class="stack" style="gap:6px;border:0;padding:0;margin:0">
@@ -129,7 +129,7 @@
     {% if photo_note %}<p class="notice {{ '' if photo_note[1] else 'warn' }} small" role="{{ 'status' if photo_note[1] else 'alert' }}" style="margin:0">{{ photo_note[0] }}</p>{% endif %}
     {% if photo %}<img src="{{ photo }}" alt="" style="width:100%;max-width:520px;aspect-ratio:8/3;object-fit:cover;border-radius:var(--radius)">{% endif %}
     {% if s %}
-    <span class="small muted">{% if s.photo %}The event's own photo.{% elif photo %}The course's photo, shown until you add one of your own.{% else %}None yet. A wide landscape photo looks best (1600 by 600 or more).{% endif %}</span>
+    <span class="small muted">{% if s.photo %}The event's own photo.{% elif photo %}The route's photo, shown until you add one of your own.{% else %}None yet. A wide landscape photo looks best (1600 by 600 or more).{% endif %}</span>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
      <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" form="photo-form">
      <label class="row small" style="gap:6px"><input type="checkbox" name="rights" value="1" form="photo-form"> I took it or have permission to use it</label>

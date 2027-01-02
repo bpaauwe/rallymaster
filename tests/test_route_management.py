@@ -138,7 +138,7 @@ def test_visibility_and_search(app, client):
     # the route type filter, sent with the rest of the filter form, stays on the library
     form = "q=&sort=&area=&min_mi=&max_mi=&tag="
     r = cy.get("/?" + form + "&type=drive")
-    assert r.status_code == 200 and b"Course library" in r.data and b"Public Loop" not in r.data
+    assert r.status_code == 200 and b"Route library" in r.data and b"Public Loop" not in r.data
     r = cy.get("/?" + form + "&type=tsd")
     assert r.status_code == 200 and b"Public Loop" in r.data
     assert cy.get("/?type=drive").status_code == 200
@@ -278,12 +278,12 @@ def test_club_roles_and_club_routes(app, client, make_club):
     sue = client().signup("Sue", "sue@example.com")
     sue.post(f"/clubs/{slug}/join")
     sue_id = row(app, "SELECT id FROM users WHERE name = 'Sue'")["id"]
-    # "My club" is no longer offered (phase 3: club sharing is on events): a club-owned course is private
+    # "My club" is no longer offered (phase 3: club sharing is on events): a club-owned route is private
     rid = make_route(bob, "Club Night", SIMPLE, visibility="club", owner_club_id="1")
     assert row(app, "SELECT visibility FROM routes WHERE id = ?", rid)["visibility"] == "private"
     assert sue.post(f"/clubs/{slug}/members", {"user_id": sue_id, "action": "approve"}).status_code == 403
     bob.post(f"/clubs/{slug}/members", {"user_id": sue_id, "action": "approve"})
-    assert sue.get(f"/routes/{rid}").status_code == 404                       # a member doesn't see a private course
+    assert sue.get(f"/routes/{rid}").status_code == 404                       # a member doesn't see a private route
     assert b"Club Night" not in client().get("/").data
     bob.post(f"/clubs/{slug}/members", {"user_id": sue_id, "action": "role", "role": "organizer"})
     assert sue.get(f"/routes/{rid}/edit").status_code == 200                  # organizer: edits club routes

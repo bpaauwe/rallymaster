@@ -2,7 +2,7 @@
 
 The prototype kept the whole map in memory: 1.15 GB for Northern California, too much for the host. Here
 the map is an SQLite file (built once on a computer, uploaded to the server: build.py), and a run reads
-the grid cells it drives through, a few MB for a course. The small parts (road names, the roads' tags,
+the grid cells it drives through, a few MB for a route. The small parts (road names, the roads' tags,
 named places) are read once per process and shared.
 
 Both kinds of map give the planner the same things:
@@ -188,7 +188,7 @@ class _Shared:
 
 # The most road points a run keeps at once (about 0.8 KB each: 160,000 is about 130 MB). Past it, the cells
 # read longest ago are dropped as new ones are read, and read again if they're needed again, so a run's
-# memory stays the same however long or dense the course (Dec 29: 512 MB hosts). Lower means less memory
+# memory stays the same however long or dense the route (Dec 29: 512 MB hosts). Lower means less memory
 # but more reading again (CPU and disk: Dec 30, at 100,000 Presidential Run read 1,793 cells for 680; at
 # 160,000, 796). RALLY_MAP_MAX_NODES.
 MAX_NODES = int(os.environ.get("RALLY_MAP_MAX_NODES") or 160000)

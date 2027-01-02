@@ -24,8 +24,8 @@ It doesn't create a route for you. It takes a route you already have and keeps t
 - **Group drives**: a second event type for untimed drives, with a Before box, a numbered route (mileage optional) and an After box, as a driver sheet or measure sheet
 - In-app help and tutorials (`/tutorial`): TSD rally, group drive, photo rally, Q&A rally, poker run, course marker rally, clue trail and events
 - **Route library and accounts**: sign up, save routes to a searchable library with versions, share them publicly or with your club, and copy other clubs' public routes (with the original author credited)
-- **Clubs and events**: club members and roles, and events that run one version of a course with their own title, date, logo, organizers and print list (cover page, general instructions, route sheets), printed one by one or as one PDF
-- **Courses and events** (`docs/design/courses-and-events.md`): **Run this course** (as published, or just the roads as any type), events on the teams' phones or **on paper** (every member's own events on Free), **Run this event again** (for its organizers, and for others when they allow it), and **derived courses** listed as variations of their original
+- **Clubs and events**: club members and roles, and events that run one version of a route with their own title, date, logo, organizers and print list (cover page, general instructions, route sheets), printed one by one or as one PDF
+- **Routes and events** (`docs/design/courses-and-events.md`): **Run this route** (as published, or just the roads as any type), events on the teams' phones or **on paper** (every member's own events on Free), **Run this event again** (for its organizers, and for others when they allow it), and **derived routes** listed as variations of their original
 
 ## Quick start
 
@@ -87,9 +87,9 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 | `kinds.py` | Route types and their line layouts (TSD rally, group drive, and the live event types still being built) |
 | `convert.py` | Copy as another route type: rewrites the route text and lists what changed |
 | `clubs.py` | Clubs, members and roles, general instruction versions |
-| `events.py` | The dashboard, events and event printing; Run this course, events on paper, Run this event again |
+| `events.py` | The dashboard, events and event printing; Run this route, events on paper, Run this event again |
 | `mapmiles/` | Map & Measure: reading driving instructions, following them on a road map read a cell at a time, and building the map file (`flask --app app road-map`; setting `RALLY_ROAD_MAP`) |
-| `eventroute.py`, `course.py`, `audience.py` | Courses and events: an event's own copy of its course (and Just the roads, Change the roads); the course split from what an event lays on it; who can see an event |
+| `eventroute.py`, `course.py`, `audience.py` | Routes and events: an event's own copy of its route (and Just the roads, Change the roads); the route split from what an event lays on it; who can see an event |
 | `admin.py` | Site administration: accounts, clubs and routes (site admins only) |
 | `bulk.py` | Bulk actions on routes: owning club, visibility, route type, delete, owner |
 | `live.py` | Live events: live settings, teams, team cards, join links (each team's in its details, and all of them as a CSV for writing NFC tags), and phones joining or signing a team up |
@@ -134,7 +134,7 @@ The mileage is optional (`| Stay in the right lane`), `NOTE | text` adds an unnu
 1. **Route:** New route, choose **Photo rally**, and write the route as for a group drive. Add a `[STOPS]` section with one line per photo spot, ending with a short name for the team's list and an optional description shown under the photo: `P1 | photo | | | Red barn | A red barn with a quilt block on the end wall`. When you save, the stops are kept apart from the route text (a `[STOPS]` section typed in later is merged in by key), and route files you download write them back in.
 2. **Photo spots:** on the route page, **Photo spots**. Add, name, describe, move and delete spots there, or open each spot on your phone at the place itself: take its photo and capture its position (about 30 seconds of GPS). Changes are drafts until you press **Save version**, so a session in the field makes one new version. A position typed on the stop's line (`P1 | photo | 38.7421,-120.7987`) is used until one is captured.
 3. **Draft:** create an event from the route. Set its details (including feet or meters), the scoring rules and the print list. Only the event's organizers see a draft.
-4. **Open:** press **Open the event**. Add teams and print their cards, or turn on self sign-up. Phones that join see only the event's name and date. Switch on **Pre-run** for a team that should prove the course: it sees the route and photo spots and can mark them, shown as Test. Helpers now see the event's name, date and teams. While the event is open or active, its route is hidden from everyone but its editors and the event's organizers.
+4. **Open:** press **Open the event**. Add teams and print their cards, or turn on self sign-up. Phones that join see only the event's name and date. Switch on **Pre-run** for a team that should prove the route: it sees the route and photo spots and can mark them, shown as Test. Helpers now see the event's name, date and teams. While the event is open or active, its route is hidden from everyone but its editors and the event's organizers.
 5. **Active:** on the day, press **Make active…** (it offers to delete the test teams and their marks). Every team sees the route and photo spots; details, route and print list lock. Use the **Live phase** switch: **Viewing**, then **Running** while teams mark, then **Scoring**. Watch the **Live board**: counts, a map of the spots and where each team last marked, and the check-ins as they arrive. Helpers can use it and **Check in by hand** for a team whose phone failed; organizers can also rename, merge or remove self sign-ups there. A live event's number of cars follows its teams.
 6. **Closed:** the **Results** page ranks the teams and checks each pin against where teams marked it; correct a pin if most teams sit off to one side. Press **Close the event** to publish the results to teams. **Reopen for scoring** goes back to fix a result, and **Run this event again** starts next year's as a new draft.
 
@@ -223,7 +223,7 @@ Set `RALLY_ADMIN_EMAIL` (and, for the first start, `RALLY_ADMIN_PASSWORD`, at le
 | Site admin | Create clubs, make club admins and organizers, add, disable or delete any account (**Site admin** in the menu) |
 | Club admin | Add people to the club (a new account is emailed a link to choose its password) as members or organizers, make members organizers, approve join requests |
 | Club organizer | Create the club's events and edit the club's routes |
-| Any account | Create courses, ask to join a club, and run events of their own (on paper on Free; on the teams' phones too with Premium) |
+| Any account | Create routes, ask to join a club, and run events of their own (on paper on Free; on the teams' phones too with Premium) |
 
 The master can't be demoted, disabled or deleted, and only the master can disable or delete another site admin. Deleting an account moves its routes to you or to the club's admin, or (for spam) deletes them; routes an event uses are always kept.
 

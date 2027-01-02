@@ -27,7 +27,7 @@ def published(app, client):
     bob.post(f"/routes/{rid}/photo-spots/save", {"action": "save"})
     ann = client().signup("Ann", "ann@example.com")
     premium(app, "ann@example.com")
-    assert f"/routes/{rid}/run" in ann.get(f"/routes/{rid}").get_data(as_text=True)    # Run this course
+    assert f"/routes/{rid}/run" in ann.get(f"/routes/{rid}").get_data(as_text=True)    # Run this route
     assert "Foothills Photo Rally" in ann.get(f"/events/new?route={rid}").get_data(as_text=True)
     r = ann.post("/events/new", {"club_id": "personal", "route_id": rid, "title": "Ann's Photo Day",
                                  "event_date": "2030-12-06"})
@@ -60,14 +60,14 @@ def test_making_the_event_its_own_copy(app, client, published):
     # Ann edits the copy, not Bob's route
     assert ann.get(f"/routes/{er['id']}/edit").status_code == 200
     assert ann.get(f"/routes/{rid}/edit").status_code in (302, 403, 404)
-    # the copy's instructions are the source's course: changing them is refused, with the way to go
+    # the copy's instructions are the source's route: changing them is refused, with the way to go
     r = ann.post(f"/routes/{er['id']}/save", {"title": "Foothills Photo Rally", "data": BODY.replace("Main St", "Elm St"),
                                               "action": "new_version", "visibility": "public"})
     assert r.status_code == 400 and "only what the event lays on them can change here" in r.get_data(as_text=True)
     assert "Elm St" not in row(app, "SELECT text FROM route_versions WHERE id = (SELECT current_version_id FROM routes "
                                     "WHERE id = ?)", er["id"])["text"]
     r = ann.get(f"/routes/{er['id']}/measure")
-    assert r.status_code == 302                                          # measuring is the source's course
+    assert r.status_code == 302                                          # measuring is the source's route
     assert row(app, "SELECT visibility FROM routes WHERE id = ?", er["id"])["visibility"] == "private"  # never published
     page = ann.get(f"/events/{eid}").get_data(as_text=True)
     assert "its own copy" in page and f"/routes/{er['id']}/edit" in page
@@ -97,13 +97,13 @@ def test_the_source_s_newer_version(app, client, published):
                                      "action": "new_version", "note": "Road name", "visibility": "public"})
     n = row(app, "SELECT number FROM route_versions WHERE id = (SELECT current_version_id FROM routes WHERE id = ?)", rid)["number"]
     page = ann.get(f"/events/{eid}").get_data(as_text=True)
-    assert f"has changed its course (version {n})" in page and "Use the new course" in page
+    assert f"has changed its route (version {n})" in page and "Use the new route" in page
     ann.post(f"/events/{eid}/route/source-update")
     now = event_route(app, eid)
     assert now["id"] == copy["id"] and "Carson Road" in row(app, "SELECT text FROM route_versions WHERE id = ?", now["vid"])["text"]
     spot = row(app, "SELECT lat, lon FROM route_stops WHERE route_version_id = ? AND stop_key = 'P2'", now["vid"])
     assert (spot["lat"], spot["lon"]) == (38.70, -120.70)                # the event's own position kept
-    assert "has changed its course" not in ann.get(f"/events/{eid}").get_data(as_text=True)
+    assert "has changed its route" not in ann.get(f"/events/{eid}").get_data(as_text=True)
 
 
 def test_a_private_route_is_used_directly(app, client, make_club):
@@ -141,7 +141,7 @@ def test_copying_changing_and_deleting_events(app, client, published):
 
 
 def test_an_event_copy_shares_the_source_course(app, client, published):
-    """The copy's lines have the source's ids: the event's layer can lie on the source's course."""
+    """The copy's lines have the source's ids: the event's layer can lie on the source's route."""
     bob, ann, rid, eid = published
     src = row(app, "SELECT v.* FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", rid)
     ann.post(f"/events/{eid}/route/own-copy")
@@ -191,4 +191,4 @@ def test_a_change_to_the_source_s_own_layer_is_not_offered(app, client):
     ann.post(f"/events/{eid}/route/own-copy")
     bob.post(f"/routes/{rid}/save", {"title": "Sample TSD", "data": text.replace("| 35", "| 40"),
                                      "action": "new_version", "visibility": "public"})
-    assert "has changed its course" not in ann.get(f"/events/{eid}").get_data(as_text=True)
+    assert "has changed its route" not in ann.get(f"/events/{eid}").get_data(as_text=True)

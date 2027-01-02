@@ -1016,7 +1016,7 @@ class Plan:
 
 
 class TooSlow(Exception):
-    """The course took longer than the time allowed (plan's deadline)."""
+    """The route took longer than the time allowed (plan's deadline)."""
 
 
 def plan(planner: Planner, lines: list[Line], start=None, deadline=None) -> Plan:

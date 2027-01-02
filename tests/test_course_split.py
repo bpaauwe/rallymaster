@@ -1,4 +1,4 @@
-"""Splitting route text into a course and an event layer, and composing it back (course.py)."""
+"""Splitting route text into a route and an event layer, and composing it back (course.py)."""
 import dataclasses
 import re
 
@@ -33,7 +33,7 @@ def test_the_course_of_a_tsd_rally():
     course_text, uids, layer = course.split(examples.EXAMPLES["sample"]["text"], "tsd")
     lines = course.course_lines(course_text)
     texts = [c["text"] for c in lines]
-    # instructions and out points are the course; checkpoints, notes and sections are the layer
+    # instructions and out points are the route; checkpoints, notes and sections are the layer
     assert "Left at Y" in texts and "Out point: Joe's Diner parking lot" in texts
     assert not any("Checkpoint" in t for t in texts) and not any("farm equipment" in t for t in texts)
     assert [c["section"] for c in lines[:4]] == ["odo"] * 4 and lines[4]["section"] == "route"
@@ -46,7 +46,7 @@ def test_the_course_of_a_tsd_rally():
 
 
 def test_a_course_change_carries_through():
-    """A new mileage in the course changes the composed route; the layer stays as it was."""
+    """A new mileage in the route changes the composed route; the layer stays as it was."""
     text = examples.EXAMPLES["sample"]["text"]
     course_text, uids, layer = course.split(text, "tsd")
     fixed = course_text.replace("7.80 | Left at Y", "7.85 | Left at Y")
@@ -79,7 +79,7 @@ def test_check_courses_command(app, client):
     with app.app_context():
         assert course.check_all() == []
     out = app.test_cli_runner().invoke(args=["check-courses"]).output
-    assert f"{len(examples.EXAMPLES)} of {len(examples.EXAMPLES)} course versions split and compose back the same." in out
+    assert f"{len(examples.EXAMPLES)} of {len(examples.EXAMPLES)} route versions split and compose back the same." in out
 
 
 def test_a_line_with_a_mistake_still_round_trips():
@@ -134,8 +134,8 @@ def test_moved_lines_and_repeated_words():
 
 
 def test_versions_keep_their_course_and_layer(app, client):
-    """Each saved version stores its course revision and layer; a version that changes only the layer
-    shares the course revision; a re-measured line keeps its id."""
+    """Each saved version stores its route revision and layer; a version that changes only the layer
+    shares the route revision; a re-measured line keeps its id."""
     import json
     from test_route_management import make_route, row
     bob = client().signup("Bob", "bob@example.com")
@@ -164,7 +164,7 @@ def test_versions_keep_their_course_and_layer(app, client):
 
 
 def test_backfill_on_start(app):
-    """Versions saved before this change get their course and layer when the app starts."""
+    """Versions saved before this change get their route and layer when the app starts."""
     import db
     with app.app_context():
         db.run("INSERT INTO users (email, name, password_hash, created_at) VALUES ('x@example.com', 'X', 'x', ?)", db.now())
@@ -258,6 +258,6 @@ def test_the_table_in_an_event_copy(app, client):
     ann.post(f"/routes/{cid}/table", {"rows": json.dumps(rows)})
     t = row(app, "SELECT v.text FROM routes r JOIN route_versions v ON v.id = r.current_version_id WHERE r.id = ?", cid)["text"]
     assert "Left at Y | 28" in t and "7.90 | Checkpoint 9 | | | | CP 9" in t
-    rows[i]["mileage"] = "7.70"                                                # the course: refused
+    rows[i]["mileage"] = "7.70"                                                # the route: refused
     r = ann.post(f"/routes/{cid}/table", {"rows": json.dumps(rows)}, follow_redirects=True)
     assert "Not saved" in r.get_data(as_text=True)

@@ -1,6 +1,6 @@
 // The marker form (markers.py, markers.html): the kind's points (+5, -3, 0) and the trap field, the
 // points and radius steppers, and the direction: Any, Set (type degrees, or drag the arrow on the map
-// that photo-spot.js draws), or Use my travel (the phone's GPS course while driving past slowly).
+// that photo-spot.js draws), or Use my travel (the phone's GPS route while driving past slowly).
 (function () {
   'use strict';
   const form = document.getElementById('marker-form');

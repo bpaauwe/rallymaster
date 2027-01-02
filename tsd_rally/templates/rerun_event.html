@@ -3,12 +3,12 @@
 {% block main %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('events.event', eid=e.id) }}">{{ e.title }}</a> / Run this event again</nav>
 <h1 style="margin:10px 0 6px">Run this event again</h1>
-<p class="muted" style="margin:0 0 18px;max-width:760px">A new event of your own from <b>{{ e.title }}</b>{% if club and not club.personal_user_id %} ({{ club.name }}){% endif %}: its course, its {{ kind_label if kind_label[:2] == 'TS' else kind_label|lower }}{% if route.kind != 'drive' %} with {{ 'its speeds and checkpoints' if route.kind == 'tsd' else 'its stops, positions and answer keys' }}{% endif %}, and its settings, in a copy that's yours to change. Its date, times, cover page, general instructions, logo, teams and results stay with it.</p>
+<p class="muted" style="margin:0 0 18px;max-width:760px">A new event of your own from <b>{{ e.title }}</b>{% if club and not club.personal_user_id %} ({{ club.name }}){% endif %}: its route, its {{ kind_label if kind_label[:2] == 'TS' else kind_label|lower }}{% if route.kind != 'drive' %} with {{ 'its speeds and checkpoints' if route.kind == 'tsd' else 'its stops, positions and answer keys' }}{% endif %}, and its settings, in a copy that's yours to change. Its date, times, cover page, general instructions, logo, teams and results stay with it.</p>
 {% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
 <form method="post" action="{{ url_for('events.rerun', eid=e.id) }}" class="card stack" id="rr-form" style="gap:16px;max-width:760px">
  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <div class="grid3">
-  <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the course name"></label>
+  <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the route name"></label>
   <label class="f"><span>Run it for</span><select name="club_id" id="rr-club" data-paper="{{ paper_clubs|join(' ') }}">{% for value, label in org_clubs %}<option value="{{ value }}"{% if value == (f.club_id or '')|string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   <label class="f"><span>Date</span><input type="date" name="event_date" value="{{ f.event_date or '' }}"></label>
   {% if route.kind == 'tsd' %}<label class="f"><span>Car zero time</span><input type="time" step="1" name="start_time" value="{{ f.start_time or '09:00:00' }}"></label>{% endif %}

@@ -400,12 +400,12 @@ def main():
     print("Open")
     bob.post(ev("/stage"), {"action": "forward"})
     bob.post(ev("/live"), {"self_signup": "until_live", "live_from": "09:30", "live_until": "14:00"})
-    for name, car, extra in (("Course Crew", "1", {"prerun": "1"}), ("Gravel Travelers", "12", {"driver": "Dana", "navigator": "Sam"}),
+    for name, car, extra in (("Route Crew", "1", {"prerun": "1"}), ("Gravel Travelers", "12", {"driver": "Dana", "navigator": "Sam"}),
                              ("Rally Rookies", "21", {}), ("Dust Devils", "5", {}), ("Map Readers", "7", {})):
         bob.post(ev("/teams"), dict(action="add", name=name, car_no=car, **extra))
-    phones = {n: join(app, code_of(app, n)) for n in ("Course Crew", "Gravel Travelers", "Rally Rookies", "Dust Devils", "Map Readers")}
-    mark(phones["Course Crew"], "Red barn", 38.93131, -121.05866)
-    mark(phones["Course Crew"], "Water tower", 38.94055, -121.03530)
+    phones = {n: join(app, code_of(app, n)) for n in ("Route Crew", "Gravel Travelers", "Rally Rookies", "Dust Devils", "Map Readers")}
+    mark(phones["Route Crew"], "Red barn", 38.93131, -121.05866)
+    mark(phones["Route Crew"], "Water tower", 38.94055, -121.03530)
     with app.app_context():
         code = db.one("SELECT join_code FROM events WHERE id = ?", eid)["join_code"]
     newcomer = Client(app)
@@ -528,19 +528,19 @@ def qa_rally(app, bob, cam):
               width=900, height=560, full=False,
               before=lambda pg: pg.add_style_tag(content=".noprint{display:none!important}"))
     bob.post(ev("/stage"), {"action": "forward"})
-    teams = (("Course Crew", "1", {"prerun": "1"}), ("Gravel Travelers", "12", {"driver": "Dana", "navigator": "Sam"}),
+    teams = (("Route Crew", "1", {"prerun": "1"}), ("Gravel Travelers", "12", {"driver": "Dana", "navigator": "Sam"}),
              ("Rally Rookies", "21", {}), ("Dust Devils", "5", {}), ("Map Readers", "7", {}))
     for name, car, extra in teams:
         bob.post(ev("/teams"), dict(action="add", name=name, car_no=car, **extra))
     with app.app_context():
         codes = {r["name"]: r["join_code"] for r in db.all("SELECT name, join_code FROM teams WHERE event_id = ?", eid)}
     phones = {name: join(app, codes[name]) for name, _, _ in teams}
-    crew = phones["Course Crew"]
+    crew = phones["Route Crew"]
     answer(crew, 1, "red")
     answer(crew, 2, "1887")
     answer(crew, 3, "Blue")
     with app.app_context():
-        crew_id = db.one("SELECT id FROM teams WHERE name = 'Course Crew' AND event_id = ?", eid)["id"]
+        crew_id = db.one("SELECT id FROM teams WHERE name = 'Route Crew' AND event_id = ?", eid)["id"]
     cam.shoot(bob, ev(), [T / "qa-team-edit.png"], full=False,
               before=lambda pg: pg.click(f'[data-open-dialog="team-edit-{crew_id}"]'))
 
@@ -1020,9 +1020,9 @@ def tsd_live(app, bob, cam):
     cam.shoot(phones["Sidewinders"], "/team/", [T / "tsdlive-phone-waiting.png"], width=390, height=844, full=False)
 
     # a pre-run team's test run, at 13:40 instead of its time on the day: Start when ready, then its out time
-    bob.post(ev("/teams"), {"action": "add", "name": "Course Crew", "car_no": "99", "prerun": "1", "class_id": str(cls["Novice"])})
+    bob.post(ev("/teams"), {"action": "add", "name": "Route Crew", "car_no": "99", "prerun": "1", "class_id": str(cls["Novice"])})
     with app.app_context():
-        crew = db.one("SELECT * FROM teams WHERE event_id = ? AND name = 'Course Crew'", eid)
+        crew = db.one("SELECT * FROM teams WHERE event_id = ? AND name = 'Route Crew'", eid)
     crew_phone = join(app, crew["join_code"])
     segs0, _ = tsd_timing.timed_route(TSDLIVE, 9 * 3600 + 30 * 60)
     out1 = next(r for sg in segs0 for r in sg.rows if r.is_out).where
@@ -1574,12 +1574,12 @@ def getting_started(app, bob, cam):
 
 
 def events_reuse(app, bob, cam, rid, eid):
-    """The Events tutorial's Run this course (a public photo rally, As published or Just the roads) and Run
+    """The Events tutorial's Run this route (a public photo rally, As published or Just the roads) and Run
     this event again (the photo event, closed, public, and open to others' reruns), as another member sees
     them. Runs last: it makes the photo rally and its event public."""
     import db
     T = TUTORIAL
-    print("Running courses and events again")
+    print("Running routes and events again")
     with app.app_context():
         db.run("UPDATE routes SET visibility = 'public' WHERE id = ?", rid)
         db.run("UPDATE events SET status = 'closed', visibility = 'public', allow_rerun = 1 WHERE id = ?", eid)
@@ -1602,7 +1602,7 @@ LATROBE = """[ROUTE]
 
 
 def map_mileages(app, bob, cam, road_map):
-    """Your courses' Map & Measure: a group drive on real roads (Bob's Latrobe sample) followed on
+    """Your routes' Map & Measure: a group drive on real roads (Bob's Latrobe sample) followed on
     the road map. Needs the map file (--road-map); skipped without it."""
     import db
     if not road_map or not os.path.exists(road_map):
@@ -1728,7 +1728,7 @@ def registration(app, bob, cam):
                  "Vegetarian pasta | $16 | 20\nKids' grilled cheese | $8 | | under 18",
         "questions": "Is this your first rally? | choice | Yes, first one / A few / Lots | required\n"
                      "T-shirt size | choice | S / M / L / XL",
-        "codes": "WORKER | entry | 6 | Course workers ride free"})
+        "codes": "WORKER | entry | 6 | Route workers ride free"})
     bob.post(f"/events/{eid}/registration/photo", {"photo": (io.BytesIO(_landscape()), "oldmill.jpg"), "rights": "1"})
     with app.app_context():
         slug = db.one("SELECT slug FROM event_registration WHERE event_id = ?", eid)["slug"]

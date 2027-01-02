@@ -381,7 +381,7 @@ emailed a copy with the agreement attached; club admins and site admins can down
   photo, date, club and where registration stands; search by event, club or town, and by route type. A
   club's page lists its own under **Coming up**, for visitors too.
 - The public page follows the mock-up more closely: the event's photo (uploaded in the settings, under The
-  public page; otherwise the course's photo when the course is public; organizers see a placeholder),
+  public page; otherwise the route's photo when the route is public; organizers see a placeholder),
   About with headings (`## `), lists, bold and italic, Map and directions, the driving time, and
   **Organizers** with **contact the organizers**: a form that emails them with Reply-To the sender, without
   showing their addresses (rate-limited, with a hidden field for scripts).

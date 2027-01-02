@@ -667,7 +667,7 @@ def insert(table, **values):
     cols = ", ".join(values)
     marks = ", ".join("?" for _ in values)
     new = run(f"INSERT INTO {table} ({cols}) VALUES ({marks})", *values.values())
-    if table == "route_versions":                 # keep its course and layer (course.py) in step
+    if table == "route_versions":                 # keep its route and layer (course.py) in step
         import course
         course.store(get(), new)
     return new

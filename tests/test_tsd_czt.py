@@ -106,7 +106,7 @@ def test_a_pre_run_teams_test_run(app, client, make_club):
     out time and due time for it moves with it; Start again clears the run. Real teams don't get it."""
     bob, rid, eid = event(app, client, make_club, CZT_ROUTE)
     set_stage(bob, eid, "open")
-    bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Course Crew", "car_no": "99", "prerun": "1"})
+    bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Route Crew", "car_no": "99", "prerun": "1"})
     bob.post(f"/events/{eid}/teams", {"action": "add", "name": "Map Readers", "car_no": "7"})
     crew_id = row(app, "SELECT id FROM teams WHERE car_no = 99")["id"]
     phones = {}

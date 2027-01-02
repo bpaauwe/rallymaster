@@ -83,7 +83,7 @@ def test_the_routes_line(app, client):
         kept = dp.save_track(rid, 1, pts, 1)
         assert 35 <= len(kept) <= 40 and kept[-1] == [round(pts[-1][0], 6), -121.0]
         assert dp.track_of(rid) == kept
-    assert "The blue line is the course" in bob.get(f"/routes/{rid}/positions").data.decode()
+    assert "The blue line is the route" in bob.get(f"/routes/{rid}/positions").data.decode()
 
 
 # ---------------------------------------------------------------- step 3: Drive & Measure
@@ -130,7 +130,7 @@ def test_measuring_drive_saves_mileages_positions_and_line(app, client):
     r = post_measure(bob, rid, {"version": vid, "taps": taps, "track": track})
     assert r.status_code == 200 and r.get_json()["ok"] is True
     v = row(app, "SELECT * FROM route_versions WHERE id = (SELECT current_version_id FROM routes)")
-    assert v["number"] == 2 and v["note"] == "Measured on a phone: 5 lines"
+    assert v["number"] == 2 and v["note"] == "Measured with Drive & Measure: 5 lines"
     lines = [x for x in v["text"].splitlines() if "|" in x]
     assert lines == ["0.000 | Start at the Grange hall |  | 38.930000,-121.050000",
                      "@0.452 | Right onto Main St |  | 38.935000,-121.050000",

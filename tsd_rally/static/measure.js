@@ -24,7 +24,7 @@
 //   Set the starting mileage   before the meter is set (at the start, or after Go to): what the next
 //                Here sets it to, in place of a typed mileage that's wrong
 //   Reset to 0   the meter starts again from 0.000: the instructions after it get mileages from here (on
-//                a group drive or live-event course, a new [ROUTE] section starts there)
+//                a group drive or live-event route, a new [ROUTE] section starts there)
 // Each of these is an entry in st.log, with the cursor as it was before it (snap), so Undo takes back the
 // last one, whatever it was. Everything is kept in localStorage (photos in IndexedDB), per route and
 // version, until Save version, so it needs no signal on the road and survives the page being closed.
@@ -41,11 +41,11 @@
   const STOP_NAME = { photo: 'photo spot', card: 'card stop', question: 'question', marker: 'marker' }[STOP_KIND] || '';
   const KEY = 'measure4:' + root.dataset.route + ':' + root.dataset.version;
   const M_PER_MI = 1609.344;
-  const DIR_SPEED = 3.1;                 // m/s (7 mph): below it, the phone's own course isn't trusted
+  const DIR_SPEED = 3.1;                 // m/s (7 mph): below it, the phone's own route isn't trusted
   const RESUME_FAR_M = 150;              // Resume farther than this from where it paused asks first
   const $ = id => document.getElementById(id);
   const firstLineKey = (base.find(x => x.type === 'line') || {}).key || null;
-  // The course's start, at 0.000: its first line with a mileage (not a time check, which is a position
+  // The route's start, at 0.000: its first line with a mileage (not a time check, which is a position
   // only, or a note before it)
   const zeroKey = (base.find(x => x.type === 'line' && !x.nomile && !x.note) || {}).key || null;
 
@@ -69,7 +69,7 @@
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.meter && s.cur ? s : null; } catch (e) { return null; } }
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* full: keep going in memory */ } }
 
-  // ---------- the walk as it is now: the course's, with lines added on the road ----------
+  // ---------- the walk as it is now: the route's, with lines added on the road ----------
   function walkNow() {
     const w = base.slice();
     st.log.forEach(e => {
@@ -117,7 +117,7 @@
   const counting = () => !st.cur.anchor;                // the meter is set: a line has been taken since the start or a Go to
   const isLine = x => x && x.type === 'line';
   const mileageOf = r => { const v = parseFloat(String(r && r.mileage || '').replace(/^@/, '')); return isFinite(v) ? v : null; };
-  // A line's mileage as known now: measured on this drive, else typed (0.000 at the course's start or a restart)
+  // A line's mileage as known now: measured on this drive, else typed (0.000 at the route's start or a restart)
   function knownMileage(x) {
     const t = lastTapOf(x.key);
     if (t && t.mileage != null) return t.mileage;
@@ -128,7 +128,7 @@
   const startsAt = x => (st.cur.startAt != null ? st.cur.startAt : (knownMileage(x) || 0));
   const here_ = () => fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6);
 
-  // The direction of travel, degrees from north: the phone's course when moving, else the last 30 m driven
+  // The direction of travel, degrees from north: the phone's route when moving, else the last 30 m driven
   function bearing(a, b) {
     const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r);
     const x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
@@ -157,7 +157,7 @@
     if (cap && Date.now() - cap.start <= CAP_MS && c.accuracy <= 50) cap.fixes.push({ lat: c.latitude, lon: c.longitude, acc: c.accuracy });
     const added = TM.step(st.meter, f);
     moving = added > 0 || (typeof c.speed === 'number' && c.speed >= TM.WALK);
-    if (added > 0 && counting() && !st.pause) {        // the course's line: from the start, not from home or a break
+    if (added > 0 && counting() && !st.pause) {        // the route's line: from the start, not from home or a break
       const last = st.track[st.track.length - 1], pt = [+f.lat.toFixed(6), +f.lon.toFixed(6)];
       if (!last || TM.dist(last, pt) >= 5) st.track.push(pt);
     }
@@ -362,8 +362,8 @@
     [...box.children].forEach((d, i) => {
       const s = allStops[i], g = got[s.key];
       d.querySelector('small').textContent = g ? '\u2713 captured' + (g.mileage != null ? ' at ' + g.mileage.toFixed(3) : '')
-        : s.trap ? 'On a trap (' + s.key.replace(/^S:/, '') + '): off the course' : s.walk ? 'On the course' + (s.at != null ? ' at ' + s.at.toFixed(2) : '')
-        : 'Not placed on the course';
+        : s.trap ? 'On a trap (' + s.key.replace(/^S:/, '') + '): off the route' : s.walk ? 'On the route' + (s.at != null ? ' at ' + s.at.toFixed(2) : '')
+        : 'Not placed on the route';
       d.querySelector('button').disabled = !fix;
     });
   }
@@ -539,7 +539,7 @@
     if (!counting()) return;
     const tsdNote = TSD ? "\n\nIn a TSD rally the mileage starts again at an out point: anywhere else, the perfect times after it will be off." : '';
     if (!confirm('Reset the trip meter to 0.000 here? The instructions after this get mileages from here' +
-                 (TSD ? '.' : ', and a new section of the course starts.') + tsdNote)) return;
+                 (TSD ? '.' : ', and a new section of the route starts.') + tsdNote)) return;
     push({ type: 'reset' });
     st.cur.offset = drv();
     st.cur.restarted = true;
@@ -767,7 +767,7 @@
   // Here reacts as the finger touches it, so a tap in a moving car isn't lost to a slip of the finger
   $('ms-here').addEventListener('pointerdown', e => { e.preventDefault(); here(e); });
   $('ms-here').addEventListener('click', e => { if (e.detail === 0) here(e); });      // the keyboard
-  // Start at: any instruction with a mileage, to measure a part of the course or measure one again
+  // Start at: any instruction with a mileage, to measure a part of the route or measure one again
   const pick = $('ms-from');
   base.forEach((r, i) => {
     if (!isLine(r) || r.note || (r.key !== firstLineKey && !r.restart && mileageOf(r) === null)) return;

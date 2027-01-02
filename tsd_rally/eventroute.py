@@ -11,7 +11,7 @@ copy): the version, with its stops and positions, is copied into a route that be
 - is seen and edited by the event's organizers (and its club's admins), never shared or published;
 - remembers its source (copied_from_id) and the source version it was made from (source_version_id),
   so the event page can offer the source's newer versions (Use version N: the copy takes the newer
-  course, keeping its own layer and stops: take_source_update);
+  route, keeping its own layer and stops: take_source_update);
 - is deleted with its event, and dropped when the event switches to another route.
 """
 from flask import g
@@ -91,7 +91,7 @@ def make_copy(e, user, version_id=None, source_id=None, source_version_id=None):
 
 
 def tsd_roads(course_text):
-    """TSD rally text for a course's roads alone: its instructions, mileages and positions, in the odometer
+    """TSD rally text for a route's roads alone: its instructions, mileages and positions, in the odometer
     check and rally sections, with no speeds, pauses, out points or checkpoints yet."""
     import course
     out, section = [], None
@@ -122,8 +122,8 @@ def roads_body(v, src_kind, kind):
 
 
 def has_layer(route, vid=None):
-    """Has the course something laid on it of its own: a TSD rally's speeds, out points or checkpoints,
-    or a live type's stops? (Run this course then offers it As published.)"""
+    """Has the route something laid on it of its own: a TSD rally's speeds, out points or checkpoints,
+    or a live type's stops? (Run this route then offers it As published.)"""
     import course
     import stopstore
     vid = vid or route["current_version_id"]
@@ -136,8 +136,8 @@ def has_layer(route, vid=None):
 
 
 def make_bare_copy(e, user, kind):
-    """The event's own copy of its course's roads alone, as type `kind`: Run this course, Just the roads.
-    The copy keeps the course as its source, so a newer course is offered as usual. Returns its id."""
+    """The event's own copy of its route's roads alone, as type `kind`: Run this route, Just the roads.
+    The copy keeps the route as its source, so a newer route is offered as usual. Returns its id."""
     import routeinfo
     v = db.one("SELECT * FROM route_versions WHERE id = ?", e["route_version_id"])
     route = db.one("SELECT * FROM routes WHERE id = ?", v["route_id"])
@@ -159,10 +159,10 @@ def make_bare_copy(e, user, kind):
 
 
 def derive(e, user):
-    """Change the roads: the event's own copy becomes a course of the organizer's own, private and based
+    """Change the roads: the event's own copy becomes a route of the organizer's own, private and based
     on the copy's source ("Based on Gold Country Loop by Bob"), with the event's layer and stops on it. The
-    event moves to it (a private course of their own is used directly, so its roads change freely) and
-    the copy is dropped. Returns the new course's id."""
+    event moves to it (a private route of their own is used directly, so its roads change freely) and
+    the copy is dropped. Returns the new route's id."""
     import regions
     import routeinfo
     v = db.one("SELECT * FROM route_versions WHERE id = ?", e["route_version_id"])
@@ -200,7 +200,7 @@ def source_of(route):
 
 
 def source_update(route):
-    """The source's newer version, for an event's copy, when its **course** has changed since the copy
+    """The source's newer version, for an event's copy, when its **route** has changed since the copy
     was made (a change to the source's own layer, such as its speeds, is nothing for the event), or None."""
     src = source_of(route)
     if src is None or not src["current_version_id"] or src["current_version_id"] == route["source_version_id"]:
@@ -215,7 +215,7 @@ def source_update(route):
 
 
 def take_source_update(route, user):
-    """Give the event's copy the source's newer **course**, keeping everything the event laid on it: a
+    """Give the event's copy the source's newer **route**, keeping everything the event laid on it: a
     TSD rally's speeds, pauses, sections, checkpoints and notes stay on their lines (matched by line id,
     course.py), and the event's stops, with their positions, stay as they are. Changes the source made to
     its own layer (its speeds, its stops) don't come across. Returns the new version's id."""
@@ -242,7 +242,7 @@ def take_source_update(route, user):
     import routeinfo
     st = routeinfo.stats(route["kind"], text)
     nvid = db.insert("route_versions", route_id=route["id"], number=number, text=text, extra_info=cur["extra_info"],
-                     note=f"The course of {src['name']} v{newer['number']}, with this event's own layer",
+                     note=f"The route of {src['name']} v{newer['number']}, with this event's own layer",
                      created_by=user["id"], created_at=stamp, **st)
     import positions
     positions.copy_forward(cur["id"], nvid)            # the event's own stops and positions

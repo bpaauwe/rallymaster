@@ -116,16 +116,16 @@ def test_make_the_course_public_once_the_event_has_run(app, client, setup):
     import db
     with app.app_context():
         db.run("UPDATE routes SET visibility = 'private' WHERE id = ?", rid)
-    assert "Make the course public" not in bob.get(f"/events/{eid}").get_data(as_text=True)
+    assert "Make the route public" not in bob.get(f"/events/{eid}").get_data(as_text=True)
     set_stage(client(), eid, "closed", "scoring")
-    assert "Make the course public" in bob.get(f"/events/{eid}").get_data(as_text=True)
+    assert "Make the route public" in bob.get(f"/events/{eid}").get_data(as_text=True)
     bob.post(f"/events/{eid}/publish-course")
     assert row(app, "SELECT visibility FROM routes WHERE id = ?", rid)["visibility"] == "public"
     assert cy.get(f"/routes/{rid}").status_code == 200
 
 
 def test_visibility_moves_over(app):
-    """On start, a "Public on a date" course whose date has passed is public; "My club" becomes private."""
+    """On start, a "Public on a date" route whose date has passed is public; "My club" becomes private."""
     import audience
     import db
     with app.app_context():

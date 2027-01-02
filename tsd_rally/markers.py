@@ -1,5 +1,5 @@
 """Course marker rallies: hidden markers along the route, each with points (+5 on course, -3 off
-course, 0 for a marker that only shows a message), found as the car passes.
+route, 0 for a marker that only shows a message), found as the car passes.
 
   /routes/<id>/markers          the route's markers, with Save version for the changes made since
                                 (stopstore drafts), as the other stop editors

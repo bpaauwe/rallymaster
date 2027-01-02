@@ -1,8 +1,8 @@
 {% extends 'base.html' %}{% set nav = 'dashboard' %}
-{% block title %}Run this course - CarRallys{% endblock %}
+{% block title %}Run this route - CarRallys{% endblock %}
 {% block main %}
-<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / Run this course</nav>
-<h1 style="margin:10px 0 6px">Run this course</h1>
+<nav aria-label="Breadcrumb" class="small muted"><a href="{{ url_for('library.route_page', rid=route.id) }}">{{ route.name }}</a> / Run this route</nav>
+<h1 style="margin:10px 0 6px">Run this route</h1>
 <p class="muted" style="margin:0 0 18px">A new event on <b>{{ route.name }}</b>, for one of your clubs or as your own. You'll fill in the rest (cover page, print list{% if not paper_clubs or org_clubs|length > paper_clubs|length %}, teams{% endif %}) on the event's page.</p>
 {% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
 <form method="post" action="{{ url_for('events.run_course', rid=route.id) }}" class="card stack" id="rc-form" style="gap:16px;max-width:760px" data-kind="{{ route.kind }}">
@@ -20,7 +20,7 @@
  <div class="grid3">
   <label class="f" id="rc-kind-f"><span>Event type</span><select name="kind" id="rc-kind">
    {% for k, label, is_live, choose in kinds %}<option value="{{ k }}" data-live="{{ 1 if is_live else 0 }}" data-choose="{{ 1 if choose else 0 }}" data-live-only="{{ 1 if k in live_only else 0 }}"{% if k == (f.kind or route.kind) %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-  <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the course name"></label>
+  <label class="f"><span>Event title</span><input name="title" value="{{ f.title or '' }}" placeholder="Leave blank to use the route name"></label>
   <label class="f"><span>Run it for</span><select name="club_id" id="rc-club" data-paper="{{ paper_clubs|join(' ') }}">{% for value, label in org_clubs %}<option value="{{ value }}"{% if value == (f.club_id or '')|string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   <label class="f"><span>Date</span><input type="date" name="event_date" value="{{ f.event_date or '' }}"></label>
   <label class="f" id="rc-czt"><span>Car zero time</span><input type="time" step="1" name="start_time" value="{{ f.start_time or '09:00:00' }}"></label>

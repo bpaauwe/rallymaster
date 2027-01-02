@@ -248,7 +248,7 @@ def set_cell(line, i, value):
 
 
 def label_of(line, kind):
-    """The first label in a route line's label field (a group drive or live-event course's third field)."""
+    """The first label in a route line's label field (a group drive or live-event route's third field)."""
     cells = line.split("|")
     if kind == "tsd" or len(cells) < 3:
         return None
@@ -259,7 +259,7 @@ def label_of(line, kind):
 
 
 def add_label_cell(line, label):
-    """A group drive or live-event course line with `label` added to its label field (the third)."""
+    """A group drive or live-event route line with `label` added to its label field (the third)."""
     cells = [c.strip() for c in line.split("|")]
     while len(cells) < 3:
         cells.append("")
@@ -293,7 +293,7 @@ def edit_body(body, kind, adds=(), deletes=(), speeds=None, sections=(), labels=
     """The route text with lines added, deleted, speeds changed and new [ROUTE] sections started.
     adds: [{after: line | None, before: line | None, text, section}] in walk order; deletes: line numbers;
     speeds: {line: '35'} (TSD); sections: line numbers that start a new [ROUTE] section (an odometer reset
-    on a group drive or live-event course); labels: {line: label} to add to a line's label field."""
+    on a group drive or live-event route); labels: {line: label} to add to a line's label field."""
     rows = body.split("\n")
     for n, sp in (speeds or {}).items():
         if 1 <= n <= len(rows):
