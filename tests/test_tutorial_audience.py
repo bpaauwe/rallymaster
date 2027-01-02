@@ -79,3 +79,14 @@ def test_registration_guide_pictures_exist(client):
     assert len(files) >= 14
     here = pathlib.Path(__file__).resolve().parent.parent / "tsd_rally" / "static" / "tutorial"
     assert all((here / f).exists() for f in files), [f for f in files if not (here / f).exists()]
+
+
+def test_the_group_drive_tutorial_has_its_video(client):
+    """The Group drive video (YouTube, the privacy-enhanced player) at the top of its tutorial, and a link to it
+    from Map & Measure in the Your routes tutorial."""
+    c = client()
+    page = c.get("/tutorial/drive").data.decode()
+    assert 'src="https://www.youtube-nocookie.com/embed/DeONcCeObVQ?rel=0"' in page and 'id="video"' in page
+    assert 'href="https://youtu.be/DeONcCeObVQ"' in page
+    routes = c.get("/tutorial/routes").data.decode()
+    assert 'href="/tutorial/drive#video"' in routes

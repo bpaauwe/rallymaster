@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 
 METERS_PER_MILE = 1609.344
-LANDMARK_RADIUS_M = 45      # stop line / signal to the centre of the junction
+LANDMARK_RADIUS_M = 45      # stop line / signal to the center of the junction
 BEARING_REACH_M = 25        # distance over which a road's heading is measured
 MAX_LEG_MILES = 60          # give up on an instruction after this far
 LOOSE_GRACE_M = 1609        # how far past a near-match to look for an exact one

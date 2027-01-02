@@ -31,7 +31,7 @@
 {% macro carry() %}{% for k, v in carried %}<textarea name="{{ k }}" hidden>{{ v }}</textarea>{% endfor %}{% endmacro %}
 <nav aria-label="Breadcrumb" class="small muted"><a href="{{ back }}">{{ name }}</a> / Map &amp; Measure</nav>
 <h1 style="margin:10px 0 6px">Map &amp; Measure</h1>
-<p class="muted" style="margin:0 0 16px;max-width:64rem">The route's instructions followed on a road map, for a first mileage and position on each line before anyone drives it. Nothing changes until you choose <b>Use these</b>, and even then the editor shows them first, unsaved. They follow the roads' centrelines, not a car's odometer: drive and measure the route before an event.</p>
+<p class="muted" style="margin:0 0 16px;max-width:64rem">The route's instructions followed on a road map, for a first mileage and position on each line before anyone drives it. Nothing changes until you choose <b>Use these</b>, and even then the editor shows them first, unsaved. They follow the roads' centerlines, not a car's odometer: drive and measure the route before an event.</p>
 {% if error %}<div class="notice warn" role="alert" style="margin-bottom:14px">{{ error }}</div>{% endif %}
 {% if off_map %}<div class="notice warn" role="status" style="margin-bottom:14px">{{ off_map }}</div>{% endif %}
 

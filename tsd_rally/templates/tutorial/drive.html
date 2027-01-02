@@ -1,11 +1,13 @@
 {% extends 'tutorial/_base.html' %}
 {% block title %}Group drive tutorial{% endblock %}
 {% block body %}
+{% from 'tutorial/_video.html' import video %}
 {% macro shot(file, caption) %}<figure class="shot"><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 {% macro phone(file, caption) %}<figure><img src="{{ url_for('static', filename='tutorial/' + file) }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>{% endmacro %}
 <h1>Group drive: turn-by-turn instructions for a drive</h1>
 
 {{ visitor_note() }}
+{{ video('DeONcCeObVQ', 'Create a group drive, with Map & Measure', 5) }}
 <p>A group drive needs turn-by-turn instructions too, but no odometer check, transit zones, checkpoints, speeds or pauses. Choose <b>Group drive</b> at the top of the page. The route then has up to three sections:</p>
 <ul>
  <li><code>[BEFORE]</code> (optional): free text printed in a box above the route, such as the start location, meeting time, a description of the drive and contacts.</li>

@@ -1,0 +1,7 @@
+{# A tutorial video on YouTube, with the privacy-enhanced player: no cookies until someone presses play. #}
+{% macro video(id, title, minutes) %}<figure class="video" id="video">
+ <div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/{{ id }}?rel=0" title="{{ title }}" loading="lazy"
+  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"
+  allowfullscreen></iframe></div>
+ <figcaption><b>Video:</b> {{ title }} ({{ minutes }} min) · <a href="https://youtu.be/{{ id }}">Watch on YouTube</a></figcaption>
+</figure>{% endmacro %}
