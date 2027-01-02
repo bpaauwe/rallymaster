@@ -79,6 +79,8 @@ odometer resets; and a run uses bounded memory (nothing kept in app processes, o
 1.8.3 makes Measure on a phone's trip meter handle GPS errors better: a tap is measured at the moment of the
 touch (carried on from the last reading at its speed), a dropout under trees or in a tunnel is measured by
 speed x time along the road's curves, a false speed reading (a reflection) is set aside, and the screen says
-when Precise Location is off.
+when Precise Location is off. 1.8.4 renames Mileages from the map to Map & Measure and Measure on a phone to
+Drive & Measure, lets a 0.00 typed on the first turn zero the odometer for Map & Measure, and says "route"
+again where the site said "course" (the rally terms keep "course": course marker rally, on and off course).
 """
-VERSION = "1.8.3"
+VERSION = "1.8.4"
